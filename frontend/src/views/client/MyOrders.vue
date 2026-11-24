@@ -7,7 +7,8 @@ import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import { appointmentPage, cancelAppointment, payAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
-import { canPay, money, toDate, toDateTime } from '@/utils/format'
+import { money, toDate, toDateTime } from '@/utils/format'
+import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/utils/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
 const router = useRouter()
@@ -35,12 +36,9 @@ const tabs = computed(() => [
   ...TAB_STATUSES.map((t) => ({ ...t, label: text(APPT_STATUS, t.status) }))
 ])
 
-function left(row) {
-  if (!row.payDeadline) return 0
-  return Math.max(0, Math.floor((new Date(String(row.payDeadline).replace(/-/g, '/')) - now.value) / 1000))
-}
-
-const needPay = (row) => row.status === 0 && row.payStatus === 0
+const left = (row) => remainingPaySeconds(row, now.value)
+const needPay = (row) => needPayment(row)
+const canPay = (row, nowMs) => canSubmitPayment(row, nowMs)
 
 async function load() {
   loading.value = true

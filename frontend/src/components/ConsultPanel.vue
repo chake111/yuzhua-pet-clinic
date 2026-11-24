@@ -3,12 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
-import { consultMessages } from '@/api/user'
-import { consultMessages as adminMessages } from '@/api/admin'
-import { upload } from '@/api/http'
+import { uploadFile } from '@/api/common'
 import { toClock, toDate, toDateTime } from '@/utils/format'
 import { closeImageViewerFor, openImageViewer } from '@/utils/imageViewer'
 import { ConsultSocket } from '@/utils/consultSocket'
+import { createConsultPanelController } from '@/utils/consultPanelState'
 import StatusChip from '@/components/StatusChip.vue'
 
 const emit = defineEmits(['statusChanged', 'presenceChanged'])
@@ -18,259 +17,81 @@ const props = defineProps({
   kind: { type: String, default: 'client' },
   closed: { type: Boolean, default: false },
   peerLabel: { type: String, default: '医生' },
-  previewOwner: { type: Symbol, default: null },
-  doctorId: { type: Number, default: null }
+  previewOwner: { type: [String, Symbol], default: null },
+  doctorId: { type: Number, default: null },
+  fetchMessages: { type: Function, required: true }
 })
 
-const PAGE = 20
-const hasMore = ref(false)
-const historyReady = ref(false)
-let epoch = 0
-let pendingMessages = []
-// 原因: 仅记录服务端精确确认的消息 ID，不可将较小 ID 推断为已读
-const confirmedReadIds = new Set()
-const moreLabel = computed(() => `加载更早的消息（已载入 ${rows.value.length} 条）`)
-const rows = ref([])
-const draft = ref('')
-const online = ref(false)
-const state = ref('connect')
-const loadingMore = ref(false)
 const box = ref(null)
 const file = ref(null)
-const suggestOpen = ref(false)
-const suggestNote = ref('')
-const suggesting = ref(false)
-const serverClosed = ref(false)
-const roomClosed = computed(() => props.closed || serverClosed.value)
-const presence = computed(() => {
-  if (roomClosed.value || !historyReady.value || state.value !== 'open') return ''
-  return online.value ? `${props.peerLabel}在线` : `${props.peerLabel}暂时离线，可先留言`
-})
-watch(presence, value => emit('presenceChanged', value), { immediate: true })
-const hiddenIds = new Set()
 const previewOwner = props.previewOwner || Symbol('consult-preview')
 const router = useRouter()
-let sock = null
-
-const pageVisible = ref(true)
-
-function readVisibility() {
-  const doc = globalThis.document
-  // 原因: 测试与 SSR 环境无 document 时按前台可见处理
-  return doc ? doc.visibilityState !== 'hidden' : true
-}
-
-function markReadIfSeen() {
-  // 原因: 后台标签页或断线重连 HISTORY 未渲染前不可发送 READ，避免替用户误标已读
-  if (!pageVisible.value || !historyReady.value) return
-  sock?.read()
-}
-
-const myRole = computed(() => (props.kind === 'admin' ? 'DOCTOR' : 'USER'))
-const isMine = (m) => m.senderRole === myRole.value
-
-function isConfirmedRead(m) {
-  return m.senderRole === myRole.value && confirmedReadIds.has(m.id)
-}
-
-function showDate(i) {
-  const cur = toDate(rows.value[i]?.createTime)
-  return i === 0 || toDate(rows.value[i - 1]?.createTime) !== cur
-}
-
-const shots = computed(() => rows.value.filter((m) => m.msgType === 'IMAGE'))
-const shotUrls = computed(() => shots.value.map((m) => m.content))
-const shotCaptions = computed(() =>
-  shots.value.map((m) => {
-    const who = m.senderName || (m.senderRole === myRole.value ? '我' : props.peerLabel)
-    return `${who} 发送于 ${toDateTime(m.createTime)}`
-  })
-)
-
-function openShot(m) {
-  const i = shots.value.findIndex((x) => x.id === m.id)
-  if (i < 0) return
-  openImageViewer(shotUrls.value, i, { captions: shotCaptions.value, title: '问诊患部照片', owner: previewOwner })
-}
 
 async function scrollBottom() {
   await nextTick()
   if (box.value) box.value.scrollTop = box.value.scrollHeight
 }
 
-function mergeMessages(messages) {
-  const byId = new Map(rows.value.map((m) => [m.id, m]))
-  for (const m of messages) {
-    if (!m || m.id == null || hiddenIds.has(m.id)) continue
-    const old = byId.get(m.id)
-    byId.set(m.id, { ...old, ...m, isRead: old?.isRead || m.isRead || (isConfirmedRead(m) ? 1 : 0) })
-  }
-  rows.value = [...byId.values()].sort((a, b) => a.id - b.id)
-}
-
-function push(msg) {
-  mergeMessages([msg])
-  scrollBottom()
-}
-
-function enqueueOrPush(msg) {
-  if (!historyReady.value) {
-    pendingMessages.push(msg)
-    return false
-  }
-  push(msg)
-  return true
-}
-
-function restoreScrollAnchor(oldHeight, oldTop) {
-  if (box.value) {
-    box.value.scrollTop = oldTop + box.value.scrollHeight - oldHeight
-  }
-}
-
-async function loadEarlier() {
-  const ready = !loadingMore.value && historyReady.value && hasMore.value && rows.value.length > 0
-  if (!ready) return
-  const version = epoch
-  const sid = props.sessionId
-  const api = props.kind === 'admin' ? adminMessages : consultMessages
-  loadingMore.value = true
-  try {
-    const page = await api(sid, { pageNum: 1, pageSize: PAGE, beforeId: rows.value[0].id })
-    if (version !== epoch || sid !== props.sessionId) return
-    const oldHeight = box.value?.scrollHeight || 0
-    const oldTop = box.value?.scrollTop || 0
-    mergeMessages(page.records)
-    hasMore.value = page.records.length < page.total
+const ctrl = createConsultPanelController({
+  getProps: () => ({
+    sessionId: props.sessionId,
+    kind: props.kind,
+    closed: props.closed,
+    peerLabel: props.peerLabel,
+    previewOwner,
+    doctorId: props.doctorId
+  }),
+  emit: (event, payload) => emit(event, payload),
+  notify: ElMessage,
+  uploadFile,
+  fetchMessages: (sid, query) => props.fetchMessages(sid, query),
+  createSocket: (options) => new ConsultSocket(options),
+  openImageViewer,
+  closeImageViewerFor,
+  toDateTime,
+  getDoc: () => globalThis.document,
+  onScrollBottom: scrollBottom,
+  getScrollMetrics: () => ({ height: box.value?.scrollHeight || 0, top: box.value?.scrollTop || 0 }),
+  restoreScrollAnchor: async (oldHeight, oldTop) => {
     await nextTick()
-    if (version === epoch) restoreScrollAnchor(oldHeight, oldTop)
-  } catch {
-    // 原因: 请求层已弹出失败提示；保留游标与 hasMore 以便用户重试
-  } finally {
-    if (version === epoch) loadingMore.value = false
-  }
-}
+    if (box.value) box.value.scrollTop = oldTop + box.value.scrollHeight - oldHeight
+  },
+  box: (initial) => ref(initial)
+})
 
-function restoreConfirmedReads(confirmedRead) {
-  if (!confirmedRead.size) return
-  for (const m of rows.value) {
-    const r = confirmedRead.get(m.id)
-    if (r && !m.isRead) m.isRead = r
-  }
-}
+const {
+  rows,
+  hasMore,
+  historyReady,
+  online,
+  state,
+  loadingMore,
+  draft,
+  sending,
+  suggestOpen,
+  suggestNote,
+  suggesting,
+  serverClosed,
+  loadEarlier,
+  openShot,
+  send,
+  suggest
+} = ctrl
 
-function handleHistoryFrame(f) {
-  const messages = f.messages || []
-  // 原因: 已读状态只前进，重连换出旧窗口前保留本地已确认记录，防旧快照回退
-  const confirmedRead = new Map(
-    [...rows.value, ...pendingMessages].filter((m) => m.isRead).map((m) => [m.id, m.isRead])
-  )
-  rows.value = []
-  mergeMessages(messages)
-  mergeMessages(pendingMessages)
-  pendingMessages = []
-  restoreConfirmedReads(confirmedRead)
-  hasMore.value = messages.length === PAGE
-  historyReady.value = true
-  scrollBottom()
-  // 原因: 服务端在 SUBSCRIBE 仅补发历史，已读回执需在渲染后按页面可见性决定是否触发
-  markReadIfSeen()
-}
+const moreLabel = computed(() => `加载更早的消息（已载入 ${rows.value.length} 条）`)
+const roomClosed = computed(() => props.closed || serverClosed.value)
+const presence = computed(() => {
+  if (roomClosed.value || !historyReady.value || state.value !== 'open') return ''
+  return online.value ? `${props.peerLabel}在线` : `${props.peerLabel}暂时离线，可先留言`
+})
+watch(presence, value => emit('presenceChanged', value), { immediate: true })
 
-function handleMsgFrame(f) {
-  if (!f.message || f.message.sessionId !== props.sessionId) return
-  enqueueOrPush(f.message)
-  if (f.message.senderRole !== myRole.value) markReadIfSeen()
-}
+const myRole = computed(() => ctrl.myRole())
+const isMine = (m) => m.senderRole === myRole.value
 
-function handleReadFrame(f) {
-  const peerRole = myRole.value === 'USER' ? 'DOCTOR' : 'USER'
-  const validIds = Array.isArray(f.readMessageIds)
-    && f.readMessageIds.length <= 200
-    && f.readMessageIds.every((id) => Number.isSafeInteger(id) && id > 0)
-  if (f.sessionId !== props.sessionId || f.role !== peerRole || !validIds) return
-  for (const id of f.readMessageIds) confirmedReadIds.add(id)
-  for (const m of [...rows.value, ...pendingMessages]) {
-    if (isConfirmedRead(m)) m.isRead = 1
-  }
-}
-
-function handleSessionFrame(f) {
-  if (f.status === 2) serverClosed.value = true
-  if (f.message?.id != null) enqueueOrPush(f.message)
-  emit('statusChanged', f)
-}
-
-function handleMessageVisibilityFrame(f) {
-  if (f.hidden === 1) {
-    closeImageViewerFor(previewOwner)
-    hiddenIds.add(f.messageId)
-    rows.value = rows.value.filter(m => m.id !== f.messageId)
-    pendingMessages = pendingMessages.filter(m => m.id !== f.messageId)
-    return
-  }
-  hiddenIds.delete(f.messageId)
-  if (!f.message || f.message.sessionId !== props.sessionId) return
-  if (enqueueOrPush(f.message) && f.message.senderRole !== myRole.value) {
-    markReadIfSeen()
-  }
-}
-
-function handleModerationFrame(f) {
-  if (f.moderateStatus !== 0) {
-    serverClosed.value = true
-    rows.value = []
-    stop()
-  }
-  emit('statusChanged', f)
-}
-
-function handleErrorFrame(f) {
-  if (!historyReady.value) {
-    // 原因: HISTORY 初始化失败后连接已不可用，进入终止态并停掉重连
-    stop()
-    state.value = 'sync-failed'
-    ElMessage.error(f.msg || '会话同步失败，请刷新页面重试')
-    return
-  }
-  ElMessage.error(f.msg || '发送失败')
-}
-
-const FRAME_HANDLERS = {
-  HISTORY: handleHistoryFrame,
-  MSG: handleMsgFrame,
-  PRESENCE: (f) => { online.value = !!f.doctorOnline },
-  READ: handleReadFrame,
-  SESSION: handleSessionFrame,
-  MESSAGE_VISIBILITY: handleMessageVisibilityFrame,
-  MODERATION: handleModerationFrame,
-  ERROR: handleErrorFrame
-}
-
-function onFrame(f) {
-  if (f.sessionId != null && f.sessionId !== props.sessionId) return
-  FRAME_HANDLERS[f.type]?.(f)
-}
-
-function onState(s) {
-  // 原因: ws.onerror 可能无后续 close 而单独触发，连接仍可用；改写 state 或清 historyReady 会锁死已读发送
-  if (s === 'error') {
-    online.value = false
-    return
-  }
-  state.value = s
-  if (s === 'connect') {
-    hiddenIds.clear()
-    closeImageViewerFor(previewOwner)
-  }
-  if (s === 'open') {
-    return
-  }
-  epoch += 1
-  historyReady.value = false
-  loadingMore.value = false
-  pendingMessages = []
-  online.value = false
+function showDate(i) {
+  const cur = toDate(rows.value[i]?.createTime)
+  return i === 0 || toDate(rows.value[i - 1]?.createTime) !== cur
 }
 
 function onSendKeydown(event) {
@@ -280,126 +101,20 @@ function onSendKeydown(event) {
   send()
 }
 
-const sending = ref(false)
-const sendingImage = ref(false)
-
-function consumeDraft(sent) {
-  // 原因: 按发送瞬间原文做前缀匹配，保留发送等待期间用户新输入的文字
-  if (draft.value === sent) draft.value = ''
-  else if (draft.value.startsWith(sent)) draft.value = draft.value.slice(sent.length)
-}
-
-async function send() {
-  if (roomClosed.value) return ElMessage.warning('问诊已结束')
-  if (!historyReady.value) return ElMessage.warning('会话尚未就绪，请稍后重试；连接已终止时请刷新页面')
-  const sent = draft.value
-  const text = sent.trim()
-  if (!text) return
-  if (sending.value) return
-  sending.value = true
-  try {
-    await sock.chatConfirmed(text, 'TEXT')
-    consumeDraft(sent)
-  } catch (error) {
-    ElMessage.error(error.message)
-  } finally {
-    sending.value = false
-  }
-}
-
 async function sendImage(e) {
-  const f = e.target.files?.[0]
+  const picked = e.target.files?.[0]
   e.target.value = ''
-  if (!f) return
-  if (roomClosed.value) return ElMessage.warning('问诊已结束')
-  if (!historyReady.value) return ElMessage.warning('会话尚未就绪，请稍后重试')
-  if (sendingImage.value) return
-  const version = epoch
-  const sender = sock
-  sendingImage.value = true
-  try {
-    let url
-    try {
-      ({ url } = await upload(f, props.kind))
-    } catch {
-      // 原因: 上传失败的提示由请求层统一给出，这里直接中止避免重复弹窗
-      return
-    }
-    if (version !== epoch || sender !== sock || roomClosed.value) return
-    try {
-      await sender.chatConfirmed(url, 'IMAGE')
-    } catch (error) {
-      ElMessage.error(`图片未发送：${error.message}`)
-    }
-  } finally {
-    sendingImage.value = false
-  }
-}
-
-async function suggest() {
-  if (roomClosed.value) return ElMessage.warning('问诊已结束')
-  if (suggesting.value) return
-  if (!historyReady.value) return ElMessage.warning('会话尚未就绪，请稍后重试；连接已终止时请刷新页面')
-  suggesting.value = true
-  try {
-    await sock.chatConfirmed(suggestNote.value.trim(), 'SUGGEST')
-    suggestOpen.value = false
-    suggestNote.value = ''
-    ElMessage.success('已发送到院建议')
-  } catch (error) {
-    ElMessage.error(error.message)
-  } finally {
-    suggesting.value = false
-  }
+  await ctrl.sendImageFile(picked)
 }
 
 function goBook() {
   if (props.doctorId) router.push(`/book/${props.doctorId}`)
 }
 
-function stop() {
-  closeImageViewerFor(previewOwner)
-  epoch += 1
-  sock?.close()
-  sock = null
-  loadingMore.value = false
-  historyReady.value = false
-  pendingMessages = []
-}
-
-function openConsult() {
-  stop()
-  confirmedReadIds.clear()
-  hiddenIds.clear()
-  serverClosed.value = false
-  rows.value = []
-  hasMore.value = false
-  online.value = false
-  state.value = 'connect'
-  draft.value = ''
-  suggestOpen.value = false
-  suggestNote.value = ''
-  if (!props.sessionId) return
-  sock = new ConsultSocket({ kind: props.kind, onFrame, onState })
-  sock.connect(props.sessionId)
-}
-
-function onVisibilityChange() {
-  pageVisible.value = readVisibility()
-  if (pageVisible.value) markReadIfSeen()
-}
-
-watch(() => [props.sessionId, props.kind], openConsult)
+watch(() => [props.sessionId, props.kind], () => ctrl.openConsult())
 watch(roomClosed, closed => { if (closed) suggestOpen.value = false })
-onMounted(() => {
-  pageVisible.value = readVisibility()
-  globalThis.document?.addEventListener('visibilitychange', onVisibilityChange)
-  openConsult()
-})
-onBeforeUnmount(() => {
-  globalThis.document?.removeEventListener('visibilitychange', onVisibilityChange)
-  stop()
-})
+onMounted(() => ctrl.mount())
+onBeforeUnmount(() => ctrl.unmount())
 </script>
 
 <template>

@@ -2,27 +2,25 @@
 import { computed } from 'vue'
 import { PictureFilled, ZoomIn } from '@element-plus/icons-vue'
 import { openImageViewer } from '@/utils/imageViewer'
+import { buildPreviewPayload, normalizeGalleryImages } from '@/utils/imageGalleryState'
 
 const props = defineProps({
   urls: { type: [String, Array], default: '' },
   size: { type: Number, default: 88 },
   gap: { type: Number, default: 8 },
   label: { type: String, default: '' },
-  previewOwner: { type: Symbol, default: null },
+  previewOwner: { type: [String, Symbol], default: null },
   captions: { type: Array, default: () => [] }
 })
 
-const list = computed(() =>
-  (Array.isArray(props.urls) ? props.urls : String(props.urls || '').split(','))
-    .map((s) => String(s || '').trim())
-    .filter(Boolean)
-)
+const list = computed(() => normalizeGalleryImages(props.urls))
 
 const boxStyle = computed(() => ({ width: `${props.size}px`, height: `${props.size}px` }))
 const gapStyle = computed(() => ({ gap: `${props.gap}px` }))
 
 function open(i) {
-  openImageViewer(list.value, i, { captions: props.captions, title: props.label, owner: props.previewOwner })
+  const payload = buildPreviewPayload(list.value, i, props.previewOwner, props.label, props.captions)
+  openImageViewer(payload.urls, payload.index, payload.options)
 }
 </script>
 

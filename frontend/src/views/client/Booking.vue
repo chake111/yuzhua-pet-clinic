@@ -3,7 +3,7 @@ import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
-import PaymentTicket from '@/components/PaymentTicket.vue'
+import PaymentTicket from '@/views/client/components/PaymentTicket.vue'
 import {
   createAppointment, doctorDetail, doctorSchedules, pets
 } from '@/api/user'
@@ -12,7 +12,7 @@ import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
 import { newIdempotencyKey } from '@/utils/idempotencyKey'
 import { groupSlotsByDate, localNow } from '@/utils/schedule'
 import ImageUpload from '@/components/ImageUpload.vue'
-import PetForm from '@/components/PetForm.vue'
+import PetForm from '@/views/client/components/PetForm.vue'
 import PetPicker, { pickAfterLoad } from '@/components/PetPicker.vue'
 
 const route = useRoute()

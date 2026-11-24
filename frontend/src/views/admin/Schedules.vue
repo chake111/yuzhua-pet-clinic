@@ -8,6 +8,20 @@ import {
 } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, tagType, text } from '@/utils/dict'
 import { dayLabel, toDate, today } from '@/utils/format'
+import {
+  buildScheduleUpdatePayload,
+  computeMinTotalNum,
+  getPeriodDefaultTimes,
+  getPeriodError,
+  getPeriodRange,
+  isCreateStatusOptionDisabled,
+  isDoctorStoppedForSchedule,
+  isPeriodOptionDisabled,
+  isScheduleSlotDisabled,
+  nextAvailablePeriod,
+  samePeriodTime,
+  validateBatchTemplates
+} from '@/utils/scheduleFormRules'
 import StatusChip from '@/components/StatusChip.vue'
 
 const rows = ref([])
@@ -36,9 +50,7 @@ const form = reactive(blank())
 
 // 原因: refNum>0 表示已有预约引用过该排班，前端置灰仅作提示，实际归属冻结由服务端强制校验
 const frozen = computed(() => (editing.value?.refNum || 0) > 0)
-const doctorStopped = computed(() => form.doctorId === editing.value?.doctorId
-  ? editing.value.doctorAvailable === false
-  : doctors.value.find(d => d.id === form.doctorId)?.status === 0)
+const doctorStopped = computed(() => isDoctorStoppedForSchedule(form.doctorId, editing.value, doctors.value))
 
 const blankBatch = () => ({
   doctorId: null, startDate: today(), endDate: '', weekDays: [1, 2, 3, 4, 5],
@@ -46,19 +58,9 @@ const blankBatch = () => ({
 })
 const batch = reactive(blankBatch())
 
-const periodTimes = { 1: ['08:30:00', '12:00:00'], 2: ['13:30:00', '17:30:00'], 3: ['18:00:00', '21:30:00'] }
-const periodRanges = { 1: ['08:00:00', '12:00:00'], 2: ['13:00:00', '18:00:00'], 3: ['18:00:00', '22:00:00'] }
-const periodRange = (v) => periodRanges[v] || []
-const samePeriodTime = (a, b) => a.period === b.period && a.startTime === b.startTime && a.endTime === b.endTime
-function periodError(p) {
-  const [start, end] = periodRange(p.period)
-  if (!start) return '请选择有效时段'
-  if (!p.startTime || !p.endTime || p.startTime >= p.endTime) return '结束时间必须晚于开始时间'
-  if (p.startTime < start || p.endTime > end) return `${text(PERIOD, p.period)}排班时间须在 ${start.slice(0, 5)}–${end.slice(0, 5)} 内`
-  return ''
-}
-// 原因: 防止本地异常或未知时段 key 导致访问默认起止时间时下标越界
-const periodTime = (v) => periodTimes[v] || []
+const periodRange = (v) => getPeriodRange(v)
+const periodError = (p) => getPeriodError(p, text(PERIOD, p.period))
+const periodTime = (v) => getPeriodDefaultTimes(v)
 
 async function load() {
   loading.value = true
@@ -102,7 +104,7 @@ function openEdit(row) {
 }
 
 function onPeriod(v) {
-  const [s, e] = periodTimes[v] || []
+  const [s, e] = getPeriodDefaultTimes(v)
   form.startTime = s
   form.endTime = e
 }
@@ -117,11 +119,7 @@ async function submit() {
   }
   busy.value = true
   try {
-    const payload = {
-      doctorId: form.doctorId, workDate: form.workDate, period: form.period,
-      startTime: form.startTime, endTime: form.endTime, totalNum: form.totalNum
-    }
-    // 原因: 编辑契约不含 status，省略该字段避免误导调用方以为弹窗可改状态
+    const payload = buildScheduleUpdatePayload(form)
     if (editing.value) await updateSchedule(editing.value.id, payload)
     else await createSchedule({ ...payload, status: form.status })
     ElMessage.success('已保存')
@@ -133,18 +131,8 @@ async function submit() {
 }
 
 async function submitBatch() {
-  if (!batch.doctorId) return ElMessage.warning('请选择医生')
-  if (!batch.endDate) return ElMessage.warning('请选择结束日期')
-  if (batch.startDate > batch.endDate) return ElMessage.warning('开始日期不能晚于结束日期')
-  if (!batch.weekDays.length) return ElMessage.warning('请选择每周的出诊日')
-  if (!batch.periods.length) return ElMessage.warning('请至少配置一个时段')
-  if (new Set(batch.periods.map((p) => p.period)).size !== batch.periods.length) {
-    return ElMessage.warning('每个时段只能配置一次')
-  }
-  for (const p of batch.periods) {
-    const error = periodError(p)
-    if (error) return ElMessage.warning(error)
-  }
+  const error = validateBatchTemplates(batch, (p) => text(PERIOD, p))
+  if (error) return ElMessage.warning(error)
   busy.value = true
   try {
     const r = await batchSchedule({
@@ -161,10 +149,9 @@ async function submitBatch() {
 }
 
 function addPeriod() {
-  const used = new Set(batch.periods.map((p) => p.period))
-  const next = [1, 2, 3].find((p) => !used.has(p))
+  const next = nextAvailablePeriod(batch.periods)
   if (!next) return
-  const [s, e] = periodTimes[next]
+  const [s, e] = getPeriodDefaultTimes(next)
   batch.periods.push({ period: next, startTime: s, endTime: e, totalNum: 20 })
 }
 
@@ -192,8 +179,6 @@ async function del(row) {
   ElMessage.success('已删除')
   load()
 }
-
-const booked = (r) => r.totalNum - r.remainNum
 
 onMounted(() => {
   doctorPage({ pageNum: 1, pageSize: 100 }).then((p) => (doctors.value = p.records))
@@ -250,8 +235,8 @@ onMounted(() => {
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row)">调整</el-button>
             <el-button link :type="row.status === 1 ? 'warning' : 'success'" size="small"
-                       :disabled="row.status === 0 && row.doctorAvailable === false"
-                       :title="row.status === 0 && row.doctorAvailable === false ? '请先恢复医生出诊' : ''" @click="toggleStop(row)">
+                       :disabled="isScheduleSlotDisabled(row)"
+                       :title="isScheduleSlotDisabled(row) ? '请先恢复医生出诊' : ''" @click="toggleStop(row)">
               {{ row.status === 1 ? '停诊' : '恢复' }}
             </el-button>
             <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
@@ -293,13 +278,13 @@ onMounted(() => {
         </el-form-item>
         <h3 class="form-section">号源设置</h3>
         <el-form-item label="号源总数" required>
-          <el-input-number v-model="form.totalNum" :min="editing ? Math.max(1, booked(editing)) : 1" :max="200" />
+          <el-input-number v-model="form.totalNum" :min="computeMinTotalNum(editing)" :max="200" />
         </el-form-item>
         <!-- 原因: 编辑弹窗不提供状态开关，停诊与恢复须走列表行的 /stop 与 /resume 接口 -->
         <el-form-item v-if="!editing" label="状态">
           <el-radio-group v-model="form.status">
             <el-radio v-for="o in options(WORK_STATUS)" :key="o.value" :value="o.value"
-                      :disabled="o.value === 1 && doctorStopped">{{ o.label }}</el-radio>
+                      :disabled="isCreateStatusOptionDisabled(o.value, doctorStopped)">{{ o.label }}</el-radio>
           </el-radio-group>
           <span v-if="doctorStopped" class="pc-muted">医生已停诊，恢复排班前请先恢复医生出诊</span>
         </el-form-item>
@@ -335,7 +320,7 @@ onMounted(() => {
             <div v-for="(p, i) in batch.periods" :key="i" class="tpl-r">
               <el-select v-model="p.period" class="w90" @change="(v) => Object.assign(p, { startTime: periodTime(v)[0], endTime: periodTime(v)[1] })">
                 <el-option v-for="o in options(PERIOD)" :key="o.value" :label="o.label" :value="o.value"
-                           :disabled="batch.periods.some((other) => other !== p && other.period === o.value)" />
+                           :disabled="isPeriodOptionDisabled(batch.periods, p, o.value)" />
               </el-select>
               <el-time-select v-model="p.startTime" :start="periodRange(p.period)[0]" :end="periodRange(p.period)[1]"
                               :max-time="periodRange(p.period)[1]" step="00:30" format="HH:mm:ss" placeholder="开始时间" class="w110" />

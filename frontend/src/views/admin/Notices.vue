@@ -6,6 +6,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { createNotice, noticeDetail, noticePage, noticeStatus, removeNotice, updateNotice } from '@/api/admin'
 import { NOTICE_STATUS, NOTICE_TYPE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { buildNoticePayload, validateNoticeDraft } from '@/utils/noticeDraftRules'
 import ImageUpload from '@/components/ImageUpload.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -58,17 +59,11 @@ async function openEdit(row) {
 }
 
 async function submit() {
-  if (!form.value.title?.trim()) return ElMessage.warning('请填写标题')
-  // 原因: 草稿允许空正文，仅发布态要求正文以对齐 NoticeService.validate
-  if (form.value.status === 1 && !form.value.content?.trim()) return ElMessage.warning('请填写正文')
+  const error = validateNoticeDraft(form.value)
+  if (error) return ElMessage.warning(error)
   busy.value = true
   try {
-    const payload = { ...form.value, title: form.value.title.trim() }
-    delete payload.viewCount
-    delete payload.publishTime
-    delete payload.publishBy
-    delete payload.createTime
-    delete payload.updateTime
+    const payload = buildNoticePayload(form.value)
     if (editing.value) await updateNotice(editing.value.id, payload)
     else await createNotice(payload)
     ElMessage.success('已保存')

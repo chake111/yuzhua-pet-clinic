@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "tests/*.mjs",
+    "tools/**/*.mjs"
+  ],
+  "project": [
+    "src/**/*.{js,ts,vue}",
+    "tests/**/*.mjs",
+    "tools/**/*.mjs"
+  ],
+  "ignore": [
+    "src/api/schema.d.ts",
+    "src/**/*.d.ts"
+  ],
+  "ignoreExportsUsedInFile": true
+}

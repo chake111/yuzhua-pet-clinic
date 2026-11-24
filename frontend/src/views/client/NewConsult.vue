@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createConsult, doctorDetail, pets } from '@/api/user'
 import ImageUpload from '@/components/ImageUpload.vue'
-import PetForm from '@/components/PetForm.vue'
+import PetForm from '@/views/client/components/PetForm.vue'
 import PetPicker, { pickAfterLoad } from '@/components/PetPicker.vue'
 import StatusChip from '@/components/StatusChip.vue'
 

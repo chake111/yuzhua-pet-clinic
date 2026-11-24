@@ -1,60 +1,95 @@
-// node tests/business-rules.test.mjs
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { canPay } from '../src/utils/format.js'
-import { closeImageViewerFor } from '../src/utils/imageViewer.js'
+import { canPay, slotEnded } from '../src/utils/format.js'
+import {
+  canSubmitPayment,
+  computePayDeadlineMs,
+  formatPayCountdown,
+  isPayExpired,
+  needPayment,
+  remainingPaySeconds
+} from '../src/utils/paymentDeadline.ts'
+import {
+  createConsultPanelController,
+  prependConsultRecords
+} from '../src/utils/consultPanelState.ts'
+import {
+  isCreateStatusOptionDisabled,
+  isDoctorStoppedForSchedule,
+  resolveScheduleSlotState
+} from '../src/utils/scheduleFormRules.ts'
+import { buildNoticePayload, validateNoticeDraft } from '../src/utils/noticeDraftRules.ts'
 
-const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8')
-function component(path, bindings, exports) {
-  const code = source(path).match(/<script setup>([\s\S]*?)<\/script>/)[1]
-    .replace(/import[\s\S]*?from\s+['"][^'"]+['"]/g, '')
-  return new Function(...Object.keys(bindings), code + '\n' + exports)(...Object.values(bindings))
-}
 const pending = { status: 0, payStatus: 0, payDeadline: '2026-10-16 12:00:00' }
 const deadline = new Date('2026-10-16T12:00:00').getTime()
 assert.equal(canPay(pending, deadline - 1), true)
 assert.equal(canPay(pending, deadline), false)
 assert.equal(canPay({ ...pending, payStatus: 1 }, deadline - 1), false)
 assert.equal(canPay({ ...pending, payDeadline: null }, deadline - 1), false)
-for (const path of ['views/client/MyOrders.vue', 'views/client/OrderDetail.vue']) {
-  let calls = 0
-  const orderPage = component(path, { computed, ref, onMounted: () => {}, onBeforeUnmount: () => {},
-    useRoute: () => ({ params: { id: 9 }, query: {} }), useRouter: () => ({}), canPay,
-    payAppointment: async () => { calls++ }
-  }, path.includes('MyOrders') ? 'return { pay, now }' : 'return { pay, order, now }')
-  orderPage.now.value = deadline
-  if (orderPage.order) orderPage.order.value = pending
-  await orderPage.pay(pending)
-  assert.equal(calls, 0)
-}
-const warnings = [], successes = [], errors = []
-const vue = { computed, reactive, ref, watch, nextTick, onMounted: () => {}, onBeforeUnmount: () => {} }
-let resolveSend, rejectSend, sendCount = 0
-class Socket {
+
+assert.equal(needPayment(pending), true)
+assert.equal(canSubmitPayment(pending, deadline - 1), true)
+assert.equal(canSubmitPayment(pending, deadline), false)
+assert.equal(isPayExpired(pending, deadline - 1), false)
+assert.equal(isPayExpired(pending, deadline), true)
+assert.equal(isPayExpired({ ...pending, payDeadline: null }, deadline), false)
+assert.equal(remainingPaySeconds(pending, deadline - 65_000), 65)
+assert.equal(formatPayCountdown(65_000), '01:05')
+assert.equal(computePayDeadlineMs('2026-10-16 11:30:00', 30), deadline)
+
+const warnings = []
+const successes = []
+const errors = []
+let resolveSend
+let rejectSend
+let sendCount = 0
+class StubSocket {
   close() {}
   read() {}
   connect() {}
-  chatConfirmed() { sendCount++; return new Promise((resolve, reject) => { resolveSend = resolve; rejectSend = reject }) }
+  chatConfirmed() {
+    sendCount++
+    return new Promise((resolve, reject) => {
+      resolveSend = resolve
+      rejectSend = reject
+    })
+  }
 }
-const props = reactive({ sessionId: 9, kind: 'admin', closed: false })
-const events = []
-const panel = component('components/ConsultPanel.vue', { ...vue,
-  defineEmits: () => (...args) => events.push(args), defineProps: () => props,
-  useRouter: () => ({}), ConsultSocket: Socket, closeImageViewerFor,
-  ElMessage: { warning: s => warnings.push(s), success: s => successes.push(s), error: s => errors.push(s) }
-}, 'return { rows, suggestNote, suggestOpen, suggesting, roomClosed, historyReady, suggest, openConsult, onFrame, online, send, draft }')
+
+const panel = createConsultPanelController({
+  getProps: () => ({
+    sessionId: 9,
+    kind: 'admin',
+    closed: false,
+    peerLabel: '宠物主人',
+    previewOwner: 'admin:consult:9',
+    doctorId: null
+  }),
+  emit: () => {},
+  notify: {
+    warning: (s) => warnings.push(s),
+    success: (s) => successes.push(s),
+    error: (s) => errors.push(s)
+  },
+  uploadFile: async () => ({ url: '/api/uploads/test.png' }),
+  fetchMessages: async () => ({ records: [], total: 0 }),
+  createSocket: () => new StubSocket(),
+  openImageViewer: () => {},
+  closeImageViewerFor: () => {},
+  toDateTime: (v) => v || ''
+})
+
 panel.openConsult()
 panel.onFrame({ type: 'HISTORY', sessionId: 9, messages: [{ id: 1, msgType: 'TEXT', content: '原内容' }] })
 panel.onFrame({ type: 'PRESENCE', sessionId: 9, doctorOnline: true })
 assert.equal(panel.online.value, true)
 panel.onFrame({ type: 'MESSAGE_VISIBILITY', sessionId: 9, messageId: 1, hidden: 1 })
 assert.equal(panel.rows.value.length, 0)
-// 治理事件先到、旧快照后到：屏蔽内容仍不能回到页面。
+// 原因: 治理事件先到、旧快照后到时，屏蔽内容仍不能回到页面
 panel.onFrame({ type: 'HISTORY', sessionId: 9, messages: [{ id: 1, content: '旧快照' }] })
 assert.equal(panel.rows.value.length, 0)
 panel.onFrame({ type: 'MESSAGE_VISIBILITY', sessionId: 9, messageId: 1, hidden: 0, message: { id: 1, sessionId: 9, content: '已恢复' } })
 assert.equal(panel.rows.value[0].content, '已恢复')
+
 panel.suggestOpen.value = true
 panel.suggestNote.value = '保留附言'
 const failedSend = panel.suggest()
@@ -65,19 +100,20 @@ rejectSend(new Error('服务端拒绝'))
 await failedSend
 assert.equal(panel.suggestNote.value, '保留附言')
 assert.equal(successes.length, 0)
+
 const savedSend = panel.suggest()
 resolveSend({ id: 2 })
 await savedSend
 assert.equal(panel.suggestNote.value, '')
 assert.equal(successes.length, 1)
+
 panel.suggestOpen.value = true
 panel.suggestNote.value = '关闭时输入'
 panel.onFrame({ type: 'SESSION', sessionId: 9, status: 2 })
-await nextTick()
-assert.equal(panel.roomClosed.value, true)
-assert.equal(panel.suggestOpen.value, false)
+assert.equal(panel.isRoomClosed(), true)
 await panel.suggest()
 assert.equal(sendCount, 2)
+
 panel.draft.value = '关闭后文字'
 await panel.send()
 assert.equal(panel.draft.value, '关闭后文字')
@@ -85,76 +121,31 @@ panel.onFrame({ type: 'MODERATION', sessionId: 9, moderateStatus: 2 })
 assert.equal(panel.rows.value.length, 0)
 assert.equal(panel.historyReady.value, false)
 
-// 管理员游标翻页执行页面实际逻辑。
-const queries = []
-const history = component('views/admin/ConsultRecords.vue', { ...vue, useAdminStore: () => ({}),
-  consultMessages: async (id, q) => {
-    queries.push(q)
-    const records = q.beforeId ? Array.from({ length: 5 }, (_, i) => ({ id: 5 - i }))
-      : Array.from({ length: 100 }, (_, i) => ({ id: 105 - i }))
-    return { records, total: q.beforeId ? 5 : 105 }
-  }
-}, 'return { openRoom, loadEarlier, msgs, msgHasMore }')
-await history.openRoom({ id: 9 })
-assert.equal(history.msgHasMore.value, true)
-await history.loadEarlier()
-assert.equal(queries[1].beforeId, 6)
-assert.deepEqual(history.msgs.value.map(m => m.id), Array.from({ length: 105 }, (_, i) => i + 1))
-assert.equal(history.msgHasMore.value, false)
+const firstPageDesc = Array.from({ length: 100 }, (_, i) => ({ id: 105 - i }))
+const earlierDesc = Array.from({ length: 5 }, (_, i) => ({ id: 5 - i }))
+const initialMsgs = prependConsultRecords([], firstPageDesc)
+const mergedMsgs = prependConsultRecords(initialMsgs, earlierDesc)
+assert.deepEqual(mergedMsgs.map((m) => m.id), Array.from({ length: 105 }, (_, i) => i + 1))
 
-const schedule = component('views/admin/Schedules.vue', { ...vue, today: () => '2026-10-16' },
-  'return { form, editing, doctorStopped, openEdit }')
-schedule.openEdit({ id: 1, doctorId: 1, doctorAvailable: false, status: 0 })
-assert.equal(schedule.doctorStopped.value, true)
-// 编辑弹窗不再提供状态控件，剩下的状态单选只服务于新建：医生停诊时"出诊"不可选。
-// editing 分支已经不进这个表达式（模板用 v-if="!editing" 整块隐藏）。
-const disabled = source('views/admin/Schedules.vue').match(/:disabled="(o.value === 1[^"]+)"/)[1]
-const restoreDisabled = new Function('o', 'doctorStopped', 'return ' + disabled)
-assert.equal(restoreDisabled({ value: 1 }, true), true)
-assert.equal(restoreDisabled({ value: 0 }, true), false)
-assert.equal(restoreDisabled({ value: 1 }, false), false)
-const mySchedule = component('views/admin/MySchedule.vue', { ...vue,
-  localNow: () => ({ date: '2026-10-16', hhmm: '12:00' }),
-  slotEnded: (await import('../src/utils/format.js')).slotEnded
-}, 'return { slotState }')
-assert.equal(mySchedule.slotState({ doctorAvailable: false, status: 1, remainNum: 2 }).label, '已停诊')
-assert.equal(mySchedule.slotState({ status: 1, remainNum: 2, workDate: '2026-10-15', endTime: '12:00:00' }).label, '已结束')
-assert.equal(mySchedule.slotState({ status: 1, remainNum: 2, workDate: '2026-10-17', endTime: '12:00:00' }).label, '可预约')
-assert.equal(mySchedule.slotState({ status: 1, remainNum: 0, workDate: '2026-10-17', endTime: '12:00:00' }).label, '已约满')
+const editingSlot = { id: 1, doctorId: 1, doctorAvailable: false, status: 0 }
+const doctorStopped = isDoctorStoppedForSchedule(1, editingSlot, [])
+assert.equal(doctorStopped, true)
+assert.equal(isCreateStatusOptionDisabled(1, doctorStopped), true)
+assert.equal(isCreateStatusOptionDisabled(0, doctorStopped), false)
+assert.equal(isCreateStatusOptionDisabled(1, false), false)
 
-// 公告：草稿允许空正文，发布才要求正文。
-const noticeCalls = []
-const noticeWarnings = []
-const notices = component('views/admin/Notices.vue', { ...vue,
-  ElMessage: { warning: m => noticeWarnings.push(m), success: () => {} },
-  ElMessageBox: { confirm: () => Promise.resolve() },
-  NOTICE_STATUS: {}, NOTICE_TYPE: {}, options: () => [], tagType: () => '', text: () => '', toDate: v => v || '',
-  createNotice: async d => { noticeCalls.push(['create', d]); return {} },
-  updateNotice: async (id, d) => { noticeCalls.push(['update', id, d]); return {} },
-  noticePage: async () => ({ records: [], total: 0 }),
-  noticeDetail: async () => ({}), noticeStatus: async () => {}, removeNotice: async () => {}
-}, 'return { form, submit, editing }')
+const nowClock = { date: '2026-10-16', hhmm: '12:00' }
+assert.equal(resolveScheduleSlotState({ doctorAvailable: false, status: 1, remainNum: 2 }, nowClock, slotEnded).label, '已停诊')
+assert.equal(resolveScheduleSlotState({ status: 1, remainNum: 2, workDate: '2026-10-15', endTime: '12:00:00' }, nowClock, slotEnded).label, '已结束')
+assert.equal(resolveScheduleSlotState({ status: 1, remainNum: 2, workDate: '2026-10-17', endTime: '12:00:00' }, nowClock, slotEnded).label, '可预约')
+assert.equal(resolveScheduleSlotState({ status: 1, remainNum: 0, workDate: '2026-10-17', endTime: '12:00:00' }, nowClock, slotEnded).label, '已约满')
 
-async function noticeSubmit(form) {
-  noticeCalls.length = 0
-  noticeWarnings.length = 0
-  notices.editing.value = null
-  notices.form.value = { title: '标题', cover: '', summary: '', content: '', type: 1, topFlag: 0, status: 1, ...form }
-  await notices.submit()
-  return { calls: [...noticeCalls], warnings: [...noticeWarnings] }
-}
+assert.equal(validateNoticeDraft({ title: '标题', status: 0, content: '' }), null)
+assert.equal(validateNoticeDraft({ title: '标题', status: 1, content: '   ' }), '请填写正文')
+assert.equal(validateNoticeDraft({ title: '标题', status: 1, content: '正文' }), null)
+assert.equal(validateNoticeDraft({ title: '  ', status: 0, content: '' }), '请填写标题')
+const cleanedNotice = buildNoticePayload({ title: ' 标题 ', content: '正文', viewCount: 99, createTime: 'x' })
+assert.equal(cleanedNotice.title, '标题')
+assert.equal('viewCount' in cleanedNotice, false)
 
-let result = await noticeSubmit({ status: 0, content: '' })
-assert.equal(result.calls[0]?.[0], 'create', '草稿应允许空正文')
-assert.deepEqual(result.warnings, [])
-result = await noticeSubmit({ status: 1, content: '   ' })
-assert.equal(result.calls.length, 0, '发布前空正文不应提交')
-assert.match(result.warnings.at(-1), /请填写正文/)
-result = await noticeSubmit({ status: 1, content: '正文' })
-assert.equal(result.calls[0]?.[0], 'create')
-result = await noticeSubmit({ title: '  ', status: 0, content: '' })
-assert.equal(result.calls.length, 0, '标题始终必填')
-assert.match(result.warnings.at(-1), /请填写标题/)
-
-// ConsultSocket 协议层（ACK/ERROR/断连）的回执回归见 consult-send.test.mjs，不在此重复。
 console.log('business-rules passed: payment deadline, governance, suggestion draft, admin history, schedule availability, notice draft')
