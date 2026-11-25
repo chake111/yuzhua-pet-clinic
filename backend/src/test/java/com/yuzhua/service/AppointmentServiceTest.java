@@ -393,14 +393,14 @@ class AppointmentServiceTest {
         }).when(appointmentMapper).selectPage(any(), any());
 
         PageResult<AppointmentVo> all = service.pageMine(null, new PageQuery());
-        assertThat(all.getTotal()).isEqualTo(1);
-        assertThat(all.getRecords()).singleElement().satisfies(vo -> {
+        assertThat(all.total()).isEqualTo(1);
+        assertThat(all.records()).singleElement().satisfies(vo -> {
             assertThat(vo.id()).isEqualTo(10L);
             assertThat(vo.userNickname()).isNull();
         });
 
         PageResult<AppointmentVo> filtered = service.pageMine(AppointmentStatus.ACCEPTED, new PageQuery());
-        assertThat(filtered.getRecords()).hasSize(1);
+        assertThat(filtered.records()).hasSize(1);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Wrapper<Appointment>> captor = ArgumentCaptor.forClass(Wrapper.class);
@@ -425,7 +425,7 @@ class AppointmentServiceTest {
 
         PageResult<AppointmentVo> result = service.pageForStaff(query);
 
-        assertThat(result.getRecords()).isEmpty();
+        assertThat(result.records()).isEmpty();
         ArgumentCaptor<Wrapper<Appointment>> captor = ArgumentCaptor.forClass(Wrapper.class);
         verify(appointmentMapper).selectPage(any(), captor.capture());
         assertThat(values(captor.getValue())).contains(77L).doesNotContain(999L);

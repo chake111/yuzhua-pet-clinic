@@ -1,23 +1,15 @@
 package com.yuzhua.common;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.util.List;
 import java.util.function.Function;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class PageResult<T> {
+public record PageResult<T>(List<T> records, long total, long current, long size, long pages) {
 
-    private List<T> records = List.of();
-    private long total;
-    private long current;
-    private long size;
-    private long pages;
+    public PageResult {
+        records = List.copyOf(records);
+    }
 
     public static <T> PageResult<T> of(IPage<T> page) {
         return new PageResult<>(page.getRecords(), page.getTotal(),

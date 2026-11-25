@@ -1,15 +1,16 @@
 package com.yuzhua.websocket;
 
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 import com.yuzhua.common.BizException;
+import com.yuzhua.consult.ws.ConsultWsClientFrame;
+import com.yuzhua.consult.ws.ConsultWsServerFrame;
+import com.yuzhua.domain.enums.ConsultMsgType;
 import com.yuzhua.domain.enums.ConsultSenderRole;
-import com.yuzhua.entity.ConsultMessage;
-import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.AccountGuard;
+import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.security.WsHandshakeInterceptor;
 import com.yuzhua.service.ConsultService;
+import com.yuzhua.vo.ConsultMessageVo;
 import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,21 +21,22 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
  * 图文问诊的 WebSocket 端点。
  *
- * 协议统一使用 {@code {type: ...}} JSON 信封：
- *   本端点处理上行：SUBSCRIBE / CHAT / READ / PING；
- *   本端点下发下行：READY / HISTORY / MSG / ACK / READ / PRESENCE / ERROR / PONG
- *   （会话状态变更与治理类下行帧由 {@link ConsultPush} 推送）。
+ * 协议统一使用 {@code {type: ...}} JSON 密封帧信封（四类上行 / 十一类下行）：
+ *   上行（本端点处理）：SUBSCRIBE / CHAT / READ / PING；
+ *   本端点下发下行：READY / HISTORY / MSG / ACK / READ / PRESENCE / ERROR / PONG；
+ *   经 {@link ConsultPush} 下发下行：SESSION / MESSAGE_VISIBILITY / MODERATION。
  * 消息先落库再推送：连接仅作实时通道，重连后靠 SUBSCRIBE 拉取 DB 历史补齐，
  * 且 SUBSCRIBE 只补历史不标已读，已读仅由显式 READ 帧触发。
  * 握手与消息线程不受 MVC {@code HandlerInterceptor} 管辖，入口经 {@code runAs} 注入并在 finally 清理 {@link UserContext}。
@@ -78,7 +80,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
             if (user.isDoctor() && doctorId != null) {
                 consultService.markDoctorOnline(doctorId, true);
             }
-            writeControl(conn, envelope("READY", Map.of("name", String.valueOf(user.getName()))));
+            writeControl(conn, new ConsultWsServerFrame.ReadyFrame(String.valueOf(user.getName())));
             Object sid = session.getAttributes().get(WsHandshakeInterceptor.ATTR_SESSION_ID);
             if (sid instanceof Long id) {
                 subscribe(conn, id);
@@ -86,7 +88,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
         });
     }
 
-    /** 入站文本帧总入口：先经 AccountGuard 核验账号状态，再按 type 分发并维持 UserContext 边界。 */
+    /** 入站文本帧总入口：先经 AccountGuard 核验账号状态，再按 JsonNode 归一化并反序列化密封帧穷尽分发。 */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         Conn conn = conn(session);
@@ -105,36 +107,81 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
             }
             return;
         }
-        Map<String, Object> payload;
-        try {
-            payload = objectMapper.readValue(message.getPayload(), new TypeReference<>() {
-            });
-        } catch (Exception e) {
-            writeControl(conn, envelope("ERROR", Map.of("msg", "消息不是合法 JSON")));
+        ConsultWsClientFrame frame = parseInboundFrame(conn, message.getPayload());
+        if (frame == null) {
             return;
         }
-        String type = str(payload.get("type"));
-        Long sessionId = asLong(payload.get("sessionId"));
-        runAs(conn.getUser(), () -> {
-            switch (type == null ? "" : type.toUpperCase()) {
-                case "SUBSCRIBE" -> subscribe(conn, sessionId);
-                case "CHAT" -> {
-                    String requestId = str(payload.get("requestId"));
-                    try {
-                        chat(conn, sessionId, str(payload.get("msgType")), str(payload.get("content")), requestId);
-                    } catch (BizException e) {
-                        chatFailed(conn, e.getMessage(), requestId);
-                    } catch (RuntimeException e) {
-                        // 原因: 非预期异常同样须按 requestId 回执，防止前端一直等到发送超时
-                        log.error("问诊消息保存失败 key={}", conn.getKey(), e);
-                        chatFailed(conn, "消息未保存，请稍后重试", requestId);
-                    }
-                }
-                case "READ" -> read(conn, sessionId);
-                case "PING" -> writeControl(conn, envelope("PONG", Map.of()));
-                default -> err(conn, "不支持的消息类型：" + type);
+        runAs(conn.getUser(), () -> dispatch(conn, frame));
+    }
+
+    private @Nullable ConsultWsClientFrame parseInboundFrame(Conn conn, String payload) {
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(payload);
+        } catch (Exception e) {
+            writeControl(conn, new ConsultWsServerFrame.ErrorFrame("消息格式无效", null));
+            return null;
+        }
+        if (!(root instanceof ObjectNode rawObj)) {
+            writeControl(conn, new ConsultWsServerFrame.ErrorFrame("消息格式无效", null));
+            return null;
+        }
+        ObjectNode obj = rawObj.deepCopy();
+        String requestId = textOf(obj.get("requestId"));
+        String rawType = textOf(obj.get("type"));
+        String upperType = rawType == null ? "" : rawType.trim().toUpperCase(Locale.ROOT);
+        obj.put("type", upperType);
+        if (requiresSessionId(upperType)) {
+            Long sid = asLong(obj.get("sessionId"));
+            if (sid == null) {
+                writeControl(conn, new ConsultWsServerFrame.ErrorFrame("消息格式无效", requestId));
+                return null;
             }
-        });
+            obj.put("sessionId", sid);
+        }
+        if ("CHAT".equals(upperType)) {
+            normalizeChatMsgType(obj);
+        }
+        try {
+            return objectMapper.treeToValue(obj, ConsultWsClientFrame.class);
+        } catch (Exception e) {
+            writeControl(conn, new ConsultWsServerFrame.ErrorFrame("消息格式无效", requestId));
+            return null;
+        }
+    }
+
+    private static boolean requiresSessionId(String type) {
+        return "SUBSCRIBE".equals(type) || "CHAT".equals(type) || "READ".equals(type);
+    }
+
+    private static void normalizeChatMsgType(ObjectNode obj) {
+        JsonNode mt = obj.get("msgType");
+        String rawMt = textOf(mt);
+        if (mt == null || mt.isNull() || (rawMt != null && rawMt.isBlank())) {
+            obj.put("msgType", ConsultMsgType.TEXT.code());
+        } else if (rawMt != null) {
+            obj.put("msgType", rawMt.trim().toUpperCase(Locale.ROOT));
+        }
+    }
+
+    private void dispatch(Conn conn, ConsultWsClientFrame frame) {
+        switch (frame) {
+            case ConsultWsClientFrame.SubscribeFrame(Long sessionId) -> subscribe(conn, sessionId);
+            case ConsultWsClientFrame.ChatFrame(Long sessionId, @Nullable ConsultMsgType msgType,
+                                                @Nullable String content, @Nullable String reqId) -> {
+                try {
+                    chat(conn, sessionId, msgType, content, reqId);
+                } catch (BizException e) {
+                    chatFailed(conn, e.getMessage(), reqId);
+                } catch (RuntimeException e) {
+                    // 原因: 非预期异常同样须按 requestId 回执，防止前端一直等到发送超时
+                    log.error("问诊消息保存失败 key={}", conn.getKey(), e);
+                    chatFailed(conn, "消息未保存，请稍后重试", reqId);
+                }
+            }
+            case ConsultWsClientFrame.ReadFrame(Long sessionId) -> read(conn, sessionId);
+            case ConsultWsClientFrame.PingFrame() -> writeControl(conn, new ConsultWsServerFrame.PongFrame());
+        }
     }
 
     /**
@@ -157,7 +204,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         for (Long roomId : conn.getRooms()) {
-            broadcast(roomId, envelope("PRESENCE", Map.of("sessionId", roomId, "doctorOnline", false)), conn.getKey());
+            broadcast(roomId, new ConsultWsServerFrame.PresenceFrame(roomId, false), conn.getKey());
         }
         Long doctorId = user.getDoctorId();
         if (doctorId != null && !registry.doctorConnected(doctorId)) {
@@ -165,39 +212,27 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private void subscribe(Conn conn, @Nullable Long sessionId) {
-        if (sessionId == null) {
-            err(conn, "缺少 sessionId");
-            return;
-        }
+    private void subscribe(Conn conn, Long sessionId) {
         join(conn, sessionId);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("sessionId", sessionId);
-        data.put("messages", consultService.recent(sessionId, RECENT_HISTORY_LIMIT));
-        write(conn, sessionId, envelope("HISTORY", data));
-        write(conn, sessionId, envelope("PRESENCE", Map.of("sessionId", sessionId, "doctorOnline",
-                registry.inRoom(sessionId).stream().anyMatch(c -> c.getUser().isDoctor()))));
+        List<ConsultMessageVo> recent = consultService.recent(sessionId, RECENT_HISTORY_LIMIT);
+        write(conn, sessionId, new ConsultWsServerFrame.HistoryFrame(sessionId, recent));
+        boolean doctorOnline = registry.inRoom(sessionId).stream().anyMatch(c -> c.getUser().isDoctor());
+        write(conn, sessionId, new ConsultWsServerFrame.PresenceFrame(sessionId, doctorOnline));
     }
 
-    private void chat(Conn conn, @Nullable Long sessionId, @Nullable String msgType,
+    private void chat(Conn conn, Long sessionId, @Nullable ConsultMsgType msgType,
                       @Nullable String content, @Nullable String requestId) {
-        if (sessionId == null) {
-            err(conn, "缺少 sessionId");
-            return;
-        }
         // 原因: 本类 `join` 先经 `requireMember` 验权再入房，`send` 持会话锁再核验状态，不信任客户端房间状态
         join(conn, sessionId);
         // 原因: 未读计数不看对方是否在线，避免推送丢帧后红点永久漏记
-        ConsultMessage msg = consultService.send(sessionId, msgType, content);
-        broadcast(sessionId, envelope("MSG", Map.of("message", msg)), null);
-        if (requestId != null) write(conn, sessionId, envelope("ACK", Map.of("sessionId", sessionId, "requestId", requestId, "message", msg)));
+        ConsultMessageVo msg = consultService.send(sessionId, msgType, content);
+        broadcast(sessionId, new ConsultWsServerFrame.MsgFrame(msg), null);
+        if (requestId != null) {
+            write(conn, sessionId, new ConsultWsServerFrame.AckFrame(sessionId, requestId, msg));
+        }
     }
 
-    private void read(Conn conn, @Nullable Long sessionId) {
-        if (sessionId == null) {
-            err(conn, "缺少 sessionId");
-            return;
-        }
+    private void read(Conn conn, Long sessionId) {
         join(conn, sessionId);
         List<Long> ids = consultService.markRead(sessionId);
         broadcastRead(conn, sessionId, ids);
@@ -208,14 +243,12 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
                 ? ConsultSenderRole.DOCTOR
                 : ConsultSenderRole.USER;
         if (ids.isEmpty()) {
-            broadcast(sessionId, envelope("READ", Map.of(
-                    "sessionId", sessionId, "role", role, "readMessageIds", List.of())), conn.getKey());
+            broadcast(sessionId, new ConsultWsServerFrame.ReadReceiptFrame(sessionId, role, List.of()), conn.getKey());
             return;
         }
         for (int from = 0; from < ids.size(); from += 200) {
             List<Long> batch = ids.subList(from, Math.min(from + 200, ids.size()));
-            broadcast(sessionId, envelope("READ", Map.of(
-                    "sessionId", sessionId, "role", role, "readMessageIds", batch)), conn.getKey());
+            broadcast(sessionId, new ConsultWsServerFrame.ReadReceiptFrame(sessionId, role, batch), conn.getKey());
         }
     }
 
@@ -226,11 +259,11 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
         }
         registry.join(conn, sessionId);
         if (conn.getUser().isDoctor()) {
-            broadcast(sessionId, envelope("PRESENCE", Map.of("sessionId", sessionId, "doctorOnline", true)), conn.getKey());
+            broadcast(sessionId, new ConsultWsServerFrame.PresenceFrame(sessionId, true), conn.getKey());
         }
     }
 
-    private void broadcast(Long roomId, Map<String, Object> payload, @Nullable String exceptKey) {
+    private void broadcast(Long roomId, ConsultWsServerFrame payload, @Nullable String exceptKey) {
         List<Conn> targets = registry.inRoom(roomId);
         for (Conn c : targets) {
             if (exceptKey == null || !exceptKey.equals(c.getKey())) {
@@ -239,29 +272,22 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private void write(Conn conn, Long sessionId, Map<String, Object> payload) {
+    private void write(Conn conn, Long sessionId, ConsultWsServerFrame payload) {
         consultPush.send(conn, sessionId, payload);
     }
 
-    private void writeControl(Conn conn, Map<String, Object> payload) {
+    private void writeControl(Conn conn, ConsultWsServerFrame payload) {
         consultPush.sendControl(conn, payload);
     }
 
     private void err(Conn conn, @Nullable String msg) {
-        writeControl(conn, envelope("ERROR", Map.of("msg", msg == null || msg.isBlank() ? "服务处理失败，请稍后重试" : msg)));
+        String text = msg == null || msg.isBlank() ? "服务处理失败，请稍后重试" : msg;
+        writeControl(conn, new ConsultWsServerFrame.ErrorFrame(text, null));
     }
 
     private void chatFailed(Conn conn, @Nullable String msg, @Nullable String requestId) {
-        Map<String, Object> data = new HashMap<>();
-        data.put("msg", msg == null || msg.isBlank() ? "消息未保存，请稍后重试" : msg);
-        data.put("requestId", requestId == null ? "" : requestId);
-        writeControl(conn, envelope("ERROR", data));
-    }
-
-    private Map<String, Object> envelope(String type, Map<String, Object> data) {
-        Map<String, Object> out = new HashMap<>(data);
-        out.put("type", type);
-        return out;
+        String text = msg == null || msg.isBlank() ? "消息未保存，请稍后重试" : msg;
+        writeControl(conn, new ConsultWsServerFrame.ErrorFrame(text, requestId == null ? "" : requestId));
     }
 
     private void closeQuietly(Conn conn) {
@@ -304,16 +330,26 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
         return v instanceof Conn c ? c : null;
     }
 
-    private static @Nullable String str(@Nullable Object v) {
-        return v == null ? null : String.valueOf(v);
+    private static @Nullable String textOf(@Nullable JsonNode node) {
+        return node != null && node.isString() ? node.asString() : null;
     }
 
-    private static @Nullable Long asLong(@Nullable Object v) {
-        if (v instanceof Number n) {
-            return n.longValue();
+    private static @Nullable Long asLong(@Nullable JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
         }
-        if (v instanceof String s && !s.isBlank() && s.chars().allMatch(Character::isDigit)) {
-            return Long.valueOf(s);
+        if (node.isIntegralNumber()) {
+            return node.asLong();
+        }
+        if (node.isString()) {
+            String s = node.asString().trim();
+            if (!s.isEmpty() && s.chars().allMatch(Character::isDigit)) {
+                try {
+                    return Long.valueOf(s);
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
         }
         return null;
     }

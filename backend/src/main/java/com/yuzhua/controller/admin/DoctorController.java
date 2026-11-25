@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -54,30 +55,30 @@ public class DoctorController {
 
     @Operation(summary = "修改医生（评分/接诊量/在线状态由系统维护，不在请求表单里）")
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody DoctorForm req) {
+    public EmptyResult update(@PathVariable Long id, @Valid @RequestBody DoctorForm req) {
         doctorService.update(id, req);
-        return Result.ok("已保存", null);
+        return EmptyResult.ok("已保存");
     }
 
     @Operation(summary = "停诊/恢复出诊。status: 0 停诊 1 正常")
     @PutMapping("/{id}/status")
-    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
+    public EmptyResult changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
         doctorService.changeStatus(id, status);
-        return Result.ok("已更新", null);
+        return EmptyResult.ok("已更新");
     }
 
     @Operation(summary = "删除医生")
     @DeleteMapping("/{id}")
-    public Result<Void> remove(@PathVariable Long id) {
+    public EmptyResult remove(@PathVariable Long id) {
         doctorService.remove(id);
-        return Result.ok("已删除", null);
+        return EmptyResult.ok("已删除");
     }
 
     @Operation(summary = "重算该医生的评分与接诊量（评价数据被直接改过后可手工触发）")
     @PutMapping("/{id}/refresh-stats")
-    public Result<Void> refreshStats(@PathVariable Long id) {
+    public EmptyResult refreshStats(@PathVariable Long id) {
         doctorService.require(id);
         doctorService.refreshStats(id);
-        return Result.ok("已重算", null);
+        return EmptyResult.ok("已重算");
     }
 }

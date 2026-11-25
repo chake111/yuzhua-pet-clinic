@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -58,22 +59,22 @@ public class DepartmentController {
 
     @Operation(summary = "修改科室")
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody DepartmentForm req) {
+    public EmptyResult update(@PathVariable Long id, @Valid @RequestBody DepartmentForm req) {
         departmentService.update(id, req);
-        return Result.ok("已保存", null);
+        return EmptyResult.ok("已保存");
     }
 
     @Operation(summary = "启用/停用科室。status: 0 停用 1 启用")
     @PutMapping("/{id}/status")
-    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
+    public EmptyResult changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
         departmentService.changeStatus(id, status);
-        return Result.ok("已更新", null);
+        return EmptyResult.ok("已更新");
     }
 
     @Operation(summary = "删除科室（有医生挂靠时会被拒绝）")
     @DeleteMapping("/{id}")
-    public Result<Void> remove(@PathVariable Long id) {
+    public EmptyResult remove(@PathVariable Long id) {
         departmentService.remove(id);
-        return Result.ok("已删除", null);
+        return EmptyResult.ok("已删除");
     }
 }

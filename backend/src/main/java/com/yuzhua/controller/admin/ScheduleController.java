@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -69,29 +70,29 @@ public class ScheduleController {
 
     @Operation(summary = "修改排班（不含停诊状态，停诊/恢复请用 /stop 与 /resume）")
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody ScheduleEditForm req) {
+    public EmptyResult update(@PathVariable Long id, @Valid @RequestBody ScheduleEditForm req) {
         scheduleService.update(id, req);
-        return Result.ok("已保存", null);
+        return EmptyResult.ok("已保存");
     }
 
     @Operation(summary = "停诊：关号但保留已成交预约")
     @PutMapping("/{id}/stop")
-    public Result<Void> stop(@PathVariable Long id) {
+    public EmptyResult stop(@PathVariable Long id) {
         scheduleService.stopClinic(id);
-        return Result.ok("已停诊", null);
+        return EmptyResult.ok("已停诊");
     }
 
     @Operation(summary = "恢复排班出诊状态，保留当前号源余量")
     @PutMapping("/{id}/resume")
-    public Result<Void> resume(@PathVariable Long id) {
+    public EmptyResult resume(@PathVariable Long id) {
         scheduleService.resumeClinic(id);
-        return Result.ok("已恢复", null);
+        return EmptyResult.ok("已恢复");
     }
 
     @Operation(summary = "删除排班")
     @DeleteMapping("/{id}")
-    public Result<Void> remove(@PathVariable Long id) {
+    public EmptyResult remove(@PathVariable Long id) {
         scheduleService.remove(id);
-        return Result.ok("已删除", null);
+        return EmptyResult.ok("已删除");
     }
 }

@@ -1,5 +1,6 @@
 package com.yuzhua.controller.client;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.dto.PetForm;
 import com.yuzhua.service.PetService;
@@ -41,15 +42,15 @@ public class PetController {
 
     @Operation(summary = "修改宠物")
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody PetForm req) {
+    public EmptyResult update(@PathVariable Long id, @Valid @RequestBody PetForm req) {
         petService.update(id, req);
-        return Result.ok("已保存", null);
+        return EmptyResult.ok("已保存");
     }
 
     @Operation(summary = "删除宠物")
     @DeleteMapping("/{id}")
-    public Result<Void> remove(@PathVariable Long id) {
+    public EmptyResult remove(@PathVariable Long id) {
         petService.remove(id);
-        return Result.ok("已删除", null);
+        return EmptyResult.ok("已删除");
     }
 }

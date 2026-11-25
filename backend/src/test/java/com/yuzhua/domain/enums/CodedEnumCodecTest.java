@@ -1,6 +1,7 @@
 package com.yuzhua.domain.enums;
 
 import com.yuzhua.common.GlobalExceptionHandler;
+import com.yuzhua.common.OptionalResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.config.WebMvcConfig;
 import com.yuzhua.props.AppProperties;
@@ -153,8 +154,8 @@ class CodedEnumCodecTest {
     @RestController
     static class EnumProbeController {
         @GetMapping("/probe")
-        public Result<AppointmentStatus> query(@RequestParam(required = false) AppointmentStatus status) {
-            return Result.ok(status);
+        public OptionalResult<AppointmentStatus> query(@RequestParam(required = false) AppointmentStatus status) {
+            return OptionalResult.of(status);
         }
 
         @PostMapping("/probe")

@@ -1,6 +1,8 @@
 package com.yuzhua.controller.admin;
 
 import com.yuzhua.common.BizException;
+import com.yuzhua.common.EmptyResult;
+import com.yuzhua.common.OptionalResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -39,8 +41,8 @@ public class AdminRecordController {
     @Operation(summary = "某张预约单上的病历，未写则为空")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     @GetMapping("/appointment/{appointmentId}")
-    public Result<MedicalRecordVo> ofAppointment(@PathVariable Long appointmentId) {
-        return Result.ok(recordService.ofAppointmentForStaff(appointmentId));
+    public OptionalResult<MedicalRecordVo> ofAppointment(@PathVariable Long appointmentId) {
+        return OptionalResult.of(recordService.ofAppointmentForStaff(appointmentId));
     }
 
     @Operation(summary = "病历详情")
@@ -60,7 +62,7 @@ public class AdminRecordController {
     @Operation(summary = "删除病历（已关闭：后台不得删除诊疗记录）")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     @DeleteMapping("/{id}")
-    public Result<Void> remove(@PathVariable Long id) {
+    public EmptyResult remove(@PathVariable Long id) {
         throw BizException.forbidden("病历是诊疗记录，后台不提供删除；需要更正由医生在原单上修订");
     }
 }

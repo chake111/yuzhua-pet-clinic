@@ -1,7 +1,7 @@
 package com.yuzhua.security;
 
 import tools.jackson.databind.ObjectMapper;
-import com.yuzhua.common.Result;
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.domain.enums.TokenType;
 import com.yuzhua.props.AppProperties;
 import jakarta.servlet.http.HttpServletRequest;
@@ -137,7 +137,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        Result<Void> body = code == 403 ? Result.forbidden(msg) : Result.unauthorized(msg);
+        EmptyResult body = code == 403 ? EmptyResult.forbidden(msg) : EmptyResult.unauthorized(msg);
         response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 }

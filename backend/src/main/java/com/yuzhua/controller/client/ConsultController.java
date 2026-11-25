@@ -1,5 +1,6 @@
 package com.yuzhua.controller.client;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.dto.ConsultForm;
@@ -53,9 +54,9 @@ public class ConsultController {
 
     @Operation(summary = "关闭会话（仅限还没被医生接诊的）")
     @PostMapping("/{id}/close")
-    public Result<Void> close(@PathVariable Long id) {
+    public EmptyResult close(@PathVariable Long id) {
         consultService.close(id, null);
-        return Result.ok("已关闭", null);
+        return EmptyResult.ok("已关闭");
     }
 
     @Operation(summary = "有未读的会话数，用于导航栏红点")

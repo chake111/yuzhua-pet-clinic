@@ -9,15 +9,20 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.domain.JavaParameterizedType;
+import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.yuzhua.common.ApiResult;
 import com.yuzhua.security.PublicEndpoint;
 import com.yuzhua.security.RequireRole;
 import com.yuzhua.task.SchedulerLease;
@@ -34,6 +39,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -82,6 +89,22 @@ class ArchitectureRulesTest {
         rule.check(PROD_CLASSES);
 
         JavaClasses fixture = new ClassFileImporter().importClasses(BeanUtilsLeakFixture.class);
+        assertThrows(AssertionError.class, () -> rule.check(fixture));
+    }
+
+    @Test
+    void arch04_publicContractsAndWsFramesDisallowRawMapAndObject() {
+        ArchRule rule = classes().that().resideInAnyPackage(
+                        "com.yuzhua.controller..",
+                        "com.yuzhua.vo..",
+                        "com.yuzhua.dto..",
+                        "com.yuzhua.websocket..",
+                        "com.yuzhua.consult.ws..",
+                        "com.yuzhua.service..")
+                .should(notExposeRawMapOrObjectInContracts());
+        rule.check(PROD_CLASSES);
+
+        JavaClasses fixture = new ClassFileImporter().importClasses(RawMapContractFixture.class);
         assertThrows(AssertionError.class, () -> rule.check(fixture));
     }
 
@@ -142,7 +165,10 @@ class ArchitectureRulesTest {
                 .andShould().dependOnClassesThat().areAssignableTo(SchedulerLease.class);
         ArchRule controllerRule = classes().that().areAnnotatedWith(RestController.class)
                 .should().resideInAPackage("com.yuzhua.controller..");
-        for (ArchRule rule : java.util.List.of(scheduledRule, controllerRule)) {
+        ArchRule apiResultRule = methods().that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
+                .and(annotatedAsRequestHandler())
+                .should().haveRawReturnType(JavaClass.Predicates.assignableTo(ApiResult.class));
+        for (ArchRule rule : List.of(scheduledRule, controllerRule, apiResultRule)) {
             rule.check(PROD_CLASSES);
         }
     }
@@ -401,9 +427,72 @@ class ArchitectureRulesTest {
         }
     }
 
+    private static ArchCondition<JavaClass> notExposeRawMapOrObjectInContracts() {
+        Set<String> frameworkMethods = Set.of("equals", "hashCode", "toString", "compareTo");
+        return new ArchCondition<>("not expose raw Map or Object in public contracts or frames") {
+            @Override
+            public void check(JavaClass clazz, ConditionEvents events) {
+                if (!clazz.getModifiers().contains(JavaModifier.PUBLIC)) {
+                    return;
+                }
+                if (clazz.getPackageName().startsWith("com.yuzhua.vo")
+                        || clazz.getPackageName().startsWith("com.yuzhua.dto")
+                        || clazz.getPackageName().startsWith("com.yuzhua.consult.ws")) {
+                    for (JavaField field : clazz.getFields()) {
+                        if (containsRawMapOrObject(field.getType())) {
+                            events.add(SimpleConditionEvent.violated(field,
+                                    field.getFullName() + " exposes Map or Object"));
+                        }
+                    }
+                }
+                for (JavaMethod method : clazz.getMethods()) {
+                    if (!method.getModifiers().contains(JavaModifier.PUBLIC)
+                            || method.getModifiers().contains(JavaModifier.BRIDGE)
+                            || method.getModifiers().contains(JavaModifier.SYNTHETIC)
+                            || frameworkMethods.contains(method.getName())) {
+                        continue;
+                    }
+                    if (containsRawMapOrObject(method.getReturnType())) {
+                        events.add(SimpleConditionEvent.violated(method,
+                                method.getFullName() + " return type exposes Map or Object"));
+                    }
+                    for (JavaParameter param : method.getParameters()) {
+                        if (containsRawMapOrObject(param.getType())) {
+                            events.add(SimpleConditionEvent.violated(method,
+                                    method.getFullName() + " parameter exposes Map or Object"));
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    private static boolean containsRawMapOrObject(JavaType type) {
+        JavaClass raw = type.toErasure();
+        if (raw.isEquivalentTo(Map.class) || raw.isEquivalentTo(Object.class)) {
+            return true;
+        }
+        if (type instanceof JavaParameterizedType pt) {
+            for (JavaType arg : pt.getActualTypeArguments()) {
+                if (containsRawMapOrObject(arg)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static class BeanUtilsLeakFixture {
         void copy(Object src, Object dst) {
             BeanUtils.copyProperties(src, dst);
+        }
+    }
+
+    @RestController
+    static class RawMapContractFixture {
+        @GetMapping("/admin/fixture/raw-map")
+        public Map<String, Object> raw() {
+            return Map.of();
         }
     }
 }

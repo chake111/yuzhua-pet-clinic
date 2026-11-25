@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -45,24 +46,24 @@ public class AdminAppointmentController {
     @Operation(summary = "接诊：待接诊 + 已支付才能开始（仅医生账号，R4）")
     @RequireRole(AdminRole.DOCTOR)
     @PostMapping("/{id}/accept")
-    public Result<Void> accept(@PathVariable Long id) {
+    public EmptyResult accept(@PathVariable Long id) {
         appointmentService.accept(id);
-        return Result.ok("已开始接诊", null);
+        return EmptyResult.ok("已开始接诊");
     }
 
     @Operation(summary = "结束问诊（仅医生账号，R4）")
     @RequireRole(AdminRole.DOCTOR)
     @PostMapping("/{id}/finish")
-    public Result<Void> finish(@PathVariable Long id) {
+    public EmptyResult finish(@PathVariable Long id) {
         appointmentService.finish(id);
-        return Result.ok("问诊已结束", null);
+        return EmptyResult.ok("问诊已结束");
     }
 
     @Operation(summary = "代患者取消（号源退回）")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     @PostMapping("/{id}/cancel")
-    public Result<Void> cancel(@PathVariable Long id, @RequestBody(required = false) @Valid @Nullable CancelForm req) {
+    public EmptyResult cancel(@PathVariable Long id, @RequestBody(required = false) @Valid @Nullable CancelForm req) {
         appointmentService.cancelByStaff(id, req == null ? null : req.reason());
-        return Result.ok("已取消，号源已退回", null);
+        return EmptyResult.ok("已取消，号源已退回");
     }
 }

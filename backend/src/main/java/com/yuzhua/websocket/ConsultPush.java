@@ -2,6 +2,7 @@ package com.yuzhua.websocket;
 
 import tools.jackson.databind.ObjectMapper;
 import com.yuzhua.consult.ws.ConsultPushGateway;
+import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.websocket.ConsultDeliveryGuard.Decision;
 import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 统一的出站发送入口。REST 侧（接诊/结束）与 WebSocket 处理器都从这里写帧。
@@ -38,7 +38,7 @@ public class ConsultPush implements ConsultPushGateway {
 
     /** 业务广播：事务提交后向会话房间内的当事人发送 */
     @Override
-    public void push(Long sessionId, Map<String, Object> payload) {
+    public void push(Long sessionId, ConsultWsServerFrame payload) {
         afterCommit(() -> sendNow(sessionId, payload));
     }
 
@@ -47,7 +47,7 @@ public class ConsultPush implements ConsultPushGateway {
      * 清退放在 finally，单条连接发送异常也要完成，否则处置后的正文仍可能被投递。
      */
     @Override
-    public void pushModeration(Long sessionId, Map<String, Object> payload) {
+    public void pushModeration(Long sessionId, ConsultWsServerFrame.ModerationFrame payload) {
         afterCommit(() -> {
             List<Conn> targets = registry.inRoom(sessionId);
             try {
@@ -66,7 +66,7 @@ public class ConsultPush implements ConsultPushGateway {
      * 向单条连接发送帧：{@code sessionId == null} 时转交 {@link #sendControl} 仅核验账号状态；
      * 非空时经 {@code guard.checkBusiness} 核验账号、成员归属与未处置状态后再下发业务帧（HISTORY / MSG / ACK / READ / PRESENCE）。
      */
-    public void send(Conn conn, @Nullable Long sessionId, Map<String, Object> payload) {
+    public void send(Conn conn, @Nullable Long sessionId, ConsultWsServerFrame payload) {
         if (sessionId == null) {
             sendControl(conn, payload);
             return;
@@ -75,7 +75,7 @@ public class ConsultPush implements ConsultPushGateway {
     }
 
     /** 单条连接的控制帧（READY / PONG / 普通 ERROR）：只核对账号与令牌 */
-    public void sendControl(Conn conn, Map<String, Object> payload) {
+    public void sendControl(Conn conn, ConsultWsServerFrame payload) {
         if (conn.getWs() == null) {
             return;
         }
@@ -99,13 +99,13 @@ public class ConsultPush implements ConsultPushGateway {
         }
     }
 
-    private void sendNow(Long sessionId, Map<String, Object> payload) {
+    private void sendNow(Long sessionId, ConsultWsServerFrame payload) {
         for (Conn c : registry.inRoom(sessionId)) {
             deliver(c, sessionId, payload, true);
         }
     }
 
-    private void deliver(Conn conn, Long sessionId, Map<String, Object> payload, boolean requireNormalModeration) {
+    private void deliver(Conn conn, Long sessionId, ConsultWsServerFrame payload, boolean requireNormalModeration) {
         if (conn.getWs() == null) {
             return;
         }
@@ -123,7 +123,7 @@ public class ConsultPush implements ConsultPushGateway {
         write(conn, payload);
     }
 
-    private void write(Conn conn, Map<String, Object> payload) {
+    private void write(Conn conn, ConsultWsServerFrame payload) {
         WebSocketSession ws = conn.getWs();
         if (ws == null) {
             return;

@@ -1,6 +1,5 @@
 package com.yuzhua;
 
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -11,7 +10,6 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableTransactionManagement
 @EnableScheduling
 @ConfigurationPropertiesScan("com.yuzhua.props")
-@MapperScan("com.yuzhua.mapper")
 public class YuzhuaApplication {
 
     public static void main(String[] args) {

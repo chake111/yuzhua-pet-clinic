@@ -1,5 +1,6 @@
 package com.yuzhua.controller.client;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.dto.AuthDto;
 import com.yuzhua.security.PublicEndpoint;
@@ -49,15 +50,15 @@ public class AuthController {
 
     @Operation(summary = "修改资料")
     @PutMapping("/profile")
-    public Result<Void> updateProfile(@Valid @RequestBody AuthDto.UpdateProfile req) {
+    public EmptyResult updateProfile(@Valid @RequestBody AuthDto.UpdateProfile req) {
         sysUserService.updateProfile(req);
-        return Result.ok("已保存", null);
+        return EmptyResult.ok("已保存");
     }
 
     @Operation(summary = "修改密码")
     @PutMapping("/password")
-    public Result<Void> changePassword(@Valid @RequestBody AuthDto.ChangePassword req) {
+    public EmptyResult changePassword(@Valid @RequestBody AuthDto.ChangePassword req) {
         sysUserService.changePassword(req);
-        return Result.ok("密码已修改，请重新登录", null);
+        return EmptyResult.ok("密码已修改，请重新登录");
     }
 }
