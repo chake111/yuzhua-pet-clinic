@@ -1,23 +1,24 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
+import type { PetVo } from '@/api/types'
 import { pets, removePet } from '@/api/user'
 import { PET_GENDER, DEWORM, VACCINE, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import PetForm from '@/views/client/components/PetForm.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
-const rows = ref([])
+const rows = ref<PetVo[]>([])
 const failed = ref(false)
 const loading = ref(false)
 const open = ref(false)
-const editing = ref(null)
+const editing = ref<PetVo | null>(null)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -29,35 +30,39 @@ async function load() {
   }
 }
 
-function add() {
+function add(): void {
   editing.value = null
   open.value = true
 }
 
-function edit(p) {
+function edit(p: PetVo): void {
   editing.value = p
   open.value = true
 }
 
-async function del(p) {
+async function del(p: PetVo): Promise<void> {
+  const petId = p.id
+  if (!petId) return
   const ok = await ElMessageBox.confirm(
-    `删除「${p.name}」的档案？历史预约和病历上的记录会保留。`, '删除宠物',
+    `删除「${p.name ?? ''}」的档案？历史预约和病历上的记录会保留。`, '删除宠物',
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
   ).then(() => true).catch(() => false)
   if (!ok) return
-  await removePet(p.id)
+  await removePet(petId)
   ElMessage.success('已删除')
-  load()
+  void load()
 }
 
-function age(p) {
+function age(p: PetVo): string {
   if (p.ageMonth == null) return '月龄未填'
   const years = Math.floor(p.ageMonth / 12)
   const months = p.ageMonth % 12
   return [years ? `${years} 岁` : '', months || !years ? `${months} 个月` : ''].filter(Boolean).join(' ')
 }
 
-onMounted(() => loadWithSavedScroll(load))
+onMounted(() => {
+  void loadWithSavedScroll(load)
+})
 </script>
 
 <template>

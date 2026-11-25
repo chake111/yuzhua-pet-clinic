@@ -1,103 +1,113 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { DoctorVo, ReviewVo, ScheduleVo } from '@/api/types'
 import { doctorDetail, doctorReviews, doctorSchedules } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { PERIOD, text } from '@/utils/dict'
 import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
-import { groupSlotsByDate, localNow } from '@/utils/schedule'
+import { groupSlotsByDate, localNow, type DateSlotGroup } from '@/utils/schedule'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
+
+type ScheduleSlot = ScheduleVo & { workDate: string }
 
 const route = useRoute()
 const router = useRouter()
 const store = useUserStore()
 const id = Number(route.params.id)
 
-const doctor = ref(null)
+const doctor = ref<DoctorVo | null>(null)
 const failed = ref(false)
 const loading = ref(true)
 const reviewsFailed = ref(false)
-const slots = ref([])
-const reviews = ref([])
+const slots = ref<ScheduleVo[]>([])
+const reviews = ref<ReviewVo[]>([])
 const reviewTotal = ref(0)
 const reviewPage = ref(1)
 const loadingSlots = ref(false)
 const days = 7
 
-const grouped = computed(() => groupSlotsByDate(slots.value))
+const grouped = computed(() =>
+  groupSlotsByDate(slots.value.filter((s): s is ScheduleSlot => typeof s.workDate === 'string'))
+)
 const specialty = computed(() =>
   (doctor.value?.specialty || '').split(',').map((s) => s.trim()).filter(Boolean)
 )
 
-function dayRemain(g) {
-  return g.list.reduce((n, s) => n + (bookable(s) ? s.remainNum : 0), 0)
+function dayRemain(g: DateSlotGroup<ScheduleSlot>): number {
+  return g.list.reduce((n, s) => n + (bookable(s) ? (s.remainNum ?? 0) : 0), 0)
 }
 
 const selectedDate = ref('')
 const currentDay = computed(() => grouped.value.find((g) => g.date === selectedDate.value) || null)
 
-function firstBookable(list) {
+function firstBookable(list?: readonly ScheduleVo[]): ScheduleVo | null {
   return (list || []).find(bookable) || null
 }
 const nextSlot = computed(() => firstBookable(currentDay.value?.list))
 
 // 原因: nowTick 每分钟刷新一次以驱动 bookable 自动禁用跨过结束时间的时段
 const nowTick = ref('')
-let nowTimer = null
-const clockNow = () => {
+let nowTimer: ReturnType<typeof setInterval> | null = null
+const clockNow = (): void => {
   const n = localNow()
   nowTick.value = `${n.date} ${n.hhmm}`
 }
 
-function bookable(s) {
+function bookable(s: ScheduleVo): boolean {
   if (slotEnded(s, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) return false
-  return s.doctorAvailable !== false && s.status === 1 && s.remainNum > 0
+  return s.doctorAvailable !== false && s.status === 1 && (s.remainNum ?? 0) > 0
 }
 
-function dayHasBookable(g) {
+function dayHasBookable(g: DateSlotGroup<ScheduleSlot>): boolean {
   return g.list.some(bookable)
 }
 
-function slotState(s) {
+function slotState(s: ScheduleVo): string {
   if (s.doctorAvailable === false) return '医生停诊'
   if (s.status !== 1) return '已停诊'
   if (slotEnded(s, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) return '已结束'
-  if (s.remainNum <= 0) return '约满'
-  return `余 ${s.remainNum} / ${s.totalNum}`
+  if ((s.remainNum ?? 0) <= 0) return '约满'
+  return `余 ${s.remainNum ?? 0} / ${s.totalNum ?? 0}`
 }
 
-function pickDate() {
+function pickDate(): void {
   if (grouped.value.some((g) => g.date === selectedDate.value)) return
   const first = grouped.value.find(dayHasBookable) || grouped.value[0]
   selectedDate.value = first?.date || ''
 }
 
-function goBook(s) {
+function goBook(s: ScheduleVo): void {
   if (!bookable(s)) return
   if (!store.logged) {
     ElMessage.info('请先登录后挂号')
-    return router.push({ path: '/login', query: { redirect: `/book/${id}?scheduleId=${s.id}` } })
+    void router.push({ path: '/login', query: { redirect: `/book/${id}?scheduleId=${s.id}` } })
+    return
   }
-  router.push(`/book/${id}?scheduleId=${s.id}`)
+  void router.push(`/book/${id}?scheduleId=${s.id}`)
 }
 
-function goBookNext() {
-  if (nextSlot.value) return goBook(nextSlot.value)
-  router.push(`/book/${id}`)
+function goBookNext(): void {
+  if (nextSlot.value) {
+    goBook(nextSlot.value)
+    return
+  }
+  void router.push(`/book/${id}`)
 }
 
-function goConsult() {
+function goConsult(): void {
   if (!store.logged) {
     ElMessage.info('请先登录后发起图文问诊')
-    return router.push({ path: '/login', query: { redirect: `/consult/new/${id}` } })
+    void router.push({ path: '/login', query: { redirect: `/consult/new/${id}` } })
+    return
   }
-  router.push(`/consult/new/${id}`)
+  void router.push(`/consult/new/${id}`)
 }
 
-async function loadReviews() {
+async function loadReviews(): Promise<void> {
   reviewsFailed.value = false
   try {
     const page = await doctorReviews(id, { pageNum: reviewPage.value, pageSize: 5 })
@@ -111,13 +121,14 @@ async function loadReviews() {
 onMounted(() => {
   clockNow()
   nowTimer = setInterval(clockNow, 60000)
+  void load()
 })
 
 onBeforeUnmount(() => {
   if (nowTimer) clearInterval(nowTimer)
 })
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   loadingSlots.value = true
   failed.value = false
@@ -134,7 +145,6 @@ async function load() {
     loadingSlots.value = false
   }
 }
-onMounted(load)
 
 </script>
 
@@ -219,7 +229,7 @@ onMounted(load)
             <div class="rev-who">
               <div class="rev-name">
                 <b>{{ r.userNickname }}</b>
-                <el-rate :model-value="r.rating" disabled size="small" class="stars" />
+                <el-rate :model-value="r.rating ?? 0" disabled size="small" class="stars" />
               </div>
               <span class="when">{{ toDate(r.createTime) }}</span>
             </div>

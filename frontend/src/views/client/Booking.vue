@@ -1,26 +1,30 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import PaymentTicket from '@/views/client/components/PaymentTicket.vue'
+import type { AppointmentVo, DoctorVo, PetVo, ScheduleVo } from '@/api/types'
 import {
   createAppointment, doctorDetail, doctorSchedules, pets
 } from '@/api/user'
 import { PERIOD, text } from '@/utils/dict'
 import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
 import { newIdempotencyKey } from '@/utils/idempotencyKey'
-import { groupSlotsByDate, localNow } from '@/utils/schedule'
+import { groupSlotsByDate, localNow, type DateSlotGroup } from '@/utils/schedule'
 import ImageUpload from '@/components/ImageUpload.vue'
 import PetForm from '@/views/client/components/PetForm.vue'
 import PetPicker, { pickAfterLoad } from '@/components/PetPicker.vue'
 
+type ScheduleSlot = ScheduleVo & { workDate: string }
+type ErrorField = 'scheduleId' | 'petId' | 'symptom'
+
 const route = useRoute()
 const router = useRouter()
 const doctorId = Number(route.params.doctorId)
-const doctor = ref(null)
-const slotList = ref([])
-const myPets = ref([])
+const doctor = ref<DoctorVo | null>(null)
+const slotList = ref<ScheduleVo[]>([])
+const myPets = ref<PetVo[]>([])
 const failed = ref(false)
 const petsFailed = ref(false)
 const loading = ref(true)
@@ -28,26 +32,28 @@ const busy = ref(false)
 
 const petOpen = ref(false)
 const payOpen = ref(false)
-const paidOrder = ref(null)
+const paidOrder = ref<AppointmentVo | null>(null)
 // 原因: 同一次下单意图与网络失败后的原样重试共用同一个幂等键，防止服务端二次占号
 const idemKey = ref(newIdempotencyKey())
 const selectedDate = ref('')
-const errors = reactive({ scheduleId: '', petId: '', symptom: '' })
-const petSection = ref(null)
-const scheduleSection = ref(null)
-const symptomSection = ref(null)
-const ctaBar = ref(null)
+const errors = reactive<Record<ErrorField, string>>({ scheduleId: '', petId: '', symptom: '' })
+const petSection = ref<HTMLElement | null>(null)
+const scheduleSection = ref<HTMLElement | null>(null)
+const symptomSection = ref<HTMLElement | null>(null)
+const ctaBar = ref<HTMLElement | null>(null)
 const ctaHeight = ref(112)
-let ctaObserver = null
+let ctaObserver: ResizeObserver | null = null
 
-const form = reactive({
+const form = reactive<{ petId: number | null; scheduleId: number | null; symptom: string; images: string }>({
   petId: null,
-  scheduleId: route.query.scheduleId ? Number(route.query.scheduleId) : null,
+  scheduleId: typeof route.query.scheduleId === 'string' && route.query.scheduleId ? Number(route.query.scheduleId) : null,
   symptom: '',
   images: ''
 })
 
-const grouped = computed(() => groupSlotsByDate(slotList.value))
+const grouped = computed(() =>
+  groupSlotsByDate(slotList.value.filter((s): s is ScheduleSlot => typeof s.workDate === 'string'))
+)
 
 const picked = computed(() => slotList.value.find((s) => s.id === form.scheduleId) || null)
 const pickedPet = computed(() => myPets.value.find((p) => p.id === form.petId) || null)
@@ -55,22 +61,23 @@ const currentDay = computed(() => grouped.value.find((g) => g.date === selectedD
 const amount = computed(() => doctor.value?.consultationFee ?? 0)
 
 const slotLabel = computed(() => picked.value
-  ? `${toDate(picked.value.workDate).slice(5).replace('-', '/')} ${text(PERIOD, picked.value.period)} ${picked.value.startTime?.slice(0, 5)}–${picked.value.endTime?.slice(0, 5)}`
+  ? `${toDate(picked.value.workDate).slice(5).replace('-', '/')} ${text(PERIOD, picked.value.period)} ${picked.value.startTime?.slice(0, 5) ?? ''}–${picked.value.endTime?.slice(0, 5) ?? ''}`
   : '')
 
 // 原因: nowTick 每分钟刷新一次以驱动 bookable 自动禁用跨过结束时间的时段
 const nowTick = ref('')
-let nowTimer = null
-const clockNow = () => {
+let nowTimer: ReturnType<typeof setInterval> | null = null
+const clockNow = (): void => {
   const n = localNow()
   nowTick.value = `${n.date} ${n.hhmm}`
 }
-const bookable = (s) => {
+const bookable = (s: ScheduleVo): boolean => {
   if (slotEnded(s, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) return false
-  return (!doctor.value || doctor.value.status === 1) && s.doctorAvailable !== false && s.status === 1 && s.remainNum > 0
+  return (!doctor.value || doctor.value.status === 1) && s.doctorAvailable !== false && s.status === 1 && (s.remainNum ?? 0) > 0
 }
 
-const dayRemain = (g) => g.list.filter(bookable).reduce((sum, s) => sum + s.remainNum, 0)
+const dayRemain = (g: DateSlotGroup<ScheduleSlot>): number =>
+  g.list.filter(bookable).reduce((sum, s) => sum + (s.remainNum ?? 0), 0)
 
 const hasBookable = computed(() => grouped.value.some((g) => g.list.some(bookable)))
 
@@ -81,17 +88,17 @@ const nextHint = computed(() => {
   if (!hasBookable.value) return '近期号源已约满，换个日期或医生'
   if (!picked.value) return '请选择就诊时段'
   if (!pickedPet.value) return `${slotLabel.value} · 请选择宠物`
-  return `${pickedPet.value.name} · ${slotLabel.value}`
+  return `${pickedPet.value.name ?? ''} · ${slotLabel.value}`
 })
 
-function selectDate(date) {
+function selectDate(date: string): void {
   selectedDate.value = date
   if (picked.value?.workDate !== date) form.scheduleId = null
 }
 
-function selectSlot(slot) {
+function selectSlot(slot: ScheduleVo): void {
   // 原因: 切换日期的离场动画期间旧时段仍可能接收点击，须校验所属日期匹配
-  if (slot.workDate === selectedDate.value && bookable(slot)) form.scheduleId = slot.id
+  if (slot.workDate === selectedDate.value && bookable(slot)) form.scheduleId = slot.id ?? null
 }
 
 watch(() => form.petId, (value) => { if (value) errors.petId = '' })
@@ -102,11 +109,12 @@ watch(() => [form.petId, form.scheduleId], () => {
   if (busy.value) return
   idemKey.value = newIdempotencyKey()
 })
-watch([selectedDate, scheduleSection], async () => {
-  await nextTick()
-  const strip = scheduleSection.value?.querySelector('.date-strip')
-  const active = strip?.querySelector('.date-option.on')
-  if (active) strip.scrollTo({ left: active.offsetLeft, behavior: 'auto' })
+watch([selectedDate, scheduleSection], () => {
+  void nextTick().then(() => {
+    const strip = scheduleSection.value?.querySelector('.date-strip')
+    const active = strip?.querySelector<HTMLElement>('.date-option.on')
+    if (strip && active) strip.scrollTo({ left: active.offsetLeft, behavior: 'auto' })
+  })
 })
 
 watch(ctaBar, (element) => {
@@ -116,11 +124,13 @@ watch(ctaBar, (element) => {
   ctaObserver.observe(element)
 })
 
-async function focusError(field) {
+async function focusError(field: ErrorField): Promise<void> {
   await nextTick()
   const section = { petId: petSection, scheduleId: scheduleSection, symptom: symptomSection }[field].value
   if (!section) return
-  const target = section.querySelector('input, textarea, .slot:not(:disabled)') || section.querySelector('button:not(:disabled)') || section
+  const target = section.querySelector<HTMLElement>('input, textarea, .slot:not(:disabled)')
+    || section.querySelector<HTMLElement>('button:not(:disabled)')
+    || section
   target.focus({ preventScroll: true })
   section.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
@@ -134,7 +144,7 @@ watch(nowTick, () => {
   }
 })
 
-async function loadPets(keep) {
+async function loadPets(keep = false): Promise<void> {
   petsFailed.value = false
   try {
     myPets.value = (await pets()) || []
@@ -147,21 +157,19 @@ async function loadPets(keep) {
   }
 }
 
-async function reloadSlots() {
+async function reloadSlots(): Promise<void> {
   slotList.value = (await doctorSchedules(doctorId, { days: 7 })) || []
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     form.scheduleId = null
     errors.scheduleId = '原选时段已不可预约，请重新选择'
   }
-  if (picked.value) selectedDate.value = picked.value.workDate
+  if (picked.value?.workDate) selectedDate.value = picked.value.workDate
   else if (!grouped.value.some((g) => g.date === selectedDate.value)) {
     selectedDate.value = (grouped.value.find((g) => g.list.some(bookable)) || grouped.value[0])?.date || ''
   }
 }
 
-async function submit() {
-  if (busy.value || loading.value) return
-  if (paidOrder.value) return router.replace(`/order/${paidOrder.value.id}`)
+function validateBeforeSubmit(): ErrorField | undefined {
   errors.scheduleId = form.scheduleId ? '' : '请选择就诊时段'
   errors.petId = form.petId ? '' : '请选择就诊宠物'
   errors.symptom = form.symptom.trim() ? '' : '请描述宠物的症状'
@@ -171,12 +179,25 @@ async function submit() {
     form.scheduleId = null
     errors.scheduleId = '已选时段已不可预约，请重新选择'
   }
-  const invalidField = Object.keys(errors).find((field) => errors[field])
-  if (invalidField) return focusError(invalidField)
+  return (['scheduleId', 'petId', 'symptom'] as const).find((field) => Boolean(errors[field]))
+}
+
+async function submit(): Promise<void> {
+  if (busy.value || loading.value) return
+  if (paidOrder.value) {
+    await router.replace(`/order/${paidOrder.value.id}`)
+    return
+  }
+  const invalidField = validateBeforeSubmit()
+  if (invalidField) {
+    await focusError(invalidField)
+    return
+  }
+  if (!form.petId || !form.scheduleId) return
   busy.value = true
   try {
     const vo = await createAppointment(
-      { ...form, doctorId, symptom: form.symptom.trim() },
+      { doctorId, petId: form.petId, scheduleId: form.scheduleId, symptom: form.symptom.trim(), images: form.images },
       { headers: { 'Idempotency-Key': idemKey.value } }
     )
     paidOrder.value = vo
@@ -190,18 +211,28 @@ async function submit() {
   }
 }
 
-function leavePayment() {
-  if (paidOrder.value) router.replace(`/order/${paidOrder.value.id}`)
+function leavePayment(): void {
+  if (paidOrder.value) void router.replace(`/order/${paidOrder.value.id}`)
 }
 
-function goBack() {
-  if (window.history.state?.back) router.back()
-  else router.replace(`/doctor/${doctorId}`)
+function goBack(): void {
+  const state = window.history.state as { back?: unknown } | null
+  if (state?.back) router.back()
+  else void router.replace(`/doctor/${doctorId}`)
+}
+
+function onPetChange(value: unknown): void {
+  form.petId = typeof value === 'number' ? value : null
+}
+
+function onSymptomFocus(event: FocusEvent): void {
+  if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: 'center' })
 }
 
 onMounted(() => {
   clockNow()
   nowTimer = setInterval(clockNow, 60000)
+  void load()
 })
 
 onBeforeUnmount(() => {
@@ -209,7 +240,7 @@ onBeforeUnmount(() => {
   ctaObserver?.disconnect()
 })
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -223,7 +254,6 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
 
 </script>
 
@@ -273,7 +303,7 @@ onMounted(load)
               <span class="pd">{{ text(PERIOD, s.period) }}</span>
               <span class="tm">{{ s.startTime?.slice(0, 5) }}–{{ s.endTime?.slice(0, 5) }}</span>
               <span class="rm">
-                {{ doctor.status !== 1 ? '医生停诊' : s.doctorAvailable === false || s.status !== 1 ? '已停诊' : slotEnded(s, nowTick.slice(0, 10), nowTick.slice(11, 16)) ? '已结束' : s.remainNum > 0 ? `剩 ${s.remainNum} 个号` : '约满' }}
+                {{ doctor.status !== 1 ? '医生停诊' : s.doctorAvailable === false || s.status !== 1 ? '已停诊' : slotEnded(s, nowTick.slice(0, 10), nowTick.slice(11, 16)) ? '已结束' : (s.remainNum ?? 0) > 0 ? `剩 ${s.remainNum ?? 0} 个号` : '约满' }}
               </span>
             </button>
           </div>
@@ -291,15 +321,15 @@ onMounted(load)
         <p class="pc-muted">宠物档案暂时没加载出来</p>
         <el-button @click="loadPets(true)">重新加载</el-button>
       </div>
-      <PetPicker v-else v-model="form.petId" :pets="myPets" radio-name="booking-pet" title="就诊宠物"
-                 :error="errors.petId" error-id="booking-pet-error" @add="petOpen = true" />
+      <PetPicker v-else :model-value="form.petId ?? undefined" :pets="myPets" radio-name="booking-pet" title="就诊宠物"
+                 :error="errors.petId" error-id="booking-pet-error" @update:model-value="onPetChange" @add="petOpen = true" />
     </section>
 
     <section ref="symptomSection" class="pc-card blk" :class="{ invalid: errors.symptom }" tabindex="-1">
       <h2 class="bh-t">症状描述<span class="pc-muted required">必填</span></h2>
       <el-input v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :aria-invalid="!!errors.symptom" :aria-describedby="errors.symptom ? 'booking-symptom-error' : undefined" :rows="3" maxlength="500" show-word-limit
                 placeholder="何时开始不适？有哪些症状？是否用过药？"
-                @focus="event => event.target.scrollIntoView({ block: 'center' })" />
+                @focus="onSymptomFocus" />
       <p v-if="errors.symptom" id="booking-symptom-error" class="field-error" role="alert">{{ errors.symptom }}</p>
       <h2 class="bh-t extra">患处照片<span class="pc-muted required">选填</span></h2>
       <ImageUpload v-model="form.images" :max="6" />

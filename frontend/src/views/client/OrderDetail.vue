@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
+import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import {
   appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
@@ -15,16 +16,37 @@ import {
   canSubmitPayment, formatPayCountdown, isPayExpired, needPayment, remainingPaySeconds
 } from '@/utils/paymentDeadline'
 
+type RailStepState = 'done' | 'now' | 'todo' | 'skip' | 'stop' | 'bad'
+
+interface RailStep {
+  label: string
+  state: RailStepState
+}
+
+interface OrderNotice {
+  tone: string
+  lead?: string
+  body: string
+  cd?: boolean
+  action?: { label: string; run: () => void } | null
+}
+
+interface OrderOp {
+  label: string
+  kind: 'primary' | 'secondary'
+  run: () => void
+}
+
 const route = useRoute()
 const router = useRouter()
 const id = Number(route.params.id)
-const order = ref(null)
-const record = ref(null)
+const order = ref<AppointmentVo | null>(null)
+const record = ref<MedicalRecordVo | null>(null)
 const failed = ref(false)
 const loading = ref(true)
 const action = ref('')
 const busy = computed(() => !!action.value)
-let timer = null
+let timer: ReturnType<typeof setInterval> | null = null
 let expiryRefresh = 0
 
 const images = computed(() => (order.value?.images || '').split(',').filter(Boolean))
@@ -32,7 +54,7 @@ const needPay = computed(() => needPayment(order.value))
 const now = ref(Date.now())
 const paymentAllowed = computed(() => canSubmitPayment(order.value, now.value))
 
-const closed = computed(() => [3, 4].includes(order.value?.status))
+const closed = computed(() => order.value?.status === 3 || order.value?.status === 4)
 const statusText = computed(() => {
   if (needPay.value) return overdue.value ? '支付已超时' : '待支付'
   return text(APPT_STATUS, order.value?.status)
@@ -64,9 +86,9 @@ const slotRange = computed(() => {
 const dateParts = computed(() => {
   const raw = toDate(order.value?.appointmentDate)
   if (!raw) return { year: '', md: '—', week: '' }
-  const [y, m, d] = raw.split('-')
+  const [y = '', m = '', d = ''] = raw.split('-')
   const dt = new Date(`${raw.replace(/-/g, '/')} 00:00:00`)
-  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()]
+  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()] ?? ''
   return { year: y, md: `${m}.${d}`, week }
 })
 
@@ -75,7 +97,42 @@ const overdue = computed(() => isPayExpired(order.value, now.value))
 const missingDeadline = computed(() => needPay.value && !order.value?.payDeadline)
 const countdown = computed(() => formatPayCountdown(leftSeconds.value * 1000))
 
-const rail = computed(() => {
+function buildActiveRail(o: AppointmentVo): RailStep[] {
+  const payLabel = o.payStatus === 2 ? '已退款' : o.payStatus === 1 ? '已支付' : '待支付'
+  const paidState: RailStepState = o.payStatus === 0 ? 'skip' : 'done'
+  if (o.status === 0) {
+    return [
+      { label: payLabel, state: o.payStatus === 0 ? 'now' : 'done' },
+      { label: '待接诊', state: o.payStatus === 0 ? 'todo' : 'now' },
+      { label: '就诊中', state: 'todo' },
+      { label: '已完成', state: 'todo' }
+    ]
+  }
+  if (o.status === 1) {
+    return [
+      { label: payLabel, state: paidState },
+      { label: '待接诊', state: 'done' },
+      { label: '就诊中', state: 'now' },
+      { label: '已完成', state: 'todo' }
+    ]
+  }
+  if (o.status === 2) {
+    return [
+      { label: payLabel, state: paidState },
+      { label: '待接诊', state: 'done' },
+      { label: '就诊中', state: 'done' },
+      { label: '已完成', state: 'now' }
+    ]
+  }
+  return [
+    { label: payLabel, state: 'todo' },
+    { label: '待接诊', state: 'todo' },
+    { label: '就诊中', state: 'todo' },
+    { label: '已完成', state: 'todo' }
+  ]
+}
+
+const rail = computed<RailStep[]>(() => {
   const o = order.value
   if (!o) return []
   // 原因: 终态仅保留已发生节点，防止将已超时/已取消订单渲染出不可达的后续步骤
@@ -86,36 +143,12 @@ const rail = computed(() => {
     ]
   }
   if (o.status === 3 || o.status === 4) {
-    const first = o.payStatus === 1 || o.payStatus === 2
+    const first: RailStep = o.payStatus === 1 || o.payStatus === 2
       ? { label: '已支付', state: 'done' }
       : { label: '未支付', state: 'skip' }
     return [first, { label: text(APPT_STATUS, o.status), state: 'stop' }]
   }
-  const payLabel = o.payStatus === 2 ? '已退款' : o.payStatus === 1 ? '已支付' : '待支付'
-  const steps = [
-    { label: payLabel, state: 'todo' },
-    { label: '待接诊', state: 'todo' },
-    { label: '就诊中', state: 'todo' },
-    { label: '已完成', state: 'todo' }
-  ]
-  if (o.status === 0) {
-    if (o.payStatus === 0) {
-      steps[0].state = 'now'
-    } else {
-      steps[0].state = 'done'
-      steps[1].state = 'now'
-    }
-  } else if (o.status === 1) {
-    steps[0].state = o.payStatus === 0 ? 'skip' : 'done'
-    steps[1].state = 'done'
-    steps[2].state = 'now'
-  } else if (o.status === 2) {
-    steps[0].state = o.payStatus === 0 ? 'skip' : 'done'
-    steps[1].state = 'done'
-    steps[2].state = 'done'
-    steps[3].state = 'now'
-  }
-  return steps
+  return buildActiveRail(o)
 })
 
 const cancelByLabel = computed(() => {
@@ -127,7 +160,7 @@ const cancelByLabel = computed(() => {
   return '预约已取消'
 })
 
-function paymentNotice(o) {
+function paymentNotice(o: AppointmentVo): OrderNotice {
   if (missingDeadline.value) {
     return { tone: 'warning', lead: '暂时无法支付', body: '没有获取到支付截止时间，请稍后刷新重试。' }
   }
@@ -141,26 +174,26 @@ function paymentNotice(o) {
   }
 }
 
-function cancelNotice(o) {
-  const parts = []
+function cancelNotice(o: AppointmentVo): OrderNotice {
+  const parts: string[] = []
   if (o.cancelTime) parts.push(`取消于 ${toDateTime(o.cancelTime)}。`)
   if (o.payStatus === 2) parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
   if (o.cancelReason) parts.push(`原因：${o.cancelReason}`)
   return { tone: 'terminated', body: parts.join('') }
 }
 
-const notice = computed(() => {
+const notice = computed<OrderNotice | null>(() => {
   const o = order.value
   if (!o) return null
   if (needPay.value) return paymentNotice(o)
   if (o.status === 0) {
-    return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { label: '改期或取消', run: cancel } }
+    return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { label: '改期或取消', run: () => { void cancel() } } }
   }
   if (o.status === 1) {
     return {
       tone: 'quiet',
       body: o.sessionId ? '医生已接诊，可以在就诊室查看进展。' : '医生已接诊，请配合完成本次诊疗。',
-      action: o.sessionId ? { label: '进入就诊室', run: () => router.push(`/consult/${o.sessionId}`) } : null
+      action: o.sessionId ? { label: '进入就诊室', run: () => { void router.push(`/consult/${o.sessionId}`) } } : null
     }
   }
   if (o.status === 2 && o.isReviewed !== 1) {
@@ -182,11 +215,11 @@ const payLine = computed(() => {
 })
 const payLineTone = computed(() => 'muted')
 
-const ops = computed(() => {
+const ops = computed<OrderOp[]>(() => {
   const o = order.value
   if (!o) return []
-  const list = []
-  const go = (path) => router.push(path)
+  const list: OrderOp[] = []
+  const go = (path: string): void => { void router.push(path) }
   if (o.status === 0) {
     if (o.sessionId) {
       list.push({
@@ -211,7 +244,7 @@ const ops = computed(() => {
   return list
 })
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -225,7 +258,7 @@ async function load() {
   }
 }
 
-async function pay() {
+async function pay(): Promise<void> {
   if (busy.value || !paymentAllowed.value) return
   action.value = 'pay'
   try {
@@ -239,21 +272,21 @@ async function pay() {
   }
 }
 
-async function cancel() {
+async function cancel(): Promise<void> {
   if (busy.value) return
   action.value = 'cancel'
   try {
     const tip = order.value?.payStatus === 1
       ? `取消后号源会退回，已支付的 ${money(order.value.amount)} 将原路退回。`
       : '取消后号源会退回，本次预约作废。'
-    const { value } = await ElMessageBox.prompt(tip, '取消这次预约？', {
+    const result = await ElMessageBox.prompt(tip, '取消这次预约？', {
       inputPlaceholder: '取消原因（选填）',
       confirmButtonText: '确认取消',
       cancelButtonText: '再想想',
-      inputValidator: (v) => ((v || '').length > 200 ? '取消原因不超过 200 字' : true)
-    }).catch(() => ({}))
-    if (value === undefined) return
-    await cancelAppointment(id, { reason: value || undefined })
+      inputValidator: (v: string) => ((v || '').length > 200 ? '取消原因不超过 200 字' : true)
+    }).catch(() => null)
+    if (!result) return
+    await cancelAppointment(id, { reason: result.value || undefined })
     ElMessage.success('预约已取消，号源已退回')
     await load()
   } catch {
@@ -264,16 +297,18 @@ async function cancel() {
 }
 
 onMounted(() => {
-  load()
+  void load()
   timer = setInterval(() => {
     now.value = Date.now()
     if (needPay.value && !paymentAllowed.value && !loading.value && now.value - expiryRefresh >= 60000) {
       expiryRefresh = now.value
-      load()
+      void load()
     }
   }, 1000)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  if (timer !== null) clearInterval(timer)
+})
 </script>
 
 <template>

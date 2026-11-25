@@ -1,33 +1,54 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
+import type { DepartmentVo, DoctorVo } from '@/api/types'
 import { departments, doctors } from '@/api/user'
 import DoctorCard from '@/components/DoctorCard.vue'
 
+interface DoctorFilterState {
+  keyword: string
+  departmentId: number | null
+  sort: string
+  pageNum: number
+  pageSize: number
+}
+
 const route = useRoute()
 const router = useRouter()
-const list = ref([])
-const dept = ref([])
+const list = ref<DoctorVo[]>([])
+const dept = ref<DepartmentVo[]>([])
+const deptOptions = computed(() =>
+  dept.value.filter((d): d is DepartmentVo & { id: number } => typeof d.id === 'number')
+)
 const total = ref(0)
 const failed = ref(false)
 const loading = ref(false)
-const q = reactive({
-  keyword: route.query.keyword || '',
-  departmentId: route.query.departmentId ? Number(route.query.departmentId) : null,
-  sort: route.query.sort || '',
-  pageNum: Math.max(1, parseInt(route.query.page, 10) || 1),
+const q = reactive<DoctorFilterState>({
+  keyword: typeof route.query.keyword === 'string' ? route.query.keyword : '',
+  departmentId: typeof route.query.departmentId === 'string' && route.query.departmentId ? Number(route.query.departmentId) : null,
+  sort: typeof route.query.sort === 'string' ? route.query.sort : '',
+  pageNum: Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1),
   pageSize: 10
 })
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
     await patchUrl()
-    const [page, ds] = await Promise.all([doctors(q), departments()])
+    const [page, ds] = await Promise.all([
+      doctors({
+        keyword: q.keyword || undefined,
+        departmentId: q.departmentId ?? undefined,
+        sort: q.sort || undefined,
+        pageNum: q.pageNum,
+        pageSize: q.pageSize
+      }),
+      departments()
+    ])
     dept.value = ds || []
     list.value = page.records
     total.value = page.total
@@ -38,9 +59,9 @@ async function load() {
   }
 }
 
-function reset() {
+function reset(): void {
   q.pageNum = 1
-  load()
+  void load()
 }
 
 function patchUrl() {
@@ -49,7 +70,9 @@ function patchUrl() {
   })
 }
 
-onMounted(() => loadWithSavedScroll(load))
+onMounted(() => {
+  void loadWithSavedScroll(load)
+})
 </script>
 
 <template>
@@ -67,7 +90,7 @@ onMounted(() => loadWithSavedScroll(load))
       </el-input>
       <el-select v-model="q.departmentId" placeholder="全部科室" clearable aria-label="按科室筛选"
                  @change="reset">
-        <el-option v-for="d in dept" :key="d.id" :label="d.name" :value="d.id" />
+        <el-option v-for="d in deptOptions" :key="d.id" :label="d.name" :value="d.id" />
       </el-select>
       <el-radio-group v-model="q.sort" size="small" @change="reset">
         <el-radio-button value="">综合</el-radio-button>

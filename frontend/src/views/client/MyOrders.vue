@@ -1,46 +1,54 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
+import type { AppointmentVo, Schema } from '@/api/types'
 import { appointmentPage, cancelAppointment, payAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/utils/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
+type OrderTabKey = 'all' | 'pending' | 'accepted' | 'finished' | 'closed'
+
 const router = useRouter()
 const route = useRoute()
-const tab = ref(['pending', 'accepted', 'finished', 'closed'].includes(route.query.tab) ? route.query.tab : 'all')
-const list = ref([])
+const rawTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+const tab = ref<OrderTabKey>(
+  rawTab === 'pending' || rawTab === 'accepted' || rawTab === 'finished' || rawTab === 'closed'
+    ? rawTab
+    : 'all'
+)
+const list = ref<AppointmentVo[]>([])
 const total = ref(0)
-const pageNum = ref(Math.max(1, parseInt(route.query.page, 10) || 1))
+const pageNum = ref(Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1))
 const pageSize = 10
 const failed = ref(false)
 const loading = ref(false)
-const payingId = ref(null)
+const payingId = ref<number | null>(null)
 const now = ref(Date.now())
-let timer = null
+let timer: ReturnType<typeof setInterval> | null = null
 let expiryRefresh = 0
 
-const TAB_STATUSES = [
+const TAB_STATUSES: ReadonlyArray<{ key: Exclude<OrderTabKey, 'all'>; status: Schema<'AppointmentStatus'> }> = [
   { key: 'pending', status: 0 },
   { key: 'accepted', status: 1 },
   { key: 'finished', status: 2 },
   { key: 'closed', status: 3 }
 ]
-const tabs = computed(() => [
+const tabs = computed<ReadonlyArray<{ key: OrderTabKey; label: string; status: Schema<'AppointmentStatus'> | null }>>(() => [
   { key: 'all', label: '全部', status: null },
   ...TAB_STATUSES.map((t) => ({ ...t, label: text(APPT_STATUS, t.status) }))
 ])
 
-const left = (row) => remainingPaySeconds(row, now.value)
-const needPay = (row) => needPayment(row)
-const canPay = (row, nowMs) => canSubmitPayment(row, nowMs)
+const left = (row: AppointmentVo): number => remainingPaySeconds(row, now.value)
+const needPay = (row: AppointmentVo): boolean => needPayment(row)
+const canPay = (row: AppointmentVo, nowMs: number): boolean => canSubmitPayment(row, nowMs)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -56,17 +64,18 @@ async function load() {
   }
 }
 
-function changeTab() {
+function changeTab(): void {
   pageNum.value = 1
-  load()
+  void load()
 }
 
-async function pay(row) {
-  if (!canPay(row, now.value)) return
+async function pay(row: AppointmentVo): Promise<void> {
+  const orderId = row.id
+  if (!orderId || !canPay(row, now.value)) return
   if (payingId.value !== null) return
-  payingId.value = row.id
+  payingId.value = orderId
   try {
-    await payAppointment(row.id)
+    await payAppointment(orderId)
     ElMessage.success('支付成功')
     await load()
   } catch {
@@ -76,31 +85,35 @@ async function pay(row) {
   }
 }
 
-async function cancel(row) {
-  const { value } = await ElMessageBox.prompt('取消原因（选填）', '取消预约', {
+async function cancel(row: AppointmentVo): Promise<void> {
+  const orderId = row.id
+  if (!orderId) return
+  const result = await ElMessageBox.prompt('取消原因（选填）', '取消预约', {
     inputPlaceholder: '取消原因（选填）',
     inputValue: '',
     confirmButtonText: '确认取消',
     cancelButtonText: '再想想',
-    inputValidator: (v) => (v || '').length > 200 ? '取消原因不超过 200 字' : true
-  }).catch(() => ({}))
-  if (value === undefined) return
-  await cancelAppointment(row.id, { reason: value || undefined })
+    inputValidator: (v: string) => ((v || '').length > 200 ? '取消原因不超过 200 字' : true)
+  }).catch(() => null)
+  if (!result) return
+  await cancelAppointment(orderId, { reason: result.value || undefined })
   ElMessage.success('订单已取消')
-  load()
+  void load()
 }
 
 onMounted(() => {
-  loadWithSavedScroll(load)
+  void loadWithSavedScroll(load)
   timer = setInterval(() => {
     now.value = Date.now()
-    if (!loading.value && now.value - expiryRefresh >= 60000 && list.value.some(o => needPay(o) && !canPay(o, now.value))) {
+    if (!loading.value && now.value - expiryRefresh >= 60000 && list.value.some((o) => needPay(o) && !canPay(o, now.value))) {
       expiryRefresh = now.value
-      load()
+      void load()
     }
   }, 1000)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  if (timer !== null) clearInterval(timer)
+})
 </script>
 
 <template>

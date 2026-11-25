@@ -1,14 +1,20 @@
-<script setup>
-import { markRaw, onMounted } from 'vue'
+<script setup lang="ts">
+import { markRaw, onMounted, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { Notebook, Setting, Sunny, Tickets } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/client'
 import { maskPhone } from '@/utils/format'
 
+interface MineNavItem {
+  to: string
+  label: string
+  icon: Component
+}
+
 const store = useUserStore()
 const route = useRoute()
 
-const nav = [
+const nav: MineNavItem[] = [
   { to: '/me/orders', label: '我的预约', icon: markRaw(Tickets) },
   { to: '/me/pets', label: '宠物档案', icon: markRaw(Sunny) },
   { to: '/me/records', label: '病历处方', icon: markRaw(Notebook) },
@@ -17,9 +23,9 @@ const nav = [
 
 onMounted(() => {
   // 原因: 首屏先渲染本地缓存资料避免阻塞，再静默刷新最新用户信息
-  store.refresh().catch(() => {})
+  void store.refresh().catch(() => {})
 })
-const on = (to) => route.path === to
+const on = (to: string): boolean => route.path === to
 </script>
 
 <template>

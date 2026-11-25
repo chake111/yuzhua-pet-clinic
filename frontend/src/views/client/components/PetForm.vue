@@ -1,29 +1,49 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import type { PetForm as PetFormPayload, PetVo } from '@/api/types'
 import { createPet, updatePet } from '@/api/user'
 import { PET_GENDER, SPECIES, VACCINE, options } from '@/utils/dict'
 import ImageUpload from '@/components/ImageUpload.vue'
 
-const props = defineProps({ modelValue: Boolean, pet: Object })
-const emit = defineEmits(['update:modelValue', 'saved'])
+interface PetFormState {
+  name: string
+  species: string
+  breed: string
+  gender: number
+  birthday: string
+  ageMonth?: number
+  weight: number | null
+  color: string
+  isNeutered: number
+  vaccineStatus: number
+  dewormFlag: number
+  avatar: string
+  allergy: string
+  medicalHistory: string
+  remark: string
+}
 
-const blank = () => ({
-  name: '', species: SPECIES[0], breed: '', gender: 1, birthday: '', weight: null,
+const props = defineProps<{
+  modelValue?: boolean
+  pet?: PetVo | null
+}>()
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  saved: []
+}>()
+
+const blank = (): PetFormState => ({
+  name: '', species: SPECIES[0], breed: '', gender: 1, birthday: '', ageMonth: undefined, weight: null,
   color: '', isNeutered: 0, vaccineStatus: 0, dewormFlag: 0, avatar: '',
   allergy: '', medicalHistory: '', remark: ''
 })
 
-const form = reactive(blank())
-const ref0 = ref(null)
+const form = reactive<PetFormState>(blank())
+const ref0 = ref<FormInstance | null>(null)
 const busy = ref(false)
 
-// 原因: 仅提交可编辑档案字段，不回传 id、userId 与系统维护时间
-const EDITABLE = [
-  'name', 'species', 'breed', 'gender', 'birthday', 'ageMonth', 'weight', 'color',
-  'isNeutered', 'vaccineStatus', 'dewormFlag', 'avatar', 'allergy', 'medicalHistory', 'remark'
-]
-const rules = {
+const rules: FormRules<PetFormState> = {
   name: [
     { required: true, message: '请填写宠物昵称', trigger: 'blur' },
     { max: 20, message: '宠物昵称不超过 20 字', trigger: 'blur' }
@@ -37,17 +57,38 @@ watch(() => props.modelValue, (open) => {
   ref0.value?.clearValidate()
 })
 
-async function submit() {
+function buildPayload(): PetFormPayload {
+  // 原因: 仅提交可编辑档案字段，不回传 id、userId 与系统维护时间；显式 null 表示清空字段
+  return {
+    name: form.name,
+    species: form.species,
+    breed: form.breed,
+    gender: form.gender,
+    birthday: form.birthday || null,
+    ageMonth: form.ageMonth,
+    weight: form.weight ?? null,
+    color: form.color,
+    isNeutered: form.isNeutered,
+    vaccineStatus: form.vaccineStatus,
+    dewormFlag: form.dewormFlag,
+    avatar: form.avatar,
+    allergy: form.allergy,
+    medicalHistory: form.medicalHistory,
+    remark: form.remark
+  }
+}
+
+async function submit(): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
-    if (!(await ref0.value.validate().catch(() => false))) return
-    const payload = Object.fromEntries(EDITABLE.map(key => [key, form[key]]))
-    // 原因: 后端约定显式 null 表示清空字段，省略键才表示保持原值
-    payload.birthday = payload.birthday || null
-    payload.weight = payload.weight ?? null
-    props.pet?.id ? await updatePet(props.pet.id, payload) : await createPet(payload)
-    ElMessage.success(props.pet?.id ? '档案已更新' : '宠物档案已建好')
+    const valid = await ref0.value?.validate().catch(() => false)
+    if (!valid) return
+    const payload = buildPayload()
+    const petId = props.pet?.id
+    if (petId) await updatePet(petId, payload)
+    else await createPet(payload)
+    ElMessage.success(petId ? '档案已更新' : '宠物档案已建好')
     emit('saved')
     emit('update:modelValue', false)
   } catch {

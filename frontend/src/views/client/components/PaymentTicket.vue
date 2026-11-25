@@ -1,25 +1,35 @@
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import type { AppointmentVo } from '@/api/types'
 import { appointmentDetail, payAppointment } from '@/api/user'
 import { canPay, money, toDate } from '@/utils/format'
 import { PERIOD, text } from '@/utils/dict'
 import logo from '@/assets/logo.svg'
 
-const props = defineProps({ modelValue: Boolean, order: Object })
-const emit = defineEmits(['update:modelValue', 'closed'])
-const current = ref(null)
+const props = defineProps<{
+  modelValue?: boolean
+  order?: AppointmentVo | null
+}>()
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  closed: []
+}>()
+const current = ref<AppointmentVo | null>(null)
 const busy = ref(false)
 const success = ref(false)
 const error = ref('')
 const uncertain = ref(false)
 const now = ref(Date.now())
-const primary = ref(null)
-let timer
+const primary = ref<HTMLButtonElement | null>(null)
+let timer: ReturnType<typeof setInterval> | undefined
 const deadline = computed(() => new Date(String(current.value?.payDeadline || '').replace(' ', 'T')).getTime())
 const allowed = computed(() => canPay(current.value, now.value))
 const remaining = computed(() => Math.max(0, Math.ceil((deadline.value - now.value) / 1000)))
 const countdown = computed(() => `${String(Math.floor(remaining.value / 60)).padStart(2, '0')}:${String(remaining.value % 60).padStart(2, '0')}`)
-const price = computed(() => money(current.value?.amount).replace('¥ ', '').split('.'))
+const price = computed<[string, string]>(() => {
+  const parts = money(current.value?.amount).replace('¥ ', '').split('.')
+  return [parts[0] ?? '0', parts[1] ?? '00']
+})
 const unavailable = computed(() => {
   if (success.value || busy.value || uncertain.value) return ''
   if (!Number.isFinite(deadline.value)) return '未获取到支付截止时间，请查看预约确认状态。'
@@ -28,42 +38,49 @@ const unavailable = computed(() => {
 })
 
 watch(() => props.modelValue, (open) => {
-  clearInterval(timer)
+  if (timer !== undefined) clearInterval(timer)
   if (!open) return
-  current.value = props.order
+  current.value = props.order ?? null
   success.value = props.order?.payStatus === 1
   error.value = ''
   uncertain.value = false
   now.value = Date.now()
   timer = setInterval(() => { now.value = Date.now() }, 1000)
 }, { immediate: true })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  if (timer !== undefined) clearInterval(timer)
+})
 
-function close() {
+function close(): void {
   if (!busy.value) emit('update:modelValue', false)
 }
-function beforeClose(done) {
+function beforeClose(done: () => void): void {
   if (!busy.value) done()
 }
-async function focusPrimary() {
+async function focusPrimary(): Promise<void> {
   await nextTick()
   primary.value?.focus()
 }
-async function pay() {
+async function pay(): Promise<void> {
   now.value = Date.now()
-  if (busy.value || success.value || uncertain.value || !allowed.value) return
+  const orderId = current.value?.id
+  if (busy.value || success.value || uncertain.value || !allowed.value || !orderId) return
   busy.value = true
   error.value = ''
   try {
-    await payAppointment(current.value.id, { silent: true })
+    await payAppointment(orderId, { silent: true })
     success.value = true
-  } catch (cause) {
+  } catch (cause: unknown) {
     // 原因: 支付请求响应丢失时后端可能已入账，提供重试前先回查订单真实支付状态
     try {
-      current.value = await appointmentDetail(current.value.id, { silent: true })
+      current.value = await appointmentDetail(orderId, { silent: true })
       success.value = current.value?.payStatus === 1
-      if (!success.value) error.value = typeof cause.code === 'number'
-        ? cause.message : '支付请求未完成，请重试。'
+      if (!success.value) {
+        const err = cause as { code?: unknown; message?: unknown } | null
+        error.value = typeof err?.code === 'number' && typeof err.message === 'string'
+          ? err.message
+          : '支付请求未完成，请重试。'
+      }
     } catch {
       uncertain.value = true
       error.value = '暂时无法确认支付结果，请查看预约后确认。'

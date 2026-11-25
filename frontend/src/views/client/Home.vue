@@ -1,9 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EntryIcon from '@/components/EntryIcon.vue'
+import type { DepartmentVo, HomeVo } from '@/api/types'
 import { homeData } from '@/api/user'
 import { NOTICE_TYPE, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
@@ -16,25 +17,25 @@ const loading = ref(true)
 const keyword = ref('')
 const searchFocused = ref(false)
 const showAllDepartments = ref(false)
-const data = reactive({ departments: [], doctors: [], notices: [] })
+const data = reactive<HomeVo>({ departments: [], doctors: [], notices: [] })
 const visibleDepartments = computed(() => showAllDepartments.value ? data.departments : data.departments.slice(0, 6))
 let prefetchConsumed = false
 
-function takeHomePrefetch() {
+function takeHomePrefetch(): Promise<HomeVo | null> | null {
   if (prefetchConsumed || typeof window === 'undefined') return null
   prefetchConsumed = true
   const rec = window.__YUZHUA_HOME_PREFETCH__
   if (!rec) return null
   delete window.__YUZHUA_HOME_PREFETCH__
-  if (typeof rec.ts !== 'number' || Date.now() - rec.ts > 30_000 || !rec.promise) return null
+  if (typeof rec.ts !== 'number' || Date.now() - rec.ts > 30_000 || rec.promise == null) return null
   return rec.promise
 }
 
-async function load(usePrefetch = false) {
+async function load(usePrefetch = false): Promise<void> {
   loading.value = true
   failed.value = false
   try {
-    let res = null
+    let res: HomeVo | null = null
     if (usePrefetch) {
       const prefetched = takeHomePrefetch()
       if (prefetched) res = await prefetched.catch(() => null)
@@ -48,18 +49,23 @@ async function load(usePrefetch = false) {
   }
 }
 
-function search() {
-  router.push({ path: '/doctors', query: keyword.value.trim() ? { keyword: keyword.value.trim() } : {} })
+function search(): void {
+  const kw = keyword.value.trim()
+  void router.push({ path: '/doctors', query: kw ? { keyword: kw } : {} })
 }
 
-function clearKeyword() {
+function clearKeyword(): void {
   keyword.value = ''
   search()
 }
 
-const byDept = (d) => router.push({ path: '/doctors', query: { departmentId: d.id, name: d.name } })
+const byDept = (d: DepartmentVo): void => {
+  void router.push({ path: '/doctors', query: { departmentId: d.id, name: d.name } })
+}
 
-onMounted(() => loadWithSavedScroll(() => load(true)))
+onMounted(() => {
+  void loadWithSavedScroll(() => load(true))
+})
 </script>
 
 <template>
