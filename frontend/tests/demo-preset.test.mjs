@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { resolveDemoPreset } from '../src/utils/demoPreset.js'
+import { resolveDemoPreset } from '../src/utils/demoPreset.ts'
 
 test('合法角色按登录侧返回对应演示账号与传入口令', () => {
   assert.deepEqual(resolveDemoPreset('client', 'user', 'DemoPass#2026'), {

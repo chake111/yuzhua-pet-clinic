@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { canPay, slotEnded } from '../src/utils/format.js'
+import { canPay, slotEnded } from '../src/utils/format.ts'
 import {
   canSubmitPayment,
   computePayDeadlineMs,

@@ -1,4 +1,9 @@
-const DEMO_PRESETS = {
+export interface DemoPreset {
+  readonly username: string
+  readonly password: string
+}
+
+const DEMO_PRESETS: Record<string, Record<string, string>> = {
   client: {
     user: 'zhangsan'
   },
@@ -9,7 +14,11 @@ const DEMO_PRESETS = {
 }
 
 // 原因: 仅用于登录页表单预填而不触发自动登录；口令由 VITE_DEMO_PASSWORD 注入，缺失时降级为空串
-export function resolveDemoPreset(side, demoQuery, demoPassword = import.meta.env?.VITE_DEMO_PASSWORD) {
+export function resolveDemoPreset(
+  side: unknown,
+  demoQuery: unknown,
+  demoPassword: unknown = import.meta.env?.VITE_DEMO_PASSWORD
+): DemoPreset | null {
   if (typeof side !== 'string' || !Object.prototype.hasOwnProperty.call(DEMO_PRESETS, side)) {
     return null
   }
@@ -21,12 +30,16 @@ export function resolveDemoPreset(side, demoQuery, demoPassword = import.meta.en
     return null
   }
   const sidePresets = DEMO_PRESETS[side]
-  if (!Object.prototype.hasOwnProperty.call(sidePresets, normalized)) {
+  if (!sidePresets || !Object.prototype.hasOwnProperty.call(sidePresets, normalized)) {
+    return null
+  }
+  const username = sidePresets[normalized]
+  if (!username) {
     return null
   }
   const password = typeof demoPassword === 'string' && demoPassword.length > 0 ? demoPassword : ''
   return {
-    username: sidePresets[normalized],
+    username,
     password
   }
 }

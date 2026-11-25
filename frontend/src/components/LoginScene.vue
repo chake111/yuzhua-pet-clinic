@@ -1,7 +1,7 @@
 <script setup>
 import brandLogo from '@/assets/logo.svg'
 import mascot from '@/assets/tuantuan.webp'
-import { BRAND } from '@/brand.js'
+import { BRAND } from '@/brand.ts'
 
 defineProps({
   staff: Boolean

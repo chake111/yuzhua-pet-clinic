@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
-import { BRAND } from './src/brand.js'
+import { BRAND } from './src/brand.ts'
 
 // 后端 server.servlet.context-path 就是 /api，所以代理不重写路径，
 // 前端所有请求写成 /api/xxx 即可与生产部署（同域反代）保持一致。
@@ -13,8 +13,8 @@ const ELEMENT_PLUS_CSS_RE = /[\\/]node_modules[\\/]element-plus[\\/]theme-chalk[
 const ELEMENT_PLUS_EN_LOCALE_RE = /[\\/]node_modules[\\/]element-plus[\\/]es[\\/]locale[\\/]lang[\\/]en\.mjs$/
 const ZH_CN_LOCALE_PATH = fileURLToPath(new URL('./node_modules/element-plus/es/locale/lang/zh-cn.mjs', import.meta.url))
 
-/** 把 index.html 的品牌占位符换成 brand.js 里的常量，dev 与 build 共用。 */
-function brandHtml() {
+/** 把 index.html 的品牌占位符换成 brand.ts 里的常量，dev 与 build 共用。 */
+function brandHtml(): Plugin {
   return {
     name: 'brand-html',
     transformIndexHtml: {
@@ -36,14 +36,14 @@ function brandHtml() {
  *    使所有懒加载路由中的 Element Plus 组件天然使用中文文案，无需在根组件 App.vue
  *    挂载 <el-config-provider>（从而让首屏入口彻底剥离 element-plus 运行时）。
  */
-function elementPlusLayer() {
+function elementPlusLayer(): Plugin {
   return {
     name: 'element-plus-layer',
     enforce: 'pre',
     load(id) {
       if (!id || id.startsWith('\0')) return null
       const [cleanId] = id.split('?')
-      if (ELEMENT_PLUS_EN_LOCALE_RE.test(cleanId)) {
+      if (cleanId && ELEMENT_PLUS_EN_LOCALE_RE.test(cleanId)) {
         return readFileSync(ZH_CN_LOCALE_PATH, 'utf8')
       }
       return null
@@ -51,7 +51,7 @@ function elementPlusLayer() {
     transform(code, id) {
       if (!id || id.startsWith('\0')) return null
       const [cleanId, query = ''] = id.split('?')
-      if (/(?:^|&)(?:raw|url)(?:=|&|$)/.test(query)) return null
+      if (!cleanId || /(?:^|&)(?:raw|url)(?:=|&|$)/.test(query)) return null
       if (!ELEMENT_PLUS_CSS_RE.test(cleanId)) return null
       return {
         code: `@layer element-plus {\n${code}\n}`,

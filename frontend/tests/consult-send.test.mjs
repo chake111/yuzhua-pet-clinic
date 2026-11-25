@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import * as viewer from '../src/utils/imageViewer.js'
+import * as viewer from '../src/utils/imageViewer.ts'
 import { ConsultSocket } from '../src/utils/consultSocket.js'
 import { createConsultPanelController } from '../src/utils/consultPanelState.ts'
 

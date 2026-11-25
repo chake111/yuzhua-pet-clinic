@@ -1,4 +1,4 @@
-import { getToken } from './token.js'
+import { getToken } from './token.ts'
 
 /**
  * 图文问诊 WebSocket 客户端（用户端与医生工作台共用）。

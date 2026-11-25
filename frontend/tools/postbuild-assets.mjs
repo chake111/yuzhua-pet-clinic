@@ -82,7 +82,7 @@ export function collectEntryAssets(manifest) {
 export function writeDemoPreloadManifest(distDir) {
   const manifestPath = join(distDir, '.vite', 'manifest.json')
   if (!existsSync(manifestPath)) {
-    throw new Error(`未找到 Vite manifest：${manifestPath}（请确认 vite.config.js 已开启 build.manifest: true）`)
+    throw new Error(`未找到 Vite manifest：${manifestPath}（请确认 vite.config.ts 已开启 build.manifest: true）`)
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const assets = collectEntryAssets(manifest)

@@ -1,7 +1,13 @@
-const IVORY = '#fcf0e4'
+export interface DeptIconSpec {
+  readonly key: string
+  readonly label: string
+  readonly color: string
+  readonly viewBox: string
+  readonly svg: string
+}
 
 // 原因: viewBox 与 stroke-width 已离线按墨迹均值补偿归一，运行时不再测量以避免首帧抖动
-export const DEPT_ICONS = [
+export const DEPT_ICONS: readonly DeptIconSpec[] = [
   {
     key: 'stethoscope',
     label: '内科',
@@ -74,11 +80,11 @@ export const DEPT_ICONS = [
   }
 ]
 
-const byKey = new Map(DEPT_ICONS.map((item) => [item.key, item]))
-const FALLBACK = byKey.get('stethoscope')
+const byKey = new Map<string, DeptIconSpec>(DEPT_ICONS.map((item) => [item.key, item]))
+const FALLBACK = DEPT_ICONS[0]!
 
 // 原因: 历史数据存 emoji 且可能携带变体选择符 U+FE0F，需先剥离后再映射图标键名
-const LEGACY = {
+const LEGACY: Record<string, string> = {
   '🩺': 'stethoscope',
   '🔪': 'surgery',
   '🦴': 'surgery',
@@ -99,10 +105,10 @@ const LEGACY = {
   '🐾': 'exotic'
 }
 
-export function resolveDeptIcon(name) {
-  const raw = String(name || '').trim()
-  if (byKey.has(raw)) return byKey.get(raw)
-  return byKey.get(LEGACY[raw.replace(/\uFE0F/g, '')]) || FALLBACK
+export function resolveDeptIcon(name: string | null | undefined): DeptIconSpec {
+  const raw = typeof name === 'string' ? name.trim() : ''
+  const direct = byKey.get(raw)
+  if (direct) return direct
+  const mappedKey = LEGACY[raw.replace(/\uFE0F/g, '')]
+  return (mappedKey ? byKey.get(mappedKey) : undefined) ?? FALLBACK
 }
-
-export const DEPT_ICON_HIGHLIGHT = IVORY

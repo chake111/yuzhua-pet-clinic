@@ -4,7 +4,7 @@
 // 老浏览器的兜底结果也必须落在后端要求的 [A-Za-z0-9._:-]{8,64} 内。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { newIdempotencyKey } from '../src/utils/idempotencyKey.js'
+import { newIdempotencyKey } from '../src/utils/idempotencyKey.ts'
 
 const PATTERN = /^[A-Za-z0-9._:-]{8,64}$/
 

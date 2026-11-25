@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { ESLint } from 'eslint'
+
+const FRONTEND_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const eslint = new ESLint({ cwd: FRONTEND_ROOT })
+
+async function restrictedMessages(code, relPath) {
+  const [res] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, relPath) })
+  return res.messages
+    .filter((m) => m.ruleId === 'no-restricted-imports')
+    .map((m) => m.message)
+}
+
+function sfcScript(lines) {
+  return `<script setup>\n${lines.join('\n')}\n</script>\n`
+}
+
+test('Home.vue（首屏 ∩ client 视图）同时受首屏禁导、底层 http 与跨端隔离约束', async () => {
+  const msgs = await restrictedMessages(
+    sfcScript([
+      "import { ElMessage } from 'element-plus'",
+      "import http from '../../api/http.js'",
+      "import { dashboard } from '../../api/admin.js'",
+      "import { useAdminStore } from '@/stores/admin'",
+      'void [ElMessage, http, dashboard, useAdminStore]'
+    ]),
+    'src/views/client/Home.vue'
+  )
+  assert.equal(msgs.length, 4)
+  assert.ok(msgs.some((m) => m.includes('首屏关键路径')))
+  assert.ok(msgs.some((m) => m.includes('底层请求模块')))
+  assert.ok(msgs.some((m) => m.includes('管理后台模块')))
+})
+
+test('LoginForm.vue（首屏 ∩ 通用组件）同时受首屏禁导与组件反向依赖约束', async () => {
+  const msgs = await restrictedMessages(
+    sfcScript([
+      "import * as echarts from 'echarts'",
+      "import { login } from '../api/user.js'",
+      "import Home from '@/views/client/Home.vue'",
+      'void [echarts, login, Home]'
+    ]),
+    'src/components/LoginForm.vue'
+  )
+  assert.equal(msgs.length, 3)
+  assert.ok(msgs.some((m) => m.includes('首屏关键路径')))
+  assert.ok(msgs.some((m) => m.includes('通用组件禁止')))
+})
+
+test('messageBox.ts 允许具名导入 ElMessageBox，但仍拦截全量导入与上层依赖', async () => {
+  const okMsgs = await restrictedMessages(
+    "import { ElMessageBox } from 'element-plus'\nexport const box = ElMessageBox\n",
+    'src/utils/messageBox.ts'
+  )
+  assert.deepEqual(okMsgs, [])
+
+  const badMsgs = await restrictedMessages(
+    [
+      "import ElementPlus from 'element-plus'",
+      "import Home from '../views/client/Home.vue'",
+      'export { ElementPlus, Home }'
+    ].join('\n'),
+    'src/utils/messageBox.ts'
+  )
+  assert.equal(badMsgs.length, 2)
+  assert.ok(badMsgs.some((m) => m.includes('全量或命名空间')))
+  assert.ok(badMsgs.some((m) => m.includes('工具层禁止')))
+})
+
+test('ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user、@/api/admin 与相对路径回绕', async () => {
+  const okMsgs = await restrictedMessages(
+    sfcScript([
+      "import { uploadFile } from '@/api/common'",
+      'void uploadFile'
+    ]),
+    'src/components/ConsultPanel.vue'
+  )
+  assert.deepEqual(okMsgs, [])
+
+  const badMsgs = await restrictedMessages(
+    sfcScript([
+      "import { consultMessages } from '@/api/user'",
+      "import { consultPage } from '../api/admin.js'",
+      "import AdminLayout from '../layouts/AdminLayout.vue'",
+      'void [consultMessages, consultPage, AdminLayout]'
+    ]),
+    'src/components/ConsultPanel.vue'
+  )
+  assert.equal(badMsgs.length, 3)
+  assert.ok(badMsgs.every((m) => m.includes('通用组件禁止')))
+})

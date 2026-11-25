@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import * as viewer from '../src/utils/imageViewer.js'
+import * as viewer from '../src/utils/imageViewer.ts'
 import { createConsultPanelController, resolvePreviewOwner } from '../src/utils/consultPanelState.ts'
 import { buildPreviewPayload, normalizeGalleryImages } from '../src/utils/imageGalleryState.ts'
 

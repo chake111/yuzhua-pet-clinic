@@ -1,4 +1,12 @@
-export const BRAND = {
+export interface BrandInfo {
+  readonly name: string
+  readonly fullName: string
+  readonly title: string
+  readonly tagline: string
+  readonly description: string
+}
+
+export const BRAND: BrandInfo = {
   name: '愈爪',
   fullName: '愈爪|宠物医院预约与在线问诊平台',
   title: '愈爪 · 宠物医院预约与在线问诊平台',

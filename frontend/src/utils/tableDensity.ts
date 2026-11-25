@@ -1,5 +1,16 @@
 // 原因: 按容器实测宽度而非 window.innerWidth 收起次要列，避免侧栏折叠在边界宽度引起 66px 溢出
-export const DOCTOR_COLUMNS = [
+export interface TableColumnDef {
+  readonly key: string
+  readonly label: string
+  readonly width: number
+}
+
+export interface DensityStep {
+  readonly min: number
+  readonly drop: readonly string[]
+}
+
+export const DOCTOR_COLUMNS: readonly TableColumnDef[] = [
   { key: 'doctor', label: '医生', width: 160 },
   { key: 'department', label: '科室', width: 96 },
   { key: 'specialty', label: '擅长', width: 168 },
@@ -12,7 +23,7 @@ export const DOCTOR_COLUMNS = [
   { key: 'actions', label: '操作', width: 210 }
 ]
 
-export const DOCTOR_LADDER = [
+const DOCTOR_LADDER: readonly DensityStep[] = [
   { min: 1112, drop: [] },
   { min: 968, drop: ['experience', 'appointments'] },
   { min: 790, drop: ['experience', 'appointments', 'fee', 'rating'] },
@@ -23,12 +34,17 @@ export const DOCTOR_LADDER = [
 
 const ALWAYS_VISIBLE = new Set(['doctor', 'status', 'actions'])
 
-export function hiddenColumns(width, ladder = DOCTOR_LADDER) {
+export function hiddenColumns(width: number, ladder: readonly DensityStep[] = DOCTOR_LADDER): Set<string> {
   const tier = ladder.find((step) => width >= step.min) ?? ladder[ladder.length - 1]
+  if (!tier) return new Set()
   return new Set(tier.drop.filter((key) => !ALWAYS_VISIBLE.has(key)))
 }
 
-export function visibleWidth(width, columns = DOCTOR_COLUMNS, ladder = DOCTOR_LADDER) {
+export function visibleWidth(
+  width: number,
+  columns: readonly TableColumnDef[] = DOCTOR_COLUMNS,
+  ladder: readonly DensityStep[] = DOCTOR_LADDER
+): number {
   const hidden = hiddenColumns(width, ladder)
   return columns.reduce((sum, column) => sum + (hidden.has(column.key) ? 0 : column.width), 0)
 }
