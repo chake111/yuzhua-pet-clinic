@@ -181,7 +181,7 @@ function onSendKeydown(event: Event | KeyboardEvent): void {
   // 原因: 输入法候选上屏同样触发 Enter，必须排除 isComposing/keyCode 229 防误发半成品草稿
   if (!(event instanceof KeyboardEvent) || event.isComposing || event.keyCode === 229) return
   event.preventDefault()
-  send()
+  void send()
 }
 
 async function sendImage(e: Event): Promise<void> {

@@ -10,7 +10,7 @@ const hint = computed(() =>
     .filter(Boolean)
     .join(' ')
 )
-const fileName = (src: unknown): string => String(src || '').split('/').pop() || '未知文件'
+const fileName = (src: unknown): string => (typeof src === 'string' ? src.split('/').pop() || '未知文件' : '未知文件')
 
 // 原因: el-image-viewer 的 img 不支持透传 alt 属性，打开与切图后需手动补写语义 alt
 const altText = computed(() => {
