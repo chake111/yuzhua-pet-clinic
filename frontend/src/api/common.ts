@@ -1,9 +1,6 @@
-import { upload } from './http.js'
+import { upload } from './http'
+import type { AuthKind, Schema } from './types'
 
-export interface UploadResult {
-  url: string
-}
-
-export function uploadFile(file: File, kind: 'client' | 'admin' = 'client'): Promise<UploadResult> {
+export function uploadFile(file: File, kind: AuthKind = 'client'): Promise<Schema<'UploadVo'>> {
   return upload(file, kind)
 }

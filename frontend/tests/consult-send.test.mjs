@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as viewer from '../src/utils/imageViewer.ts'
-import { ConsultSocket } from '../src/utils/consultSocket.js'
+import { ConsultSocket } from '../src/utils/consultSocket.ts'
 import { createConsultPanelController } from '../src/utils/consultPanelState.ts'
 
 let behaviour = async () => {}
@@ -163,10 +163,12 @@ await check('ACK 按 requestId 对应到具体一次发送', async () => {
   const first = socket.chatConfirmed('一', 'TEXT')
   const second = socket.chatConfirmed('二', 'TEXT')
   assert.notEqual(ws.sent[0].requestId, ws.sent[1].requestId)
-  ws.onmessage({ data: JSON.stringify({ type: 'ACK', requestId: ws.sent[1].requestId, message: { id: 2 } }) })
-  assert.deepEqual(await second, { id: 2 })
-  ws.onmessage({ data: JSON.stringify({ type: 'ACK', requestId: ws.sent[0].requestId, message: { id: 1 } }) })
-  assert.deepEqual(await first, { id: 1 })
+  const msg2 = { id: 2, sessionId: 9, senderRole: 'USER', msgType: 'TEXT', content: '二' }
+  ws.onmessage({ data: JSON.stringify({ type: 'ACK', sessionId: 9, requestId: ws.sent[1].requestId, message: msg2 }) })
+  assert.deepEqual(await second, msg2)
+  const msg1 = { id: 1, sessionId: 9, senderRole: 'USER', msgType: 'TEXT', content: '一' }
+  ws.onmessage({ data: JSON.stringify({ type: 'ACK', sessionId: 9, requestId: ws.sent[0].requestId, message: msg1 }) })
+  assert.deepEqual(await first, msg1)
   socket.close()
 })
 

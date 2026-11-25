@@ -2,12 +2,7 @@
 /// <reference types="element-plus/global" />
 
 import type { Directive } from 'vue'
-
-declare module '*.vue' {
-  import type { DefineComponent } from 'vue'
-  const component: DefineComponent<Record<string, never>, Record<string, never>, unknown>
-  export default component
-}
+import type { HomeVo } from './api/types.ts'
 
 declare module 'vue' {
   export interface GlobalDirectives {
@@ -17,7 +12,7 @@ declare module 'vue' {
 
 export interface HomePrefetchRecord {
   ts: number
-  promise: Promise<unknown>
+  promise: Promise<HomeVo | null>
 }
 
 declare global {

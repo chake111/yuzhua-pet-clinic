@@ -1,5 +1,5 @@
 server:
-  # 本机 8080 已被其他 Java 服务占用，固定用 8081；前端 vite.config.js 的 proxy 需同步
+  # 本机 8080 已被其他 Java 服务占用，固定用 8081；前端 vite.config.ts 的 proxy 需同步
   port: 8081
   # 后端自带 /api 前缀，Vite 代理只做转发、不做 rewrite，
   # 保证浏览器 Network 里的路径和 curl / Swagger UI 看到的一致

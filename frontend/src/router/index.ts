@@ -1,12 +1,21 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import ClientLayout from '@/layouts/ClientLayout.vue'
 import Home from '@/views/client/Home.vue'
 import ClientLogin from '@/views/client/Login.vue'
 import AdminLogin from '@/views/admin/Login.vue'
 import { useAdminStore } from '@/stores/admin'
 import { useUserStore } from '@/stores/client'
+import type { Schema } from '@/api/types'
 
-const routes = [
+declare module 'vue-router' {
+  interface RouteMeta {
+    auth?: boolean
+    admin?: boolean
+    roles?: Schema<'UserRole'>[]
+  }
+}
+
+const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: ClientLogin },
   { path: '/register', name: 'register', component: () => import('@/views/client/Register.vue') },
   {
@@ -75,14 +84,15 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: (to, from, saved) => saved || { top: 0 }
+  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 }
 })
 
 router.beforeEach((to) => {
   if (to.meta.admin) {
     const store = useAdminStore()
     if (!store.logged) return { path: '/admin/login', query: { redirect: to.fullPath } }
-    if (to.meta.roles && !to.meta.roles.includes(store.role)) {
+    const roles = to.meta.roles
+    if (roles && (!store.role || !roles.includes(store.role))) {
       // 原因: 角色越界访问管理或临床页面时退回各自工作台首页，避免空白页
       return { path: '/admin/dashboard' }
     }

@@ -13,14 +13,14 @@ export function getToken(kind: AuthKind = 'client'): string {
 }
 
 /**
- * 写入指定端（client/admin）的登录令牌至 localStorage。
+ * 覆盖写入当前端隔离键，不会互相影响用户端与后台的双端登录态。
  */
 export function setToken(kind: AuthKind, token: string): void {
   localStorage.setItem(KEYS[kind], token)
 }
 
 /**
- * 清除指定端（client/admin）的登录令牌，用于登出或 401 强制重登。
+ * 仅移除当前端隔离键（幂等），避免登出或 401 重登后继续携带失效凭据。
  */
 export function clearToken(kind: AuthKind): void {
   localStorage.removeItem(KEYS[kind])

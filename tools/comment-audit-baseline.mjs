@@ -729,7 +729,9 @@ export function runAudit({ repoDir = '.', strict = false } = {}) {
   const beDir = path.join(resolvedRepo, 'backend', 'src', 'main', 'java')
   const feDir = path.join(resolvedRepo, 'frontend', 'src')
   const beFiles = walkFiles(beDir, ['.java'])
-  const feFiles = walkFiles(feDir, ['.js', '.ts', '.vue'])
+  const feFiles = walkFiles(feDir, ['.js', '.ts', '.vue']).filter(
+    (p) => !p.replace(/\\/g, '/').endsWith('/src/api/schema.d.ts')
+  )
 
   const summary = {
     backend: {

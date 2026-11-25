@@ -159,10 +159,10 @@ const ENTRY_COMPONENTS = [
   'src/components/EntryIcon.vue'
 ]
 const ENTRY_OTHER = [
-  'src/main.js',
+  'src/main.ts',
   'src/App.vue',
-  'src/router/index.js',
-  'src/api/http.js',
+  'src/router/index.ts',
+  'src/api/http.ts',
   'src/layouts/ClientLayout.vue'
 ]
 
@@ -211,7 +211,6 @@ export default [
       parserOptions: {
         parser: tseslint.parser,
         projectService: true,
-        extraFileExtensions: ['.vue'],
         tsconfigRootDir: import.meta.dirname
       }
     },

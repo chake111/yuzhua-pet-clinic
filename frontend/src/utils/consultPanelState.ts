@@ -124,36 +124,6 @@ export function buildModerationPatch(moderateStatus: number): {
   return { serverClosed: moderated, clearRows: moderated, shouldStop: moderated }
 }
 
-export function applyVisibilityFrame<T extends ConsultMessageItem>(
-  state: {
-    rows: readonly T[]
-    pending: readonly T[]
-    hiddenIds: Set<number>
-    confirmedReadIds: ReadonlySet<number>
-  },
-  frame: { messageId: number; hidden: number; message?: T | null },
-  sessionId: number
-): { rows: T[]; pending: T[]; closedViewer: boolean; restoredMessage?: T } {
-  if (frame.hidden === 1) {
-    state.hiddenIds.add(frame.messageId)
-    return {
-      rows: state.rows.filter((m) => m.id !== frame.messageId),
-      pending: state.pending.filter((m) => m.id !== frame.messageId),
-      closedViewer: true
-    }
-  }
-  state.hiddenIds.delete(frame.messageId)
-  if (!frame.message || frame.message.sessionId !== sessionId) {
-    return { rows: [...state.rows], pending: [...state.pending], closedViewer: false }
-  }
-  return {
-    rows: mergeConsultMessages(state.rows, [frame.message], state.hiddenIds, state.confirmedReadIds),
-    pending: [...state.pending],
-    closedViewer: false,
-    restoredMessage: frame.message
-  }
-}
-
 export function applyHistorySnapshot<T extends ConsultMessageItem>(
   state: {
     currentRows: readonly T[]
