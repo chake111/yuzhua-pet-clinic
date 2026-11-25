@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 
 // 原因: @element-plus/icons-vue 为单文件桶模块，首屏内联 11 个固定路径以避免全站图标打入入口 chunk
-const ICON_PATHS = {
+const ICON_PATHS: Record<string, readonly string[]> = {
   HomeFilled: [
     'M512 128 128 447.936V896h255.936V640H640v256h255.936V447.936z'
   ],
@@ -42,12 +42,14 @@ const ICON_PATHS = {
   ]
 }
 
-const props = defineProps({
-  name: { type: String, required: true },
-  size: { type: [Number, String], default: '' }
+const props = withDefaults(defineProps<{
+  name: string
+  size?: number | string
+}>(), {
+  size: ''
 })
 
-const paths = computed(() => ICON_PATHS[props.name] || [])
+const paths = computed(() => ICON_PATHS[props.name] ?? [])
 const iconStyle = computed(() => {
   if (!props.size) return undefined
   return { fontSize: typeof props.size === 'number' ? `${props.size}px` : String(props.size) }

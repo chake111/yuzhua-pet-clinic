@@ -1,18 +1,28 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import EntryIcon from '@/components/EntryIcon.vue'
 import LoginScene from '@/components/LoginScene.vue'
+import type { LoginVo } from '@/api/types'
+
+interface LoginCredentials {
+  username: string
+  password: string
+}
 
 // 原因: 使用原生表单控件配合 Element Plus 同名类名，避免将 el-form 依赖打入首屏入口包
-const props = defineProps({
-  login: { type: Function, required: true },
-  onSuccess: { type: Function, required: true },
-  staff: { type: Boolean, default: false },
-  initialUsername: { type: String, default: '' },
-  initialPassword: { type: String, default: '' }
+const props = withDefaults(defineProps<{
+  login: (form: LoginCredentials) => Promise<LoginVo>
+  onSuccess: (vo: LoginVo) => void
+  staff?: boolean
+  initialUsername?: string
+  initialPassword?: string
+}>(), {
+  staff: false,
+  initialUsername: '',
+  initialPassword: ''
 })
 
-const form = ref({
+const form = ref<LoginCredentials>({
   username: props.initialUsername || '',
   password: props.initialPassword || ''
 })
@@ -35,35 +45,32 @@ watch(() => props.initialPassword, (value) => {
   }
 })
 
-function validateField(field) {
+function validateField(field: 'username' | 'password'): boolean {
   if (field === 'username') {
     errors.username = form.value.username ? '' : '请输入账号'
     return !errors.username
   }
-  if (field === 'password') {
-    errors.password = form.value.password && form.value.password.length >= 6 ? '' : '密码至少 6 位'
-    return !errors.password
-  }
-  return true
+  errors.password = form.value.password && form.value.password.length >= 6 ? '' : '密码至少 6 位'
+  return !errors.password
 }
 
-function validate() {
+function validate(): boolean {
   const okUser = validateField('username')
   const okPass = validateField('password')
   return okUser && okPass
 }
 
-function onBlur(field) {
+function onBlur(field: 'username' | 'password'): void {
   if (focused.value === field) focused.value = ''
   validateField(field)
 }
 
-function clearUsername() {
+function clearUsername(): void {
   edited.username = true
   form.value.username = ''
 }
 
-async function submit() {
+async function submit(): Promise<void> {
   if (busy.value) return
   if (!validate()) return
   busy.value = true
@@ -77,10 +84,10 @@ async function submit() {
   }
 }
 
-function onEnter(event) {
+function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.keyCode === 229) return
   event.preventDefault()
-  submit()
+  void submit()
 }
 </script>
 

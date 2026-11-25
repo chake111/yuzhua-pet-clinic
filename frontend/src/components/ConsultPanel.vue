@@ -1,35 +1,102 @@
-<script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
 import { uploadFile } from '@/api/common'
+import type { ConsultMessageVo, ConsultWsServerFrame, QueryParams, Schema } from '@/api/types'
 import { toClock, toDate, toDateTime } from '@/utils/format'
 import { closeImageViewerFor, openImageViewer } from '@/utils/imageViewer'
 import { ConsultSocket } from '@/utils/consultSocket'
-import { createConsultPanelController } from '@/utils/consultPanelState'
+import {
+  createConsultPanelController,
+  type ConsultIncomingFrame,
+  type ConsultKind,
+  type ConsultMessageItem,
+  type ConsultPreviewOwner
+} from '@/utils/consultPanelState'
 import StatusChip from '@/components/StatusChip.vue'
 
-const emit = defineEmits(['statusChanged', 'presenceChanged'])
+const emit = defineEmits<{
+  statusChanged: [payload: unknown]
+  presenceChanged: [payload: unknown]
+}>()
 
-const props = defineProps({
-  sessionId: { type: Number, required: true },
-  kind: { type: String, default: 'client' },
-  closed: { type: Boolean, default: false },
-  peerLabel: { type: String, default: '医生' },
-  previewOwner: { type: [String, Symbol], default: null },
-  doctorId: { type: Number, default: null },
-  fetchMessages: { type: Function, required: true }
+const props = withDefaults(defineProps<{
+  sessionId: number
+  kind?: ConsultKind
+  closed?: boolean
+  peerLabel?: string
+  previewOwner?: ConsultPreviewOwner
+  doctorId?: number | null
+  fetchMessages: (
+    sessionId: number,
+    query?: QueryParams<'/client/consult/{id}/messages', 'get'>
+  ) => Promise<Schema<'PageResultConsultMessageVo'>>
+}>(), {
+  kind: 'client',
+  closed: false,
+  peerLabel: '医生',
+  previewOwner: null,
+  doctorId: null
 })
 
-const box = ref(null)
-const file = ref(null)
-const previewOwner = props.previewOwner || Symbol('consult-preview')
+const box = ref<HTMLElement | null>(null)
+const file = ref<HTMLInputElement | null>(null)
+const previewOwner: ConsultPreviewOwner = props.previewOwner ?? Symbol('consult-preview')
 const router = useRouter()
 
-async function scrollBottom() {
+async function scrollBottom(): Promise<void> {
   await nextTick()
   if (box.value) box.value.scrollTop = box.value.scrollHeight
+}
+
+function toMsgType(raw: string): Schema<'ConsultMsgType'> {
+  if (raw === 'IMAGE' || raw === 'SUGGEST' || raw === 'SYSTEM') return raw
+  return 'TEXT'
+}
+
+function toMessageItem(m: ConsultMessageVo | undefined): ConsultMessageItem | null {
+  return m && typeof m.id === 'number' ? { ...m, id: m.id } : null
+}
+
+function toIncomingFrame(frame: ConsultWsServerFrame): ConsultIncomingFrame {
+  switch (frame.type) {
+    case 'HISTORY':
+      return {
+        type: frame.type,
+        sessionId: frame.sessionId,
+        messages: frame.messages.map(toMessageItem).filter((m): m is ConsultMessageItem => m !== null)
+      }
+    case 'MSG':
+    case 'ACK':
+      return {
+        type: frame.type,
+        sessionId: frame.type === 'ACK' ? frame.sessionId : frame.message.sessionId,
+        message: toMessageItem(frame.message)
+      }
+    case 'SESSION':
+      return { type: frame.type, sessionId: frame.sessionId, status: frame.status, message: toMessageItem(frame.message) }
+    case 'MESSAGE_VISIBILITY':
+      return {
+        type: frame.type,
+        sessionId: frame.sessionId,
+        messageId: frame.messageId,
+        hidden: frame.hidden,
+        message: toMessageItem(frame.message)
+      }
+    case 'READ':
+      return { type: frame.type, sessionId: frame.sessionId, role: frame.role, readMessageIds: frame.readMessageIds }
+    case 'PRESENCE':
+      return { type: frame.type, sessionId: frame.sessionId, doctorOnline: frame.doctorOnline }
+    case 'MODERATION':
+      return { type: frame.type, sessionId: frame.sessionId, moderateStatus: frame.moderateStatus }
+    case 'ERROR':
+      return { type: frame.type, msg: frame.msg }
+    case 'READY':
+    case 'PONG':
+      return { type: frame.type }
+  }
 }
 
 const ctrl = createConsultPanelController({
@@ -41,42 +108,58 @@ const ctrl = createConsultPanelController({
     previewOwner,
     doctorId: props.doctorId
   }),
-  emit: (event, payload) => emit(event, payload),
+  emit: (event, payload) => {
+    if (event === 'statusChanged') emit('statusChanged', payload)
+    else emit('presenceChanged', payload)
+  },
   notify: ElMessage,
   uploadFile,
-  fetchMessages: (sid, query) => props.fetchMessages(sid, query),
-  createSocket: (options) => new ConsultSocket(options),
+  fetchMessages: async (sid, query) => {
+    const page = await props.fetchMessages(sid, query)
+    return {
+      records: page.records.map(toMessageItem).filter((m): m is ConsultMessageItem => m !== null),
+      total: page.total
+    }
+  },
+  createSocket: (options) => {
+    const sock = new ConsultSocket({
+      kind: options.kind,
+      onFrame: (frame: ConsultWsServerFrame) => options.onFrame(toIncomingFrame(frame)),
+      onState: options.onState
+    })
+    return {
+      connect: (sessionId) => sock.connect(sessionId),
+      close: () => sock.close(),
+      read: () => sock.read(),
+      chatConfirmed: (content, msgType) => sock.chatConfirmed(content, toMsgType(msgType))
+    }
+  },
   openImageViewer,
   closeImageViewerFor,
   toDateTime,
   getDoc: () => globalThis.document,
-  onScrollBottom: scrollBottom,
+  onScrollBottom: () => { void scrollBottom() },
   getScrollMetrics: () => ({ height: box.value?.scrollHeight || 0, top: box.value?.scrollTop || 0 }),
   restoreScrollAnchor: async (oldHeight, oldTop) => {
     await nextTick()
     if (box.value) box.value.scrollTop = oldTop + box.value.scrollHeight - oldHeight
   },
-  box: (initial) => ref(initial)
+  box: <T>(initial: T) => shallowRef<T>(initial)
 })
 
-const {
-  rows,
-  hasMore,
-  historyReady,
-  online,
-  state,
-  loadingMore,
-  draft,
-  sending,
-  suggestOpen,
-  suggestNote,
-  suggesting,
-  serverClosed,
-  loadEarlier,
-  openShot,
-  send,
-  suggest
-} = ctrl
+const rows = toRef(ctrl.rows, 'value')
+const hasMore = toRef(ctrl.hasMore, 'value')
+const historyReady = toRef(ctrl.historyReady, 'value')
+const online = toRef(ctrl.online, 'value')
+const state = toRef(ctrl.state, 'value')
+const loadingMore = toRef(ctrl.loadingMore, 'value')
+const draft = toRef(ctrl.draft, 'value')
+const sending = toRef(ctrl.sending, 'value')
+const suggestOpen = toRef(ctrl.suggestOpen, 'value')
+const suggestNote = toRef(ctrl.suggestNote, 'value')
+const suggesting = toRef(ctrl.suggesting, 'value')
+const serverClosed = toRef(ctrl.serverClosed, 'value')
+const { loadEarlier, openShot, send, suggest } = ctrl
 
 const moreLabel = computed(() => `加载更早的消息（已载入 ${rows.value.length} 条）`)
 const roomClosed = computed(() => props.closed || serverClosed.value)
@@ -84,35 +167,37 @@ const presence = computed(() => {
   if (roomClosed.value || !historyReady.value || state.value !== 'open') return ''
   return online.value ? `${props.peerLabel}在线` : `${props.peerLabel}暂时离线，可先留言`
 })
-watch(presence, value => emit('presenceChanged', value), { immediate: true })
+watch(presence, (value) => emit('presenceChanged', value), { immediate: true })
 
 const myRole = computed(() => ctrl.myRole())
-const isMine = (m) => m.senderRole === myRole.value
+const isMine = (m: ConsultMessageItem): boolean => m.senderRole === myRole.value
 
-function showDate(i) {
+function showDate(i: number): boolean {
   const cur = toDate(rows.value[i]?.createTime)
   return i === 0 || toDate(rows.value[i - 1]?.createTime) !== cur
 }
 
-function onSendKeydown(event) {
+function onSendKeydown(event: Event | KeyboardEvent): void {
   // 原因: 输入法候选上屏同样触发 Enter，必须排除 isComposing/keyCode 229 防误发半成品草稿
-  if (event.isComposing || event.keyCode === 229) return
+  if (!(event instanceof KeyboardEvent) || event.isComposing || event.keyCode === 229) return
   event.preventDefault()
   send()
 }
 
-async function sendImage(e) {
-  const picked = e.target.files?.[0]
-  e.target.value = ''
+async function sendImage(e: Event): Promise<void> {
+  const target = e.target as HTMLInputElement | null
+  if (!target) return
+  const picked = target.files?.[0]
+  target.value = ''
   await ctrl.sendImageFile(picked)
 }
 
-function goBook() {
-  if (props.doctorId) router.push(`/book/${props.doctorId}`)
+function goBook(): void {
+  if (props.doctorId) void router.push(`/book/${props.doctorId}`)
 }
 
 watch(() => [props.sessionId, props.kind], () => ctrl.openConsult())
-watch(roomClosed, closed => { if (closed) suggestOpen.value = false })
+watch(roomClosed, (closed) => { if (closed) suggestOpen.value = false })
 onMounted(() => ctrl.mount())
 onBeforeUnmount(() => ctrl.unmount())
 </script>
@@ -179,7 +264,7 @@ onBeforeUnmount(() => ctrl.unmount())
                   :aria-label="kind === 'client' ? '问诊消息' : '问诊回复'" :placeholder="kind === 'client' ? '描述宠物的情况…' : '输入回复，继续了解宠物的情况…'"
                   @keydown.enter.exact="onSendKeydown" />
         <div class="reply-tools">
-          <el-button :disabled="!historyReady" @click="file.click()"><el-icon><Picture /></el-icon>图片</el-button>
+          <el-button :disabled="!historyReady" @click="file?.click()"><el-icon><Picture /></el-icon>图片</el-button>
           <el-button v-if="kind === 'admin'" :disabled="!historyReady" @click="suggestOpen = true"><el-icon><Calendar /></el-icon>建议到院</el-button>
           <input ref="file" type="file" accept="image/*" hidden @change="sendImage" />
           <span class="reply-hint pc-muted">Enter 发送 · Shift+Enter 换行</span>

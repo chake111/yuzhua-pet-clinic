@@ -1,7 +1,10 @@
-<script setup>
-defineProps({
-  tone: { type: String, default: 'plain' },
-  size: { type: String, default: 'md' }
+<script setup lang="ts">
+withDefaults(defineProps<{
+  tone?: string
+  size?: 'md' | 'lg'
+}>(), {
+  tone: 'plain',
+  size: 'md'
 })
 </script>
 

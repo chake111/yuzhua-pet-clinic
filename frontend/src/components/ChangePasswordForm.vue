@@ -1,37 +1,43 @@
-<script setup>
+<script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import type { RequestBody } from '@/api/types'
 
-const props = defineProps({
-  submitRequest: { type: Function, required: true },
-  autocomplete: { type: Boolean, default: false }
+const props = withDefaults(defineProps<{
+  submitRequest: (payload: RequestBody<'/client/auth/password', 'put'>) => Promise<unknown>
+  autocomplete?: boolean
+}>(), {
+  autocomplete: false
 })
 defineOptions({ inheritAttrs: false })
 
 const pwSaving = ref(false)
-const pwRef = ref(null)
+const pwRef = ref<FormInstance | null>(null)
 
 const pw = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 
-const pwRules = {
+const pwRules: FormRules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
     { min: 6, max: 20, message: '密码长度需为 6-20 位', trigger: 'blur' }
   ],
   confirm: [{
-    validator: (_r, v, cb) => (v === pw.newPassword ? cb() : cb(new Error('两次输入的密码不一致'))),
+    validator: (_r: unknown, v: unknown, cb: (err?: Error) => void) => {
+      if (v === pw.newPassword) cb()
+      else cb(new Error('两次输入的密码不一致'))
+    },
     trigger: 'blur'
   }]
 }
 
-async function savePw() {
-  if (!(await pwRef.value.validate().catch(() => false))) return
+async function savePw(): Promise<void> {
+  if (!(await pwRef.value?.validate().catch(() => false))) return
   pwSaving.value = true
   try {
     await props.submitRequest({ oldPassword: pw.oldPassword, newPassword: pw.newPassword })
     Object.assign(pw, { oldPassword: '', newPassword: '', confirm: '' })
-    pwRef.value.resetFields()
+    pwRef.value?.resetFields()
     ElMessage.success('密码已更新')
   } finally {
     pwSaving.value = false

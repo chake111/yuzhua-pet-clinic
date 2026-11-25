@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import brandLogo from '@/assets/logo.svg'
 import { BRAND } from '@/brand.ts'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -7,17 +7,24 @@ import EntryIcon from '@/components/EntryIcon.vue'
 import { consultUnread } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 
+interface NavTab {
+  to: string
+  label: string
+  icon: string
+  badge?: boolean
+}
+
 const store = useUserStore()
 const route = useRoute()
 const router = useRouter()
 const isConsultRoom = computed(() => route.name === 'consultRoom')
 const unread = ref(0)
 const menuOpen = ref(false)
-const menuWrapEl = ref(null)
+const menuWrapEl = ref<HTMLElement | null>(null)
 const avatarError = ref(false)
-let timer = null
+let timer: ReturnType<typeof setInterval> | null = null
 
-const tabs = [
+const tabs: readonly NavTab[] = [
   { to: '/', label: '首页', icon: 'HomeFilled' },
   { to: '/doctors', label: '找医生', icon: 'Search' },
   { to: '/consult', label: '问诊', icon: 'ChatDotRound', badge: true },
@@ -35,7 +42,7 @@ const activeTab = computed(() => {
   return -1
 })
 
-async function pollUnread() {
+async function pollUnread(): Promise<void> {
   if (!store.logged) {
     unread.value = 0
     return
@@ -47,31 +54,31 @@ async function pollUnread() {
   }
 }
 
-function loop(on) {
-  clearInterval(timer)
-  timer = on ? setInterval(pollUnread, 30000) : null
+function loop(on: boolean): void {
+  if (timer !== null) clearInterval(timer)
+  timer = on ? setInterval(() => { void pollUnread() }, 30000) : null
 }
 
 watch(() => store.logged, (on) => {
   if (!on) menuOpen.value = false
-  pollUnread()
+  void pollUnread()
   loop(on)
 }, { immediate: true })
 
 // 原因: 聊天页已读状态变更需立刻同步到底栏未读角标
 watch(() => route.path, (p) => {
   menuOpen.value = false
-  if (p.startsWith('/consult') || p.startsWith('/me')) pollUnread()
+  if (p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
 })
 
-function onDocClick(event) {
+function onDocClick(event: MouseEvent): void {
   if (!menuOpen.value) return
-  if (menuWrapEl.value && !menuWrapEl.value.contains(event.target)) {
+  if (menuWrapEl.value && event.target instanceof Node && !menuWrapEl.value.contains(event.target)) {
     menuOpen.value = false
   }
 }
 
-function onDocKeydown(event) {
+function onDocKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && menuOpen.value) {
     menuOpen.value = false
   }
@@ -83,20 +90,20 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearInterval(timer)
+  if (timer !== null) clearInterval(timer)
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('keydown', onDocKeydown)
 })
 
-function goMenu(path) {
+function goMenu(path: string): void {
   menuOpen.value = false
-  router.push(path)
+  void router.push(path)
 }
 
-function logout() {
+function logout(): void {
   menuOpen.value = false
   store.logout()
-  router.push('/')
+  void router.push('/')
 }
 </script>
 

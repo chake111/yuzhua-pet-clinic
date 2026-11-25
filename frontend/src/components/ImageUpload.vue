@@ -1,33 +1,44 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Close, Loading, PictureFilled, Plus } from '@element-plus/icons-vue'
 import { uploadFile } from '@/api/common'
+import type { AuthKind } from '@/api/types'
 import { openImageViewer } from '@/utils/imageViewer'
 
-const props = defineProps({
-  modelValue: { type: String, default: '' },
-  max: { type: Number, default: 6 },
-  label: { type: String, default: '已上传的图片' },
+const props = withDefaults(defineProps<{
+  modelValue?: string
+  max?: number
+  label?: string
   // 原因: /common/upload 不在 /admin 前缀下且同时接受双端 token，后台必须显式传入 'admin'
-  kind: { type: String, default: 'client' }
+  kind?: AuthKind
+}>(), {
+  modelValue: '',
+  max: 6,
+  label: '已上传的图片',
+  kind: 'client'
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const busy = ref(false)
-const input = ref(null)
+const input = ref<HTMLInputElement | null>(null)
 
 const urls = computed(() => (props.modelValue || '').split(',').map((s) => s.trim()).filter(Boolean))
 
-function write(list) {
+function write(list: readonly string[]): void {
   emit('update:modelValue', list.join(','))
 }
 
-async function change(e) {
-  const files = [...e.target.files]
-  e.target.value = ''
+async function change(e: Event): Promise<void> {
+  const target = e.target as HTMLInputElement | null
+  if (!target) return
+  const files = [...(target.files ?? [])]
+  target.value = ''
   if (!files.length) return
   const room = props.max - urls.value.length
-  if (room <= 0) return ElMessage.warning(`最多上传 ${props.max} 张`)
+  if (room <= 0) {
+    ElMessage.warning(`最多上传 ${props.max} 张`)
+    return
+  }
   busy.value = true
   try {
     for (const file of files.slice(0, room)) {
@@ -41,9 +52,9 @@ async function change(e) {
   }
 }
 
-const preview = (url) => openImageViewer(urls.value, urls.value.indexOf(url), { title: props.label })
+const preview = (url: string): void => openImageViewer(urls.value, urls.value.indexOf(url), { title: props.label })
 
-const remove = (url) => write(urls.value.filter((u) => u !== url))
+const remove = (url: string): void => write(urls.value.filter((u) => u !== url))
 </script>
 
 <template>
@@ -58,7 +69,7 @@ const remove = (url) => write(urls.value.filter((u) => u !== url))
         <el-icon :size="12"><Close /></el-icon>
       </button>
     </div>
-    <button v-if="urls.length < max" class="add" type="button" :aria-label="`上传照片，已选 ${urls.length} 张，最多 ${max} 张`" :disabled="busy" @click="input.click()">
+    <button v-if="urls.length < max" class="add" type="button" :aria-label="`上传照片，已选 ${urls.length} 张，最多 ${max} 张`" :disabled="busy" @click="input?.click()">
       <el-icon v-if="busy" class="is-loading"><Loading /></el-icon>
       <el-icon v-else :size="20"><Plus /></el-icon>
       <span>{{ urls.length }}/{{ max }}</span>

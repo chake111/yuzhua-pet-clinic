@@ -1,13 +1,16 @@
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
 import EntryIcon from '@/components/EntryIcon.vue'
 import { money } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
+import type { DoctorVo } from '@/api/types'
 
-const props = defineProps({
-  doctor: { type: Object, required: true },
-  to: { type: [String, Object], default: '' }
+const props = withDefaults(defineProps<{
+  doctor: DoctorVo
+  to?: RouteLocationRaw
+}>(), {
+  to: ''
 })
 
 const router = useRouter()
@@ -15,15 +18,15 @@ const avatarError = ref(false)
 watch(() => props.doctor?.avatar, () => { avatarError.value = false })
 const tags = computed(() => (props.doctor.specialty || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3))
 
-function starFill(index) {
+function starFill(index: number): number {
   const val = Number(props.doctor.rating) || 0
   if (val >= index) return 100
   if (val <= index - 1) return 0
   return Math.round((val - (index - 1)) * 100)
 }
 
-function open() {
-  router.push(props.to || `/doctor/${props.doctor.id}`)
+function open(): void {
+  void router.push(props.to || `/doctor/${props.doctor.id}`)
 }
 </script>
 
