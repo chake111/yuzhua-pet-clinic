@@ -1,8 +1,9 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
+import type { AppointmentVo, MedicalRecordForm, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { accept, appointmentDetail, finish, recordOfAppointment, saveRecord } from '@/api/admin'
 import { APPT_STATUS, PERIOD, tagType, text } from '@/utils/dict'
@@ -12,26 +13,43 @@ import ImageUpload from '@/components/ImageUpload.vue'
 import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
+interface WorkbenchFormState {
+  chiefComplaint: string
+  physicalExam: string
+  diagnosis: string
+  prescription: string
+  treatment: string
+  advice: string
+  nextVisitDate: string
+  images: string
+}
+
+const FORM_KEYS: readonly (keyof WorkbenchFormState)[] = [
+  'chiefComplaint', 'physicalExam', 'diagnosis', 'prescription',
+  'treatment', 'advice', 'nextVisitDate', 'images'
+]
+
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.orderId))
-const order = ref(null)
+const order = ref<AppointmentVo | null>(null)
 const loading = ref(true)
 const failed = ref(false)
-const action = ref('')
+const action = ref<'' | 'accept' | 'save' | 'finish'>('')
 const busy = computed(() => Boolean(action.value))
 const saved = ref(false)
 const finishOpen = ref(false)
 const symptomsOpen = ref(true)
 let loadRequest = 0
 
-const blank = () => ({
+const blank = (): WorkbenchFormState => ({
   chiefComplaint: '', physicalExam: '', diagnosis: '', prescription: '',
   treatment: '', advice: '', nextVisitDate: '', images: ''
 })
-const form = reactive(blank())
+const form = reactive<WorkbenchFormState>(blank())
 // 原因: 固定字段顺序并将清空后的 null 与空串归一，保证脏状态比对稳定
-const snapshot = (record = form) => JSON.stringify(Object.fromEntries(Object.keys(form).map(key => [key, record[key] || ''])))
+const snapshot = (record: Partial<MedicalRecordVo> | WorkbenchFormState = form): string =>
+  JSON.stringify(Object.fromEntries(FORM_KEYS.map((key) => [key, record[key] || ''])))
 const baseline = ref(snapshot())
 const dirty = computed(() => snapshot() !== baseline.value)
 const saveState = computed(() => {
@@ -46,7 +64,7 @@ const imgs = computed(() => (order.value?.images || '').split(',').filter(Boolea
 const canRecord = computed(() => order.value?.status === 1 || order.value?.status === 2)
 const canAccept = computed(() => order.value?.status === 0 && order.value?.payStatus === 1)
 
-async function load() {
+async function load(): Promise<void> {
   const current = ++loadRequest
   loading.value = true
   failed.value = false
@@ -54,7 +72,9 @@ async function load() {
     const [appointment, record] = await Promise.all([appointmentDetail(id.value), recordOfAppointment(id.value)])
     if (current !== loadRequest) return
     order.value = appointment
-    Object.keys(form).forEach(key => { form[key] = record?.[key] || '' })
+    for (const key of FORM_KEYS) {
+      form[key] = record?.[key] || ''
+    }
     saved.value = Boolean(record)
     baseline.value = snapshot()
   } catch {
@@ -64,8 +84,8 @@ async function load() {
   }
 }
 
-async function doAccept() {
-  if (busy.value || !canAccept.value) return
+async function doAccept(): Promise<void> {
+  if (!order.value || busy.value || !canAccept.value) return
   action.value = 'accept'
   try {
     await accept(id.value)
@@ -78,22 +98,23 @@ async function doAccept() {
   }
 }
 
-async function persistRecord() {
+async function persistRecord(): Promise<boolean> {
   if (!form.diagnosis.trim()) {
     ElMessage.warning('请填写诊断结论')
     return false
   }
   const submitted = snapshot()
-  const payload = JSON.parse(submitted)
-  const record = await saveRecord(id.value, { ...payload, nextVisitDate: payload.nextVisitDate || null })
+  const parsed = JSON.parse(submitted) as WorkbenchFormState
+  const payload: MedicalRecordForm = { ...parsed, nextVisitDate: parsed.nextVisitDate || null }
+  const record = await saveRecord(id.value, payload)
   // 原因: 基线仅确认本次提交的内容，异步上传等请求期间的新增修改仍保留为脏状态
   baseline.value = snapshot(record)
-  if (snapshot() === submitted) Object.assign(form, JSON.parse(baseline.value))
+  if (snapshot() === submitted) Object.assign(form, JSON.parse(baseline.value) as WorkbenchFormState)
   saved.value = true
   return true
 }
 
-async function save() {
+async function save(): Promise<void> {
   if (busy.value || !canRecord.value) return
   action.value = 'save'
   try {
@@ -105,8 +126,8 @@ async function save() {
   }
 }
 
-async function doFinish(mode) {
-  if (busy.value || order.value?.status !== 1) return
+async function doFinish(mode: 'save' | 'discard' | 'finish'): Promise<void> {
+  if (!order.value || busy.value || order.value.status !== 1) return
   action.value = 'finish'
   const discarded = snapshot()
   try {
@@ -120,7 +141,7 @@ async function doFinish(mode) {
     await finish(id.value)
     order.value.status = 2
     // 原因: 仅在明确放弃且请求等待期间无新改动时才回退至已存基线
-    if (mode === 'discard' && snapshot() === discarded) Object.assign(form, JSON.parse(baseline.value))
+    if (mode === 'discard' && snapshot() === discarded) Object.assign(form, JSON.parse(baseline.value) as WorkbenchFormState)
     finishOpen.value = false
     ElMessage.success(dirty.value ? '就诊已结束，当前修改仍未保存' : '本次就诊已完成')
   } catch {
@@ -130,7 +151,7 @@ async function doFinish(mode) {
   }
 }
 
-async function confirmLeave() {
+async function confirmLeave(): Promise<boolean> {
   if (busy.value) {
     ElMessage.warning('正在处理，请稍候再离开')
     return false
@@ -142,7 +163,7 @@ async function confirmLeave() {
   }).then(() => true).catch(() => false)
 }
 
-function beforeUnload(event) {
+function beforeUnload(event: BeforeUnloadEvent): void {
   if (!dirty.value && !busy.value) return
   event.preventDefault()
   event.returnValue = ''
@@ -157,11 +178,11 @@ watch(id, () => {
   saved.value = false
   finishOpen.value = false
   symptomsOpen.value = true
-  load()
+  void load()
 })
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
-  load()
+  void load()
 })
 onBeforeUnmount(() => {
   loadRequest++

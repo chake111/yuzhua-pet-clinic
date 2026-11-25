@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { accept, appointmentDetail, cancel, finish, recordOfAppointment } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
@@ -15,8 +16,8 @@ const route = useRoute()
 const router = useRouter()
 const store = useAdminStore()
 const id = Number(route.params.id)
-const row = ref(null)
-const record = ref(null)
+const row = ref<AppointmentVo | null>(null)
+const record = ref<MedicalRecordVo | null>(null)
 const loading = ref(true)
 const failed = ref(false)
 // 原因: 允许从评价管理页跳转进入，返回时优先回到来源页而非固定跳回预约列表
@@ -27,7 +28,7 @@ const images = computed(() => (row.value?.images || '').split(',').filter(Boolea
 const canAccept = computed(() => store.isDoctor && row.value?.status === 0 && row.value?.payStatus === 1)
 const canFinish = computed(() => store.isDoctor && row.value?.status === 1)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -40,7 +41,7 @@ async function load() {
   }
 }
 
-async function act(kind) {
+async function act(kind: 'accept' | 'finish' | 'cancel'): Promise<void> {
   if (kind === 'accept') {
     await accept(id)
     ElMessage.success('已开始接诊')
@@ -48,17 +49,17 @@ async function act(kind) {
     await finish(id)
     ElMessage.success('本次就诊已完成')
   } else {
-    const { value } = await ElMessageBox.prompt('已支付的预约取消后将标记为已退款', '取消预约单', {
+    const res = await ElMessageBox.prompt('已支付的预约取消后将标记为已退款', '取消预约单', {
       inputPlaceholder: '取消原因（选填）', confirmButtonText: '确认取消', cancelButtonText: '再想想'
-    }).catch(() => ({}))
-    if (value === undefined) return
-    await cancel(id, { reason: value || undefined })
+    }).catch(() => null)
+    if (!res) return
+    await cancel(id, { reason: res.value || undefined })
     ElMessage.success('预约单已取消')
   }
-  load()
+  void load()
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

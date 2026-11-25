@@ -1,16 +1,17 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import type { LoginVo } from '@/api/types'
 import { changePassword } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import ChangePasswordForm from '@/components/ChangePasswordForm.vue'
 
 const store = useAdminStore()
 const router = useRouter()
-const me = ref(null)
+const me = ref<LoginVo | null>(null)
 const loading = ref(false)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     me.value = await store.refresh()
@@ -19,12 +20,12 @@ async function load() {
   }
 }
 
-function logout() {
+function logout(): void {
   store.logout()
-  router.replace('/admin/login')
+  void router.replace('/admin/login')
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

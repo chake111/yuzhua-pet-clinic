@@ -13,7 +13,6 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
-    "allowJs": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "isolatedModules": true,
@@ -26,9 +25,6 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.d.ts",
-    "src/App.vue",
-    "src/layouts/ClientLayout.vue",
-    "src/components/**/*.vue",
-    "src/views/client/**/*.vue"
+    "src/**/*.vue"
   ]
 }

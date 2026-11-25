@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
+import type { NoticeVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { createNotice, noticeDetail, noticePage, noticeStatus, removeNotice, updateNotice } from '@/api/admin'
 import { NOTICE_STATUS, NOTICE_TYPE, options, tagType, text } from '@/utils/dict'
@@ -10,20 +11,38 @@ import { buildNoticePayload, validateNoticeDraft } from '@/utils/noticeDraftRule
 import ImageUpload from '@/components/ImageUpload.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
-const rows = ref([])
+interface NoticeFilterState {
+  pageNum: number
+  pageSize: number
+  type: Schema<'NoticeType'> | null
+  status: Schema<'NoticeStatus'> | null
+  keyword: string
+}
+
+interface NoticeDraft {
+  title: string
+  cover: string
+  summary: string
+  content: string
+  type: Schema<'NoticeType'>
+  topFlag: number
+  status: Schema<'NoticeStatus'>
+}
+
+const rows = ref<NoticeVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const q = reactive({ pageNum: 1, pageSize: 20, type: null, status: null, keyword: '' })
+const q = reactive<NoticeFilterState>({ pageNum: 1, pageSize: 20, type: null, status: null, keyword: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
+let applied: NoticeFilterState = { ...q }
 
 const open = ref(false)
-const editing = ref(null)
+const editing = ref<NoticeVo | null>(null)
 const busy = ref(false)
-const blank = () => ({ title: '', cover: '', summary: '', content: '', type: 1, topFlag: 0, status: 1 })
-const form = ref(blank())
+const blank = (): NoticeDraft => ({ title: '', cover: '', summary: '', content: '', type: 1, topFlag: 0, status: 1 })
+const form = ref<NoticeDraft>(blank())
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await noticePage({
@@ -40,64 +59,98 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
-function openCreate() {
+function openCreate(): void {
   editing.value = null
   form.value = blank()
   open.value = true
 }
 
-async function openEdit(row) {
+async function openEdit(row: NoticeVo): Promise<void> {
+  if (row.id == null) return
   editing.value = row
-  form.value = { ...blank(), ...(await noticeDetail(row.id)) }
+  const detail = await noticeDetail(row.id)
+  const d = blank()
+  form.value = {
+    title: detail.title ?? d.title,
+    cover: detail.cover ?? d.cover,
+    summary: detail.summary ?? d.summary,
+    content: detail.content ?? d.content,
+    type: detail.type ?? d.type,
+    topFlag: detail.topFlag ?? d.topFlag,
+    status: detail.status ?? d.status
+  }
   open.value = true
 }
 
-async function submit() {
+async function submit(): Promise<void> {
   const error = validateNoticeDraft(form.value)
-  if (error) return ElMessage.warning(error)
+  if (error) {
+    ElMessage.warning(error)
+    return
+  }
   busy.value = true
   try {
-    const payload = buildNoticePayload(form.value)
-    if (editing.value) await updateNotice(editing.value.id, payload)
+    const built = buildNoticePayload(form.value)
+    const payload: Schema<'NoticeForm'> = {
+      title: (built.title ?? '').trim(),
+      cover: built.cover,
+      summary: built.summary,
+      content: built.content,
+      type: form.value.type,
+      topFlag: built.topFlag,
+      status: form.value.status
+    }
+    if (editing.value?.id != null) await updateNotice(editing.value.id, payload)
     else await createNotice(payload)
     ElMessage.success('已保存')
     open.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-async function setStatus(row, status) {
+async function setStatus(row: NoticeVo, status: Schema<'NoticeStatus'>): Promise<void> {
+  if (row.id == null) return
   await noticeStatus(row.id, status)
   ElMessage.success(`已置为「${text(NOTICE_STATUS, status)}」`)
-  load()
+  void load()
 }
 
-async function toggleTop(row) {
+async function toggleTop(row: NoticeVo): Promise<void> {
+  if (row.id == null) return
   // 原因: 更新接口为全量覆盖而列表行不含正文，置顶前须拉取完整详情防清空正文
   const full = await noticeDetail(row.id)
-  await updateNotice(row.id, { ...full, topFlag: row.topFlag === 1 ? 0 : 1 })
+  await updateNotice(row.id, {
+    title: (full.title ?? '').trim(),
+    cover: full.cover,
+    summary: full.summary,
+    content: full.content,
+    type: full.type ?? 1,
+    topFlag: row.topFlag === 1 ? 0 : 1,
+    status: full.status
+  })
   ElMessage.success(row.topFlag === 1 ? '已取消置顶' : '已置顶')
-  load()
+  void load()
 }
 
-async function del(row) {
+async function del(row: NoticeVo): Promise<void> {
+  if (row.id == null) return
   const ok = await ElMessageBox.confirm(`删除「${row.title}」？`, '删除公告',
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }).then(() => true).catch(() => false)
   if (!ok) return
   await removeNotice(row.id)
   ElMessage.success('已删除')
-  load()
+  void load()
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

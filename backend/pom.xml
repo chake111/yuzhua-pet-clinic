@@ -146,6 +146,39 @@
 
     <build>
         <finalName>yuzhua-server</finalName>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.pitest</groupId>
+                    <artifactId>pitest-maven</artifactId>
+                    <version>1.30.2</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.pitest</groupId>
+                            <artifactId>pitest-junit5-plugin</artifactId>
+                            <version>1.2.3</version>
+                        </dependency>
+                    </dependencies>
+                    <configuration>
+                        <mutators>
+                            <mutator>DEFAULTS</mutator>
+                        </mutators>
+                        <outputFormats>
+                            <outputFormat>XML</outputFormat>
+                            <outputFormat>HTML</outputFormat>
+                        </outputFormats>
+                        <threads>4</threads>
+                        <timestampedReports>false</timestampedReports>
+                        <failWhenNoMutations>false</failWhenNoMutations>
+                        <excludedTestClasses>
+                            <excludedTestClass>com.yuzhua.it.*</excludedTestClass>
+                            <excludedTestClass>com.yuzhua.arch.*</excludedTestClass>
+                            <excludedTestClass>com.yuzhua.contract.*</excludedTestClass>
+                        </excludedTestClasses>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

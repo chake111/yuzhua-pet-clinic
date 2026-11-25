@@ -1,18 +1,19 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { MedicalRecordVo } from '@/api/types'
 import { recordDetail } from '@/api/admin'
 import MedicalRecordSheet from '@/components/MedicalRecordSheet.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
 const router = useRouter()
-const row = ref(null)
+const row = ref<MedicalRecordVo | null>(null)
 const loading = ref(true)
 
 const failed = ref(false)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -24,9 +25,9 @@ async function load() {
   }
 }
 
-const print = () => window.print()
+const print = (): void => window.print()
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

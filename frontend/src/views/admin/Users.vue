@@ -1,25 +1,33 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
+import type { Schema, UserDetailVo, UserVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { userDetail, userPage, userStatus } from '@/api/admin'
 import { ACCOUNT_STATUS, APPT_STATUS, PERIOD, PET_GENDER, USER_GENDER, options, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 
-const rows = ref([])
+interface UserFilterState {
+  pageNum: number
+  pageSize: number
+  keyword: string
+  status: Schema<'EnableStatus'> | null
+}
+
+const rows = ref<UserVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const q = reactive({ pageNum: 1, pageSize: 20, keyword: '', status: null })
+const q = reactive<UserFilterState>({ pageNum: 1, pageSize: 20, keyword: '', status: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
+let applied: UserFilterState = { ...q }
 
 const open = ref(false)
-const det = ref(null)
+const det = ref<UserDetailVo | null>(null)
 const busy = ref(false)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await userPage({
@@ -35,13 +43,14 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
-async function openDetail(row) {
+async function openDetail(row: UserVo): Promise<void> {
+  if (row.id == null) return
   busy.value = true
   try {
     det.value = await userDetail(row.id)
@@ -51,8 +60,9 @@ async function openDetail(row) {
   }
 }
 
-async function toggle(row) {
-  const next = row.status === 1 ? 0 : 1
+async function toggle(row: UserVo): Promise<void> {
+  if (row.id == null) return
+  const next: Schema<'EnableStatus'> = row.status === 1 ? 0 : 1
   if (next === 0) {
     const ok = await ElMessageBox.confirm(
       `确定禁用用户「${row.nickname || row.username}」？禁用后该用户将无法使用账号。`, '禁用账号',
@@ -62,10 +72,10 @@ async function toggle(row) {
   }
   await userStatus(row.id, next)
   ElMessage.success(next === 1 ? '已恢复' : '已禁用')
-  load()
+  void load()
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

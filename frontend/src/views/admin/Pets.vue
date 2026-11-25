@@ -1,32 +1,34 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
+import type { PetForm, PetVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { petPage, removePet, updatePet } from '@/api/admin'
 import { DEWORM, PET_GENDER, SPECIES, VACCINE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 
-const rows = ref([])
+interface PetFilterState {
+  pageNum: number
+  pageSize: number
+  keyword: string
+}
+
+const rows = ref<PetVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const q = reactive({ pageNum: 1, pageSize: 20, keyword: '' })
+const q = reactive<PetFilterState>({ pageNum: 1, pageSize: 20, keyword: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
+let applied: PetFilterState = { ...q }
 
 const open = ref(false)
-const editing = ref(null)
+const editing = ref<PetVo | null>(null)
 const busy = ref(false)
-const form = ref({})
+const blank = (): PetForm => ({ name: '', species: '' })
+const form = ref<PetForm>(blank())
 
-// 原因: 仅提交可编辑档案字段，不回传主人信息、id 与系统维护时间
-const EDITABLE = [
-  'name', 'species', 'breed', 'gender', 'birthday', 'ageMonth', 'weight', 'color',
-  'isNeutered', 'vaccineStatus', 'dewormFlag', 'avatar', 'allergy', 'medicalHistory', 'remark'
-]
-
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await petPage({
@@ -41,38 +43,65 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
-function openEdit(row) {
+function openEdit(row: PetVo): void {
   editing.value = row
-  form.value = { ...row }
+  // 原因: 仅回填可编辑档案字段，避免将主人信息、id 与系统维护时间带入提交体
+  form.value = {
+    name: row.name ?? '',
+    species: row.species ?? '',
+    breed: row.breed,
+    gender: row.gender,
+    birthday: row.birthday ?? null,
+    ageMonth: row.ageMonth,
+    weight: row.weight ?? null,
+    color: row.color,
+    vaccineStatus: row.vaccineStatus,
+    dewormFlag: row.dewormFlag,
+    isNeutered: row.isNeutered,
+    avatar: row.avatar,
+    allergy: row.allergy,
+    medicalHistory: row.medicalHistory,
+    remark: row.remark
+  }
   open.value = true
 }
 
-async function submit() {
-  if (!form.value.name?.trim()) return ElMessage.warning('请填写宠物昵称')
-  if (!form.value.species) return ElMessage.warning('请选择物种')
-  const payload = Object.fromEntries(EDITABLE.map(key => [key, form.value[key]]))
-  payload.name = form.value.name.trim()
-  // 原因: 后端约定显式 null 表示清空字段，省略键才表示保持原值
-  payload.birthday = payload.birthday || null
-  payload.weight = payload.weight ?? null
+async function submit(): Promise<void> {
+  if (editing.value?.id == null) return
+  if (!form.value.name?.trim()) {
+    ElMessage.warning('请填写宠物昵称')
+    return
+  }
+  if (!form.value.species) {
+    ElMessage.warning('请选择物种')
+    return
+  }
+  const payload: PetForm = {
+    ...form.value,
+    name: form.value.name.trim(),
+    // 原因: 后端约定显式 null 表示清空字段，省略键才表示保持原值
+    birthday: form.value.birthday || null,
+    weight: form.value.weight ?? null
+  }
   busy.value = true
   try {
     await updatePet(editing.value.id, payload)
     ElMessage.success('已保存')
     open.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-async function del(row) {
+async function del(row: PetVo): Promise<void> {
+  if (row.id == null) return
   const ok = await ElMessageBox.confirm(
     `删除「${row.name}」的档案？`, '删除宠物档案',
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
@@ -80,10 +109,10 @@ async function del(row) {
   if (!ok) return
   await removePet(row.id)
   ElMessage.success('已删除')
-  load()
+  void load()
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

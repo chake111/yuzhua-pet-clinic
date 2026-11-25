@@ -1,5 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import type { ScheduleVo, Schema } from '@/api/types'
 import { schedulePage } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, text } from '@/utils/dict'
 import { slotEnded, toDate } from '@/utils/format'
@@ -8,21 +9,28 @@ import { resolveScheduleSlotState } from '@/utils/scheduleFormRules'
 import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
-const rows = ref([])
+type DatedSchedule = ScheduleVo & { workDate: string }
+
+const rows = ref<ScheduleVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const q = reactive({ pageNum: 1, pageSize: 20, days: [], status: null })
+const q = reactive<{ pageNum: number; pageSize: number; days: string[]; status: Schema<'EnableStatus'> | null }>({
+  pageNum: 1, pageSize: 20, days: [], status: null
+})
 const now = ref(localNow())
 const failed = ref(false)
-const groups = computed(() => groupSlotsByDate(rows.value).map(group => ({
-  ...group, list: [...group.list].sort((a, b) => a.startTime.localeCompare(b.startTime))
-})))
-const slotState = (row) => resolveScheduleSlotState(row, now.value, slotEnded)
-const weekday = date => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
+const groups = computed(() =>
+  groupSlotsByDate(rows.value.filter((r): r is DatedSchedule => Boolean(r.workDate))).map((group) => ({
+    ...group,
+    list: [...group.list].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''))
+  }))
+)
+const slotState = (row: ScheduleVo) => resolveScheduleSlotState(row, now.value, slotEnded)
+const weekday = (date: string): string => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
 let requestId = 0
-let timer = null
+let timer: ReturnType<typeof setInterval> | undefined
 
-async function load() {
+async function load(): Promise<void> {
   const id = ++requestId
   loading.value = true
   failed.value = false
@@ -30,8 +38,8 @@ async function load() {
     const page = await schedulePage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
-      start: q.days?.[0] || undefined,
-      end: q.days?.[1] || undefined,
+      start: q.days[0] || undefined,
+      end: q.days[1] || undefined,
       status: q.status ?? undefined
     })
     if (id !== requestId) return
@@ -44,12 +52,12 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   q.pageNum = 1
-  load()
+  void load()
 }
 
-onMounted(() => { load(); timer = setInterval(() => { now.value = localNow() }, 30000) })
+onMounted(() => { void load(); timer = setInterval(() => { now.value = localNow() }, 30000) })
 onBeforeUnmount(() => clearInterval(timer))
 </script>
 

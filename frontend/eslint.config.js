@@ -166,12 +166,7 @@ const ENTRY_OTHER = [
   'src/layouts/ClientLayout.vue'
 ]
 
-const TS_MIGRATED_VUE_FILES = [
-  'src/App.vue',
-  'src/layouts/ClientLayout.vue',
-  'src/components/**/*.vue',
-  'src/views/client/**/*.vue'
-]
+const TS_MIGRATED_VUE_FILES = ['src/**/*.vue']
 const TS_MIGRATED_FILES = ['src/**/*.ts', 'vite.config.ts', ...TS_MIGRATED_VUE_FILES]
 
 export default [

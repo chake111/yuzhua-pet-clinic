@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { DoctorVo, ScheduleVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import {
   batchSchedule, createSchedule, doctorPage, removeSchedule, resumeSchedule,
@@ -9,6 +10,7 @@ import {
 import { PERIOD, WORK_STATUS, options, tagType, text } from '@/utils/dict'
 import { dayLabel, toDate, today } from '@/utils/format'
 import {
+  type SchedulePeriodItem,
   buildScheduleUpdatePayload,
   computeMinTotalNum,
   getPeriodDefaultTimes,
@@ -24,45 +26,73 @@ import {
 } from '@/utils/scheduleFormRules'
 import StatusChip from '@/components/StatusChip.vue'
 
-const rows = ref([])
+type DoctorOption = DoctorVo & { id: number }
+
+interface ScheduleFilterState {
+  pageNum: number
+  pageSize: number
+  doctorId: number | null
+  status: Schema<'EnableStatus'> | null
+}
+
+interface ScheduleDraft {
+  doctorId: number | null
+  workDate: string
+  period: Schema<'SchedulePeriod'>
+  startTime: string
+  endTime: string
+  totalNum: number
+  status: Schema<'EnableStatus'>
+}
+
+interface BatchDraft {
+  doctorId: number | null
+  startDate: string
+  endDate: string
+  weekDays: number[]
+  overrideTotalNum: number | null
+  periods: Schema<'PeriodTemplate'>[]
+}
+
+const rows = ref<ScheduleVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const doctors = ref([])
-const range = ref([])
+const doctors = ref<DoctorOption[]>([])
+const range = ref<string[]>([])
 const shortcuts = [
-  { text: '今天', value: () => [new Date(), new Date()] },
-  { text: '未来 7 天', value: () => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
+  { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
+  { text: '未来 7 天', value: (): [Date, Date] => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
 ]
 
-const q = reactive({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
+const q = reactive<ScheduleFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
-let appliedRange = []
+let applied: ScheduleFilterState = { ...q }
+let appliedRange: string[] = []
 
 const editOpen = ref(false)
 const batchOpen = ref(false)
-const editing = ref(null)
+const editing = ref<ScheduleVo | null>(null)
 const busy = ref(false)
 
 // 原因: 新建时带入 form.status，编辑态停诊/恢复只走列表行专用接口，避免陈旧弹窗覆盖状态
-const blank = () => ({ doctorId: null, workDate: today(), period: 1, startTime: '08:30:00', endTime: '12:00:00', totalNum: 20, status: 1 })
-const form = reactive(blank())
+const blank = (): ScheduleDraft => ({ doctorId: null, workDate: today(), period: 1, startTime: '08:30:00', endTime: '12:00:00', totalNum: 20, status: 1 })
+const form = reactive<ScheduleDraft>(blank())
 
 // 原因: refNum>0 表示已有预约引用过该排班，前端置灰仅作提示，实际归属冻结由服务端强制校验
 const frozen = computed(() => (editing.value?.refNum || 0) > 0)
 const doctorStopped = computed(() => isDoctorStoppedForSchedule(form.doctorId, editing.value, doctors.value))
 
-const blankBatch = () => ({
+const blankBatch = (): BatchDraft => ({
   doctorId: null, startDate: today(), endDate: '', weekDays: [1, 2, 3, 4, 5],
   overrideTotalNum: null, periods: [{ period: 1, startTime: '08:30:00', endTime: '12:00:00', totalNum: 20 }]
 })
-const batch = reactive(blankBatch())
+const batch = reactive<BatchDraft>(blankBatch())
 
-const periodRange = (v) => getPeriodRange(v)
-const periodError = (p) => getPeriodError(p, text(PERIOD, p.period))
-const periodTime = (v) => getPeriodDefaultTimes(v)
+const periodRange = (v: number) => getPeriodRange(v)
+const periodError = (p: SchedulePeriodItem): string => getPeriodError(p, text(PERIOD, p.period))
+const periodTime = (v: number) => getPeriodDefaultTimes(v)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await schedulePage({
@@ -70,8 +100,8 @@ async function load() {
       pageSize: q.pageSize,
       doctorId: applied.doctorId ?? undefined,
       status: applied.status ?? undefined,
-      start: appliedRange?.[0] || undefined,
-      end: appliedRange?.[1] || undefined
+      start: appliedRange[0] || undefined,
+      end: appliedRange[1] || undefined
     })
     rows.value = page.records
     total.value = page.total
@@ -80,82 +110,110 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   appliedRange = [...(range.value || [])]
   q.pageNum = 1
-  load()
+  void load()
 }
 
-function openCreate() {
+function openCreate(): void {
   editing.value = null
-  Object.assign(form, blank(), { doctorId: q.doctorId || doctors.value[0]?.id })
+  Object.assign(form, blank(), { doctorId: q.doctorId || doctors.value[0]?.id || null })
   editOpen.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: ScheduleVo): void {
   editing.value = row
   // 原因: 编辑不回填也不修改 status，停诊状态由列表行专用接口控制
   Object.assign(form, {
-    doctorId: row.doctorId, workDate: row.workDate, period: row.period,
-    startTime: row.startTime, endTime: row.endTime, totalNum: row.totalNum
+    doctorId: row.doctorId ?? null,
+    workDate: row.workDate ?? today(),
+    period: row.period ?? 1,
+    startTime: row.startTime ?? '08:30:00',
+    endTime: row.endTime ?? '12:00:00',
+    totalNum: row.totalNum ?? 20
   })
   editOpen.value = true
 }
 
-function onPeriod(v) {
+function onPeriod(v: Schema<'SchedulePeriod'>): void {
   const [s, e] = getPeriodDefaultTimes(v)
-  form.startTime = s
-  form.endTime = e
+  if (s && e) {
+    form.startTime = s
+    form.endTime = e
+  }
 }
 
-async function submit() {
-  if (!form.doctorId) return ElMessage.warning('请选择医生')
-  if (!form.workDate) return ElMessage.warning('请选择排班日期')
-  if (!(form.startTime < form.endTime)) return ElMessage.warning('结束时间必须晚于开始时间')
+async function submit(): Promise<void> {
+  if (!form.doctorId) {
+    ElMessage.warning('请选择医生')
+    return
+  }
+  if (!form.workDate) {
+    ElMessage.warning('请选择排班日期')
+    return
+  }
+  if (!(form.startTime < form.endTime)) {
+    ElMessage.warning('结束时间必须晚于开始时间')
+    return
+  }
   if (!editing.value || !samePeriodTime(form, editing.value)) {
     const error = periodError(form)
-    if (error) return ElMessage.warning(error)
+    if (error) {
+      ElMessage.warning(error)
+      return
+    }
   }
   busy.value = true
   try {
-    const payload = buildScheduleUpdatePayload(form)
-    if (editing.value) await updateSchedule(editing.value.id, payload)
+    const base = buildScheduleUpdatePayload(form)
+    const payload = { ...base, doctorId: form.doctorId, period: form.period }
+    if (editing.value?.id != null) await updateSchedule(editing.value.id, payload)
     else await createSchedule({ ...payload, status: form.status })
     ElMessage.success('已保存')
     editOpen.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-async function submitBatch() {
+async function submitBatch(): Promise<void> {
   const error = validateBatchTemplates(batch, (p) => text(PERIOD, p))
-  if (error) return ElMessage.warning(error)
+  if (error) {
+    ElMessage.warning(error)
+    return
+  }
+  if (!batch.doctorId) return
   busy.value = true
   try {
     const r = await batchSchedule({
-      ...batch,
+      doctorId: batch.doctorId,
+      startDate: batch.startDate,
+      endDate: batch.endDate,
+      weekDays: [...batch.weekDays],
       overrideTotalNum: batch.overrideTotalNum || undefined,
       periods: batch.periods.map((p) => ({ ...p }))
     })
     ElMessage.success(`新增 ${r.created} 个时段，跳过重复 ${r.skipped} 个`)
     batchOpen.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-function addPeriod() {
+function addPeriod(): void {
   const next = nextAvailablePeriod(batch.periods)
   if (!next) return
   const [s, e] = getPeriodDefaultTimes(next)
-  batch.periods.push({ period: next, startTime: s, endTime: e, totalNum: 20 })
+  if (!s || !e) return
+  batch.periods.push({ period: next as Schema<'SchedulePeriod'>, startTime: s, endTime: e, totalNum: 20 })
 }
 
-async function toggleStop(row) {
+async function toggleStop(row: ScheduleVo): Promise<void> {
+  if (row.id == null) return
   if (row.status === 1) {
     await stopSchedule(row.id)
     ElMessage.success('已停诊，已成交的预约不受影响')
@@ -163,26 +221,30 @@ async function toggleStop(row) {
     await resumeSchedule(row.id)
     ElMessage.success('排班状态已更新')
   }
-  load()
+  void load()
 }
 
-async function del(row) {
+async function del(row: ScheduleVo): Promise<void> {
+  if (row.id == null) return
+  const refs = row.refNum ?? 0
   const ok = await ElMessageBox.confirm(
     `删除 ${toDate(row.workDate)} ${text(PERIOD, row.period)} 的排班？`
-    + (row.refNum > 0
-      ? `该时段已有 ${row.refNum} 条预约记录，无法删除，可改为停诊。`
+    + (refs > 0
+      ? `该时段已有 ${refs} 条预约记录，无法删除，可改为停诊。`
       : '已有预约记录的时段无法删除，可改为停诊。'),
     '删除排班', { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
   ).then(() => true).catch(() => false)
   if (!ok) return
   await removeSchedule(row.id)
   ElMessage.success('已删除')
-  load()
+  void load()
 }
 
 onMounted(() => {
-  doctorPage({ pageNum: 1, pageSize: 100 }).then((p) => (doctors.value = p.records))
-  load()
+  void doctorPage({ pageNum: 1, pageSize: 100 })
+    .then((p) => { doctors.value = p.records.filter((d): d is DoctorOption => d.id != null) })
+    .catch(() => {})
+  void load()
 })
 </script>
 
@@ -199,7 +261,7 @@ onMounted(() => {
                       start-placeholder="排班开始日期" end-placeholder="排班结束日期" class="w250" />
       <el-button :loading="loading" @click="search">查询</el-button>
       <div class="sp" />
-      <el-button @click="batchOpen = true; Object.assign(batch, blankBatch(), { doctorId: q.doctorId || doctors[0]?.id })">
+      <el-button @click="batchOpen = true; Object.assign(batch, blankBatch(), { doctorId: q.doctorId || doctors[0]?.id || null })">
         批量排班
       </el-button>
       <el-button type="primary" @click="openCreate">新建时段</el-button>
@@ -273,7 +335,7 @@ onMounted(() => {
                             :disabled="frozen" />
           </div>
           <span v-if="frozen" class="pc-muted tip">
-            已有 {{ editing.refNum }} 条预约记录（含已取消），仅可调整号源总数。更换时间请新建时段。
+            已有 {{ editing?.refNum }} 条预约记录（含已取消），仅可调整号源总数。更换时间请新建时段。
           </span>
         </el-form-item>
         <h3 class="form-section">号源设置</h3>

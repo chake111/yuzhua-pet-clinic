@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
+import type { ConsultMessageVo, ConsultSessionVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { consultMessages, consultPage, hideConsultMessage, moderateConsult } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
@@ -11,22 +12,34 @@ import { openImageViewer } from '@/utils/imageViewer'
 import { prependConsultRecords } from '@/utils/consultPanelState'
 import StatusChip from '@/components/StatusChip.vue'
 
+interface ConsultFilterState {
+  pageNum: number
+  pageSize: number
+  status: Schema<'ConsultSessionStatus'> | null
+  moderateStatus: Schema<'ConsultModerationStatus'> | null
+}
+
+type ConsultRecordMessage = ConsultMessageVo & { id: number }
+
+const normalizeMessages = (records: readonly ConsultMessageVo[]): ConsultRecordMessage[] =>
+  records.filter((m): m is ConsultRecordMessage => m.id != null)
+
 const store = useAdminStore()
-const rows = ref([])
+const rows = ref<ConsultSessionVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const q = reactive({ pageNum: 1, pageSize: 20, status: null, moderateStatus: null })
+const q = reactive<ConsultFilterState>({ pageNum: 1, pageSize: 20, status: null, moderateStatus: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点击查询的表单草稿生效
-let applied = { ...q }
+let applied: ConsultFilterState = { ...q }
 
 const open = ref(false)
-const sess = ref(null)
-const msgs = ref([])
+const sess = ref<ConsultSessionVo | null>(null)
+const msgs = ref<ConsultRecordMessage[]>([])
 const msgTotal = ref(0)
 const msgLoading = ref(false)
 const msgHasMore = ref(false)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await consultPage({
@@ -42,17 +55,18 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
-function openViewer(m) {
+function openViewer(m: ConsultMessageVo): void {
   openImageViewer(m.content, 0, { title: `会话 #${m.sessionId ?? sess.value?.id ?? ''} 图片` })
 }
 
-async function openRoom(row) {
+async function openRoom(row: ConsultSessionVo): Promise<void> {
+  if (row.id == null) return
   sess.value = row
   open.value = true
   msgs.value = []
@@ -64,40 +78,41 @@ async function openRoom(row) {
     msgTotal.value = page.total
     msgHasMore.value = page.records.length < page.total
     // 原因: 后端按 id 倒序返回消息，需反转为时间正序展示
-    msgs.value = prependConsultRecords([], page.records)
+    msgs.value = prependConsultRecords([], normalizeMessages(page.records))
   } finally {
     msgLoading.value = false
   }
 }
 
-async function loadEarlier() {
-  if (msgLoading.value || !msgHasMore.value || !msgs.value.length) return
+async function loadEarlier(): Promise<void> {
+  const firstMsg = msgs.value[0]
+  if (msgLoading.value || !msgHasMore.value || !firstMsg || sess.value?.id == null) return
   const id = sess.value.id
   msgLoading.value = true
   try {
-    const page = await consultMessages(id, { pageNum: 1, pageSize: 100, beforeId: msgs.value[0].id })
+    const page = await consultMessages(id, { pageNum: 1, pageSize: 100, beforeId: firstMsg.id })
     if (sess.value?.id !== id) return
-    msgs.value = prependConsultRecords(msgs.value, page.records)
+    msgs.value = prependConsultRecords(msgs.value, normalizeMessages(page.records))
     msgHasMore.value = page.records.length < page.total
   } finally {
     msgLoading.value = false
   }
 }
 
-const roleName = (m) =>
+const roleName = (m: ConsultMessageVo): string =>
   m.senderRole === 'DOCTOR' ? '医生' : m.senderRole === 'SYSTEM' ? '系统' : '患者'
 
-async function toggleHidden(m, hidden) {
+async function toggleHidden(m: ConsultRecordMessage, hidden: 0 | 1): Promise<void> {
   const label = hidden === 1 ? '屏蔽' : '恢复'
   if (hidden === 1) {
-    const { value } = await ElMessageBox.prompt(
+    const res = await ElMessageBox.prompt(
       '屏蔽后患者与医生端都将看不到该内容，历史记录仍保留在本页。', '屏蔽消息', {
         inputPlaceholder: '屏蔽原因（必填，不超过 255 字）',
-        inputValidator: (v) => (v && v.trim() ? true : '请填写屏蔽原因'),
+        inputValidator: (v: string) => (v && v.trim() ? true : '请填写屏蔽原因'),
         confirmButtonText: '屏蔽', cancelButtonText: '取消'
-      }).catch(() => ({}))
-    if (value === undefined) return
-    await hideConsultMessage(m.id, 1, value.trim())
+      }).catch(() => null)
+    if (!res) return
+    await hideConsultMessage(m.id, 1, res.value.trim())
   } else {
     const ok = await ElMessageBox.confirm('恢复后该消息重新对患者与医生可见。', '恢复消息', {
       type: 'warning', confirmButtonText: '确认恢复', cancelButtonText: '取消'
@@ -106,11 +121,12 @@ async function toggleHidden(m, hidden) {
     await hideConsultMessage(m.id, 0)
   }
   ElMessage.success(`已${label}`)
-  await openRoom(sess.value)
-  load()
+  if (sess.value) await openRoom(sess.value)
+  void load()
 }
 
-async function moderate(row, next) {
+async function moderate(row: ConsultSessionVo, next: Schema<'ConsultModerationStatus'>): Promise<void> {
+  if (row.id == null) return
   if (next === 0) {
     const ok = await ElMessageBox.confirm('撤销后该会话重新对患者与医生可见（已关闭的会话保持关闭）。', '撤销处置', {
       type: 'warning', confirmButtonText: '确认撤销', cancelButtonText: '取消'
@@ -120,22 +136,22 @@ async function moderate(row, next) {
     ElMessage.success('已撤销处置')
   } else {
     const label = text(MODERATE_STATUS, next)
-    const { value } = await ElMessageBox.prompt(
+    const res = await ElMessageBox.prompt(
       next === 2 ? '屏蔽后该会话对患者与医生不可见，历史记录仍保留在本页。'
         : '关闭后该会话对患者与医生不可见，历史记录仍保留在本页。', label, {
         inputPlaceholder: '处置原因（必填，不超过 255 字）',
-        inputValidator: (v) => (v && v.trim() ? true : '请填写处置原因'),
+        inputValidator: (v: string) => (v && v.trim() ? true : '请填写处置原因'),
         confirmButtonText: label, cancelButtonText: '取消'
-      }).catch(() => ({}))
-    if (value === undefined) return
-    await moderateConsult(row.id, next, value.trim())
+      }).catch(() => null)
+    if (!res) return
+    await moderateConsult(row.id, next, res.value.trim())
     ElMessage.success(`已${label}`)
   }
-  load()
-  if (open.value && sess.value && sess.value.id === row.id) openRoom(sess.value)
+  void load()
+  if (open.value && sess.value && sess.value.id === row.id) void openRoom(sess.value)
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>
@@ -219,7 +235,7 @@ onMounted(load)
 
         <div class="msgs" v-loading="msgLoading">
           <el-empty v-if="!msgLoading && !msgs.length" description="还没有消息" :image-size="72" />
-          <div v-for="m in msgs" :key="m.id" class="msg" :class="[m.senderRole.toLowerCase(), { hidden: m.hidden === 1 }]">
+          <div v-for="m in msgs" :key="m.id" class="msg" :class="[(m.senderRole || '').toLowerCase(), { hidden: m.hidden === 1 }]">
             <div class="meta">
               <b>{{ m.senderRole === 'SYSTEM' ? '系统' : (m.senderName || roleName(m)) }}</b>
               <span class="pc-muted">{{ roleName(m) }}   {{ toDateTime(m.createTime) }}</span>

@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { DoctorVo, ReviewVo, Schema } from '@/api/types'
 import { doctorPage, replyReview, reviewPage, reviewStatus } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { REVIEW_STATUS, options, tagType, text } from '@/utils/dict'
@@ -10,23 +11,32 @@ import ImageGallery from '@/components/ImageGallery.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
+type DoctorOption = DoctorVo & { id: number }
+
+interface ReviewFilterState {
+  pageNum: number
+  pageSize: number
+  doctorId: number | null
+  status: Schema<'EnableStatus'> | null
+}
+
 const store = useAdminStore()
 const route = useRoute()
-const rows = ref([])
+const rows = ref<ReviewVo[]>([])
 const total = ref(0)
 const loading = ref(false)
 const failed = ref(false)
-const doctors = ref([])
-const q = reactive({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
+const doctors = ref<DoctorOption[]>([])
+const q = reactive<ReviewFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
+let applied: ReviewFilterState = { ...q }
 
 const open = ref(false)
-const editing = ref(null)
+const editing = ref<ReviewVo | null>(null)
 const busy = ref(false)
 const reply = ref('')
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -45,67 +55,72 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
-function reset() {
+function reset(): void {
   q.doctorId = null
   q.status = null
   search()
 }
 
-function doReply(row) {
+function doReply(row: ReviewVo): void {
   editing.value = row
   reply.value = row.reply || ''
   open.value = true
 }
 
-async function submit() {
-  if (!reply.value.trim()) return ElMessage.warning('请填写回复内容')
+async function submit(): Promise<void> {
+  if (editing.value?.id == null) return
+  if (!reply.value.trim()) {
+    ElMessage.warning('请填写回复内容')
+    return
+  }
   busy.value = true
   try {
     await replyReview(editing.value.id, { reply: reply.value.trim() })
     ElMessage.success('回复已发布')
     open.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-async function toggle(row) {
+async function toggle(row: ReviewVo): Promise<void> {
+  if (row.id == null) return
   await reviewStatus(row.id, row.status === 1 ? 0 : 1)
   ElMessage.success(row.status === 1 ? '已隐藏' : '已恢复显示')
-  load()
+  void load()
 }
 
-const imgs = (row) => (row.images || '').split(',').filter(Boolean)
+const imgs = (row: ReviewVo): string[] => (row.images || '').split(',').filter(Boolean)
 
-const appointmentLink = (row) => ({
+const appointmentLink = (row: ReviewVo) => ({
   path: `/admin/appointment/${row.appointmentId}`,
   query: { returnTo: route.fullPath }
 })
 
-const scoreDims = (row) => [
+const scoreDims = (row: ReviewVo) => [
   { key: 'rating', label: '综合评分', value: row.rating },
   { key: 'attitude', label: '服务态度', value: row.attitudeScore },
   { key: 'effect', label: '诊疗效果', value: row.effectScore }
 ]
-const scorePct = (v) => {
+const scorePct = (v: number | undefined): number => {
   const n = Number(v)
   return Number.isFinite(n) ? Math.min(100, Math.max(0, (n / 5) * 100)) : 0
 }
 
 onMounted(() => {
   if (store.isAdmin) {
-    doctorPage({ pageNum: 1, pageSize: 100 })
-      .then((p) => (doctors.value = p.records))
+    void doctorPage({ pageNum: 1, pageSize: 100 })
+      .then((p) => { doctors.value = p.records.filter((d): d is DoctorOption => d.id != null) })
       .catch(() => {})
   }
-  load()
+  void load()
 })
 </script>
 

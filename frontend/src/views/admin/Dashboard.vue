@@ -1,7 +1,9 @@
-<script>
-let echartsPromise = null
+<script lang="ts">
+type EChartsModule = typeof import('echarts/core')
 
-function loadEcharts() {
+let echartsPromise: Promise<EChartsModule> | null = null
+
+function loadEcharts(): Promise<EChartsModule> {
   if (!echartsPromise) {
     echartsPromise = Promise.all([
       import('echarts/core'),
@@ -16,7 +18,7 @@ function loadEcharts() {
     ]) => {
       echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
       return echarts
-    }).catch((err) => {
+    }).catch((err: unknown) => {
       echartsPromise = null
       throw err
     })
@@ -25,9 +27,11 @@ function loadEcharts() {
 }
 </script>
 
-<script setup>
+<script setup lang="ts">
+import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import type { DashboardVo, Schema } from '@/api/types'
 import { consultUnread, dashboard } from '@/api/admin'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { useAdminStore } from '@/stores/admin'
@@ -37,34 +41,34 @@ import { money, today } from '@/utils/format'
 const store = useAdminStore()
 const router = useRouter()
 const days = ref(14)
-const vo = ref(null)
+const vo = ref<DashboardVo | null>(null)
 const loading = ref(false)
 const failed = ref(false)
-const unreadCount = ref(null)
+const unreadCount = ref<number | null>(null)
 const unreadLoading = ref(false)
 const unreadFailed = ref(false)
 let requestId = 0
 let unreadRequestId = 0
-let echartsLib = null
+let echartsLib: EChartsModule | null = null
 
-const elTrend = ref(null)
-const elStatus = ref(null)
-const elDept = ref(null)
-const elTop = ref(null)
-const charts = []
-const chartResize = new ResizeObserver(entries => {
+const elTrend = ref<HTMLElement | null>(null)
+const elStatus = ref<HTMLElement | null>(null)
+const elDept = ref<HTMLElement | null>(null)
+const elTop = ref<HTMLElement | null>(null)
+const charts: EChartsType[] = []
+const chartResize = new ResizeObserver((entries) => {
   for (const { target } of entries) {
-    if (target.clientWidth && target.clientHeight) echartsLib?.getInstanceByDom(target)?.resize()
+    if (target.clientWidth && target.clientHeight) echartsLib?.getInstanceByDom(target as HTMLElement)?.resize()
   }
 })
 
-function disposeCharts() {
+function disposeCharts(): void {
   chartResize.disconnect()
-  charts.forEach(c => c.dispose())
+  charts.forEach((c) => c.dispose())
   charts.length = 0
 }
 
-function mount(echarts, el, option) {
+function mount(echarts: EChartsModule, el: HTMLElement | null, option: EChartsCoreOption): void {
   // 原因: 空数据时图表容器隐藏，待节点可见且宽高非零后再创建画布
   if (!el?.isConnected || !el.clientWidth || !el.clientHeight) return
   const c = echarts.getInstanceByDom(el) || echarts.init(el)
@@ -80,11 +84,55 @@ function mount(echarts, el, option) {
 const ONGOING = '#1d63c8'
 const SUCCESS = '#1f7a4d'
 const WARNING = '#b3541e'
-const TONE_COLOR = { ongoing: ONGOING, success: SUCCESS, warning: WARNING, danger: '#c13515', terminated: '#6a6a6a' }
+const TONE_COLOR: Record<string, string> = { ongoing: ONGOING, success: SUCCESS, warning: WARNING, danger: '#c13515', terminated: '#6a6a6a' }
 const NEUTRAL = '#929292'
 
-async function draw(v, current) {
-  let echarts
+function buildTrendOption(trend: readonly Schema<'DailyTrendItemVo'>[]): EChartsCoreOption {
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['预约量', '营收'], left: 'center', top: 0 },
+    grid: { left: 42, right: 60, top: 58, bottom: 26 },
+    xAxis: { type: 'category', data: trend.map((x) => String(x.day).slice(5)), boundaryGap: true },
+    yAxis: [
+      { type: 'value', name: '预约量', minInterval: 1, splitLine: { lineStyle: { type: 'dashed' } } },
+      { type: 'value', name: '营收（元）', axisLabel: { formatter: '{value}' }, splitLine: { show: false } }
+    ],
+    series: [
+      { name: '预约量', type: 'bar', data: trend.map((x) => x.cnt), barMaxWidth: 22, itemStyle: { color: ONGOING, borderRadius: [4, 4, 0, 0] } },
+      { name: '营收', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 5, data: trend.map((x) => Number(x.income || 0)), itemStyle: { color: SUCCESS } }
+    ]
+  }
+}
+
+function buildStatusOption(statusDist: readonly Schema<'StatusCountVo'>[]): EChartsCoreOption {
+  return {
+    tooltip: { trigger: 'item' },
+    legend: { bottom: 0, type: 'scroll' },
+    series: [{
+      type: 'pie', radius: ['46%', '68%'], center: ['50%', '44%'], avoidLabelOverlap: true,
+      label: { formatter: '{b}\n{c}' },
+      // 原因: statusDist 按 GROUP BY 返回，缺失状态不会占位，须按字典 tag 映射颜色防错位
+      data: statusDist.map((x) => ({
+        name: text(APPT_STATUS, x.status),
+        value: x.cnt,
+        itemStyle: { color: TONE_COLOR[tagType(APPT_STATUS, x.status)] || NEUTRAL }
+      }))
+    }]
+  }
+}
+
+function buildRankOption(items: readonly Schema<'NamedCountVo'>[], color: string): EChartsCoreOption {
+  return {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 76, right: 24, top: 16, bottom: 24 },
+    xAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { type: 'dashed' } } },
+    yAxis: { type: 'category', data: items.map((x) => x.name).reverse() },
+    series: [{ type: 'bar', data: items.map((x) => x.cnt).reverse(), barMaxWidth: 16, itemStyle: { color, borderRadius: [0, 4, 4, 0] } }]
+  }
+}
+
+async function draw(v: DashboardVo, current: number): Promise<void> {
+  let echarts: EChartsModule
   try {
     echarts = await loadEcharts()
   } catch {
@@ -93,57 +141,13 @@ async function draw(v, current) {
   if (current !== requestId) return
   echartsLib = echarts
 
-  const t = v.trend || []
-  mount(echarts, elTrend.value, {
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['预约量', '营收'], left: 'center', top: 0 },
-    grid: { left: 42, right: 60, top: 58, bottom: 26 },
-    xAxis: { type: 'category', data: t.map((x) => String(x.day).slice(5)), boundaryGap: true },
-    yAxis: [
-      { type: 'value', name: '预约量', minInterval: 1, splitLine: { lineStyle: { type: 'dashed' } } },
-      { type: 'value', name: '营收（元）', axisLabel: { formatter: '{value}' }, splitLine: { show: false } }
-    ],
-    series: [
-      { name: '预约量', type: 'bar', data: t.map((x) => x.cnt), barMaxWidth: 22, itemStyle: { color: ONGOING, borderRadius: [4, 4, 0, 0] } },
-      { name: '营收', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 5, data: t.map((x) => Number(x.income || 0)), itemStyle: { color: SUCCESS } }
-    ]
-  })
-
-  mount(echarts, elStatus.value, {
-    tooltip: { trigger: 'item' },
-    legend: { bottom: 0, type: 'scroll' },
-    series: [{
-      type: 'pie', radius: ['46%', '68%'], center: ['50%', '44%'], avoidLabelOverlap: true,
-      label: { formatter: '{b}\n{c}' },
-      // 原因: statusDist 按 GROUP BY 返回，缺失状态不会占位，须按字典 tag 映射颜色防错位
-      data: (v.statusDist || []).map((x) => ({
-        name: text(APPT_STATUS, x.status),
-        value: x.cnt,
-        itemStyle: { color: TONE_COLOR[tagType(APPT_STATUS, x.status)] || NEUTRAL }
-      }))
-    }]
-  })
-
-  const dd = v.deptDist || []
-  mount(echarts, elDept.value, {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: 76, right: 24, top: 16, bottom: 24 },
-    xAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { type: 'dashed' } } },
-    yAxis: { type: 'category', data: dd.map((x) => x.name).reverse() },
-    series: [{ type: 'bar', data: dd.map((x) => x.cnt).reverse(), barMaxWidth: 16, itemStyle: { color: ONGOING, borderRadius: [0, 4, 4, 0] } }]
-  })
-
-  const td = v.topDoctors || []
-  mount(echarts, elTop.value, {
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { left: 76, right: 24, top: 16, bottom: 24 },
-    xAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { type: 'dashed' } } },
-    yAxis: { type: 'category', data: td.map((x) => x.name).reverse() },
-    series: [{ type: 'bar', data: td.map((x) => x.cnt).reverse(), barMaxWidth: 16, itemStyle: { color: WARNING, borderRadius: [0, 4, 4, 0] } }]
-  })
+  mount(echarts, elTrend.value, buildTrendOption(v.trend || []))
+  mount(echarts, elStatus.value, buildStatusOption(v.statusDist || []))
+  mount(echarts, elDept.value, buildRankOption(v.deptDist || [], ONGOING))
+  mount(echarts, elTop.value, buildRankOption(v.topDoctors || [], WARNING))
 }
 
-async function load() {
+async function load(): Promise<void> {
   const current = ++requestId
   loading.value = true
   failed.value = false
@@ -162,11 +166,11 @@ async function load() {
   }
   // 原因: 图表容器位于 v-if="vo" 内部，须等一帧 DOM 挂载后 ref 才非空
   await nextTick()
-  if (current !== requestId) return
+  if (current !== requestId || !vo.value) return
   await draw(vo.value, current)
 }
 
-async function loadUnread() {
+async function loadUnread(): Promise<void> {
   const current = ++unreadRequestId
   unreadLoading.value = true
   unreadFailed.value = false
@@ -184,8 +188,8 @@ async function loadUnread() {
 }
 
 onMounted(() => {
-  load()
-  if (store.isDoctor) loadUnread()
+  void load()
+  if (store.isDoctor) void loadUnread()
 })
 onBeforeUnmount(() => {
   requestId++
