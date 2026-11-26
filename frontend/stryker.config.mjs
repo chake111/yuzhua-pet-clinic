@@ -2,7 +2,8 @@ export default {
   packageManager: 'npm',
   testRunner: 'command',
   commandRunner: {
-    command: 'node --test tests/*.test.mjs'
+    command:
+      'node --test tests/brand.test.mjs tests/business-rules.test.mjs tests/consult-governance.test.mjs tests/consult-send.test.mjs tests/consult-socket.test.mjs tests/demo-preset.test.mjs tests/http-error.test.mjs tests/idempotencyKey.test.mjs tests/schedule-period.test.mjs tests/style-guard.test.mjs'
   },
   coverageAnalysis: 'off',
   concurrency: 4,
