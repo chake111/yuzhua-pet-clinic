@@ -1,6 +1,7 @@
 package com.yuzhua.websocket;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.yuzhua.common.BizException;
 import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.domain.enums.ConsultModerationStatus;
 import com.yuzhua.domain.enums.ConsultMsgType;
@@ -14,6 +15,7 @@ import com.yuzhua.service.ConsultService;
 import com.yuzhua.vo.ConsultMessageVo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.JsonNode;
@@ -146,5 +148,56 @@ class ConsultWebSocketHandlerTest {
         assertEquals("MODERATION", modJson.get("type").asString());
         assertEquals(2, modJson.get("moderateStatus").asInt());
         assertTrue(modJson.has("sessionId"));
+    }
+
+    @Test
+    void disabledAccountChatFailuresReadReceiptAndDoctorDisconnect() throws Exception {
+        when(consultService.send(16L, ConsultMsgType.TEXT, "fail"))
+                .thenThrow(new BizException("会话已关闭"))
+                .thenThrow(new RuntimeException("db"));
+        handler.handleTextMessage(wsSession, new TextMessage("""
+                {"type":"CHAT","sessionId":16,"content":"fail","requestId":"req-biz"}
+                """));
+        JsonNode bizErr = mapper.readTree(sentPayloads.get(0));
+        assertEquals("ERROR", bizErr.get("type").asString());
+        assertEquals("req-biz", bizErr.get("requestId").asString());
+
+        sentPayloads.clear();
+        handler.handleTextMessage(wsSession, new TextMessage("""
+                {"type":"CHAT","sessionId":16,"content":"fail","requestId":"req-rt"}
+                """));
+        JsonNode rtErr = mapper.readTree(sentPayloads.get(0));
+        assertEquals("req-rt", rtErr.get("requestId").asString());
+
+        LoginUser docUser = new LoginUser(88L, "doc1", "王医生", null, TokenType.ADMIN, UserRole.DOCTOR, 1L, 1, null);
+        when(accountGuard.active(docUser)).thenReturn(true);
+        WebSocketSession docWs = mock(WebSocketSession.class);
+        Map<String, Object> docAttrs = new HashMap<>();
+        docAttrs.put(WsHandshakeInterceptor.ATTR_USER, docUser);
+        when(docWs.getAttributes()).thenReturn(docAttrs);
+        List<String> docPayloads = new ArrayList<>();
+        doAnswer(inv -> {
+            docPayloads.add(((TextMessage) inv.getArgument(0)).getPayload());
+            return null;
+        }).when(docWs).sendMessage(any(TextMessage.class));
+
+        handler.afterConnectionEstablished(docWs);
+        verify(consultService).markDoctorOnline(1L, true);
+        when(consultService.recent(16L, 20)).thenReturn(List.of());
+        handler.handleTextMessage(docWs, new TextMessage("{\"type\":\"SUBSCRIBE\",\"sessionId\":16}"));
+
+        docPayloads.clear();
+        when(consultService.markRead(16L)).thenReturn(List.of(101L));
+        handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":16}"));
+        assertEquals("READ", mapper.readTree(docPayloads.get(0)).get("type").asString());
+
+        handler.afterConnectionClosed(docWs, CloseStatus.NORMAL);
+        verify(consultService).markDoctorOnline(1L, false);
+
+        when(accountGuard.active(any())).thenReturn(false);
+        sentPayloads.clear();
+        handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"PING\"}"));
+        assertEquals("ERROR", mapper.readTree(sentPayloads.get(0)).get("type").asString());
+        verify(wsSession).close(any(CloseStatus.class));
     }
 }

@@ -154,7 +154,7 @@ export function isTargetSourceFile(filePath, lang) {
   if (lang === 'java') {
     if (!p.startsWith('backend/src/main/java/') || !p.endsWith('.java')) return false
     if (p.endsWith('/package-info.java')) return false
-    if (/^backend\/src\/main\/java\/com\/yuzhua\/(?:vo|entity|props)\//.test(p)) return false
+    if (/^backend\/src\/main\/java\/com\/yuzhua\/(?:vo|dto|entity|props|config)\//.test(p)) return false
     return true
   }
   if (lang === 'ts') {

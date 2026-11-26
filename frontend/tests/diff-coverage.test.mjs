@@ -52,6 +52,16 @@ const SAMPLE_JACOCO = `<?xml version="1.0" encoding="UTF-8"?>
       <line nr="15" mi="1" ci="0" mb="0" cb="0"/>
     </sourcefile>
   </package>
+  <package name="com/yuzhua/dto">
+    <sourcefile name="NoticeForm.java">
+      <line nr="10" mi="1" ci="0" mb="0" cb="0"/>
+    </sourcefile>
+  </package>
+  <package name="com/yuzhua/config">
+    <sourcefile name="OpenApiConfig.java">
+      <line nr="20" mi="1" ci="0" mb="0" cb="0"/>
+    </sourcefile>
+  </package>
 </report>`
 
 const SAMPLE_LCOV = [
@@ -163,10 +173,13 @@ test('Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判
   assert.deepEqual(failReport.files[0]?.uncoveredLines, [14])
 })
 
-test('零可执行增量行（纯 record VO、entity/props、package-info、Vue/文档或删除行）短路 PASS', () => {
+test('零可执行增量行（纯 record VO、dto/entity/props/config、package-info、Vue/文档或删除行）短路 PASS', () => {
   const diffNonExec = [
     'diff --git a/backend/src/main/java/com/yuzhua/vo/DoctorVo.java b/backend/src/main/java/com/yuzhua/vo/DoctorVo.java',
     '+++ b/backend/src/main/java/com/yuzhua/vo/DoctorVo.java',
+    '@@ -9,0 +10 @@',
+    'diff --git a/backend/src/main/java/com/yuzhua/dto/NoticeForm.java b/backend/src/main/java/com/yuzhua/dto/NoticeForm.java',
+    '+++ b/backend/src/main/java/com/yuzhua/dto/NoticeForm.java',
     '@@ -9,0 +10 @@',
     'diff --git a/backend/src/main/java/com/yuzhua/entity/Pet.java b/backend/src/main/java/com/yuzhua/entity/Pet.java',
     '+++ b/backend/src/main/java/com/yuzhua/entity/Pet.java',
@@ -174,6 +187,9 @@ test('零可执行增量行（纯 record VO、entity/props、package-info、Vue/
     'diff --git a/backend/src/main/java/com/yuzhua/props/AppProperties.java b/backend/src/main/java/com/yuzhua/props/AppProperties.java',
     '+++ b/backend/src/main/java/com/yuzhua/props/AppProperties.java',
     '@@ -14,0 +15 @@',
+    'diff --git a/backend/src/main/java/com/yuzhua/config/OpenApiConfig.java b/backend/src/main/java/com/yuzhua/config/OpenApiConfig.java',
+    '+++ b/backend/src/main/java/com/yuzhua/config/OpenApiConfig.java',
+    '@@ -19,0 +20 @@',
     'diff --git a/backend/src/main/java/com/yuzhua/service/package-info.java b/backend/src/main/java/com/yuzhua/service/package-info.java',
     '+++ b/backend/src/main/java/com/yuzhua/service/package-info.java',
     '@@ -1,0 +1 @@',
