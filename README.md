@@ -126,13 +126,13 @@ bash tools/load/run-steady.sh
 
 ### 覆盖率与质量门禁
 
-后端 `mvn verify` 中 JaCoCo 仅对 `SlowSqlInterceptor` 卡行覆盖 ≥95%（`AppointmentService` / `DoctorScheduleService` 等厚 Service 继续生成全量 XML/HTML 报告但不卡构建，真实链路由 `*IT` 覆盖）；前端 `npm run test:coverage` 对 `tools/style-guard/index.mjs` 与 `src/utils/tableDensity.ts` 行/分支/函数 ≥95%。PR 增量变更另由 `tools/check-diff-coverage.mjs` 卡可执行增量行覆盖 ≥80%（排除 `vo`/`entity`/`props` 纯载体与 `schema.d.ts`/`types.ts`），并由 `tools/run-incremental-mutation.mjs` 驱动 PIT / Stryker 增量变异测试。门禁与代码同一次提交；用例数与压测数值以复跑的原始输出为准。详情见 [工程规范与门禁说明](docs/工程规范与门禁说明.md)。
+后端 `mvn verify` 中 JaCoCo 仅对 `SlowSqlInterceptor` 卡行覆盖 ≥95%（`AppointmentService` / `DoctorScheduleService` 等厚 Service 继续生成全量 XML/HTML 报告但不卡构建，真实链路由 `*IT` 覆盖）；前端 `npm run test:coverage` 对 `tools/style-guard/index.mjs` 与 `src/utils/tableDensity.ts` 行/分支/函数 ≥95%。PR 增量变更另由 `tools/check-diff-coverage.mjs` 卡可执行增量行覆盖 ≥80%（排除 `vo`/`dto`/`entity`/`props`/`config` 纯载体与 `schema.d.ts`/`types.ts`），并由 `tools/run-incremental-mutation.mjs` 驱动 PIT / Stryker 增量变异测试。门禁与代码同一次提交；用例数与压测数值以复跑的原始输出为准。详情见 [工程规范与门禁说明](docs/工程规范与门禁说明.md)。
 
 ### 可观测性
 
 慢 SQL 阈值 200ms，日志只带 statement、type、elapsed、failed，参数不进日志；traceId 由日志 pattern 带出。可选观测栈（Prometheus/Grafana）的启动方式见[部署步骤](docs/部署步骤.md) 7.1 节。解读压测结果时注意：k6 的 p95 是客户端观测的端到端耗时，Grafana 的 p95 来自服务端 histogram，两者不会完全相等；稳态读压测与 race/oversell 写并发场景的 p95 不可直接比较。
 
-历史测试证据归档（`docs/test-evidence/`）已于 2026-11-22 清理，git 历史可查；复跑按 AGENTS.md 规矩二写入新日期目录。隔离环境下的接口与浏览器验收脚本见 [tools/README.md](tools/README.md)。提交信息另由 commitlint 校验 Conventional Commits（仅 PR），冒号后的描述必须包含中文，规则见 [commitlint.config.cjs](commitlint.config.cjs)。
+历史测试证据归档（`docs/test-evidence/`）已于 2026-11-22 清理，git 历史可查；复跑按 AGENTS.md 规矩二写入新日期目录。最新终期护栏验证归档见 [20261127-guardrails-final/SUMMARY.md](docs/test-evidence/20261127-guardrails-final/SUMMARY.md)：后端 Surefire `166/166` + Failsafe `22/22`（8 个 `*IT`，`SlowSqlInterceptor` 行覆盖 `100%`，见 [mvn-verify.log](docs/test-evidence/20261127-guardrails-final/mvn-verify.log)）；前端单测 `72/72`（`tableDensity.ts` `100%`、`style-guard/index.mjs` 行 `100%`/分支 `96.51%`/函数 `100%`）、首屏入口关键路径 gzip `75.91 KB`（`/index.html` `1.65 KB`，见 [npm-verify.log](docs/test-evidence/20261127-guardrails-final/npm-verify.log)）；PR 增量行覆盖 Java `82.97%`（`1038/1251`）/ TS `93.55%`（`1102/1178`，见 [diff-coverage.log](docs/test-evidence/20261127-guardrails-final/diff-coverage.log)）；注释基线严格审计 `0` 违规（`266` 文件）、`jscpd` 跨端重复率 `1.32%`；增量变异测试 PIT `42.11%`（`568/1349`）/ Stryker `33.39%`（`805/2411`，advisory，见 [mutation-summary.json](docs/test-evidence/20261127-guardrails-final/mutation-summary.json)）；隔离栈 L3 接口回归、浏览器 E2E（含 `payment-ticket` 32 场景）与 `32/32` 截图基线全部通过（见 [l3-e2e.log](docs/test-evidence/20261127-guardrails-final/l3-e2e.log)）。隔离环境下的接口与浏览器验收脚本见 [tools/README.md](tools/README.md)。提交信息另由 commitlint 校验 Conventional Commits（仅 PR），冒号后的描述必须包含中文，规则见 [commitlint.config.cjs](commitlint.config.cjs)。
 
 ## Docker 一键启动（演示环境）
 
