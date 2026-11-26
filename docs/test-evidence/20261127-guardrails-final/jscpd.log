@@ -1,0 +1,143 @@
+Using config from .jscpd.json
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminAppointmentController.java[39m[22m [11:35 - 20:48] (10 lines, 100 tokens)
+   com\yuzhua\controller\admin\AdminConsultController.java [14:38 - 23:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminAppointmentController.java[39m[22m [11:35 - 20:48] (10 lines, 100 tokens)
+   com\yuzhua\controller\admin\AdminReviewController.java [12:30 - 21:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminAppointmentController.java[39m[22m [11:35 - 21:48] (11 lines, 113 tokens)
+   com\yuzhua\controller\client\AppointmentController.java [14:37 - 24:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminAppointmentController.java[39m[22m [16:41 - 24:12] (9 lines, 84 tokens)
+   com\yuzhua\controller\admin\AdminRecordController.java [18:61 - 26:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminAppointmentController.java[39m[22m [16:41 - 24:12] (9 lines, 84 tokens)
+   com\yuzhua\controller\client\ConsultController.java [15:38 - 23:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminAuthController.java[39m[22m [10:29 - 22:12] (13 lines, 124 tokens)
+   com\yuzhua\controller\client\AuthController.java [9:28 - 21:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminConsultController.java[39m[22m [11:39 - 19:12] (9 lines, 71 tokens)
+   com\yuzhua\controller\client\ConsultController.java [8:42 - 16:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminConsultController.java[39m[22m [17:15 - 29:12] (13 lines, 128 tokens)
+   com\yuzhua\controller\admin\AdminReviewController.java [15:15 - 27:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminConsultController.java[39m[22m [19:41 - 27:63] (9 lines, 105 tokens)
+   com\yuzhua\controller\admin\DepartmentController.java [18:61 - 26:63]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminPetController.java[39m[22m [9:39 - 19:48] (11 lines, 109 tokens)
+   com\yuzhua\controller\client\PetController.java [5:30 - 15:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminPetController.java[39m[22m [11:27 - 19:48] (9 lines, 91 tokens)
+   com\yuzhua\controller\admin\AdminRecordController.java [13:37 - 21:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminPetController.java[39m[22m [11:27 - 19:48] (9 lines, 91 tokens)
+   com\yuzhua\controller\admin\DoctorController.java [13:30 - 21:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\AdminReviewController.java[39m[22m [1:1 - 9:23] (9 lines, 74 tokens)
+   com\yuzhua\controller\admin\ScheduleController.java [1:1 - 9:23]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\DepartmentController.java[39m[22m [12:34 - 26:63] (15 lines, 167 tokens)
+   com\yuzhua\controller\admin\NoticeController.java [13:30 - 27:63]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\DepartmentController.java[39m[22m [17:41 - 26:63] (10 lines, 118 tokens)
+   com\yuzhua\controller\admin\DoctorController.java [17:38 - 26:63]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\DepartmentController.java[39m[22m [17:41 - 28:13] (12 lines, 121 tokens)
+   com\yuzhua\controller\admin\ScheduleController.java [22:60 - 33:13]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\controller\admin\DoctorController.java[39m[22m [16:32 - 25:48] (10 lines, 108 tokens)
+   com\yuzhua\controller\client\PetController.java [10:32 - 19:48]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\dto\ScheduleEditForm.java[39m[22m [10:31 - 23:25] (14 lines, 71 tokens)
+   com\yuzhua\dto\ScheduleForm.java [12:27 - 25:25]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:12] (9 lines, 76 tokens)
+   com\yuzhua\entity\Appointment.java [1:1 - 9:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:12] (9 lines, 76 tokens)
+   com\yuzhua\entity\Department.java [1:1 - 9:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:12] (9 lines, 76 tokens)
+   com\yuzhua\entity\Doctor.java [1:1 - 9:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:12] (9 lines, 76 tokens)
+   com\yuzhua\entity\DoctorReview.java [1:1 - 9:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:7] (9 lines, 74 tokens)
+   com\yuzhua\entity\MedicalRecord.java [1:1 - 9:7]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:12] (9 lines, 76 tokens)
+   com\yuzhua\entity\Notice.java [1:1 - 9:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 9:7] (9 lines, 74 tokens)
+   com\yuzhua\entity\Pet.java [1:1 - 9:7]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\AdminUser.java[39m[22m [1:1 - 11:32] (11 lines, 104 tokens)
+   com\yuzhua\entity\SysUser.java [1:1 - 11:32]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\Department.java[39m[22m [3:32 - 13:13] (11 lines, 88 tokens)
+   com\yuzhua\entity\Doctor.java [3:32 - 13:13]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\Department.java[39m[22m [3:32 - 16:12] (14 lines, 97 tokens)
+   com\yuzhua\entity\DoctorReview.java [3:32 - 16:12]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\entity\MedicalRecord.java[39m[22m [1:20 - 12:13] (12 lines, 85 tokens)
+   com\yuzhua\entity\Pet.java [1:20 - 12:13]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\AppointmentService.java[39m[22m [1:1 - 10:32] (10 lines, 101 tokens)
+   com\yuzhua\service\ConsultService.java [1:1 - 10:32]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\AppointmentService.java[39m[22m [3:73 - 11:19] (9 lines, 87 tokens)
+   com\yuzhua\service\MedicalRecordService.java [4:52 - 12:19]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\DoctorReviewService.java[39m[22m [1:13 - 12:19] (12 lines, 116 tokens)
+   com\yuzhua\service\DoctorScheduleService.java [1:13 - 12:19]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\DoctorReviewService.java[39m[22m [1:13 - 10:32] (10 lines, 98 tokens)
+   com\yuzhua\service\DoctorService.java [1:13 - 10:32]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\DoctorReviewService.java[39m[22m [1:13 - 10:19] (10 lines, 94 tokens)
+   com\yuzhua\service\PetService.java [1:13 - 10:19]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\DoctorReviewService.java[39m[22m [16:38 - 25:22] (10 lines, 80 tokens)
+   com\yuzhua\service\StatsService.java [10:29 - 19:22]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\service\DoctorService.java[39m[22m [93:27 - 110:6] (18 lines, 109 tokens)
+   com\yuzhua\service\DoctorService.java [281:28 - 298:6]
+[1mClone found (java)[22m
+ - [1m[32mcom\yuzhua\vo\AdminDoctorDetailVo.java[39m[22m [14:31 - 31:2] (18 lines, 78 tokens)
+   com\yuzhua\vo\DoctorVo.java [13:33 - 30:2]
+[1mClone found (css)[22m
+ - [1m[32mstyles\admin.css[39m[22m [40:11 - 49:4] (10 lines, 175 tokens)
+   styles\main.css [462:12 - 471:4]
+[1mClone found (css)[22m
+ - [1m[32mstyles\admin.css[39m[22m [51:11 - 60:5] (10 lines, 125 tokens)
+   styles\main.css [429:12 - 438:3]
+[1mClone found (typescript)[22m
+ - [1m[32mviews\admin\Appointments.vue:typescript[39m[22m [208:4 - 216:9] (8 lines, 71 tokens)
+   views\admin\Records.vue:typescript [48:13 - 56:4]
+[1mClone found (html)[22m
+ - [1m[32mviews\admin\Departments.vue:html[39m[22m [137:57 - 173:85] (5 lines, 70 tokens)
+   views\admin\Notices.vue:html [202:115 - 244:85]
+[90m┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐[39m
+[90m│[39m[31m Format     [39m[90m│[39m[31m Files analyzed [39m[90m│[39m[31m Total lines [39m[90m│[39m[31m Total tokens [39m[90m│[39m[31m Clones found [39m[90m│[39m[31m Duplicated lines [39m[90m│[39m[31m Duplicated tokens [39m[90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m css        [90m│[39m 52             [90m│[39m 3419        [90m│[39m 56714        [90m│[39m 2            [90m│[39m 20 (0.58%)       [90m│[39m 300 (0.53%)       [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m html       [90m│[39m 52             [90m│[39m 1838        [90m│[39m 25681        [90m│[39m 1            [90m│[39m 5 (0.27%)        [90m│[39m 70 (0.27%)        [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m java       [90m│[39m 139            [90m│[39m 10189       [90m│[39m 80143        [90m│[39m 37           [90m│[39m 400 (3.93%)      [90m│[39m 3524 (4.40%)      [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m markup     [90m│[39m 1              [90m│[39m 11          [90m│[39m 146          [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m typescript [90m│[39m 83             [90m│[39m 6824        [90m│[39m 53391        [90m│[39m 1            [90m│[39m 8 (0.12%)        [90m│[39m 71 (0.13%)        [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m vue        [90m│[39m 56             [90m│[39m 10486       [90m│[39m 100757       [90m│[39m 0            [90m│[39m 0 (0.00%)        [90m│[39m 0 (0.00%)         [90m│[39m
+[90m├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤[39m
+[90m│[39m [1mTotal:[22m     [90m│[39m 383            [90m│[39m 32767       [90m│[39m 316832       [90m│[39m 41           [90m│[39m 433 (1.32%)      [90m│[39m 3965 (1.25%)      [90m│[39m
+[90m└────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘[39m
+[90mFound 41 clones.[39m
+[90mtime: 73.324ms[39m
