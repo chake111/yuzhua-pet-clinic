@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { MedicalRecordVo } from '@/api/types'
 import { recordPage } from '@/api/user'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 
 const router = useRouter()
 const route = useRoute()
@@ -13,22 +14,19 @@ const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
 const pageNum = ref(Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1))
 const pageSize = 10
-const failed = ref(false)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0
+}))
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
+  const page = await loader.run(async () => {
     await router.replace({ query: { page: pageNum.value > 1 ? pageNum.value : undefined } })
-    const page = await recordPage({ pageNum: pageNum.value, pageSize })
-    rows.value = page.records
-    total.value = page.total
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+    return recordPage({ pageNum: pageNum.value, pageSize })
+  })
+  if (page === undefined) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 onMounted(() => {
@@ -37,26 +35,44 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-loading="loading" class="wrap">
-    <LoadFailure v-if="failed" @retry="load" />
+  <div class="wrap">
     <h1 class="pc-title">病历处方</h1>
-    <div class="pc-card row" v-for="r in rows" :key="r.id" @click="router.push(`/record/${r.id}`)">
-      <div class="top">
-        <b>{{ r.petName || '已删除的宠物' }}</b>
-        <span class="pc-muted">{{ r.doctorName }} {{ r.departmentName }}</span>
-        <span class="pc-muted when">{{ toDate(r.visitDate) }}</span>
-      </div>
-      <p class="dg"><i>诊断</i>{{ r.diagnosis || '—' }}</p>
-      <p v-if="r.prescription" class="rx"><i>处方</i>{{ r.prescription }}</p>
-      <div class="bt">
-        <span class="pc-muted no">{{ r.recordNo }}</span>
-        <el-button link @click.stop="router.push(`/record/${r.id}`)">查看病历 →</el-button>
-      </div>
-    </div>
+    <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <template v-else-if="phase === 'initial'">
+        <div v-for="i in 3" :key="i" class="pc-card sk-card sk-rec" aria-hidden="true">
+          <div class="sk-row sk-between">
+            <span class="sk sk-line sk-w-45" />
+            <span class="sk sk-line-sm sk-w-25" />
+          </div>
+          <span class="sk sk-line sk-w-85" />
+          <span class="sk sk-line sk-w-65" />
+          <div class="sk-row sk-between sk-rec-bt">
+            <span class="sk sk-line-sm sk-w-35" />
+            <span class="sk sk-line-sm sk-w-25" />
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <div class="pc-card row" v-for="r in rows" :key="r.id" @click="router.push(`/record/${r.id}`)">
+          <div class="top">
+            <b>{{ r.petName || '已删除的宠物' }}</b>
+            <span class="pc-muted">{{ r.doctorName }} {{ r.departmentName }}</span>
+            <span class="pc-muted when">{{ toDate(r.visitDate) }}</span>
+          </div>
+          <p class="dg"><i>诊断</i>{{ r.diagnosis || '—' }}</p>
+          <p v-if="r.prescription" class="rx"><i>处方</i>{{ r.prescription }}</p>
+          <div class="bt">
+            <span class="pc-muted no">{{ r.recordNo }}</span>
+            <el-button link @click.stop="router.push(`/record/${r.id}`)">查看病历 →</el-button>
+          </div>
+        </div>
 
-    <el-empty v-if="!failed && !loading && !rows.length" description="还没有病历记录">
-      <el-button type="primary" @click="router.push('/doctors')">去预约</el-button>
-    </el-empty>
+        <el-empty v-if="phase === 'empty'" description="还没有病历记录">
+          <el-button type="primary" @click="router.push('/doctors')">去预约</el-button>
+        </el-empty>
+      </template>
+    </div>
 
     <el-pagination v-if="total > pageSize" v-model:current-page="pageNum" :page-size="pageSize" :total="total"
                    layout="prev, pager, next" background small class="pager" @current-change="load" />
@@ -65,6 +81,10 @@ onMounted(() => {
 
 <style scoped>
 .wrap { display: flex; flex-direction: column; gap: 12px; min-height: 180px; }
+.list { display: flex; flex-direction: column; gap: 12px; min-height: 180px; }
+.sk-rec { min-height: 148px; }
+.sk-between { justify-content: space-between; }
+.sk-rec-bt { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--color-hairline-soft); }
 .row { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .row:hover { border-color: var(--color-border-strong); }

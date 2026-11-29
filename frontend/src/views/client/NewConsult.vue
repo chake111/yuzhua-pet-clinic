@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, PetVo } from '@/api/types'
 import { createConsult, doctorDetail, pets } from '@/api/user'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import ImageUpload from '@/components/ImageUpload.vue'
 import PetForm from '@/views/client/components/PetForm.vue'
 import PetPicker, { pickAfterLoad } from '@/components/PetPicker.vue'
@@ -15,8 +16,10 @@ const router = useRouter()
 const doctorId = Number(route.params.doctorId)
 const doctor = ref<DoctorVo | null>(null)
 const myPets = ref<PetVo[]>([])
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: doctor.value !== null
+}))
 const busy = ref(false)
 const petOpen = ref(false)
 
@@ -63,17 +66,13 @@ function onSymptomFocus(event: FocusEvent): void {
 }
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    const [d] = await Promise.all([doctorDetail(doctorId), loadPets()])
-    doctor.value = d
-    if (d && d.status !== 1) ElMessage.warning('该医生目前停诊，暂时无法发起图文问诊')
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  const res = await loader.run(() => Promise.all([doctorDetail(doctorId), pets()]))
+  if (res === undefined) return
+  const [d, list] = res
+  doctor.value = d
+  myPets.value = list || []
+  form.petId = pickAfterLoad(myPets.value, form.petId, false)
+  if (d && d.status !== 1) ElMessage.warning('该医生目前停诊，暂时无法发起图文问诊')
 }
 onMounted(() => {
   void load()
@@ -82,48 +81,79 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pc-narrow has-cta" v-loading="loading">
+  <div class="pc-narrow has-cta">
     <h1 class="pc-title">发起图文问诊</h1>
-    <LoadFailure v-if="failed" @retry="load" />
-    <el-empty v-else-if="!loading && !doctor" description="暂无医生信息" />
-    <template v-else-if="doctor">
-
-    <section class="pc-card doc">
-      <el-avatar :size="44" :src="doctor.avatar" alt="">{{ doctor.name?.[0] }}</el-avatar>
-      <div class="d1">
-        <b>{{ doctor.name }}</b>
-        <span class="pc-muted">{{ doctor.title }} {{ doctor.departmentName }}</span>
+    <div class="content" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
+        <div class="pc-card sk-row">
+          <span class="sk sk-circle sk-doc-ava" />
+          <div class="sk-stack sk-grow">
+            <span class="sk sk-line sk-w-35" />
+            <span class="sk sk-line-sm sk-w-50" />
+          </div>
+          <span class="sk sk-pill sk-free-chip" />
+        </div>
+        <div class="pc-card sk-card">
+          <span class="sk sk-line sk-w-25" />
+          <div class="sk-pet-grid">
+            <span v-for="i in 2" :key="i" class="sk sk-pet-opt" />
+          </div>
+        </div>
+        <div class="pc-card sk-card">
+          <span class="sk sk-line sk-w-35" />
+          <span class="sk sk-area" />
+          <span class="sk sk-line sk-w-25" />
+          <span class="sk sk-upload" />
+        </div>
       </div>
-      <StatusChip tone="success">免费</StatusChip>
-    </section>
+      <template v-else-if="doctor">
+        <section class="pc-card doc">
+          <el-avatar :size="44" :src="doctor.avatar" alt="">{{ doctor.name?.[0] }}</el-avatar>
+          <div class="d1">
+            <b>{{ doctor.name }}</b>
+            <span class="pc-muted">{{ doctor.title }} {{ doctor.departmentName }}</span>
+          </div>
+          <StatusChip tone="success">免费</StatusChip>
+        </section>
 
-    <section class="pc-card blk">
-      <PetPicker :model-value="form.petId ?? undefined" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @update:model-value="onPetChange" @add="petOpen = true" />
-    </section>
+        <section class="pc-card blk">
+          <PetPicker :model-value="form.petId ?? undefined" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @update:model-value="onPetChange" @add="petOpen = true" />
+        </section>
 
-    <section class="pc-card blk">
-      <h2 class="bh-t">症状描述<span class="pc-muted required">必填</span></h2>
-      <el-input v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :rows="3" maxlength="500" show-word-limit
-                placeholder="何时开始不适？有哪些症状？是否用过药？"
-                @focus="onSymptomFocus" />
-      <h2 class="bh-t">患处照片<span class="pc-muted required">选填</span></h2>
-      <ImageUpload v-model="form.images" :max="6" />
-    </section>
+        <section class="pc-card blk">
+          <h2 class="bh-t">症状描述<span class="pc-muted required">必填</span></h2>
+          <el-input v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :rows="3" maxlength="500" show-word-limit
+                    placeholder="何时开始不适？有哪些症状？是否用过药？"
+                    @focus="onSymptomFocus" />
+          <h2 class="bh-t">患处照片<span class="pc-muted required">选填</span></h2>
+          <ImageUpload v-model="form.images" :max="6" />
+        </section>
 
-    <div class="cta-bar pc-cta-bar">
-      <div class="sum">
-        <span class="pc-muted">图文问诊</span>
-        <b>免费</b>
-      </div>
-      <el-button type="primary" size="large" class="go" :loading="busy" @click="submit">发起问诊</el-button>
+        <div class="cta-bar pc-cta-bar">
+          <div class="sum">
+            <span class="pc-muted">图文问诊</span>
+            <b>免费</b>
+          </div>
+          <el-button type="primary" size="large" class="go" :loading="busy" @click="submit">发起问诊</el-button>
+        </div>
+
+        <PetForm v-model="petOpen" @saved="loadPets(true)" />
+      </template>
+      <el-empty v-else description="暂无医生信息" />
     </div>
-
-    <PetForm v-model="petOpen" @saved="loadPets(true)" />
-    </template>
   </div>
 </template>
 
 <style scoped>
+.content { min-height: 420px; }
+.sk-doc-ava { width: 44px; height: 44px; }
+.sk-grow { flex: 1; gap: 6px; }
+.sk-free-chip { width: 52px; }
+.sk-pet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sk-pet-opt { height: 64px; border-radius: var(--radius-sm); }
+.sk-area { height: 84px; border-radius: var(--radius-sm); }
+.sk-upload { width: 84px; height: 84px; border-radius: var(--radius-sm); }
 .doc { display: flex; align-items: center; gap: 12px; }
 .d1 { flex: 1; display: flex; flex-direction: column; }
 .d1 b { font-size: 16px; font-weight: 600; }

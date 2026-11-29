@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { AppointmentVo } from '@/api/types'
 import { appointmentDetail, submitReview } from '@/api/user'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import ImageUpload from '@/components/ImageUpload.vue'
 
 type RatingKey = 'rating' | 'attitudeScore' | 'effectScore'
@@ -25,8 +26,10 @@ const router = useRouter()
 const orderId = Number(route.params.orderId)
 const order = ref<AppointmentVo | null>(null)
 const busy = ref(false)
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: order.value !== null
+}))
 
 const form = reactive<ReviewFormState>({
   appointmentId: orderId,
@@ -63,18 +66,12 @@ async function submit(): Promise<void> {
 }
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    order.value = await appointmentDetail(orderId)
-    if (order.value?.isReviewed === 1) {
-      ElMessage.info('这次就诊已经评价过了')
-      void router.replace(`/order/${orderId}`)
-    }
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
+  const data = await loader.run(() => appointmentDetail(orderId))
+  if (data === undefined) return
+  order.value = data
+  if (order.value?.isReviewed === 1) {
+    ElMessage.info('这次就诊已经评价过了')
+    void router.replace(`/order/${orderId}`)
   }
 }
 onMounted(() => {
@@ -84,51 +81,88 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pc-narrow" v-loading="loading">
-    <LoadFailure v-if="failed" @retry="load" />
-    <template v-else-if="order">
-      <h1 class="pc-title">评价本次就诊</h1>
-
-      <section class="pc-card who">
-        <el-avatar :size="44" :src="order.doctorAvatar" alt="">{{ order.doctorName?.[0] }}</el-avatar>
-        <div class="w1">
-          <b>{{ order.doctorName }}</b>
-          <span class="pc-muted">{{ order.doctorTitle }} {{ order.departmentName }}</span>
+  <div class="pc-narrow">
+    <h1 class="pc-title">评价本次就诊</h1>
+    <div class="content" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
+        <div class="pc-card sk-row">
+          <span class="sk sk-circle sk-rev-ava" />
+          <div class="sk-stack sk-grow">
+            <span class="sk sk-line sk-w-35" />
+            <span class="sk sk-line-sm sk-w-50" />
+          </div>
+          <span class="sk sk-line-sm sk-rev-date" />
         </div>
-        <div class="w2 pc-muted">
-          {{ toDate(order.appointmentDate) }}<br>{{ order.petName }}
+        <div class="pc-card sk-card">
+          <div v-for="i in 3" :key="i" class="sk-stack sk-rate-item">
+            <span class="sk sk-line-sm sk-w-25" />
+            <span class="sk sk-stars" />
+          </div>
         </div>
-      </section>
-
-      <section class="pc-card">
-        <div v-for="d in dims" :key="d.key" class="rate">
-          <span class="lb">{{ d.label }}</span>
-          <el-rate v-model="form[d.key]" :aria-label="d.label" show-text :texts="['很差', '较差', '一般', '满意', '非常满意']" size="large" />
+        <div class="pc-card sk-card">
+          <span class="sk sk-line-sm sk-w-25" />
+          <span class="sk sk-rev-area" />
+          <span class="sk sk-rev-img" />
         </div>
-      </section>
-
-      <section class="pc-card blk">
-        <p class="lb">就诊体验</p>
-        <el-input v-model="form.content" type="textarea" :rows="5" maxlength="500" show-word-limit
-                  aria-label="就诊体验" placeholder="分享医生沟通、候诊和诊疗过程中的感受" />
-        <p class="lb sub">上传图片</p>
-        <ImageUpload v-model="form.images" :max="6" />
-        <div class="anon">
-          <el-switch v-model="form.isAnonymous" :active-value="1" :inactive-value="0" aria-label="匿名评价" />
-          <span class="pc-muted">匿名评价</span>
+        <div class="sk-row sk-rev-ops">
+          <span class="sk sk-btn sk-rev-cancel" />
+          <span class="sk sk-btn sk-grow" />
         </div>
-      </section>
-
-      <div class="ops">
-        <el-button size="large" @click="router.back()">暂不评价</el-button>
-        <el-button size="large" type="primary" class="go" :loading="busy" @click="submit">提交评价</el-button>
       </div>
-    </template>
-    <el-empty v-else-if="!loading" description="暂无可评价的预约" />
+      <template v-else-if="order">
+        <section class="pc-card who">
+          <el-avatar :size="44" :src="order.doctorAvatar" alt="">{{ order.doctorName?.[0] }}</el-avatar>
+          <div class="w1">
+            <b>{{ order.doctorName }}</b>
+            <span class="pc-muted">{{ order.doctorTitle }} {{ order.departmentName }}</span>
+          </div>
+          <div class="w2 pc-muted">
+            {{ toDate(order.appointmentDate) }}<br>{{ order.petName }}
+          </div>
+        </section>
+
+        <section class="pc-card">
+          <div v-for="d in dims" :key="d.key" class="rate">
+            <span class="lb">{{ d.label }}</span>
+            <el-rate v-model="form[d.key]" :aria-label="d.label" show-text :texts="['很差', '较差', '一般', '满意', '非常满意']" size="large" />
+          </div>
+        </section>
+
+        <section class="pc-card blk">
+          <p class="lb">就诊体验</p>
+          <el-input v-model="form.content" type="textarea" :rows="5" maxlength="500" show-word-limit
+                    aria-label="就诊体验" placeholder="分享医生沟通、候诊和诊疗过程中的感受" />
+          <p class="lb sub">上传图片</p>
+          <ImageUpload v-model="form.images" :max="6" />
+          <div class="anon">
+            <el-switch v-model="form.isAnonymous" :active-value="1" :inactive-value="0" aria-label="匿名评价" />
+            <span class="pc-muted">匿名评价</span>
+          </div>
+        </section>
+
+        <div class="ops">
+          <el-button size="large" @click="router.back()">暂不评价</el-button>
+          <el-button size="large" type="primary" class="go" :loading="busy" @click="submit">提交评价</el-button>
+        </div>
+      </template>
+      <el-empty v-else description="暂无可评价的预约" />
+    </div>
   </div>
 </template>
 
 <style scoped>
+.content { min-height: 460px; }
+.sk-rev-ava { width: 44px; height: 44px; }
+.sk-grow { flex: 1; gap: 6px; }
+.sk-rev-date { width: 72px; }
+.sk-rate-item { gap: 8px; padding: 6px 0; }
+.sk-rate-item + .sk-rate-item { border-top: 1px dashed var(--color-hairline); }
+.sk-stars { width: 168px; height: 22px; }
+.sk-rev-area { height: 112px; border-radius: var(--radius-sm); }
+.sk-rev-img { width: 84px; height: 84px; border-radius: var(--radius-sm); }
+.sk-rev-ops { margin-top: 8px; }
+.sk-rev-cancel { width: 96px; }
 .who { display: flex; align-items: center; gap: 12px; }
 .w1 { flex: 1; display: flex; flex-direction: column; }
 .w1 b { font-size: 16px; font-weight: 600; color: var(--color-ink); }

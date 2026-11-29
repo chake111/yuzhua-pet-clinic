@@ -1,27 +1,24 @@
 <script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { MedicalRecordVo } from '@/api/types'
 import { recordDetail } from '@/api/user'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import MedicalRecordSheet from '@/components/MedicalRecordSheet.vue'
 
 const route = useRoute()
 const router = useRouter()
 const row = ref<MedicalRecordVo | null>(null)
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: row.value !== null
+}))
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    row.value = await recordDetail(Number(route.params.id))
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  const data = await loader.run(() => recordDetail(Number(route.params.id)))
+  if (data === undefined) return
+  row.value = data
 }
 onMounted(() => {
   void load()
@@ -29,26 +26,58 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pc-narrow" v-loading="loading">
-    <el-page-header class="back" title="返回" @back="router.back()" />
-    <LoadFailure v-if="failed" @retry="load" />
-    <template v-else-if="row">
-      <MedicalRecordSheet :record="row">
-        <template #followup-action>
-          <el-button @click="router.push('/doctors')">去预约</el-button>
-        </template>
-      </MedicalRecordSheet>
-      <div class="ops">
-        <el-button @click="router.push('/me/records')">全部病历</el-button>
-        <el-button type="primary" @click="router.push(`/order/${row.appointmentId}`)">查看这次预约</el-button>
+  <div class="pc-narrow">
+    <el-page-header class="back" title="返回" :content="row ? undefined : '电子病历'" @back="router.back()" />
+    <div class="content" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else-if="phase === 'initial'" class="pc-card sk-card sk-sheet" aria-hidden="true">
+        <div class="sk-row sk-sheet-head">
+          <span class="sk sk-line-lg sk-w-35" />
+          <span class="sk sk-line-sm sk-w-25" />
+        </div>
+        <div class="sk-row">
+          <span class="sk sk-sheet-ava" />
+          <div class="sk-stack sk-grow">
+            <span class="sk sk-line sk-w-35" />
+            <span class="sk sk-line-sm sk-w-50" />
+          </div>
+        </div>
+        <div class="sk-meta-grid">
+          <span class="sk sk-line" />
+          <span class="sk sk-line" />
+          <span class="sk sk-line" />
+        </div>
+        <div v-for="i in 3" :key="i" class="sk-stack sk-section">
+          <span class="sk sk-line-sm sk-w-25" />
+          <span class="sk sk-line sk-w-85" />
+          <span class="sk sk-line sk-w-65" />
+        </div>
       </div>
-    </template>
-    <el-empty v-else-if="!loading" description="暂无病历内容" />
+      <template v-else-if="row">
+        <MedicalRecordSheet :record="row">
+          <template #followup-action>
+            <el-button @click="router.push('/doctors')">去预约</el-button>
+          </template>
+        </MedicalRecordSheet>
+        <div class="ops">
+          <el-button @click="router.push('/me/records')">全部病历</el-button>
+          <el-button type="primary" @click="router.push(`/order/${row.appointmentId}`)">查看这次预约</el-button>
+        </div>
+      </template>
+      <el-empty v-else description="暂无病历内容" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .back { margin-bottom: 20px; }
+.content { min-height: 440px; }
+.sk-sheet { padding: 24px; gap: 18px; min-height: 440px; }
+.sk-sheet-head { justify-content: space-between; padding-bottom: 16px; border-bottom: 2px solid var(--color-hairline); }
+.sk-sheet-ava { width: 40px; height: 40px; border-radius: var(--radius-sm); flex-shrink: 0; }
+.sk-grow { flex: 1; gap: 8px; }
+.sk-meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.sk-section { padding-top: 16px; border-top: 1px solid var(--color-hairline-soft); gap: 8px; }
 .ops { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 .ops .el-button { flex: 1; margin: 0; min-width: 120px; }
 </style>

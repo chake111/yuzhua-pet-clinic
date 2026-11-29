@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { View } from '@element-plus/icons-vue'
 import type { NoticeVo } from '@/api/types'
@@ -8,24 +8,22 @@ import { noticeDetail } from '@/api/user'
 import { NOTICE_TYPE, text } from '@/utils/dict'
 import { toDateTime } from '@/utils/format'
 import { openImageViewer } from '@/utils/imageViewer'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
 
 const route = useRoute()
 const router = useRouter()
 const row = ref<NoticeVo | null>(null)
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: row.value !== null
+}))
+const bodySkeletons = ['sk-w-85', 'sk-w-75', 'sk-w-85', 'sk-w-65'] as const
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    row.value = await noticeDetail(Number(route.params.id))
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  const data = await loader.run(() => noticeDetail(Number(route.params.id)))
+  if (data === undefined) return
+  row.value = data
 }
 onMounted(() => {
   void load()
@@ -33,35 +31,54 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pc-narrow" v-loading="loading">
-    <LoadFailure v-if="failed" @retry="load" />
-    <template v-else-if="row">
-      <el-page-header class="back" content="公告详情" @back="router.back()" />
-      <article class="pc-card art">
-        <h1>{{ row.title }}</h1>
-        <div class="meta">
-          <StatusChip tone="plain">{{ text(NOTICE_TYPE, row.type) }}</StatusChip>
-          <span>{{ toDateTime(row.publishTime || row.createTime) }}</span>
-          <span class="vc"><el-icon><View /></el-icon>{{ row.viewCount || 0 }} 次阅读</span>
+  <div class="pc-narrow">
+    <el-page-header class="back" content="公告详情" @back="router.back()" />
+    <div class="content" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else-if="phase === 'initial'" class="pc-card art sk-card sk-art" aria-hidden="true">
+        <span class="sk sk-line-lg sk-w-85" />
+        <span class="sk sk-line-lg sk-w-50" />
+        <div class="sk-row">
+          <span class="sk sk-pill sk-meta-chip" />
+          <span class="sk sk-line-sm sk-w-35" />
         </div>
-        <el-image v-if="row.cover" :src="row.cover" fit="cover" class="cover" :alt="row.title"
-                  @click="openImageViewer(row.cover, 0, { title: row.title })" />
-        <p v-if="row.summary" class="sum">{{ row.summary }}</p>
-        <div class="body">{{ row.content }}</div>
-        <p class="pc-muted foot">内容仅作养宠参考，不能替代面诊。宠物出现急重症状请立即到院。</p>
-      </article>
-      <div class="ops">
-        <el-button @click="router.push('/notices')">返回列表</el-button>
-        <el-button type="primary" @click="router.push('/doctors')">预约医生</el-button>
+        <span class="sk sk-cover" />
+        <div class="sk-stack sk-body">
+          <span v-for="(w, idx) in bodySkeletons" :key="idx" class="sk sk-line" :class="w" />
+        </div>
       </div>
-    </template>
-    <el-empty v-else-if="!loading" description="暂无公告内容" />
+      <template v-else-if="row">
+        <article class="pc-card art">
+          <h1>{{ row.title }}</h1>
+          <div class="meta">
+            <StatusChip tone="plain">{{ text(NOTICE_TYPE, row.type) }}</StatusChip>
+            <span>{{ toDateTime(row.publishTime || row.createTime) }}</span>
+            <span class="vc"><el-icon><View /></el-icon>{{ row.viewCount || 0 }} 次阅读</span>
+          </div>
+          <el-image v-if="row.cover" :src="row.cover" fit="cover" class="cover" :alt="row.title"
+                    @click="openImageViewer(row.cover, 0, { title: row.title })" />
+          <p v-if="row.summary" class="sum">{{ row.summary }}</p>
+          <div class="body">{{ row.content }}</div>
+          <p class="pc-muted foot">内容仅作养宠参考，不能替代面诊。宠物出现急重症状请立即到院。</p>
+        </article>
+        <div class="ops">
+          <el-button @click="router.push('/notices')">返回列表</el-button>
+          <el-button type="primary" @click="router.push('/doctors')">预约医生</el-button>
+        </div>
+      </template>
+      <el-empty v-else description="暂无公告内容" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .back { margin-bottom: 12px; }
+.content { min-height: 360px; }
 .art { padding: 20px 16px; }
+.sk-art { min-height: 400px; }
+.sk-meta-chip { width: 64px; }
+.sk-cover { width: 100%; height: 156px; border-radius: var(--radius-sm); margin-top: 4px; }
+.sk-body { margin-top: 4px; }
 h1 { margin: 0 0 12px; font-size: 22px; font-weight: 700; line-height: 1.45; color: var(--color-ink); }
 .meta { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--color-muted); flex-wrap: wrap; }
 .vc { display: flex; align-items: center; gap: 3px; }

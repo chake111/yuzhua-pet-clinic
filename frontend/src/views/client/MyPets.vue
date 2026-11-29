@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -10,25 +10,22 @@ import { pets, removePet } from '@/api/user'
 import { PET_GENDER, DEWORM, VACCINE, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import { hasRealAllergy } from '@/utils/allergy'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import PetForm from '@/views/client/components/PetForm.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 const rows = ref<PetVo[]>([])
-const failed = ref(false)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0
+}))
 const open = ref(false)
 const editing = ref<PetVo | null>(null)
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    rows.value = (await pets()) || []
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  const data = await loader.run(() => pets())
+  if (data === undefined) return
+  rows.value = data || []
 }
 
 function add(): void {
@@ -67,57 +64,80 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-loading="loading">
-    <LoadFailure v-if="failed" @retry="load" />
+  <div>
     <header class="head">
       <div class="heading">
         <h1 class="pc-title">宠物档案</h1>
-        <span v-if="!loading" class="pc-muted">{{ rows.length }} 只宠物</span>
+        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <span v-else-if="loader.loadedOnce.value" class="pc-muted">{{ rows.length }} 只宠物</span>
       </div>
-      <el-button v-if="rows.length" type="primary" size="small" @click="add">
+      <el-button v-if="phase !== 'empty'" type="primary" size="small" @click="add">
         <el-icon><Plus /></el-icon><span>添加宠物</span>
       </el-button>
     </header>
 
-    <div class="list">
-      <article v-for="p in rows" :key="p.id" class="pc-card pet">
-        <header class="identity">
-          <el-avatar :size="56" :src="p.avatar" shape="square" class="avatar" alt="">{{ p.name?.[0] }}</el-avatar>
-          <div class="info">
-            <h2>{{ p.name }}</h2>
-            <p class="breed pc-muted">{{ p.species }} · {{ p.breed || '品种未填' }}</p>
+    <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <template v-else-if="phase === 'initial'">
+        <div v-for="i in 3" :key="i" class="pc-card sk-card sk-pet" aria-hidden="true">
+          <div class="sk-row">
+            <span class="sk sk-pet-ava" />
+            <div class="sk-pet-meta">
+              <span class="sk sk-line sk-w-35" />
+              <span class="sk sk-line-sm sk-w-50" />
+            </div>
           </div>
-        </header>
-
-        <dl class="facts">
-          <div><dt>年龄</dt><dd>{{ age(p) }}</dd></div>
-          <div><dt>体重</dt><dd>{{ p.weight != null ? `${p.weight} kg` : '未填写' }}</dd></div>
-          <div><dt>性别</dt><dd>{{ text(PET_GENDER, p.gender) }}<span v-if="p.isNeutered === 1"> · 已绝育</span></dd></div>
-        </dl>
-
-        <div class="tags">
-          <StatusChip :tone="tagType(VACCINE, p.vaccineStatus)">疫苗：{{ text(VACCINE, p.vaccineStatus) }}</StatusChip>
-          <StatusChip :tone="tagType(DEWORM, p.dewormFlag)">驱虫：{{ text(DEWORM, p.dewormFlag) }}</StatusChip>
-        </div>
-        <div v-if="p.allergy?.trim()" :class="hasRealAllergy(p.allergy) ? 'warn' : 'allergy-note'">
-          <b>过敏史</b><p>{{ p.allergy }}</p>
-        </div>
-        <div v-if="p.medicalHistory" class="history">
-          <b>既往病史</b><p>{{ p.medicalHistory }}</p>
-        </div>
-
-        <footer class="footer">
-          <span class="pc-muted born">建档于 {{ toDate(p.createTime) }}</span>
-          <div class="ops">
-            <el-button class="delete" text type="danger" :aria-label="`删除${p.name}的档案`" @click="del(p)">删除</el-button>
-            <el-button plain :aria-label="`编辑${p.name}的档案`" @click="edit(p)">编辑档案</el-button>
+          <div class="sk-facts">
+            <span class="sk sk-line" />
+            <span class="sk sk-line" />
+            <span class="sk sk-line" />
           </div>
-        </footer>
-      </article>
+          <div class="sk-row">
+            <span class="sk sk-pill sk-w-25" />
+            <span class="sk sk-pill sk-w-25" />
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <article v-for="p in rows" :key="p.id" class="pc-card pet">
+          <header class="identity">
+            <el-avatar :size="56" :src="p.avatar" shape="square" class="avatar" alt="">{{ p.name?.[0] }}</el-avatar>
+            <div class="info">
+              <h2>{{ p.name }}</h2>
+              <p class="breed pc-muted">{{ p.species }} · {{ p.breed || '品种未填' }}</p>
+            </div>
+          </header>
 
-      <el-empty v-if="!failed && !loading && !rows.length" description="还没有宠物档案">
-        <el-button type="primary" @click="add">添加第一只宠物</el-button>
-      </el-empty>
+          <dl class="facts">
+            <div><dt>年龄</dt><dd>{{ age(p) }}</dd></div>
+            <div><dt>体重</dt><dd>{{ p.weight != null ? `${p.weight} kg` : '未填写' }}</dd></div>
+            <div><dt>性别</dt><dd>{{ text(PET_GENDER, p.gender) }}<span v-if="p.isNeutered === 1"> · 已绝育</span></dd></div>
+          </dl>
+
+          <div class="tags">
+            <StatusChip :tone="tagType(VACCINE, p.vaccineStatus)">疫苗：{{ text(VACCINE, p.vaccineStatus) }}</StatusChip>
+            <StatusChip :tone="tagType(DEWORM, p.dewormFlag)">驱虫：{{ text(DEWORM, p.dewormFlag) }}</StatusChip>
+          </div>
+          <div v-if="p.allergy?.trim()" :class="hasRealAllergy(p.allergy) ? 'warn' : 'allergy-note'">
+            <b>过敏史</b><p>{{ p.allergy }}</p>
+          </div>
+          <div v-if="p.medicalHistory" class="history">
+            <b>既往病史</b><p>{{ p.medicalHistory }}</p>
+          </div>
+
+          <footer class="footer">
+            <span class="pc-muted born">建档于 {{ toDate(p.createTime) }}</span>
+            <div class="ops">
+              <el-button class="delete" text type="danger" :aria-label="`删除${p.name}的档案`" @click="del(p)">删除</el-button>
+              <el-button plain :aria-label="`编辑${p.name}的档案`" @click="edit(p)">编辑档案</el-button>
+            </div>
+          </footer>
+        </article>
+
+        <el-empty v-if="phase === 'empty'" description="还没有宠物档案">
+          <el-button type="primary" @click="add">添加第一只宠物</el-button>
+        </el-empty>
+      </template>
     </div>
 
     <PetForm v-model="open" :pet="editing" @saved="load" />
@@ -129,7 +149,11 @@ onMounted(() => {
 .heading { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .heading h1.pc-title { margin: 0; line-height: 1.5; }
 .head .el-button { flex-shrink: 0; gap: 4px; }
-.list { display: grid; gap: 16px; }
+.list { display: grid; gap: 16px; min-height: 220px; }
+.sk-pet { padding: 20px; min-height: 230px; }
+.sk-pet-ava { width: 56px; height: 56px; border-radius: var(--radius-md); flex-shrink: 0; }
+.sk-pet-meta { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.sk-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 4px 0; }
 .pet { min-width: 0; padding: 20px; }
 .identity { display: flex; align-items: center; gap: 14px; }
 .avatar { flex-shrink: 0; border-radius: var(--radius-md); }
