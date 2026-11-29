@@ -8,6 +8,7 @@ import { useAdminStore } from '@/stores/admin'
 import { CONSULT_MSG_STATUS, MODERATE_STATUS, SESSION_STATUS, options, tagType, text } from '@/utils/dict'
 import { toDateTime } from '@/utils/format'
 import { openImageViewer } from '@/utils/imageViewer'
+import { prependConsultRecords } from '@/utils/consultPanelState'
 import StatusChip from '@/components/StatusChip.vue'
 
 const store = useAdminStore()
@@ -63,7 +64,7 @@ async function openRoom(row) {
     msgTotal.value = page.total
     msgHasMore.value = page.records.length < page.total
     // 原因: 后端按 id 倒序返回消息，需反转为时间正序展示
-    msgs.value = page.records.slice().reverse()
+    msgs.value = prependConsultRecords([], page.records)
   } finally {
     msgLoading.value = false
   }
@@ -76,7 +77,7 @@ async function loadEarlier() {
   try {
     const page = await consultMessages(id, { pageNum: 1, pageSize: 100, beforeId: msgs.value[0].id })
     if (sess.value?.id !== id) return
-    msgs.value = [...page.records].reverse().concat(msgs.value)
+    msgs.value = prependConsultRecords(msgs.value, page.records)
     msgHasMore.value = page.records.length < page.total
   } finally {
     msgLoading.value = false

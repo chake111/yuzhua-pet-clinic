@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Close, Loading, PictureFilled, Plus } from '@element-plus/icons-vue'
-import { upload } from '@/api/http'
+import { uploadFile } from '@/api/common'
 import { openImageViewer } from '@/utils/imageViewer'
 
 const props = defineProps({
@@ -31,7 +31,7 @@ async function change(e) {
   busy.value = true
   try {
     for (const file of files.slice(0, room)) {
-      const { url } = await upload(file, props.kind)
+      const { url } = await uploadFile(file, props.kind)
       write([...urls.value, url])
     }
   } catch {

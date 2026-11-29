@@ -10,7 +10,10 @@ import {
   appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PERIOD, tagType, text } from '@/utils/dict'
-import { canPay, money, toDate, toDateTime } from '@/utils/format'
+import { money, toDate, toDateTime } from '@/utils/format'
+import {
+  canSubmitPayment, formatPayCountdown, isPayExpired, needPayment, remainingPaySeconds
+} from '@/utils/paymentDeadline'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,9 +28,9 @@ let timer = null
 let expiryRefresh = 0
 
 const images = computed(() => (order.value?.images || '').split(',').filter(Boolean))
-const needPay = computed(() => order.value?.status === 0 && order.value?.payStatus === 0)
+const needPay = computed(() => needPayment(order.value))
 const now = ref(Date.now())
-const paymentAllowed = computed(() => canPay(order.value, now.value))
+const paymentAllowed = computed(() => canSubmitPayment(order.value, now.value))
 
 const closed = computed(() => [3, 4].includes(order.value?.status))
 const statusText = computed(() => {
@@ -67,17 +70,10 @@ const dateParts = computed(() => {
   return { year: y, md: `${m}.${d}`, week }
 })
 
-const leftSeconds = computed(() => {
-  if (!needPay.value || !order.value?.payDeadline) return 0
-  const end = new Date(String(order.value.payDeadline).replace(' ', 'T')).getTime()
-  return Math.max(0, Math.floor((end - now.value) / 1000))
-})
-const overdue = computed(() => needPay.value && !!order.value?.payDeadline && !paymentAllowed.value)
+const leftSeconds = computed(() => remainingPaySeconds(order.value, now.value))
+const overdue = computed(() => isPayExpired(order.value, now.value))
 const missingDeadline = computed(() => needPay.value && !order.value?.payDeadline)
-const countdown = computed(() => {
-  const s = leftSeconds.value
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-})
+const countdown = computed(() => formatPayCountdown(leftSeconds.value * 1000))
 
 const rail = computed(() => {
   const o = order.value

@@ -4,6 +4,7 @@ import { schedulePage } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, text } from '@/utils/dict'
 import { slotEnded, toDate } from '@/utils/format'
 import { groupSlotsByDate, localNow } from '@/utils/schedule'
+import { resolveScheduleSlotState } from '@/utils/scheduleFormRules'
 import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
@@ -16,9 +17,7 @@ const failed = ref(false)
 const groups = computed(() => groupSlotsByDate(rows.value).map(group => ({
   ...group, list: [...group.list].sort((a, b) => a.startTime.localeCompare(b.startTime))
 })))
-const slotState = row => row.doctorAvailable === false || row.status !== 1 ? { label: '已停诊', tone: 'danger' }
-  : slotEnded(row, now.value.date, now.value.hhmm) ? { label: '已结束', tone: 'terminated' }
-  : row.remainNum <= 0 ? { label: '已约满', tone: 'warning' } : { label: '可预约', tone: 'success' }
+const slotState = (row) => resolveScheduleSlotState(row, now.value, slotEnded)
 const weekday = date => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
 let requestId = 0
 let timer = null

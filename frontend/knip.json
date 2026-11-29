@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "tests/*.mjs",
+    "tools/**/*.mjs",
+    "src/api/types.ts"
+  ],
+  "project": [
+    "src/**/*.{js,ts,vue}",
+    "tests/**/*.mjs",
+    "tools/**/*.mjs"
+  ],
+  "ignore": [
+    "src/**/*.d.ts"
+  ],
+  "ignoreDependencies": [
+    "openapi-typescript",
+    "@stryker-mutator/core"
+  ],
+  "ignoreExportsUsedInFile": true
+}

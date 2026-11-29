@@ -1,15 +1,7 @@
-// node tests/consult-send.test.mjs
-//
-// F3 回归：发送必须以"后端已保存"的回执为准，失败时草稿不能丢，
-// 发送期间新输入的文字也不能被回执一并清掉。
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import * as viewer from '../src/utils/imageViewer.js'
-import { ConsultSocket } from '../src/utils/consultSocket.js'
-
-const script = readFileSync(new URL('../src/components/ConsultPanel.vue', import.meta.url), 'utf8')
-  .match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/import[\s\S]*?from\s+['"][^'"]+['"]/g, '')
+import * as viewer from '../src/utils/imageViewer.ts'
+import { ConsultSocket } from '../src/utils/consultSocket.ts'
+import { createConsultPanelController } from '../src/utils/consultPanelState.ts'
 
 let behaviour = async () => {}
 const toasts = []
@@ -24,31 +16,31 @@ class FakeSocket {
 }
 
 function panel(kind = 'client') {
-  const bindings = {
-    computed, nextTick, reactive, ref, watch,
-    onMounted: () => {}, onBeforeUnmount: () => {},
-    defineEmits: () => () => {}, defineProps: () => ({
-      sessionId: 9, kind, closed: false, previewOwner: null, peerLabel: '医生', doctorId: null
+  const ctrl = createConsultPanelController({
+    getProps: () => ({
+      sessionId: 9,
+      kind,
+      closed: false,
+      previewOwner: null,
+      peerLabel: '医生',
+      doctorId: null
     }),
-    useRouter: () => ({}),
-    ElMessage: {
-      error: m => toasts.push(['error', m]),
-      warning: m => toasts.push(['warning', m]),
-      success: m => toasts.push(['success', m])
+    emit: () => {},
+    notify: {
+      error: (m) => toasts.push(['error', m]),
+      warning: (m) => toasts.push(['warning', m]),
+      success: (m) => toasts.push(['success', m])
     },
-    consultMessages: async () => ({ records: [], total: 0 }),
-    adminMessages: async () => ({ records: [], total: 0 }),
-    upload: async () => ({ url: '/api/uploads/sent.png' }),
-    ...viewer,
-    toClock: v => v || '', toDate: v => v || '', toDateTime: v => v || '',
-    ConsultSocket: FakeSocket
-  }
-  const api = new Function(...Object.keys(bindings), script +
-    '\nreturn { send, sendImage, draft, sending, sendingImage, onFrame, openConsult, get sock() { return sock } }'
-  )(...Object.values(bindings))
-  api.openConsult()
-  api.onFrame({ type: 'HISTORY', sessionId: 9, messages: [] })
-  return api
+    uploadFile: async () => ({ url: '/api/uploads/sent.png' }),
+    fetchMessages: async () => ({ records: [], total: 0 }),
+    createSocket: () => new FakeSocket(),
+    openImageViewer: viewer.openImageViewer,
+    closeImageViewerFor: viewer.closeImageViewerFor,
+    toDateTime: (v) => v || ''
+  })
+  ctrl.openConsult()
+  ctrl.onFrame({ type: 'HISTORY', sessionId: 9, messages: [] })
+  return ctrl
 }
 
 const failures = []
@@ -96,7 +88,7 @@ await check('非预期异常与断连同样保留草稿', async () => {
 await check('发送期间新输入的文字不被回执清掉', async () => {
   const p = panel()
   let confirm
-  behaviour = () => new Promise(resolve => { confirm = resolve })
+  behaviour = () => new Promise((resolve) => { confirm = resolve })
   p.draft.value = '第一段'
   const sending = p.send()
   p.draft.value = '第一段，补充：还伴随打喷嚏'
@@ -108,7 +100,7 @@ await check('发送期间新输入的文字不被回执清掉', async () => {
 await check('草稿被改写时整段保留，不吞用户新内容', async () => {
   const p = panel()
   let confirm
-  behaviour = () => new Promise(resolve => { confirm = resolve })
+  behaviour = () => new Promise((resolve) => { confirm = resolve })
   p.draft.value = '旧的描述'
   const sending = p.send()
   p.draft.value = '完全重写的一段'
@@ -130,7 +122,7 @@ await check('图片与文字共用保存回执', async () => {
   const p = panel()
   let seen = null
   behaviour = async (content, type) => { seen = [content, type] }
-  await p.sendImage({ target: { files: [new File(['x'], 'x.png')], value: '' } })
+  await p.sendImageFile(new File(['x'], 'x.png'))
   assert.deepEqual(seen, ['/api/uploads/sent.png', 'IMAGE'])
   assert.equal(p.sendingImage.value, false)
 })
@@ -138,12 +130,10 @@ await check('图片与文字共用保存回执', async () => {
 await check('图片已上传但保存失败时明确提示', async () => {
   const p = panel()
   behaviour = async () => { throw new Error('连接已断开，消息未发送') }
-  await p.sendImage({ target: { files: [new File(['x'], 'x.png')], value: '' } })
+  await p.sendImageFile(new File(['x'], 'x.png'))
   assert.deepEqual(toasts.at(-1), ['error', '图片未发送：连接已断开，消息未发送'])
 })
 
-// ---------------------------------------------------------------- 协议层
-// ACK 与 ERROR 都带 requestId；连接断开则整批拒绝，调用方据此保留草稿。
 const sockets = []
 class FakeWebSocket {
   static OPEN = 1
@@ -173,10 +163,12 @@ await check('ACK 按 requestId 对应到具体一次发送', async () => {
   const first = socket.chatConfirmed('一', 'TEXT')
   const second = socket.chatConfirmed('二', 'TEXT')
   assert.notEqual(ws.sent[0].requestId, ws.sent[1].requestId)
-  ws.onmessage({ data: JSON.stringify({ type: 'ACK', requestId: ws.sent[1].requestId, message: { id: 2 } }) })
-  assert.deepEqual(await second, { id: 2 })
-  ws.onmessage({ data: JSON.stringify({ type: 'ACK', requestId: ws.sent[0].requestId, message: { id: 1 } }) })
-  assert.deepEqual(await first, { id: 1 })
+  const msg2 = { id: 2, sessionId: 9, senderRole: 'USER', msgType: 'TEXT', content: '二' }
+  ws.onmessage({ data: JSON.stringify({ type: 'ACK', sessionId: 9, requestId: ws.sent[1].requestId, message: msg2 }) })
+  assert.deepEqual(await second, msg2)
+  const msg1 = { id: 1, sessionId: 9, senderRole: 'USER', msgType: 'TEXT', content: '一' }
+  ws.onmessage({ data: JSON.stringify({ type: 'ACK', sessionId: 9, requestId: ws.sent[0].requestId, message: msg1 }) })
+  assert.deepEqual(await first, msg1)
   socket.close()
 })
 

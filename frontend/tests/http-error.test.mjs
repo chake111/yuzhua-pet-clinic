@@ -3,7 +3,7 @@
 // silent 只抑制提示：业务失败、断网、超时都不该让未读轮询周期性弹窗；
 // 业务 401 例外，仍必须清理登录态并跳转。
 import assert from 'node:assert/strict'
-import { httpFailureAction } from '../src/api/httpError.js'
+import { httpFailureAction } from '../src/api/httpError.ts'
 
 const business = (code, msg, silent = false) =>
   httpFailureAction({ business: true, code, msg, silent })

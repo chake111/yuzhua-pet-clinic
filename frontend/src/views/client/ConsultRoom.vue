@@ -5,8 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
-import { closeConsult, consultDetail } from '@/api/user'
+import { closeConsult, consultDetail, consultMessages } from '@/api/user'
 import { SESSION_STATUS, tagType, text } from '@/utils/dict'
+import { resolvePreviewOwner } from '@/utils/consultPanelState'
 import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -14,7 +15,7 @@ import StatusChip from '@/components/StatusChip.vue'
 const route = useRoute()
 const router = useRouter()
 const id = Number(route.params.id)
-const previewOwner = Symbol('consult-preview')
+const previewOwner = resolvePreviewOwner('client', id)
 const session = ref(null)
 const failed = ref(false)
 const loading = ref(true)
@@ -89,8 +90,8 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
     <template v-else-if="session">
       <div class="panel">
         <ConsultPanel :key="panelKey" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
-                     @status-changed="load" @presence-changed="presence = $event"
-                      :doctor-id="session.doctorId" peer-label="医生" />
+                      :fetch-messages="consultMessages" :doctor-id="session.doctorId" peer-label="医生"
+                      @status-changed="load" @presence-changed="presence = $event" />
       </div>
       <el-drawer v-model="detailsOpen" title="问诊资料" direction="btt" size="auto"
                  :style="{ maxWidth: '760px', margin: '0 auto', maxHeight: '80dvh', borderRadius: '16px 16px 0 0' }">

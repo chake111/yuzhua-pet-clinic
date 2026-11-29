@@ -1,6 +1,6 @@
 <script setup>
 import brandLogo from '@/assets/logo.svg'
-import { BRAND } from '@/brand.js'
+import { BRAND } from '@/brand.ts'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {

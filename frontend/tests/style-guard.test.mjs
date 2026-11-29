@@ -23,7 +23,7 @@ import {
   parseTableColumns,
   stripComments
 } from '../tools/style-guard/index.mjs'
-import { DOCTOR_COLUMNS, hiddenColumns, visibleWidth } from '../src/utils/tableDensity.js'
+import { DOCTOR_COLUMNS, hiddenColumns, visibleWidth } from '../src/utils/tableDensity.ts'
 
 const scratch = mkdtempSync(join(tmpdir(), 'style-guard-'))
 after(() => rmSync(scratch, { recursive: true, force: true }))
@@ -311,10 +311,11 @@ test('tableDensity：阶梯里写了也不许收掉医生、状态与操作', ()
   assert.equal(hidden.has('fee'), true)
 })
 
-test('tableDensity：阶梯没有兜底档时回落到最后一档', () => {
+test('tableDensity：阶梯没有兜底档时回落到最后一档，空阶梯返回空集合', () => {
   const ladder = [{ min: 1000, drop: [] }, { min: 800, drop: ['fee'] }]
   assert.equal(hiddenColumns(500, ladder).has('fee'), true)
   assert.equal(hiddenColumns(1200, ladder).size, 0)
+  assert.equal(hiddenColumns(500, []).size, 0)
 })
 
 test('tableDensity：visibleWidth 只累加可见列', () => {

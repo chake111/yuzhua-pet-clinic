@@ -3,16 +3,17 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Document } from '@element-plus/icons-vue'
-import { acceptConsult, closeConsult, consultDetail } from '@/api/admin'
+import { acceptConsult, closeConsult, consultDetail, consultMessages } from '@/api/admin'
 import { SESSION_STATUS, text } from '@/utils/dict'
 import { maskPhone } from '@/utils/format'
+import { resolvePreviewOwner } from '@/utils/consultPanelState'
 import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 
 const route = useRoute()
 const router = useRouter()
 const id = Number(route.params.id)
-const previewOwner = Symbol('consult-preview')
+const previewOwner = resolvePreviewOwner('admin', id)
 const session = ref(null)
 const loading = ref(true)
 const busy = ref(false)
@@ -100,8 +101,8 @@ onMounted(async () => {
 
       <div class="workspace">
         <section class="panel" aria-label="问诊沟通">
-          <ConsultPanel :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人" :preview-owner="previewOwner"
-                         @status-changed="load" />
+          <ConsultPanel :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
+                        :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
         </section>
         <el-drawer v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"
                    :size="phone ? 'auto' : '400px'" :style="phone ? { maxHeight: '80dvh', borderRadius: '16px 16px 0 0' } : {}">

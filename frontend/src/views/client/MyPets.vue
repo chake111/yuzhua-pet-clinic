@@ -8,7 +8,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { pets, removePet } from '@/api/user'
 import { PET_GENDER, DEWORM, VACCINE, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
-import PetForm from '@/components/PetForm.vue'
+import PetForm from '@/views/client/components/PetForm.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 const rows = ref([])
