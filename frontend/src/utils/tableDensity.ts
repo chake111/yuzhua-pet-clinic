@@ -1,4 +1,3 @@
-// 原因: 按容器实测宽度而非 window.innerWidth 收起次要列，避免侧栏折叠在边界宽度引起 66px 溢出
 export interface TableColumnDef {
   readonly key: string
   readonly label: string
@@ -34,6 +33,7 @@ const DOCTOR_LADDER: readonly DensityStep[] = [
 
 const ALWAYS_VISIBLE = new Set(['doctor', 'status', 'actions'])
 
+// 原因: 按调用方实测的容器 width 匹配阶梯收起次要列，并始终保留 doctor/status/actions
 export function hiddenColumns(width: number, ladder: readonly DensityStep[] = DOCTOR_LADDER): Set<string> {
   const tier = ladder.find((step) => width >= step.min) ?? ladder[ladder.length - 1]
   if (!tier) return new Set()

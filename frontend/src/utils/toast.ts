@@ -1,4 +1,3 @@
-// 原因: 首屏关键路径复用原生 DOM 与 .el-message 样式，避免静态捆绑 Element Plus 运行时并支持断网即时提示
 export type ToastType = 'success' | 'warning' | 'error' | 'info'
 
 export interface ToastOptions {
@@ -35,6 +34,7 @@ function showToast(options: string | ToastOptions, fallbackType: ToastType = 'in
   const type = normalized.type && VALID_TYPES.has(normalized.type) ? normalized.type : 'info'
   const duration = typeof normalized.duration === 'number' ? normalized.duration : DEFAULT_DURATION
 
+  // 原因: 首屏关键路径复用原生 DOM 与 .el-message 样式，避免静态捆绑 Element Plus
   const el = document.createElement('div')
   el.className = `el-message el-message--${type} is-center`
   el.setAttribute('role', 'alert')
