@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import type { LoginVo, UserVo } from '@/api/types'
 import { changePassword, updateProfile } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { options, USER_GENDER } from '@/utils/dict'
@@ -8,31 +9,44 @@ import { toDate } from '@/utils/format'
 import ChangePasswordForm from '@/components/ChangePasswordForm.vue'
 import ImageUpload from '@/components/ImageUpload.vue'
 
+interface ProfileFormState {
+  nickname: string
+  avatar: string
+  phone: string
+  email: string
+  gender: number
+  city: string
+  address: string
+}
+
 const store = useUserStore()
 const saving = ref(false)
 
-const form = reactive({
+const form = reactive<ProfileFormState>({
   nickname: '', avatar: '', phone: '', email: '', gender: 0, city: '', address: ''
 })
 
-const rules = {
+const rules: FormRules<ProfileFormState> = {
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }, { max: 20, message: '昵称不超过 20 字', trigger: 'blur' }],
   phone: [{ pattern: /^$|^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }],
   email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }]
 }
-const ref0 = ref(null)
+const ref0 = ref<FormInstance | null>(null)
 
-const PROFILE_FIELDS = ['avatar', 'phone', 'email', 'city', 'address']
-
-function fill(u) {
+function fill(u: Partial<LoginVo & UserVo> | null | undefined): void {
   const data = u || {}
-  const patch = { nickname: data.nickname || data.name || '', gender: data.gender ?? 0 }
-  for (const key of PROFILE_FIELDS) patch[key] = data[key] || ''
-  Object.assign(form, patch)
+  form.nickname = data.nickname || data.name || ''
+  form.gender = data.gender ?? 0
+  form.avatar = data.avatar || ''
+  form.phone = data.phone || ''
+  form.email = data.email || ''
+  form.city = data.city || ''
+  form.address = data.address || ''
 }
 
-async function save() {
-  if (!(await ref0.value.validate().catch(() => false))) return
+async function save(): Promise<void> {
+  const valid = await ref0.value?.validate().catch(() => false)
+  if (!valid) return
   saving.value = true
   try {
     await updateProfile({ ...form, gender: Number(form.gender) })

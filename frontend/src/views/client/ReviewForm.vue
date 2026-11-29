@@ -1,21 +1,34 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { AppointmentVo } from '@/api/types'
 import { appointmentDetail, submitReview } from '@/api/user'
 import { toDate } from '@/utils/format'
 import ImageUpload from '@/components/ImageUpload.vue'
 
+type RatingKey = 'rating' | 'attitudeScore' | 'effectScore'
+
+interface ReviewFormState {
+  appointmentId: number
+  rating: number
+  attitudeScore: number
+  effectScore: number
+  content: string
+  images: string
+  isAnonymous: number
+}
+
 const route = useRoute()
 const router = useRouter()
 const orderId = Number(route.params.orderId)
-const order = ref(null)
+const order = ref<AppointmentVo | null>(null)
 const busy = ref(false)
 const failed = ref(false)
 const loading = ref(true)
 
-const form = reactive({
+const form = reactive<ReviewFormState>({
   appointmentId: orderId,
   rating: 5,
   attitudeScore: 5,
@@ -25,22 +38,23 @@ const form = reactive({
   isAnonymous: 0
 })
 
-const dims = [
+const dims: ReadonlyArray<{ key: RatingKey; label: string }> = [
   { key: 'rating', label: '综合评分' },
   { key: 'attitudeScore', label: '服务态度' },
   { key: 'effectScore', label: '诊疗效果' }
 ]
 
-async function submit() {
+async function submit(): Promise<void> {
   if (busy.value) return
   if (!form.content.trim() && form.rating < 5) {
-    return ElMessage.warning('打了低分，请补充说明问题所在')
+    ElMessage.warning('打了低分，请补充说明问题所在')
+    return
   }
   busy.value = true
   try {
-    await submitReview({ ...form, content: form.content.trim() || null })
+    await submitReview({ ...form, content: form.content.trim() || undefined })
     ElMessage.success('评价已提交')
-    router.replace(`/order/${orderId}`)
+    void router.replace(`/order/${orderId}`)
   } catch {
     // 原因: 请求层已提示失败原因，此处保留评价内容与评分供重试
   } finally {
@@ -48,14 +62,14 @@ async function submit() {
   }
 }
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
     order.value = await appointmentDetail(orderId)
     if (order.value?.isReviewed === 1) {
       ElMessage.info('这次就诊已经评价过了')
-      router.replace(`/order/${orderId}`)
+      void router.replace(`/order/${orderId}`)
     }
   } catch {
     failed.value = true
@@ -63,7 +77,9 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+})
 
 </script>
 

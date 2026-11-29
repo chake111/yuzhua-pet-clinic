@@ -1,11 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import brandLogo from '@/assets/logo.svg'
 import mascot from '@/assets/tuantuan.webp'
 import { BRAND } from '@/brand.ts'
 
-defineProps({
-  staff: Boolean
-})
+defineProps<{
+  staff?: boolean
+}>()
 </script>
 
 <template>

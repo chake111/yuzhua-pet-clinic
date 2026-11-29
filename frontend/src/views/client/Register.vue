@@ -1,18 +1,27 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/client'
 import { USER_GENDER, options } from '@/utils/dict'
 
+interface RegisterFormState {
+  username: string
+  password: string
+  confirm: string
+  nickname: string
+  phone: string
+  gender: number
+}
+
 const store = useUserStore()
 const router = useRouter()
-const el = ref(null)
+const el = ref<FormInstance | null>(null)
 const busy = ref(false)
-const form = ref({ username: '', password: '', confirm: '', nickname: '', phone: '', gender: 1 })
+const form = ref<RegisterFormState>({ username: '', password: '', confirm: '', nickname: '', phone: '', gender: 1 })
 
 // 原因: 校验正则与后端 AuthDto.Register 对齐，避免提交后才返回格式错误
-const rules = {
+const rules: FormRules<RegisterFormState> = {
   username: [
     { required: true, message: '请输入账号', trigger: 'blur' },
     { pattern: /^[a-zA-Z][a-zA-Z0-9_]{3,19}$/, message: '以字母开头，4-20 位字母、数字或下划线', trigger: 'blur' }
@@ -24,7 +33,7 @@ const rules = {
   confirm: [
     { required: true, message: '请再输入一次密码', trigger: 'blur' },
     {
-      validator: (_r, v, cb) => (v === form.value.password ? cb() : cb(new Error('两次输入的密码不一致'))),
+      validator: (_r, v: string, cb) => (v === form.value.password ? cb() : cb(new Error('两次输入的密码不一致'))),
       trigger: 'blur'
     }
   ],
@@ -35,14 +44,20 @@ const rules = {
   ]
 }
 
-async function submit() {
-  if (!(await el.value.validate().catch(() => false))) return
+async function submit(): Promise<void> {
+  const valid = await el.value?.validate().catch(() => false)
+  if (!valid) return
   busy.value = true
   try {
-    const { confirm, ...payload } = form.value
-    await store.register(payload)
+    await store.register({
+      username: form.value.username,
+      password: form.value.password,
+      nickname: form.value.nickname,
+      phone: form.value.phone,
+      gender: form.value.gender
+    })
     ElMessage.success('注册成功，已自动登录')
-    router.replace('/me/pets')
+    void router.replace('/me/pets')
   } catch {
     // 原因: 请求层已提示失败原因，此处保留表单内容供修改重试
   } finally {

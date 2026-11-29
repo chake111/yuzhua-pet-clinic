@@ -1,27 +1,32 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, View } from '@element-plus/icons-vue'
+import type { NoticeVo, Schema } from '@/api/types'
 import { notices } from '@/api/user'
 import { NOTICE_TYPE, options, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 
+type NoticeTypeFilter = 'all' | Schema<'NoticeType'>
+
 const router = useRouter()
 const route = useRoute()
-const rows = ref([])
+const rows = ref<NoticeVo[]>([])
 const total = ref(0)
 const failed = ref(false)
 const loading = ref(false)
-const q = reactive({
-  type: [1, 2, 3].includes(Number(route.query.type)) ? Number(route.query.type) : 'all',
-  keyword: route.query.keyword || '',
-  pageNum: Math.max(1, parseInt(route.query.page, 10) || 1), pageSize: 10
+const rawType = Number(route.query.type)
+const q = reactive<{ type: NoticeTypeFilter; keyword: string; pageNum: number; pageSize: number }>({
+  type: rawType === 1 || rawType === 2 || rawType === 3 ? rawType : 'all',
+  keyword: typeof route.query.keyword === 'string' ? route.query.keyword : '',
+  pageNum: Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1),
+  pageSize: 10
 })
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -41,12 +46,14 @@ async function load() {
   }
 }
 
-function reset() {
+function reset(): void {
   q.pageNum = 1
-  load()
+  void load()
 }
 
-onMounted(() => loadWithSavedScroll(load))
+onMounted(() => {
+  void loadWithSavedScroll(load)
+})
 </script>
 
 <template>

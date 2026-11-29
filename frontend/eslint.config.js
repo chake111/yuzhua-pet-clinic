@@ -166,7 +166,13 @@ const ENTRY_OTHER = [
   'src/layouts/ClientLayout.vue'
 ]
 
-const TS_MIGRATED_FILES = ['src/**/*.ts', 'vite.config.ts']
+const TS_MIGRATED_VUE_FILES = [
+  'src/App.vue',
+  'src/layouts/ClientLayout.vue',
+  'src/components/**/*.vue',
+  'src/views/client/**/*.vue'
+]
+const TS_MIGRATED_FILES = ['src/**/*.ts', 'vite.config.ts', ...TS_MIGRATED_VUE_FILES]
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', '.oil-ui/**', 'src/api/schema.d.ts'] },
@@ -229,6 +235,21 @@ export default [
           minimumDescriptionLength: 10
         }
       ]
+    }
+  },
+  {
+    files: TS_MIGRATED_VUE_FILES,
+    languageOptions: {
+      parser: vueParser,
+      parserOptions: {
+        parser: tseslint.parser,
+        projectService: true,
+        extraFileExtensions: ['.vue'],
+        tsconfigRootDir: import.meta.dirname
+      }
+    },
+    rules: {
+      'vue/block-lang': ['error', { script: { lang: 'ts' } }]
     }
   },
   {

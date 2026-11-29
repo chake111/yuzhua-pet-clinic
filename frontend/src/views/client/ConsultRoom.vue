@@ -1,10 +1,11 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
+import type { ConsultSessionVo } from '@/api/types'
 import { closeConsult, consultDetail, consultMessages } from '@/api/user'
 import { SESSION_STATUS, tagType, text } from '@/utils/dict'
 import { resolvePreviewOwner } from '@/utils/consultPanelState'
@@ -16,18 +17,18 @@ const route = useRoute()
 const router = useRouter()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('client', id)
-const session = ref(null)
+const session = ref<ConsultSessionVo | null>(null)
 const failed = ref(false)
 const loading = ref(true)
 const detailsOpen = ref(false)
 const presence = ref('')
-const viewportHeight = ref(null)
+const viewportHeight = ref<number | null>(null)
 // 原因: 关闭问诊后递增 key 强制面板重挂，从库中拉取最新系统消息
 const panelKey = ref(0)
 
 const closed = computed(() => session.value?.status === 2)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -40,7 +41,7 @@ async function load() {
   }
 }
 
-async function closeSession() {
+async function closeSession(): Promise<void> {
   try {
     await ElMessageBox.confirm('医生还没接诊，关闭后这次问诊就结束了。确定关闭？', '关闭问诊', {
       type: 'warning', confirmButtonText: '关闭', cancelButtonText: '再等等'
@@ -54,13 +55,17 @@ async function closeSession() {
   panelKey.value += 1
 }
 
-function resizeViewport() {
+function resizeViewport(): void {
   // 原因: 软键盘会缩小 visualViewport，部分手机浏览器的 dvh 不会随之更新
   if (window.visualViewport?.scale === 1) viewportHeight.value = window.visualViewport.height
 }
 
+function onPresenceChanged(value: unknown): void {
+  presence.value = typeof value === 'string' ? value : ''
+}
+
 onMounted(() => {
-  load()
+  void load()
   resizeViewport()
   window.visualViewport?.addEventListener('resize', resizeViewport)
 })
@@ -90,8 +95,8 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
     <template v-else-if="session">
       <div class="panel">
         <ConsultPanel :key="panelKey" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
-                      :fetch-messages="consultMessages" :doctor-id="session.doctorId" peer-label="医生"
-                      @status-changed="load" @presence-changed="presence = $event" />
+                      :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
+                      @status-changed="load" @presence-changed="onPresenceChanged" />
       </div>
       <el-drawer v-model="detailsOpen" title="问诊资料" direction="btt" size="auto"
                  :style="{ maxWidth: '760px', margin: '0 auto', maxHeight: '80dvh', borderRadius: '16px 16px 0 0' }">

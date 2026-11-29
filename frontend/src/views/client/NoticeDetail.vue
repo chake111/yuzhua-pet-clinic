@@ -1,8 +1,9 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { View } from '@element-plus/icons-vue'
+import type { NoticeVo } from '@/api/types'
 import { noticeDetail } from '@/api/user'
 import { NOTICE_TYPE, text } from '@/utils/dict'
 import { toDateTime } from '@/utils/format'
@@ -11,11 +12,11 @@ import StatusChip from '@/components/StatusChip.vue'
 
 const route = useRoute()
 const router = useRouter()
-const row = ref(null)
+const row = ref<NoticeVo | null>(null)
 const failed = ref(false)
 const loading = ref(true)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -26,7 +27,9 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+})
 </script>
 
 <template>

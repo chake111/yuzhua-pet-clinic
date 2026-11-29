@@ -25,6 +25,10 @@
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/App.vue",
+    "src/layouts/ClientLayout.vue",
+    "src/components/**/*.vue",
+    "src/views/client/**/*.vue"
   ]
 }

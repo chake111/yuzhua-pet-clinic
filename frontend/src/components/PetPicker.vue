@@ -1,26 +1,36 @@
-<script setup>
+<script setup lang="ts">
 import { Plus, Select } from '@element-plus/icons-vue'
 import { PET_GENDER, text } from '@/utils/dict'
+import type { PetVo } from '@/api/types'
 
-defineProps({
-  pets: { type: Array, required: true },
-  modelValue: { type: Number, default: null },
-  radioName: { type: String, required: true },
-  title: { type: String, required: true },
-  error: { type: String, default: '' },
-  errorId: { type: String, default: '' }
+withDefaults(defineProps<{
+  pets: readonly PetVo[]
+  modelValue?: number | null
+  radioName: string
+  title: string
+  error?: string
+  errorId?: string
+}>(), {
+  modelValue: null,
+  error: '',
+  errorId: ''
 })
-defineEmits(['update:modelValue', 'add'])
+defineEmits<{
+  'update:modelValue': [value: number]
+  add: []
+}>()
 
-function ageText(p) {
+function ageText(p: PetVo): string {
   return (p.ageMonth == null || (!p.birthday && p.ageMonth === 0)) ? '月龄未填' : `${p.ageMonth} 个月`
 }
 </script>
 
-<script>
-export function pickAfterLoad(list, currentId, keep) {
-  if (keep && list.some((p) => p.id === currentId)) return currentId
-  return list.length === 1 ? list[0].id : null
+<script lang="ts">
+import type { PetVo as PetItem } from '@/api/types'
+
+export function pickAfterLoad(list: readonly PetItem[], currentId: number | null | undefined, keep?: boolean): number | null {
+  if (keep && list.some((p) => p.id === currentId)) return currentId ?? null
+  return list.length === 1 ? (list[0]?.id ?? null) : null
 }
 </script>
 
@@ -36,7 +46,7 @@ export function pickAfterLoad(list, currentId, keep) {
        :aria-invalid="errorId ? !!error : undefined" :aria-describedby="errorId && error ? errorId : undefined">
     <label v-for="p in pets" :key="p.id" class="pet" :class="{ on: modelValue === p.id }">
       <input :checked="modelValue === p.id" type="radio" :name="radioName" :value="p.id" class="pet-radio"
-             :aria-label="p.name" @change="$emit('update:modelValue', p.id)" />
+             :aria-label="p.name" @change="p.id != null && $emit('update:modelValue', p.id)" />
       <el-avatar :size="38" shape="square" :src="p.avatar" class="pa" alt="">{{ p.name?.[0] }}</el-avatar>
       <span class="pinfo">
         <span class="pn">{{ p.name }}</span>

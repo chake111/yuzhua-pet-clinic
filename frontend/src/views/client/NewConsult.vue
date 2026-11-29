@@ -1,8 +1,9 @@
-<script setup>
+<script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { DoctorVo, PetVo } from '@/api/types'
 import { createConsult, doctorDetail, pets } from '@/api/user'
 import ImageUpload from '@/components/ImageUpload.vue'
 import PetForm from '@/views/client/components/PetForm.vue'
@@ -12,29 +13,40 @@ import StatusChip from '@/components/StatusChip.vue'
 const route = useRoute()
 const router = useRouter()
 const doctorId = Number(route.params.doctorId)
-const doctor = ref(null)
-const myPets = ref([])
+const doctor = ref<DoctorVo | null>(null)
+const myPets = ref<PetVo[]>([])
 const failed = ref(false)
 const loading = ref(true)
 const busy = ref(false)
 const petOpen = ref(false)
 
-const form = reactive({ petId: null, symptom: '', images: '' })
+const form = reactive<{ petId: number | null; symptom: string; images: string }>({ petId: null, symptom: '', images: '' })
 
-async function loadPets(keep) {
+async function loadPets(keep = false): Promise<void> {
   myPets.value = (await pets()) || []
   form.petId = pickAfterLoad(myPets.value, form.petId, keep)
 }
 
-async function submit() {
+async function submit(): Promise<void> {
   if (busy.value) return
-  if (!form.petId) return ElMessage.warning('请选择问诊宠物')
-  if (!form.symptom.trim()) return ElMessage.warning('请描述症状')
+  if (!form.petId) {
+    ElMessage.warning('请选择问诊宠物')
+    return
+  }
+  if (!form.symptom.trim()) {
+    ElMessage.warning('请描述症状')
+    return
+  }
   busy.value = true
   try {
-    const s = await createConsult({ ...form, doctorId, symptom: form.symptom.trim() })
+    const s = await createConsult({
+      doctorId,
+      petId: form.petId,
+      symptom: form.symptom.trim(),
+      images: form.images
+    })
     ElMessage.success('已发起，等待医生接诊')
-    router.replace(`/consult/${s.id}`)
+    void router.replace(`/consult/${s.id}`)
   } catch {
     // 原因: 请求层已提示失败原因，此处保留表单输入供重试
   } finally {
@@ -42,7 +54,15 @@ async function submit() {
   }
 }
 
-async function load() {
+function onPetChange(value: unknown): void {
+  form.petId = typeof value === 'number' ? value : null
+}
+
+function onSymptomFocus(event: FocusEvent): void {
+  if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: 'center' })
+}
+
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -55,7 +75,9 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+})
 
 </script>
 
@@ -76,14 +98,14 @@ onMounted(load)
     </section>
 
     <section class="pc-card blk">
-      <PetPicker v-model="form.petId" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @add="petOpen = true" />
+      <PetPicker :model-value="form.petId ?? undefined" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @update:model-value="onPetChange" @add="petOpen = true" />
     </section>
 
     <section class="pc-card blk">
       <h2 class="bh-t">症状描述<span class="pc-muted required">必填</span></h2>
       <el-input v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :rows="3" maxlength="500" show-word-limit
                 placeholder="何时开始不适？有哪些症状？是否用过药？"
-                @focus="event => event.target.scrollIntoView({ block: 'center' })" />
+                @focus="onSymptomFocus" />
       <h2 class="bh-t">患处照片<span class="pc-muted required">选填</span></h2>
       <ImageUpload v-model="form.images" :max="6" />
     </section>

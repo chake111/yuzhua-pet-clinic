@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/client'
@@ -13,9 +13,10 @@ const demoPreset = computed(() => resolveDemoPreset('client', route.query.demo))
 const initialUsername = computed(() => demoPreset.value?.username || '')
 const initialPassword = computed(() => demoPreset.value?.password || '')
 
-function onLoginSuccess() {
+function onLoginSuccess(): void {
   toast.success('欢迎回来')
-  router.replace(route.query.redirect || '/')
+  const redirect = typeof route.query.redirect === 'string' && route.query.redirect ? route.query.redirect : '/'
+  void router.replace(redirect)
 }
 </script>
 

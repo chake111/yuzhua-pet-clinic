@@ -1,23 +1,24 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight } from '@element-plus/icons-vue'
+import type { ConsultSessionVo, Schema } from '@/api/types'
 import { consultSessions } from '@/api/user'
 import { SESSION_STATUS, tagType, text } from '@/utils/dict'
 import { since } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 
 const router = useRouter()
-const rows = ref([])
+const rows = ref<ConsultSessionVo[]>([])
 const failed = ref(false)
 const loading = ref(false)
 const pageNum = ref(1)
 const total = ref(0)
-const status = ref(null)
+const status = ref<Schema<'ConsultSessionStatus'> | null>(null)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -31,7 +32,9 @@ async function load() {
   }
 }
 
-onMounted(() => loadWithSavedScroll(load))
+onMounted(() => {
+  void loadWithSavedScroll(load)
+})
 </script>
 
 <template>

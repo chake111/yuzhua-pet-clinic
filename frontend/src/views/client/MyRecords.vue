@@ -1,21 +1,22 @@
-<script setup>
+<script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { MedicalRecordVo } from '@/api/types'
 import { recordPage } from '@/api/user'
 import { toDate } from '@/utils/format'
 
 const router = useRouter()
 const route = useRoute()
-const rows = ref([])
+const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
-const pageNum = ref(Math.max(1, parseInt(route.query.page, 10) || 1))
+const pageNum = ref(Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1))
 const pageSize = 10
 const failed = ref(false)
 const loading = ref(false)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   failed.value = false
   try {
@@ -30,7 +31,9 @@ async function load() {
   }
 }
 
-onMounted(() => loadWithSavedScroll(load))
+onMounted(() => {
+  void loadWithSavedScroll(load)
+})
 </script>
 
 <template>

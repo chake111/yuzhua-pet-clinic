@@ -1,13 +1,14 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { toDate } from '@/utils/format'
 import { medicalRecordBlocks } from '@/utils/medicalRecord'
 import ImageGallery from '@/components/ImageGallery.vue'
+import type { MedicalRecordVo } from '@/api/types'
 
-const props = defineProps({ record: { type: Object, required: true } })
+const props = defineProps<{ record: MedicalRecordVo }>()
 const blocks = computed(() => {
   const content = medicalRecordBlocks(props.record)
-  return [...content.filter(b => b.strong), ...content.filter(b => !b.strong)]
+  return [...content.filter((b) => b.strong), ...content.filter((b) => !b.strong)]
 })
 const images = computed(() => (props.record.images || '').split(',').filter(Boolean))
 </script>

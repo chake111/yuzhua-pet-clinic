@@ -1,16 +1,23 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { PictureFilled, ZoomIn } from '@element-plus/icons-vue'
 import { openImageViewer } from '@/utils/imageViewer'
 import { buildPreviewPayload, normalizeGalleryImages } from '@/utils/imageGalleryState'
 
-const props = defineProps({
-  urls: { type: [String, Array], default: '' },
-  size: { type: Number, default: 88 },
-  gap: { type: Number, default: 8 },
-  label: { type: String, default: '' },
-  previewOwner: { type: [String, Symbol], default: null },
-  captions: { type: Array, default: () => [] }
+const props = withDefaults(defineProps<{
+  urls?: string | readonly string[]
+  size?: number
+  gap?: number
+  label?: string
+  previewOwner?: string | symbol | null
+  captions?: readonly string[]
+}>(), {
+  urls: '',
+  size: 88,
+  gap: 8,
+  label: '',
+  previewOwner: null,
+  captions: () => []
 })
 
 const list = computed(() => normalizeGalleryImages(props.urls))
@@ -18,7 +25,7 @@ const list = computed(() => normalizeGalleryImages(props.urls))
 const boxStyle = computed(() => ({ width: `${props.size}px`, height: `${props.size}px` }))
 const gapStyle = computed(() => ({ gap: `${props.gap}px` }))
 
-function open(i) {
+function open(i: number): void {
   const payload = buildPreviewPayload(list.value, i, props.previewOwner, props.label, props.captions)
   openImageViewer(payload.urls, payload.index, payload.options)
 }

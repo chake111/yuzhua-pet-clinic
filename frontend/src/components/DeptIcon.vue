@@ -1,10 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { resolveDeptIcon } from '@/utils/deptIcons'
 
-const props = defineProps({
-  name: { type: String, default: '' },
-  size: { type: [Number, String], default: 32 }
+const props = withDefaults(defineProps<{
+  name?: string
+  size?: number | string
+}>(), {
+  name: '',
+  size: 32
 })
 
 const icon = computed(() => resolveDeptIcon(props.name))
