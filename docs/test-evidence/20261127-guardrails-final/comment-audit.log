@@ -1,0 +1,4 @@
+[comment-audit] backend(175 files): nonDoc=86 (//=86, trailing=0, /*=0), doc=115, >35%=0
+[comment-audit] frontend(91 files): nonDoc=116 (//=111, trailing=0, /*=0, template=5), doc=16, >35%=0
+[comment-audit] totals(266 files): nonDoc=202, doc=131, >35%=0
+[comment-audit] strict violations: 0

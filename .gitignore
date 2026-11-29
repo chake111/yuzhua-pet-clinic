@@ -39,3 +39,5 @@ backend/src/main/resources/application-prod.yml
 /shots/
 .oil-ui/
 .workbuddy/
+.stryker-tmp/
+reports/mutation/

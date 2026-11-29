@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
+import type { DepartmentVo, DoctorVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import {
   createDoctor, departmentList, doctorDetail, doctorPage, refreshDoctorStats, removeDoctor, toggleDoctor, updateDoctor
@@ -11,27 +12,54 @@ import { money, toDate } from '@/utils/format'
 import { hiddenColumns } from '@/utils/tableDensity'
 import StatusChip from '@/components/StatusChip.vue'
 
-const rows = ref([])
-const total = ref(0)
-const loading = ref(false)
-const depts = ref([])
-const q = reactive({ pageNum: 1, pageSize: 20, keyword: '', departmentId: null, status: null, sort: '' })
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
+interface DoctorFilterState {
+  pageNum: number
+  pageSize: number
+  keyword: string
+  departmentId: number | null
+  status: Schema<'EnableStatus'> | null
+  sort: string
+}
 
-const open = ref(false)
-const editing = ref(null)
-const busy = ref(false)
-const form = ref({})
+interface DoctorDraft {
+  name: string
+  gender: number
+  phone: string
+  avatar: string
+  title: string
+  departmentId: number | undefined
+  specialty: string
+  introduction: string
+  workYears: number
+  consultationFee: number
+  status: Schema<'EnableStatus'>
+  sort: number
+  createTime?: string
+}
 
-const blank = () => ({
-  name: '', gender: 1, phone: '', avatar: '', title: '主治医师', departmentId: null,
+const blank = (): DoctorDraft => ({
+  name: '', gender: 1, phone: '', avatar: '', title: '主治医师', departmentId: undefined,
   specialty: '', introduction: '', workYears: 3, consultationFee: 30, status: 1, sort: 99
 })
 
-const specialtyTags = ref([])
+type DepartmentOption = DepartmentVo & { id: number }
 
-async function load() {
+const rows = ref<DoctorVo[]>([])
+const total = ref(0)
+const loading = ref(false)
+const depts = ref<DepartmentOption[]>([])
+const q = reactive<DoctorFilterState>({ pageNum: 1, pageSize: 20, keyword: '', departmentId: null, status: null, sort: '' })
+// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
+let applied: DoctorFilterState = { ...q }
+
+const open = ref(false)
+const editing = ref<DoctorVo | null>(null)
+const busy = ref(false)
+const form = ref<DoctorDraft>(blank())
+
+const specialtyTags = ref<string[]>([])
+
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await doctorPage({
@@ -49,26 +77,46 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
-function openCreate() {
+function openCreate(): void {
   editing.value = null
   form.value = { ...blank(), departmentId: depts.value[0]?.id }
   specialtyTags.value = []
   open.value = true
 }
 
-// 原因: 列表行 DoctorVo 手机号已脱敏，编辑前必须拉详情防止保存时把手机号覆写成空
 let editSeq = 0
 
-async function openEdit(row) {
+function toDoctorDraft(detail: Schema<'AdminDoctorDetailVo'>): DoctorDraft {
+  const defaults = blank()
+  return {
+    name: detail.name ?? defaults.name,
+    gender: detail.gender ?? defaults.gender,
+    phone: detail.phone ?? defaults.phone,
+    avatar: detail.avatar ?? defaults.avatar,
+    title: detail.title ?? defaults.title,
+    departmentId: detail.departmentId ?? defaults.departmentId,
+    specialty: detail.specialty ?? defaults.specialty,
+    introduction: detail.introduction ?? defaults.introduction,
+    workYears: detail.workYears ?? defaults.workYears,
+    consultationFee: detail.consultationFee ?? defaults.consultationFee,
+    status: detail.status ?? defaults.status,
+    sort: detail.sort ?? defaults.sort,
+    createTime: detail.createTime
+  }
+}
+
+async function openEdit(row: DoctorVo): Promise<void> {
+  if (row.id == null) return
   const seq = ++editSeq
-  let detail
+  let detail: Schema<'AdminDoctorDetailVo'>
   try {
+    // 原因: 列表行 DoctorVo 手机号已脱敏，编辑前须拉取详情防止保存时把手机号覆写成空
     detail = await doctorDetail(row.id)
   } catch {
     // 原因: 请求失败不打开空白可提交表单，避免误覆写医生档案
@@ -77,46 +125,63 @@ async function openEdit(row) {
   // 原因: 防止快速切换医生时旧异步响应覆盖当前编辑对象
   if (seq !== editSeq) return
   editing.value = row
-  form.value = { ...blank(), ...detail }
+  form.value = toDoctorDraft(detail)
   specialtyTags.value = (detail.specialty || '').split(',').filter(Boolean)
   open.value = true
 }
 
-async function submit() {
-  if (!form.value.name?.trim()) return ElMessage.warning('请填写医生姓名')
-  if (!form.value.departmentId) return ElMessage.warning('请选择所属科室')
-  const payload = { ...form.value, specialty: specialtyTags.value.join(','), name: form.value.name.trim() }
-  delete payload.rating
-  delete payload.reviewCount
-  delete payload.appointmentCount
-  delete payload.onlineStatus
-  delete payload.createTime
+async function submit(): Promise<void> {
+  if (!form.value.name.trim()) {
+    ElMessage.warning('请填写医生姓名')
+    return
+  }
+  if (!form.value.departmentId) {
+    ElMessage.warning('请选择所属科室')
+    return
+  }
+  const payload: Schema<'DoctorForm'> = {
+    name: form.value.name.trim(),
+    gender: form.value.gender,
+    phone: form.value.phone,
+    avatar: form.value.avatar,
+    title: form.value.title,
+    departmentId: form.value.departmentId,
+    specialty: specialtyTags.value.join(','),
+    introduction: form.value.introduction,
+    workYears: form.value.workYears,
+    consultationFee: form.value.consultationFee,
+    status: form.value.status,
+    sort: form.value.sort
+  }
   busy.value = true
   try {
-    if (editing.value) await updateDoctor(editing.value.id, payload)
+    if (editing.value?.id != null) await updateDoctor(editing.value.id, payload)
     else await createDoctor(payload)
     ElMessage.success('已保存')
     open.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-async function toggle(row) {
-  const next = row.status === 1 ? 0 : 1
+async function toggle(row: DoctorVo): Promise<void> {
+  if (row.id == null) return
+  const next: Schema<'EnableStatus'> = row.status === 1 ? 0 : 1
   await toggleDoctor(row.id, next)
   ElMessage.success(next === 1 ? '已恢复出诊' : '已停诊，用户端不再展示')
-  load()
+  void load()
 }
 
-async function refresh(row) {
+async function refresh(row: DoctorVo): Promise<void> {
+  if (row.id == null) return
   await refreshDoctorStats(row.id)
   ElMessage.success('统计已重算')
-  load()
+  void load()
 }
 
-async function del(row) {
+async function del(row: DoctorVo): Promise<void> {
+  if (row.id == null) return
   const ok = await ElMessageBox.confirm(
     `删除「${row.name}」？有关联排班、业务记录或后台账号时，请使用停诊保留档案。`, '删除医生',
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
@@ -124,27 +189,31 @@ async function del(row) {
   if (!ok) return
   await removeDoctor(row.id)
   ElMessage.success('已删除')
-  load()
+  void load()
 }
 
-// 原因: 侧栏自动折叠使可用宽与视口非单调，必须按容器实测宽度计算隐列（见 tableDensity.js）
-const tableCard = ref(null)
+// 原因: 侧栏自动折叠使可用宽与视口非单调，必须按容器实测宽度计算隐列（见 tableDensity.ts）
+const tableCard = ref<HTMLElement | null>(null)
 const cardWidth = ref(0)
 const hidden = computed(() => hiddenColumns(cardWidth.value))
 // 原因: 低于最窄档 450px 时取消固定操作列改整表横滚，避免固定列盖住左侧状态列
 const pinActions = computed(() => cardWidth.value >= 450)
-let observer = null
+let observer: ResizeObserver | null = null
 
 onMounted(() => {
-  observer = new ResizeObserver(([entry]) => { cardWidth.value = entry.contentRect.width })
+  observer = new ResizeObserver(([entry]) => {
+    if (entry) cardWidth.value = entry.contentRect.width
+  })
   if (tableCard.value) {
     // 原因: 挂载即同步测量一次内容宽度，防止首帧按 0 宽渲染再跳变造成闪烁
     const style = getComputedStyle(tableCard.value)
     cardWidth.value = tableCard.value.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     observer.observe(tableCard.value)
   }
-  departmentList().then((r) => (depts.value = r || []))
-  load()
+  void departmentList()
+    .then((r) => { depts.value = (r || []).filter((d): d is DepartmentOption => d.id != null) })
+    .catch(() => {})
+  void load()
 })
 
 onBeforeUnmount(() => observer?.disconnect())

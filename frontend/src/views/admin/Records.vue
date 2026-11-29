@@ -1,22 +1,32 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
+import type { DoctorVo, MedicalRecordVo } from '@/api/types'
 import { doctorPage, recordPage } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { toDate } from '@/utils/format'
 
+type DoctorOption = DoctorVo & { id: number }
+
+interface RecordFilterState {
+  pageNum: number
+  pageSize: number
+  doctorId: number | null
+  keyword: string
+}
+
 const store = useAdminStore()
 const router = useRouter()
-const rows = ref([])
+const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const doctors = ref([])
-const q = reactive({ pageNum: 1, pageSize: 20, doctorId: null, keyword: '' })
+const doctors = ref<DoctorOption[]>([])
+const q = reactive<RecordFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, keyword: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
-let applied = { ...q }
+let applied: RecordFilterState = { ...q }
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await recordPage({
@@ -32,15 +42,19 @@ async function load() {
   }
 }
 
-function search() {
+function search(): void {
   applied = { ...q }
   q.pageNum = 1
-  load()
+  void load()
 }
 
 onMounted(() => {
-  if (store.isAdmin) doctorPage({ pageNum: 1, pageSize: 100 }).then((p) => (doctors.value = p.records))
-  load()
+  if (store.isAdmin) {
+    void doctorPage({ pageNum: 1, pageSize: 100 })
+      .then((p) => { doctors.value = p.records.filter((d): d is DoctorOption => d.id != null) })
+      .catch(() => {})
+  }
+  void load()
 })
 </script>
 

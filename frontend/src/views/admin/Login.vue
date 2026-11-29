@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { LoginVo } from '@/api/types'
 import { useAdminStore } from '@/stores/admin'
 import { resolveDemoPreset } from '@/utils/demoPreset'
 import { toast } from '@/utils/toast'
@@ -11,9 +12,10 @@ const route = useRoute()
 const router = useRouter()
 const preset = computed(() => resolveDemoPreset('admin', route.query.demo))
 
-function onLoginSuccess(vo) {
-  toast.success(`欢迎，${vo.name || vo.username}`)
-  router.replace(route.query.redirect || (vo.role === 'DOCTOR' ? '/admin/appointments' : '/admin/dashboard'))
+function onLoginSuccess(vo: LoginVo): void {
+  toast.success(`欢迎，${vo.name || vo.username || ''}`)
+  const redirect = typeof route.query.redirect === 'string' && route.query.redirect ? route.query.redirect : undefined
+  void router.replace(redirect || (vo.role === 'DOCTOR' ? '/admin/appointments' : '/admin/dashboard'))
 }
 </script>
 

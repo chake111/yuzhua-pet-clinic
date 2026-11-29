@@ -4,7 +4,7 @@
 
 愈爪|宠物医院预约与在线问诊平台是单家宠物医院自用的预约 + 在线图文问诊系统。宠物主人在手机上找医生、挂号、付款、发起免费图文问诊、拿病历和评价；医生在后台接诊、写病历，还能在会话里一键建议患者到院挂号；管理员管科室、医生、排班、公告和全院数据。
 
-前后端分离：Vue 3 单工程承载用户端与后台，Spring Boot 3 提供 REST + WebSocket 接口，MySQL 存全部业务数据。
+前后端分离：Vue 3 + TypeScript 单工程承载用户端与后台，Spring Boot 4.1 提供 REST + WebSocket 接口（离线导出 OpenAPI 3.1 契约并直接生成前端 TypeScript 类型），MySQL 8 存全部业务数据。
 
 ## 功能范围
 
@@ -62,11 +62,11 @@
 
 | 层 | 选型 |
 | --- | --- |
-| 前端 | Vue 3.5 Vite 5.4 Element Plus 2.8+ Pinia 2 Vue Router 4 Axios 1.7 ECharts 5.5 |
-| 后端 | Spring Boot 3.5.16 JDK 17 MyBatis-Plus 3.5.17 原生 WebSocket jjwt 0.12.6 |
-| 接口文档 | springdoc-openapi 2.8 + Swagger UI（OpenAPI 3） |
+| 前端 | Vue 3.5 TypeScript 5.8 Vite 5.4 Element Plus 2.8+ Pinia 2 Vue Router 4 ECharts 5.5 openapi-typescript 7.13（原生 `fetch` + `AbortController`，零 `axios`） |
+| 后端 | Spring Boot 4.1.3 JDK 25 LTS MyBatis-Plus 3.5.18 Jackson 3 原生 WebSocket（15 密封帧） jjwt 0.13.0 JSpecify + ErrorProne + NullAway |
+| 接口文档与契约 | springdoc-openapi 3.2.0 + Swagger UI（OpenAPI 3.1.0），离线导出 `contracts/openapi.json` -> `frontend/src/api/schema.d.ts` |
 | 数据 | MySQL 8（库名 `yuzhua`，13 张表，逻辑外键，逻辑删除） |
-| 认证 | JWT（HMAC-SHA，jjwt 按密钥长度自动选 HS256/384/512；7 天）+ `HandlerInterceptor` 路径前缀鉴权 + `@RequireRole`；密码 BCrypt |
+| 认证 | JWT（HMAC-SHA，jjwt 按密钥长度自动选 HS256/384/512；7 天）+ `HandlerInterceptor` 路径前缀 Fail-Closed 鉴权 + `@RequireRole` / `@PublicEndpoint`；密码 BCrypt |
 
 号源防超卖靠一条带条件的 UPDATE 实现。
 
@@ -74,8 +74,9 @@
 
 每次 push 到 `main` 或向 `main` 提交 PR，GitHub Actions 会执行：
 
-- 后端：JDK 17 + `mvn --batch-mode --no-transfer-progress verify`（单元测试 + 集成测试 + 打包，见[测试与压测](#测试与压测)）
-- 前端：Node.js 22 + `npm ci`、`npm run lint`、`npm run style-guard`、`npm run test:coverage`、`npm run build`，另跑 Dependabot 标题本地化脚本单测（`node --test .github/scripts/localize-dependabot.test.mjs`）
+- 后端：JDK 25 + `mvn --batch-mode --no-transfer-progress verify`（Checkstyle + ErrorProne/NullAway + 单测 + ArchUnit 10 规则 + `CommentGuardrailsTest` + `OpenApiContractTest` + 8 个 MySQL `*IT`）、PR 增量 diff 覆盖率（`>= 80%`）与 PIT 增量变异测试（`advisory -> enforce >= 70%`）
+- 前端：Node.js 22.18.0 + `npm run api:check`、`typecheck`、`lint`（ESLint 10 分层禁导与注释规则）、`style-guard`、`deadcode`（`knip`）、`test:coverage`、PR 增量 diff 覆盖率（`>= 80%`）、Stryker 增量变异测试、`build`、`bundle-budget`，另跑 Dependabot 标题本地化脚本单测（`node --test .github/scripts/localize-dependabot.test.mjs`）
+- 跨端质量与 LLM 语义门禁：`comment-audit-baseline.mjs --strict`、`jscpd` 重复率检测（`<= 3%`），以及 PR 差异注释的异构三评审语义门禁（`.github/workflows/comment-quality-gate.yml`）
 - 部署：Docker Compose 构建并启动 MySQL、后端、nginx，校验健康接口与种子数据（仅 PR）
 
 工作流见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 与 [`.github/workflows/docker.yml`](.github/workflows/docker.yml)，action 版本由 Dependabot 每周检查。Dependabot 的英文 PR 标题由 `Localize Dependabot PR` 工作流自动改成中文。
@@ -123,15 +124,15 @@ bash tools/load/run-steady.sh
 
 默认保留 `yuzhuaperf` 栈供截图，结束时打印 Grafana 地址与清理命令；`KEEP=0` 会自动 `down -v`。`RATE` / `DURATION` / `PRE_VUS` 可覆盖默认值。
 
-### 覆盖率门禁
+### 覆盖率与质量门禁
 
-后端 `mvn verify` 中 JaCoCo 仅对 `SlowSqlInterceptor` 卡行覆盖 ≥95%（`AppointmentService` / `DoctorScheduleService` 等厚 Service 继续生成全量报告但不卡构建，真实链路由 `*IT` 覆盖）；前端 `npm run test:coverage` 对 `tools/style-guard/index.mjs` 与 `src/utils/tableDensity.js` 行/分支/函数 ≥95%。门禁与代码同一次提交；用例数与压测数值以复跑的原始输出为准。
+后端 `mvn verify` 中 JaCoCo 仅对 `SlowSqlInterceptor` 卡行覆盖 ≥95%（`AppointmentService` / `DoctorScheduleService` 等厚 Service 继续生成全量 XML/HTML 报告但不卡构建，真实链路由 `*IT` 覆盖）；前端 `npm run test:coverage` 对 `tools/style-guard/index.mjs` 与 `src/utils/tableDensity.ts` 行/分支/函数 ≥95%。PR 增量变更另由 `tools/check-diff-coverage.mjs` 卡可执行增量行覆盖 ≥80%（排除 `vo`/`dto`/`entity`/`props`/`config` 纯载体与 `schema.d.ts`/`types.ts`），并由 `tools/run-incremental-mutation.mjs` 驱动 PIT / Stryker 增量变异测试。门禁与代码同一次提交；用例数与压测数值以复跑的原始输出为准。详情见 [工程规范与门禁说明](docs/工程规范与门禁说明.md)。
 
 ### 可观测性
 
 慢 SQL 阈值 200ms，日志只带 statement、type、elapsed、failed，参数不进日志；traceId 由日志 pattern 带出。可选观测栈（Prometheus/Grafana）的启动方式见[部署步骤](docs/部署步骤.md) 7.1 节。解读压测结果时注意：k6 的 p95 是客户端观测的端到端耗时，Grafana 的 p95 来自服务端 histogram，两者不会完全相等；稳态读压测与 race/oversell 写并发场景的 p95 不可直接比较。
 
-历史测试证据归档（`docs/test-evidence/`）已于 2026-11-22 清理，git 历史可查；复跑按 AGENTS.md 规矩二写入新日期目录。隔离环境下的接口与浏览器验收脚本见 [tools/README.md](tools/README.md)。提交信息另由 commitlint 校验 Conventional Commits（仅 PR），冒号后的描述必须包含中文，规则见 [commitlint.config.cjs](commitlint.config.cjs)。
+历史测试证据归档（`docs/test-evidence/`）已于 2026-11-22 清理，git 历史可查；复跑按 AGENTS.md 规矩二写入新日期目录。最新终期护栏验证归档见 [20261127-guardrails-final/SUMMARY.md](docs/test-evidence/20261127-guardrails-final/SUMMARY.md)：后端 Surefire `166/166` + Failsafe `22/22`（8 个 `*IT`，`SlowSqlInterceptor` 行覆盖 `100%`，见 [mvn-verify.log](docs/test-evidence/20261127-guardrails-final/mvn-verify.log)）；前端单测 `72/72`（`tableDensity.ts` `100%`、`style-guard/index.mjs` 行 `100%`/分支 `96.51%`/函数 `100%`）、首屏入口关键路径 gzip `75.91 KB`（`/index.html` `1.65 KB`，见 [npm-verify.log](docs/test-evidence/20261127-guardrails-final/npm-verify.log)）；PR 增量行覆盖 Java `82.97%`（`1038/1251`）/ TS `93.55%`（`1102/1178`，见 [diff-coverage.log](docs/test-evidence/20261127-guardrails-final/diff-coverage.log)）；注释基线严格审计 `0` 违规（`266` 文件）、`jscpd` 跨端重复率 `1.32%`；增量变异测试 PIT `42.11%`（`568/1349`）/ Stryker `33.39%`（`805/2411`，advisory，见 [mutation-summary.json](docs/test-evidence/20261127-guardrails-final/mutation-summary.json)）；隔离栈 L3 接口回归、浏览器 E2E（含 `payment-ticket` 32 场景）与 `32/32` 截图基线全部通过（见 [l3-e2e.log](docs/test-evidence/20261127-guardrails-final/l3-e2e.log)）。隔离环境下的接口与浏览器验收脚本见 [tools/README.md](tools/README.md)。提交信息另由 commitlint 校验 Conventional Commits（仅 PR），冒号后的描述必须包含中文，规则见 [commitlint.config.cjs](commitlint.config.cjs)。
 
 ## Docker 一键启动（演示环境）
 
@@ -192,20 +193,23 @@ cd frontend && npm install && npm run dev
 ## 目录结构
 
 ```
+├── contracts/      openapi.json 离线 OpenAPI 3.1 契约（LF 锁定，OpenApiContractTest 比对）
 ├── sql/            01_schema.sql 建表 + 02_data.sql 种子数据（脱敏但贴近真实）+ migrations/ 增量迁移
-├── backend/        Spring Boot 服务
+├── backend/        Spring Boot 4 服务（JDK 25 + JSpecify/NullAway + ErrorProne + ArchUnit）
 │   └── src/main/java/com/yuzhua/
-│       ├── common/     Result / PageResult / BizException / 全局异常处理
-│       ├── config/     MVC、拦截器、MyBatis-Plus、Jackson、OpenAPI、WebSocket、配置属性
+│       ├── common/     ApiResult（Result / OptionalResult / EmptyResult）/ PageResult / BizException / 全局异常处理
+│       ├── config/     MVC、拦截器、MyBatis-Plus、Jackson 3、OpenAPI 3.1
+│       ├── props/      AppProperties、BrandProperties 配置属性叶子包
+│       ├── consult/ws/ ConsultPushGateway、DoctorPresenceGateway 与 15 个 WS 密封帧
 │       ├── security/   JWT 工具、AuthInterceptor、WsHandshakeInterceptor、AccountGuard
 │       ├── controller/ client/（用户端） admin/（后台） common/（上传）
 │       ├── service/    业务层（预约、排班、问诊、病历、评价、统计）
 │       ├── entity/ mapper/ dto/ vo/
 │       ├── websocket/  会话注册表与图文消息处理器
 │       └── task/       超时未支付订单清扫
-├── frontend/       Vue 3 单工程
+├── frontend/       Vue 3 + TypeScript 单工程
 │   └── src/
-│       ├── api/      按端拆分的接口封装 + 唯一 axios 实例
+│       ├── api/      按端拆分的契约接口封装（http.ts + types.ts + schema.d.ts，原生 fetch 零 axios）
 │       ├── assets/   logo 与吉祥物图等静态资源
 │       ├── layouts/  ClientLayout（窄栏 + 底部 tab）/ AdminLayout（侧边菜单）
 │       ├── router/   路由表（用户端与后台两套入口）
@@ -222,6 +226,7 @@ cd frontend && npm install && npm run dev
 ## 文档
 
 - [文档索引](docs/README.md)：所有文档的入口
+- [工程规范与门禁说明](docs/工程规范与门禁说明.md)：JDK 25 / Boot 4 / 严格 TS 工具链基线、注释治理、复杂度、ArchUnit/ESLint 与防绕过门禁
 - [接口文档](docs/接口文档.md)：统一响应结构、鉴权约定、按端分组的接口清单、WebSocket 帧协议
 - [数据模型说明](docs/数据模型.md)：表职责、逻辑外键、关键字段与索引设计，由 `tools/gen_data_model.py` 从 `sql/01_schema.sql` 生成
 - [部署步骤](docs/部署步骤.md)：环境要求、建库、启动、生产构建、常见问题

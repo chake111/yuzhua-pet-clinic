@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { DepartmentVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import {
   createDepartment, departmentPage, removeDepartment, toggleDepartment, updateDepartment
@@ -11,18 +12,18 @@ import StatusChip from '@/components/StatusChip.vue'
 import DeptIcon from '@/components/DeptIcon.vue'
 import { DEPT_ICONS } from '@/utils/deptIcons'
 
-const rows = ref([])
+const rows = ref<DepartmentVo[]>([])
 const total = ref(0)
 const loading = ref(false)
 const q = reactive({ pageNum: 1, pageSize: 20 })
 
 const open = ref(false)
-const editing = ref(null)
+const editing = ref<DepartmentVo | null>(null)
 const busy = ref(false)
-const blank = () => ({ name: '', code: '', icon: 'stethoscope', description: '', sort: 99, status: 1 })
-const form = ref(blank())
+const blank = (): Schema<'DepartmentForm'> => ({ name: '', code: '', icon: 'stethoscope', description: '', sort: 99, status: 1 })
+const form = ref<Schema<'DepartmentForm'>>(blank())
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
     const page = await departmentPage({ pageNum: q.pageNum, pageSize: q.pageSize })
@@ -33,51 +34,66 @@ async function load() {
   }
 }
 
-function openCreate() {
+function openCreate(): void {
   editing.value = null
   form.value = blank()
   open.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: DepartmentVo): void {
   editing.value = row
-  form.value = { ...blank(), ...row }
+  form.value = {
+    name: row.name ?? '',
+    code: row.code ?? '',
+    icon: row.icon ?? 'stethoscope',
+    description: row.description ?? '',
+    sort: row.sort ?? 99,
+    status: row.status ?? 1
+  }
   open.value = true
 }
 
-async function submit() {
-  if (!form.value.name?.trim()) return ElMessage.warning('请填写科室名称')
-  if (!form.value.code?.trim()) return ElMessage.warning('请填写科室编码')
+async function submit(): Promise<void> {
+  if (!form.value.name?.trim()) {
+    ElMessage.warning('请填写科室名称')
+    return
+  }
+  if (!form.value.code?.trim()) {
+    ElMessage.warning('请填写科室编码')
+    return
+  }
   busy.value = true
   try {
-    if (editing.value) await updateDepartment(editing.value.id, { ...form.value })
+    if (editing.value?.id != null) await updateDepartment(editing.value.id, { ...form.value })
     else await createDepartment({ ...form.value })
     ElMessage.success('已保存')
     open.value = false
-    load()
+    void load()
   } finally {
     busy.value = false
   }
 }
 
-async function toggle(row) {
-  const next = row.status === 1 ? 0 : 1
+async function toggle(row: DepartmentVo): Promise<void> {
+  if (row.id == null) return
+  const next: Schema<'EnableStatus'> = row.status === 1 ? 0 : 1
   await toggleDepartment(row.id, next)
   ElMessage.success(next === 1 ? '已启用' : '已停用，用户端不再展示')
-  load()
+  void load()
 }
 
-async function del(row) {
+async function del(row: DepartmentVo): Promise<void> {
+  if (row.id == null) return
   const ok = await ElMessageBox.confirm(`确定删除科室「${row.name}」？有关联医生或历史业务时，请使用停用保留科室。`,
     '删除科室', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
     .then(() => true).catch(() => false)
   if (!ok) return
   await removeDepartment(row.id)
   ElMessage.success('已删除')
-  load()
+  void load()
 }
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

@@ -1,4 +1,5 @@
-<script setup>
+<script setup lang="ts">
+import type { Component } from 'vue'
 import brandLogo from '@/assets/logo.svg'
 import { BRAND } from '@/brand.ts'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -12,14 +13,22 @@ import { consultUnread } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import StatusChip from '@/components/StatusChip.vue'
 
+interface MenuItem {
+  to: string
+  label: string
+  icon: Component
+  roles?: readonly string[]
+  badge?: boolean
+}
+
 const store = useAdminStore()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(window.innerWidth < 900)
 const unread = ref(0)
-let timer = null
+let timer: ReturnType<typeof setInterval> | undefined
 
-const all = [
+const all: MenuItem[] = [
   { to: '/admin/dashboard', label: '工作台', icon: markRaw(DataLine) },
   { to: '/admin/appointments', label: '预约管理', icon: markRaw(Tickets) },
   { to: '/admin/schedule', label: '排班管理', icon: markRaw(Calendar), roles: ['ADMIN'] },
@@ -41,7 +50,12 @@ const groups = computed(() => [
   { label: '日常业务', paths: ['appointments', 'schedule', 'my-schedule', 'records', 'reviews', 'consult-records', 'consult'] },
   { label: '档案管理', paths: ['doctors', 'users', 'pets', 'departments'] },
   { label: '内容管理', paths: ['notices'] }
-].map(g => ({ ...g, items: g.paths.map(p => menus.value.find(m => m.to === `/admin/${p}`)).filter(Boolean) })).filter(g => g.items.length))
+].map((g) => ({
+  ...g,
+  items: g.paths
+    .map((p) => menus.value.find((m) => m.to === `/admin/${p}`))
+    .filter((m): m is MenuItem => Boolean(m))
+})).filter((g) => g.items.length))
 const detailCrumb = [
   { re: /^\/admin\/workbench\//, label: '接诊工作台', parent: '/admin/appointments' },
   { re: /^\/admin\/appointment\//, label: '预约详情', parent: '/admin/appointments' },
@@ -49,12 +63,12 @@ const detailCrumb = [
   { re: /^\/admin\/consult\//, label: '问诊会话', parent: '/admin/consult' },
   { re: /^\/admin\/profile$/, label: '账号设置', parent: '' }
 ]
-const detail = computed(() => detailCrumb.find(d => d.re.test(route.path)))
-const active = computed(() => detail.value ? detail.value.parent : menus.value.find(m => route.path === m.to)?.to || '')
-const parentLabel = computed(() => menus.value.find(m => m.to === active.value)?.label)
+const detail = computed(() => detailCrumb.find((d) => d.re.test(route.path)))
+const active = computed(() => detail.value ? detail.value.parent : menus.value.find((m) => route.path === m.to)?.to || '')
+const parentLabel = computed(() => menus.value.find((m) => m.to === active.value)?.label)
 const crumb = computed(() => detail.value?.label || parentLabel.value || '工作台')
 
-async function poll() {
+async function poll(): Promise<void> {
   if (!store.isDoctor) {
     unread.value = 0
     return
@@ -67,25 +81,25 @@ async function poll() {
 }
 
 watch(() => store.role, () => {
-  poll()
+  void poll()
   clearInterval(timer)
-  if (store.isDoctor) timer = setInterval(poll, 30000)
+  if (store.isDoctor) timer = setInterval(() => { void poll() }, 30000)
 }, { immediate: true })
 
 onBeforeUnmount(() => clearInterval(timer))
 
 // 原因: localStorage 缓存可能滞后于资料修改，挂载后以服务端最新数据为准
-onMounted(() => { store.refresh().catch(() => {}) })
+onMounted(() => { void store.refresh().catch(() => {}) })
 
-async function logout() {
+async function logout(): Promise<void> {
   await ElMessageBox.confirm('退出后需要重新登录，确定吗？', '退出登录', {
     type: 'warning', confirmButtonText: '退出登录', cancelButtonText: '取消'
   })
   store.logout()
-  router.replace('/admin/login')
+  void router.replace('/admin/login')
 }
 
-function onResize() {
+function onResize(): void {
   collapsed.value = window.innerWidth < 900
 }
 

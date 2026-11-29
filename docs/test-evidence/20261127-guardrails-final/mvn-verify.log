@@ -1,0 +1,844 @@
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::staticFieldBase has been called by com.google.inject.internal.aop.HiddenClassDefiner (file:/E:/apache-maven-3.9.10/lib/guice-5.1.0-classes.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.inject.internal.aop.HiddenClassDefiner
+WARNING: sun.misc.Unsafe::staticFieldBase will be removed in a future release
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< com.yuzhua:yuzhua-server >----------------------
+[INFO] Building yuzhua-server 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- enforcer:3.7.0:enforce (enforce-java) @ yuzhua-server ---
+[INFO] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion passed
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (validate) @ yuzhua-server ---
+[INFO] ��ʼ��顭��
+�����ɡ�
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (prepare-agent) @ yuzhua-server ---
+[INFO] argLine set to -javaagent:E:\\apache-maven-3.9.10\\mvn-repo\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\chake\\.gemini\\antigravity\\worktrees\\1b161687-d3e1-4273-a5ab-7c69de025607\\swarm-verifier-be-f1b590e4\\backend\\target\\jacoco.exec
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ yuzhua-server ---
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] Copying 2 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ yuzhua-server ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 175 source files with javac [forked debug parameters release 25] to target\classes
+[WARNING] WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe:objectFieldOffset has been called by lombok.permit.Permit
+WARNING: Please consider reporting this to the maintainers of class lombok.permit.Permit
+WARNING: sun.misc.Unsafe:objectFieldOffset will be removed in a future release
+C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\config\MybatisPlusConfig.java:[38,49] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\config\MybatisPlusConfig.java:[45,93] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\ConsultService.java:[118,68] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(ConsultSession::getStartTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\ConsultService.java:[151,66] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(ConsultSession::getEndTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\ConsultService.java:[416,76] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(ConsultMessage::getHiddenTime, hide ? LocalDateTime.now(ZoneId.systemDefault()) : null)'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\ConsultService.java:[464,71] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(ConsultSession::getModerateTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\ConsultService.java:[466,75] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(closeIt, ConsultSession::getEndTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\PetService.java:[194,42] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'if (birthday.isAfter(LocalDate.now(ZoneId.systemDefault()))) {'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\PetService.java:[197,70] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'return (int) ChronoUnit.MONTHS.between(birthday, LocalDate.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[236,45] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[279,66] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(Appointment::getCancelTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[305,66] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(Appointment::getAcceptTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[322,66] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(Appointment::getFinishTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[429,33] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(props.getPayTimeoutMinutes()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[460,65] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '|| !a.getAppointmentDate().isBefore(LocalDate.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[518,98] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '&& a.getAppointmentDate() != null && a.getAppointmentDate().isBefore(LocalDate.now(ZoneId.systemDefault()))) {'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[548,39] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate today = LocalDate.now(ZoneId.systemDefault());'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[552,52] [JavaTimeDefaultTimeZone] LocalTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'if (workDate.isEqual(today) && LocalTime.now(ZoneId.systemDefault()).isAfter(endTime)) {'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[562,33] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'return !LocalDateTime.now(ZoneId.systemDefault()).isBefore(deadline);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AppointmentService.java:[566,39] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'return "PC" + LocalDateTime.now(ZoneId.systemDefault()).format(NO_STAMP)'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\AdminUserService.java:[50,48] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'touch.setLastLoginTime(LocalDateTime.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\MedicalRecordService.java:[80,69] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'r.setVisitDate(a.getAppointmentDate() == null ? LocalDate.now(ZoneId.systemDefault()) : a.getAppointmentDate());'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\MedicalRecordService.java:[82,50] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'r.setRecordNo("MR" + LocalDateTime.now(ZoneId.systemDefault()).format(NO_STAMP)'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\DoctorReviewService.java:[118,66] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(DoctorReview::getReplyTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\SysUserService.java:[75,48] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'touch.setLastLoginTime(LocalDateTime.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\NoticeService.java:[102,46] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'n.setPublishTime(LocalDateTime.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\NoticeService.java:[128,48] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'row.setPublishTime(LocalDateTime.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\NoticeService.java:[144,76] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '.set(firstPublish, Notice::getPublishTime, LocalDateTime.now(ZoneId.systemDefault()))'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\DoctorScheduleService.java:[62,54] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate start = from == null ? LocalDate.now(ZoneId.systemDefault()) : from;'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\DoctorScheduleService.java:[223,40] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'if (d.isBefore(LocalDate.now(ZoneId.systemDefault())) || !weekDays.contains(d.getDayOfWeek().getValue())) {'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\DoctorScheduleService.java:[415,43] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'if (workDate.isBefore(LocalDate.now(ZoneId.systemDefault()))) {'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\main\java\com\yuzhua\service\FileStorageService.java:[50,37] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'String subDir = LocalDate.now(ZoneId.systemDefault()).format(DIR_FMT);'?
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ yuzhua-server ---
+[INFO] skip non existing resourceDirectory C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ yuzhua-server ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 35 source files with javac [forked debug parameters release 25] to target\test-classes
+[WARNING] WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe:objectFieldOffset has been called by lombok.permit.Permit
+WARNING: Please consider reporting this to the maintainers of class lombok.permit.Permit
+WARNING: sun.misc.Unsafe:objectFieldOffset will be removed in a future release
+C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\it\MySqlITSupport.java:[121,8] [InvalidBlockTag] Tag name `EnableScheduling` is unknown. If this is a commonly-used custom tag, please click 'not useful' and file a bug.
+    (see https://errorprone.info/bugpattern/InvalidBlockTag)
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\it\MySqlITSupport.java:[121,8] [MissingSummary] A summary line is required on public/protected Javadocs.
+    (see https://google.github.io/styleguide/javaguide.html#s7.2-summary-fragment)
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\it\MySqlITSupport.java:[162,43] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean '9001L, 9001L, LocalDate.now(ZoneId.systemDefault()).plusDays(1), 3,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\it\ExpireAndRaceIT.java:[124,47] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDateTime stale = LocalDateTime.now(ZoneId.systemDefault()).minusMinutes(31);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\it\IdempotencyIT.java:[143,73] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'SECOND_SCHEDULE_ID, IT_DOCTOR_ID, java.time.LocalDate.now(ZoneId.systemDefault()).plusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[197,95] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 99L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[208,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule schedule = schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[222,60] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule past = schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[228,61] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule ended = schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[240,61] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule today = schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[248,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(vo.appointmentDate()).isEqualTo(LocalDate.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[257,94] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[275,94] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[292,94] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[306,94] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 2L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[418,34] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'query.setDay(LocalDate.now(ZoneId.systemDefault()).plusDays(2));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[507,48] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'overdue.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[556,48] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'overdue.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[648,46] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'today.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[655,49] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'accepted.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[660,47] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'unpaid.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[671,46] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'stale.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\AppointmentServiceTest.java:[726,52] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'appointment.setAppointmentDate(LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\ConsultServiceTest.java:[313,43] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'msg.setCreateTime(LocalDateTime.now(ZoneId.systemDefault()));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[123,39] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate today = LocalDate.now(ZoneId.systemDefault());'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[150,67] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.create(form(10L, LocalDate.now(ZoneId.systemDefault()).minusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[153,67] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.create(form(10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[156,67] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.create(form(10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[159,67] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.create(form(10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[168,38] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate date = LocalDate.now(ZoneId.systemDefault()).plusDays(1);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[197,77] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'BizException e = biz(() -> service.update(1L, edit(10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[206,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[213,84] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'BizException pastDate = biz(() -> service.update(1L, edit(10L, LocalDate.now(ZoneId.systemDefault()).minusDays(1), 1,'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[229,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[244,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[259,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[281,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[300,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[318,64] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule current = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[322,41] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate newDate = LocalDate.now(ZoneId.systemDefault()).plusDays(2);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[349,73] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(ZoneId.systemDefault()), LocalDate.now().plusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[349,90] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(), LocalDate.now(ZoneId.systemDefault()).plusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[353,73] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(ZoneId.systemDefault()), LocalDate.now().plusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[353,90] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(), LocalDate.now(ZoneId.systemDefault()).plusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[357,73] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(ZoneId.systemDefault()), LocalDate.now().minusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[357,90] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(), LocalDate.now(ZoneId.systemDefault()).minusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[359,73] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(ZoneId.systemDefault()), LocalDate.now().plusDays(90),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[359,90] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertThat(biz(() -> service.batchCreate(batch(10L, LocalDate.now(), LocalDate.now(ZoneId.systemDefault()).plusDays(90),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[367,38] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate date = LocalDate.now(ZoneId.systemDefault()).plusDays(1);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[391,29] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate.now(ZoneId.systemDefault()).minusDays(5), LocalDate.now().minusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[391,59] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate.now().minusDays(5), LocalDate.now(ZoneId.systemDefault()).minusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[397,40] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate future = LocalDate.now(ZoneId.systemDefault()).plusDays(1);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[409,38] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate date = LocalDate.now(ZoneId.systemDefault()).plusDays(1);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[425,38] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate date = LocalDate.now(ZoneId.systemDefault()).plusDays(1);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[455,38] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate date = LocalDate.now(ZoneId.systemDefault()).plusDays(1);'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[480,95] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectByIdForUpdate(1L)).thenReturn(schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[493,86] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectById(1L)).thenReturn(schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[503,86] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'when(scheduleMapper.selectById(1L)).thenReturn(schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1)));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[517,65] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule schedule = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[535,65] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'DoctorSchedule schedule = schedule(1L, 10L, LocalDate.now(ZoneId.systemDefault()).plusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[614,41] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'current.setWorkDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[657,41] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'current.setWorkDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\DoctorScheduleServiceTest.java:[808,29] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'LocalDate.now(ZoneId.systemDefault()).plusDays(1),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\WriteSemanticsTest.java:[159,60] [JavaTimeDefaultTimeZone] LocalDateTime.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 's.current.setPublishTime(java.time.LocalDateTime.now(ZoneId.systemDefault()).minusDays(1));'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\WriteSemanticsTest.java:[244,76] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertEquals((int) ChronoUnit.MONTHS.between(birthday, LocalDate.now(ZoneId.systemDefault())), s.saved.getAgeMonth(),'?
+[WARNING] C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\src\test\java\com\yuzhua\service\WriteSemanticsTest.java:[294,92] [JavaTimeDefaultTimeZone] LocalDate.now() is not allowed because it silently uses the system default time-zone. You must pass an explicit time-zone (e.g., ZoneId.of("America/Los_Angeles")) to this method.
+    (see https://errorprone.info/bugpattern/JavaTimeDefaultTimeZone)
+  Did you mean 'assertEquals((int) ChronoUnit.MONTHS.between(LocalDate.of(2020, 1, 1), LocalDate.now(ZoneId.systemDefault())),'?
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ yuzhua-server ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.yuzhua.arch.ArchitectureRulesTest
+00:16:36.345 [main] INFO com.tngtech.archunit.core.PluginLoader -- Detected Java version 25.0.5.1
+00:16:41.523 [main] INFO com.tngtech.archunit.core.PluginLoader -- Detected Java version 25.0.5.1
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.756 s -- in com.yuzhua.arch.ArchitectureRulesTest
+[INFO] Running com.yuzhua.arch.CommentGuardrailsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.579 s -- in com.yuzhua.arch.CommentGuardrailsTest
+[INFO] Running com.yuzhua.common.ApiResultJsonTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.108 s -- in com.yuzhua.common.ApiResultJsonTest
+[INFO] Running com.yuzhua.common.BatchLookupTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.yuzhua.common.BatchLookupTest
+[INFO] Running com.yuzhua.common.TraceIdFilterTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.089 s -- in com.yuzhua.common.TraceIdFilterTest
+[INFO] Running com.yuzhua.config.AppPropertiesValidationTest
+00:16:48.891 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 9.1.6.Final
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.302 s -- in com.yuzhua.config.AppPropertiesValidationTest
+[INFO] Running com.yuzhua.config.SlowSqlInterceptorTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (E:\apache-maven-3.9.10\mvn-repo\net\bytebuddy\byte-buddy-agent\1.18.17\byte-buddy-agent-1.18.17.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+00:16:50.179 [main] WARN com.yuzhua.config.SlowSqlInterceptor -- �� SQL statement=com.yuzhua.mapper.AppointmentMapper.updateRemain type=UPDATE elapsed=250ms failed=false
+00:16:50.234 [main] WARN com.yuzhua.config.SlowSqlInterceptor -- �� SQL statement=com.yuzhua.mapper.AppointmentMapper.updateRemain type=SELECT elapsed=250ms failed=false
+00:16:50.352 [main] WARN com.yuzhua.config.SlowSqlInterceptor -- �� SQL statement=com.yuzhua.mapper.AppointmentMapper.updateRemain type=SELECT elapsed=250ms failed=false
+00:16:50.366 [main] WARN com.yuzhua.config.SlowSqlInterceptor -- �� SQL statement=com.yuzhua.mapper.AppointmentMapper.updateRemain type=UPDATE elapsed=300ms failed=true
+00:16:50.375 [main] WARN com.yuzhua.config.SlowSqlInterceptor -- �� SQL statement=com.yuzhua.mapper.AppointmentMapper.updateRemain type=SELECT elapsed=250ms failed=false
+00:16:50.386 [main] WARN com.yuzhua.config.SlowSqlInterceptor -- �� SQL statement=com.yuzhua.mapper.AppointmentMapper.updateRemain type=UPDATE elapsed=200ms failed=false
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.232 s -- in com.yuzhua.config.SlowSqlInterceptorTest
+[INFO] Running com.yuzhua.config.WebMvcConfigCacheControlTest
+00:16:51.902 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+00:16:51.903 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+00:16:51.904 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 1 ms
+00:16:52.032 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+00:16:52.032 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+00:16:52.032 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.665 s -- in com.yuzhua.config.WebMvcConfigCacheControlTest
+[INFO] Running com.yuzhua.contract.OpenApiContractTest
+2026-11-27T00:16:52.555+08:00  INFO [] 23640 --- [yuzhua-server] [           main] c.yuzhua.contract.OpenApiContractTest    : Starting OpenApiContractTest using Java 25.0.5.1 with PID 23640 (started by chake in C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend)
+2026-11-27T00:16:52.557+08:00  INFO [] 23640 --- [yuzhua-server] [           main] c.yuzhua.contract.OpenApiContractTest    : No active profile set, falling back to 1 default profile: "default"
+2026-11-27T00:16:54.923+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:16:54.924+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:16:54.926+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-11-27T00:16:54.930+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 6 ms
+2026-11-27T00:16:54.977+08:00  INFO [] 23640 --- [yuzhua-server] [           main] c.yuzhua.contract.OpenApiContractTest    : Started OpenApiContractTest in 2.741 seconds (process running for 20.958)
+2026-11-27T00:16:55.045+08:00  WARN [] 23640 --- [yuzhua-server] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-11-27T00:16:55.046+08:00  WARN [] 23640 --- [yuzhua-server] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-11-27T00:16:56.161+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.springdoc.api.AbstractOpenApiResource  : Init duration for springdoc-openapi is: 1080 ms
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.225 s -- in com.yuzhua.contract.OpenApiContractTest
+[INFO] Running com.yuzhua.domain.enums.CodedEnumCodecTest
+2026-11-27T00:16:56.361+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:16:56.361+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:16:56.361+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-11-27T00:16:56.436+08:00  WARN [] 23640 --- [yuzhua-server] [           main] c.yuzhua.common.GlobalExceptionHandler   : ������ʽ��ö�ٱ�����Ч: Method parameter 'status': Failed to convert value of type 'java.lang.String' to required type 'com.yuzhua.domain.enums.AppointmentStatus'; Failed to convert from type [java.lang.String] to type [@org.springframework.web.bind.annotation.RequestParam com.yuzhua.domain.enums.AppointmentStatus] for value [99]
+2026-11-27T00:16:56.466+08:00  WARN [] 23640 --- [yuzhua-server] [           main] c.yuzhua.common.GlobalExceptionHandler   : ���������ʧ��: JSON parse error: Cannot construct instance of `com.yuzhua.domain.enums.AppointmentStatus`, problem: Invalid AppointmentStatus code: 99
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.183 s -- in com.yuzhua.domain.enums.CodedEnumCodecTest
+[INFO] Running com.yuzhua.dto.FormValidationAndPatchSemanticsTest
+2026-11-27T00:16:56.478+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:16:56.479+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:16:56.479+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-11-27T00:16:56.490+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:16:56.490+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:16:56.490+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-11-27T00:16:56.543+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:16:56.544+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:16:56.544+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-11-27T00:16:56.558+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:16:56.559+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:16:56.559+08:00  INFO [] 23640 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-11-27T00:16:56.566+08:00  WARN [] 23640 --- [yuzhua-server] [           main] o.h.v.i.m.a.CascadingMetaDataBuilder     : HV000271: Using `@Valid` on a container (java.util.List) is deprecated. You should apply the annotation on the type argument(s). Affected element: periods
+2026-11-27T00:16:56.571+08:00  WARN [] 23640 --- [yuzhua-server] [           main] o.h.v.i.m.a.CascadingMetaDataBuilder     : HV000271: Using `@Valid` on a container (java.util.List) is deprecated. You should apply the annotation on the type argument(s). Affected element: ScheduleBatchForm#com.yuzhua.dto.ScheduleBatchForm(Long, LocalDate, LocalDate, List, List, Integer)
+2026-11-27T00:16:56.571+08:00  WARN [] 23640 --- [yuzhua-server] [           main] o.h.v.i.m.a.CascadingMetaDataBuilder     : HV000271: Using `@Valid` on a container (java.util.List) is deprecated. You should apply the annotation on the type argument(s). Affected element: ScheduleBatchForm#periods()
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.127 s -- in com.yuzhua.dto.FormValidationAndPatchSemanticsTest
+[INFO] Running com.yuzhua.security.AccountGuardTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.yuzhua.security.AccountGuardTest
+[INFO] Running com.yuzhua.security.AuthInterceptorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.280 s -- in com.yuzhua.security.AuthInterceptorTest
+[INFO] Running com.yuzhua.security.JwtTokenVersionTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.yuzhua.security.JwtTokenVersionTest
+[INFO] Running com.yuzhua.security.JwtUtilsSecretTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.yuzhua.security.JwtUtilsSecretTest
+[INFO] Running com.yuzhua.service.AppointmentServiceTest
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.032 s -- in com.yuzhua.service.AppointmentServiceTest
+[INFO] Running com.yuzhua.service.ConsultServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.144 s -- in com.yuzhua.service.ConsultServiceTest
+[INFO] Running com.yuzhua.service.DoctorReviewHistoryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.yuzhua.service.DoctorReviewHistoryTest
+[INFO] Running com.yuzhua.service.DoctorReviewServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.084 s -- in com.yuzhua.service.DoctorReviewServiceTest
+[INFO] Running com.yuzhua.service.DoctorScheduleServiceTest
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.110 s -- in com.yuzhua.service.DoctorScheduleServiceTest
+[INFO] Running com.yuzhua.service.StatusValidationTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.yuzhua.service.StatusValidationTest
+[INFO] Running com.yuzhua.service.SysUserServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.075 s -- in com.yuzhua.service.SysUserServiceTest
+[INFO] Running com.yuzhua.service.WriteSemanticsTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.yuzhua.service.WriteSemanticsTest
+[INFO] Running com.yuzhua.task.AppointmentSweepTaskTest
+2026-11-27T00:16:58.503+08:00 ERROR [] 23640 --- [yuzhua-server] [           main] com.yuzhua.task.AppointmentSweepTask     : δ֧����ʱ������ԤԼ 21 ʧ�ܣ�������һ��
+
+java.lang.RuntimeException: boom
+	at com.yuzhua.service.AppointmentService.expireOne(AppointmentService.java:438) ~[classes/:na]
+	at com.yuzhua.task.AppointmentSweepTask.sweep(AppointmentSweepTask.java:65) ~[classes/:na]
+	at com.yuzhua.task.AppointmentSweepTask.lambda$expireUnpaid$0(AppointmentSweepTask.java:32) ~[classes/:na]
+	at com.yuzhua.task.AppointmentSweepTask.withLease(AppointmentSweepTask.java:51) ~[classes/:na]
+	at com.yuzhua.task.AppointmentSweepTask.expireUnpaid(AppointmentSweepTask.java:31) ~[classes/:na]
+	at org.assertj.core.api.ThrowableAssert.catchThrowable(ThrowableAssert.java:66) ~[assertj-core-3.27.7.jar:na]
+	at org.assertj.core.api.AssertionsForClassTypes.catchThrowable(AssertionsForClassTypes.java:908) ~[assertj-core-3.27.7.jar:na]
+	at org.assertj.core.api.AssertionsForClassTypes.assertThatCode(AssertionsForClassTypes.java:879) ~[assertj-core-3.27.7.jar:na]
+	at org.assertj.core.api.Assertions.assertThatCode(Assertions.java:1396) ~[assertj-core-3.27.7.jar:na]
+	at com.yuzhua.task.AppointmentSweepTaskTest.expireUnpaidContinuesAfterSingleOrderFailureAndStillReleases(AppointmentSweepTaskTest.java:80) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701) ~[junit-platform-commons-6.0.3.jar:6.0.3]
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502) ~[junit-platform-commons-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125) ~[surefire-api-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495) ~[surefire-booter-3.5.6.jar:3.5.6]
+
+2026-11-27T00:16:58.508+08:00  INFO [] 23640 --- [yuzhua-server] [           main] com.yuzhua.task.AppointmentSweepTask     : δ֧����ʱ����ѡ 2 �������δ��� 1 ��
+2026-11-27T00:16:58.510+08:00  INFO [] 23640 --- [yuzhua-server] [           main] com.yuzhua.task.AppointmentSweepTask     : δ֧����ʱ����ѡ 2 �������δ��� 2 ��
+2026-11-27T00:16:58.512+08:00  INFO [] 23640 --- [yuzhua-server] [           main] com.yuzhua.task.AppointmentSweepTask     : δ�����ǣ���ѡ 1 �������δ��� 1 ��
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.129 s -- in com.yuzhua.task.AppointmentSweepTaskTest
+[INFO] Running com.yuzhua.websocket.ConsultSocketRegistryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in com.yuzhua.websocket.ConsultSocketRegistryTest
+[INFO] Running com.yuzhua.websocket.ConsultWebSocketHandlerTest
+2026-11-27T00:16:58.755+08:00 ERROR [] 23640 --- [yuzhua-server] [           main] c.y.websocket.ConsultWebSocketHandler    : ������Ϣ����ʧ�� key=CLIENT:7
+
+java.lang.RuntimeException: db
+	at com.yuzhua.service.ConsultService.send(ConsultService.java:288) ~[classes/:na]
+	at com.yuzhua.websocket.ConsultWebSocketHandler.chat(ConsultWebSocketHandler.java:222) ~[classes/:na]
+	at com.yuzhua.websocket.ConsultWebSocketHandler.dispatch(ConsultWebSocketHandler.java:171) ~[classes/:na]
+	at com.yuzhua.websocket.ConsultWebSocketHandler.lambda$handleTextMessage$0(ConsultWebSocketHandler.java:112) ~[classes/:na]
+	at com.yuzhua.websocket.ConsultWebSocketHandler.runAs(ConsultWebSocketHandler.java:302) ~[classes/:na]
+	at com.yuzhua.websocket.ConsultWebSocketHandler.handleTextMessage(ConsultWebSocketHandler.java:112) ~[classes/:na]
+	at com.yuzhua.websocket.ConsultWebSocketHandlerTest.disabledAccountChatFailuresReadReceiptAndDoctorDisconnect(ConsultWebSocketHandlerTest.java:166) ~[test-classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701) ~[junit-platform-commons-6.0.3.jar:6.0.3]
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502) ~[junit-platform-commons-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70) ~[junit-jupiter-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604) ~[na:na]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58) ~[junit-platform-engine-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58) ~[junit-platform-launcher-6.0.3.jar:6.0.3]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125) ~[surefire-api-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136) ~[surefire-junit-platform-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507) ~[surefire-booter-3.5.6.jar:3.5.6]
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495) ~[surefire-booter-3.5.6.jar:3.5.6]
+
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.196 s -- in com.yuzhua.websocket.ConsultWebSocketHandlerTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 166, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ yuzhua-server ---
+[INFO] Building jar: C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\target\yuzhua-server.jar
+[INFO] 
+[INFO] --- spring-boot:4.1.3:repackage (repackage) @ yuzhua-server ---
+[INFO] Replacing main artifact C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\target\yuzhua-server.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\target\yuzhua-server.jar.original
+[INFO] 
+[INFO] --- failsafe:3.5.6:integration-test (default) @ yuzhua-server ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.yuzhua.it.BookingFlowIT
+00:17:03.028 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.yuzhua.it.BookingFlowIT]: BookingFlowIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+00:17:03.234 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.BookingFlowIT
+00:17:03.350 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.yuzhua.it.BookingFlowIT]: BookingFlowIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+00:17:03.351 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+00:17:03.357 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.BookingFlowIT
+00:17:03.436 [main] INFO org.testcontainers.images.PullPolicy -- Image pull policy will be performed by: DefaultPullPolicy()
+00:17:03.439 [main] INFO org.testcontainers.utility.ImageNameSubstitutor -- Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+00:17:03.481 [main] INFO org.testcontainers.DockerClientFactory -- Testcontainers version: 2.0.5
+00:17:03.956 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+00:17:04.446 [main] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+00:17:04.448 [main] INFO org.testcontainers.DockerClientFactory -- Docker host IP address is localhost
+00:17:04.467 [main] INFO org.testcontainers.DockerClientFactory -- Connected to docker: 
+  Server Version: 29.9.3
+  API Version: 1.56
+  Operating System: Docker Desktop
+  Total Memory: 7783 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+00:17:04.577 [main] INFO tc.testcontainers/ryuk:0.14.0 -- Creating container for image: testcontainers/ryuk:0.14.0
+00:17:04.894 [main] INFO tc.testcontainers/ryuk:0.14.0 -- Container testcontainers/ryuk:0.14.0 is starting: e895941a8fbfac1e719adf632730002aee7e60b2d75d158a56f42b37360a3ebd
+00:17:05.244 [main] INFO tc.testcontainers/ryuk:0.14.0 -- Container testcontainers/ryuk:0.14.0 started in PT0.6676659S
+00:17:05.251 [main] INFO org.testcontainers.utility.RyukResourceReaper -- Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+00:17:05.251 [main] INFO org.testcontainers.DockerClientFactory -- Checking the system...
+00:17:05.252 [main] INFO org.testcontainers.DockerClientFactory -- ?? Docker server version should be at least 1.6.0
+00:17:05.252 [main] INFO tc.mysql:8.0 -- Creating container for image: mysql:8.0
+00:17:05.366 [main] INFO tc.mysql:8.0 -- Container mysql:8.0 is starting: 76ae840f8cd8d0d526164abd86abe572acc841a79a844311923f912d4463c1a4
+00:17:05.587 [main] INFO tc.mysql:8.0 -- Waiting for database connection to become available at jdbc:mysql://localhost:2779/yuzhua?rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useSSL=false using query 'SELECT 1'
+00:17:20.776 [main] INFO tc.mysql:8.0 -- Container mysql:8.0 started in PT15.5236409S
+00:17:20.776 [main] INFO tc.mysql:8.0 -- Container is started (JDBC URL: jdbc:mysql://localhost:2779/yuzhua?rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&useSSL=false)
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.3)
+
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (E:\apache-maven-3.9.10\mvn-repo\net\bytebuddy\byte-buddy-agent\1.18.17\byte-buddy-agent-1.18.17.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+2026-11-27T00:17:26.067+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-11-27T00:17:26.104+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-27T00:17:26.104+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-27T00:17:26.183+08:00  INFO [] 10532 --- [yuzhua-server] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 3437 ms
+2026-11-27T00:17:27.517+08:00  INFO [] 10532 --- [yuzhua-server] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-11-27T00:17:27.535+08:00  INFO [] 10532 --- [yuzhua-server] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@5c8aa6ce
+2026-11-27T00:17:27.537+08:00  INFO [] 10532 --- [yuzhua-server] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-11-27T00:17:27.770+08:00  WARN [] 10532 --- [yuzhua-server] [           main] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorMapper.update type=UPDATE elapsed=330ms failed=false
+2026-11-27T00:17:28.592+08:00  INFO [] 10532 --- [yuzhua-server] [           main] b.m.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@11138809
+2026-11-27T00:17:28.872+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.a.c.c.C.[Tomcat].[localhost].[/api]    : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:17:28.873+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:17:28.876+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-11-27T00:17:28.880+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 7 ms
+2026-11-27T00:17:28.957+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 2925 (http) with context path '/api'
+2026-11-27T00:17:29.014+08:00  WARN [] 10532 --- [yuzhua-server] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-11-27T00:17:29.014+08:00  WARN [] 10532 --- [yuzhua-server] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-11-27T00:17:31.989+08:00  WARN [54296e5a6afe40c29206135011dff888] 10532 --- [yuzhua-server] [           main] c.yuzhua.common.GlobalExceptionHandler   : ҵ���쳣: ��ԤԼ��ȡ��
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 31.21 s -- in com.yuzhua.it.BookingFlowIT
+[INFO] Running com.yuzhua.it.BookingRaceIT
+2026-11-27T00:17:34.016+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.BookingRaceIT]: BookingRaceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:34.019+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.BookingRaceIT
+2026-11-27T00:17:34.020+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.BookingRaceIT]: BookingRaceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:34.020+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:34.022+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.BookingRaceIT
+2026-11-27T00:17:36.164+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-26] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=209ms failed=false
+2026-11-27T00:17:36.194+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-13] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=222ms failed=false
+2026-11-27T00:17:36.218+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-17] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=225ms failed=false
+2026-11-27T00:17:36.244+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-15] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=247ms failed=false
+2026-11-27T00:17:36.269+08:00  WARN [] 10532 --- [yuzhua-server] [pool-3-thread-8] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=240ms failed=false
+2026-11-27T00:17:36.298+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-32] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=267ms failed=false
+2026-11-27T00:17:36.325+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-18] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=266ms failed=false
+2026-11-27T00:17:36.351+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-36] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=285ms failed=false
+2026-11-27T00:17:36.381+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-20] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=295ms failed=false
+2026-11-27T00:17:36.389+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-23] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=272ms failed=false
+2026-11-27T00:17:36.398+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-21] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=296ms failed=false
+2026-11-27T00:17:36.405+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-25] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=267ms failed=false
+2026-11-27T00:17:36.412+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-40] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=270ms failed=false
+2026-11-27T00:17:36.420+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-24] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=252ms failed=false
+2026-11-27T00:17:36.426+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-28] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=254ms failed=false
+2026-11-27T00:17:36.434+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-52] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=237ms failed=false
+2026-11-27T00:17:36.440+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-42] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=231ms failed=false
+2026-11-27T00:17:36.447+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-27] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=227ms failed=false
+2026-11-27T00:17:36.454+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-31] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=208ms failed=false
+2026-11-27T00:17:36.460+08:00  WARN [] 10532 --- [yuzhua-server] [ool-3-thread-19] com.yuzhua.config.SlowSqlInterceptor     : �� SQL statement=com.yuzhua.mapper.DoctorScheduleMapper.selectByIdForUpdate type=SELECT elapsed=215ms failed=false
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.864 s -- in com.yuzhua.it.BookingRaceIT
+[INFO] Running com.yuzhua.it.DuplicatePayIT
+2026-11-27T00:17:36.881+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.DuplicatePayIT]: DuplicatePayIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:36.884+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.DuplicatePayIT
+2026-11-27T00:17:36.885+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.DuplicatePayIT]: DuplicatePayIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:36.885+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:36.887+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.DuplicatePayIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.035 s -- in com.yuzhua.it.DuplicatePayIT
+[INFO] Running com.yuzhua.it.ExpireAndRaceIT
+2026-11-27T00:17:38.918+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.ExpireAndRaceIT]: ExpireAndRaceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:38.920+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.ExpireAndRaceIT
+2026-11-27T00:17:38.921+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.ExpireAndRaceIT]: ExpireAndRaceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:38.922+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:38.924+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.ExpireAndRaceIT
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.588 s -- in com.yuzhua.it.ExpireAndRaceIT
+[INFO] Running com.yuzhua.it.IdempotencyIT
+2026-11-27T00:17:44.505+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.IdempotencyIT]: IdempotencyIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:44.507+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.IdempotencyIT
+2026-11-27T00:17:44.508+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.IdempotencyIT]: IdempotencyIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:44.508+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:44.510+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.IdempotencyIT
+2026-11-27T00:17:48.283+08:00  WARN [] 10532 --- [yuzhua-server] [           main] com.yuzhua.service.AppointmentService    : �ݵȼ��طŲ�����һ�£�����ԭ����appointment=1 �״� pet=90001 schedule=9001 ���� pet=90001 schedule=9002
+2026-11-27T00:17:50.206+08:00  WARN [e90beea00d794a8a92c3120139268b14] 10532 --- [yuzhua-server] [           main] c.yuzhua.common.GlobalExceptionHandler   : ҵ���쳣: �ݵȼ���ʽ����ȷ
+2026-11-27T00:17:50.209+08:00  WARN [ca38ab73067649d5b661bcb28cd77cd3] 10532 --- [yuzhua-server] [           main] c.yuzhua.common.GlobalExceptionHandler   : ҵ���쳣: �ݵȼ���ʽ����ȷ
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.66 s -- in com.yuzhua.it.IdempotencyIT
+[INFO] Running com.yuzhua.it.ObservabilityIT
+2026-11-27T00:17:58.169+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.ObservabilityIT]: ObservabilityIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:58.172+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.ObservabilityIT
+2026-11-27T00:17:58.173+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.ObservabilityIT]: ObservabilityIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:58.174+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:17:58.176+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.ObservabilityIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.3)
+
+2026-11-27T00:17:58.899+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-11-27T00:17:58.900+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-27T00:17:58.900+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-27T00:17:58.925+08:00  INFO [] 10532 --- [yuzhua-server] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 695 ms
+2026-11-27T00:17:59.178+08:00  INFO [] 10532 --- [yuzhua-server] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-11-27T00:17:59.187+08:00  INFO [] 10532 --- [yuzhua-server] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection com.mysql.cj.jdbc.ConnectionImpl@3ac9c8da
+2026-11-27T00:17:59.187+08:00  INFO [] 10532 --- [yuzhua-server] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-11-27T00:17:59.373+08:00  INFO [] 10532 --- [yuzhua-server] [           main] b.m.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@283db68c
+2026-11-27T00:17:59.431+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.a.c.c.C.[Tomcat-1].[localhost].[/api]  : Initializing Spring TestDispatcherServlet ''
+2026-11-27T00:17:59.431+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-11-27T00:17:59.432+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 3 endpoints beneath base path '/actuator'
+2026-11-27T00:17:59.434+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 3 ms
+2026-11-27T00:17:59.452+08:00  INFO [] 10532 --- [yuzhua-server] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 2960 (http) with context path '/api'
+2026-11-27T00:17:59.456+08:00  WARN [] 10532 --- [yuzhua-server] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-11-27T00:17:59.456+08:00  WARN [] 10532 --- [yuzhua-server] [           main] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-11-27T00:18:01.487+08:00  INFO [] 10532 --- [yuzhua-server] [o-auto-2-exec-1] o.a.c.c.C.[Tomcat-1].[localhost].[/api]  : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-11-27T00:18:01.487+08:00  INFO [] 10532 --- [yuzhua-server] [o-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-11-27T00:18:01.489+08:00  INFO [] 10532 --- [yuzhua-server] [o-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-11-27T00:18:01.694+08:00  WARN [2434e65575c4490288133720e94ffc7f] 10532 --- [yuzhua-server] [o-auto-2-exec-5] c.yuzhua.common.GlobalExceptionHandler   : �ӿڲ����� uri=/api/admin/nonexistent
+2026-11-27T00:18:05.809+08:00  INFO [6fe71cb3d111431f909fbb6afd340a2a] 10532 --- [yuzhua-server] [o-auto-2-exec-8] o.springdoc.api.AbstractOpenApiResource  : Init duration for springdoc-openapi is: 1086 ms
+2026-11-27T00:18:06.679+08:00  INFO [8465d08501d24d1396d0cae03f4bb0a8] 10532 --- [yuzhua-server] [o-auto-2-exec-6] o.springdoc.api.AbstractOpenApiResource  : Init duration for springdoc-openapi is: 821 ms
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.76 s -- in com.yuzhua.it.ObservabilityIT
+[INFO] Running com.yuzhua.it.PayCancelRaceIT
+2026-11-27T00:18:08.926+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.PayCancelRaceIT]: PayCancelRaceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:18:08.928+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.PayCancelRaceIT
+2026-11-27T00:18:08.928+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.PayCancelRaceIT]: PayCancelRaceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:18:08.929+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:18:08.930+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.PayCancelRaceIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.936 s -- in com.yuzhua.it.PayCancelRaceIT
+[INFO] Running com.yuzhua.it.SchedulerLeaseIT
+2026-11-27T00:18:10.863+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.SchedulerLeaseIT]: SchedulerLeaseIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:18:10.865+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.SchedulerLeaseIT
+2026-11-27T00:18:10.866+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.SchedulerLeaseIT]: SchedulerLeaseIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:18:10.866+08:00  INFO [] 10532 --- [yuzhua-server] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.yuzhua.it.MySqlITSupport]: MySqlITSupport does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-11-27T00:18:10.867+08:00  INFO [] 10532 --- [yuzhua-server] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.yuzhua.YuzhuaApplication for test class com.yuzhua.it.SchedulerLeaseIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.526 s -- in com.yuzhua.it.SchedulerLeaseIT
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- failsafe:3.5.6:verify (default) @ yuzhua-server ---
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (report) @ yuzhua-server ---
+[INFO] Loading execution data file C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\target\jacoco.exec
+[INFO] Analyzed bundle 'yuzhua-server' with 145 classes
+[INFO] 
+[INFO] --- jacoco:0.8.16:check (check-core-coverage) @ yuzhua-server ---
+[INFO] Loading execution data file C:\Users\chake\.gemini\antigravity\worktrees\1b161687-d3e1-4273-a5ab-7c69de025607\swarm-verifier-be-f1b590e4\backend\target\jacoco.exec
+[INFO] Analyzed bundle 'yuzhua-server' with 1 classes
+[INFO] All coverage checks have been met.
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  02:27 min
+[INFO] Finished at: 2026-11-27T00:18:20+08:00
+[INFO] ------------------------------------------------------------------------

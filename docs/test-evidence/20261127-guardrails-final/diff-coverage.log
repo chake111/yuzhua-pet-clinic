@@ -1,0 +1,82 @@
+[diff-coverage] PASS (lang=java): 1038/1251 (82.97% >= 80%)
+  - backend/src/main/java/com/yuzhua/common/BatchLookup.java: 13/14 (92.86%) | uncovered: 41
+  - backend/src/main/java/com/yuzhua/common/EmptyResult.java: 8/8 (100.00%)
+  - backend/src/main/java/com/yuzhua/common/GlobalExceptionHandler.java: 8/14 (57.14%) | uncovered: 47,53,74,86,92,102
+  - backend/src/main/java/com/yuzhua/common/OptionalResult.java: 4/4 (100.00%)
+  - backend/src/main/java/com/yuzhua/common/PageResult.java: 3/3 (100.00%)
+  - backend/src/main/java/com/yuzhua/common/Result.java: 5/5 (100.00%)
+  - backend/src/main/java/com/yuzhua/consult/ws/ConsultWsClientFrame.java: 4/4 (100.00%)
+  - backend/src/main/java/com/yuzhua/consult/ws/ConsultWsServerFrame.java: 15/15 (100.00%)
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminAppointmentController.java: 0/4 (0.00%) | uncovered: 51,59,66,67
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminAuthController.java: 0/1 (0.00%) | uncovered: 50
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminConsultController.java: 0/6 (0.00%) | uncovered: 64,72,73,89,106,116
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminPetController.java: 0/2 (0.00%) | uncovered: 43,50
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminRecordController.java: 0/1 (0.00%) | uncovered: 45
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminReviewController.java: 0/3 (0.00%) | uncovered: 48,49,57
+  - backend/src/main/java/com/yuzhua/controller/admin/AdminUserController.java: 0/1 (0.00%) | uncovered: 48
+  - backend/src/main/java/com/yuzhua/controller/admin/DepartmentController.java: 0/3 (0.00%) | uncovered: 64,71,78
+  - backend/src/main/java/com/yuzhua/controller/admin/DoctorController.java: 0/5 (0.00%) | uncovered: 47,60,67,74,82
+  - backend/src/main/java/com/yuzhua/controller/admin/NoticeController.java: 0/5 (0.00%) | uncovered: 50,63,70,76,77
+  - backend/src/main/java/com/yuzhua/controller/admin/ScheduleController.java: 0/5 (0.00%) | uncovered: 67,75,82,89,96
+  - backend/src/main/java/com/yuzhua/controller/client/AppointmentController.java: 2/3 (66.67%) | uncovered: 76
+  - backend/src/main/java/com/yuzhua/controller/client/AuthController.java: 0/2 (0.00%) | uncovered: 55,62
+  - backend/src/main/java/com/yuzhua/controller/client/CatalogController.java: 4/4 (100.00%)
+  - backend/src/main/java/com/yuzhua/controller/client/ConsultController.java: 0/1 (0.00%) | uncovered: 59
+  - backend/src/main/java/com/yuzhua/controller/client/PetController.java: 0/2 (0.00%) | uncovered: 47,54
+  - backend/src/main/java/com/yuzhua/controller/common/UploadController.java: 0/1 (0.00%) | uncovered: 27
+  - backend/src/main/java/com/yuzhua/domain/enums/AdminRole.java: 8/8 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/AppointmentStatus.java: 11/11 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/CancelSource.java: 10/10 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/CodedEnum.java: 7/8 (87.50%) | uncovered: 11
+  - backend/src/main/java/com/yuzhua/domain/enums/ConsultModerationStatus.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/ConsultMsgType.java: 10/10 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/ConsultSenderRole.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/ConsultSessionStatus.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/ConsultType.java: 8/8 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/EnableStatus.java: 8/8 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/NoticeStatus.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/NoticeType.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/PayStatus.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/SchedulePeriod.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/TokenType.java: 8/8 (100.00%)
+  - backend/src/main/java/com/yuzhua/domain/enums/UserRole.java: 9/9 (100.00%)
+  - backend/src/main/java/com/yuzhua/mapper/AppointmentMapper.java: 1/1 (100.00%)
+  - backend/src/main/java/com/yuzhua/security/AccountGuard.java: 5/5 (100.00%)
+  - backend/src/main/java/com/yuzhua/security/AuthInterceptor.java: 22/22 (100.00%)
+  - backend/src/main/java/com/yuzhua/security/Jackson3JwtDeserializer.java: 4/4 (100.00%)
+  - backend/src/main/java/com/yuzhua/security/Jackson3JwtSerializer.java: 4/4 (100.00%)
+  - backend/src/main/java/com/yuzhua/security/JwtUtils.java: 12/14 (85.71%) | uncovered: 67,103
+  - backend/src/main/java/com/yuzhua/security/LoginUser.java: 8/9 (88.89%) | uncovered: 50
+  - backend/src/main/java/com/yuzhua/security/UserContext.java: 6/7 (85.71%) | uncovered: 49
+  - backend/src/main/java/com/yuzhua/service/AdminUserService.java: 18/23 (78.26%) | uncovered: 43,60,67,71,96
+  - backend/src/main/java/com/yuzhua/service/AppointmentService.java: 123/131 (93.89%) | uncovered: 146,546,609,610,612,617,618,620
+  - backend/src/main/java/com/yuzhua/service/ConsultService.java: 117/125 (93.60%) | uncovered: 70,74,164,212,233,238,279,379
+  - backend/src/main/java/com/yuzhua/service/DepartmentService.java: 35/42 (83.33%) | uncovered: 56,57,66,69,89,94,95
+  - backend/src/main/java/com/yuzhua/service/DoctorReviewService.java: 47/49 (95.92%) | uncovered: 70,153
+  - backend/src/main/java/com/yuzhua/service/DoctorScheduleService.java: 132/135 (97.78%) | uncovered: 247,258,359
+  - backend/src/main/java/com/yuzhua/service/DoctorService.java: 59/83 (71.08%) | uncovered: 68,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108
+  - backend/src/main/java/com/yuzhua/service/FileStorageService.java: 0/5 (0.00%) | uncovered: 45,72,75,81,82
+  - backend/src/main/java/com/yuzhua/service/MedicalRecordService.java: 34/51 (66.67%) | uncovered: 61,134,139,140,142,143,144,145,151,154,157,161,162,163,167,168,169
+  - backend/src/main/java/com/yuzhua/service/NoticeService.java: 39/52 (75.00%) | uncovered: 35,36,49,55,56,58,70,71,75,135,141,150,151
+  - backend/src/main/java/com/yuzhua/service/PetService.java: 25/37 (67.57%) | uncovered: 41,42,43,44,45,100,101,102,103,104,124,190
+  - backend/src/main/java/com/yuzhua/service/StatsService.java: 21/26 (80.77%) | uncovered: 59,60,61,63,64
+  - backend/src/main/java/com/yuzhua/service/SysUserService.java: 25/56 (44.64%) | uncovered: 63,85,89,95,96,97,98,99,100,101,138,139,149,150,151,152,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197
+  - backend/src/main/java/com/yuzhua/task/SchedulerLease.java: 2/2 (100.00%)
+  - backend/src/main/java/com/yuzhua/websocket/ConsultDeliveryGuard.java: 0/1 (0.00%) | uncovered: 54
+  - backend/src/main/java/com/yuzhua/websocket/ConsultPush.java: 3/8 (37.50%) | uncovered: 126,136,137,138,141
+  - backend/src/main/java/com/yuzhua/websocket/ConsultSocketRegistry.java: 3/3 (100.00%)
+  - backend/src/main/java/com/yuzhua/websocket/ConsultWebSocketHandler.java: 85/97 (87.63%) | uncovered: 102,103,124,125,237,240,288,289,290,293,343,344
+[diff-coverage] PASS (lang=ts): 1102/1178 (93.55% >= 80%)
+  - frontend/src/api/httpError.ts: 20/20 (100.00%)
+  - frontend/src/utils/consultPanelState.ts: 504/549 (91.80%) | uncovered: 200,201,202,203,204,205,206,207,208,209,210,273,274,275,276,277,278,279,280,281,291,292,293,355,356,357,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387
+  - frontend/src/utils/consultSocket.ts: 191/220 (86.82%) | uncovered: 91,92,93,94,115,116,124,125,137,138,139,140,141,149,150,151,152,154,155,156,157,179,184,185,190,191,207,208,209
+  - frontend/src/utils/demoPreset.ts: 17/17 (100.00%)
+  - frontend/src/utils/format.ts: 19/21 (90.48%) | uncovered: 63,71
+  - frontend/src/utils/idempotencyKey.ts: 6/6 (100.00%)
+  - frontend/src/utils/imageGalleryState.ts: 34/34 (100.00%)
+  - frontend/src/utils/imageViewer.ts: 27/27 (100.00%)
+  - frontend/src/utils/noticeDraftRules.ts: 32/32 (100.00%)
+  - frontend/src/utils/paymentDeadline.ts: 50/50 (100.00%)
+  - frontend/src/utils/scheduleFormRules.ts: 176/176 (100.00%)
+  - frontend/src/utils/tableDensity.ts: 20/20 (100.00%)
+  - frontend/src/utils/token.ts: 6/6 (100.00%)

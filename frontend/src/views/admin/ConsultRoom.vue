@@ -1,8 +1,9 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Document } from '@element-plus/icons-vue'
+import type { ConsultSessionVo } from '@/api/types'
 import { acceptConsult, closeConsult, consultDetail, consultMessages } from '@/api/admin'
 import { SESSION_STATUS, text } from '@/utils/dict'
 import { maskPhone } from '@/utils/format'
@@ -14,15 +15,15 @@ const route = useRoute()
 const router = useRouter()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('admin', id)
-const session = ref(null)
+const session = ref<ConsultSessionVo | null>(null)
 const loading = ref(true)
 const busy = ref(false)
 const finishOpen = ref(false)
 const summary = ref('')
 const detailsOpen = ref(false)
 const phone = ref(window.innerWidth <= 700)
-const viewportHeight = ref(null)
-function resizeLayout() {
+const viewportHeight = ref<string | undefined>(undefined)
+function resizeLayout(): void {
   phone.value = window.innerWidth <= 700
   if (window.visualViewport?.scale === 1) viewportHeight.value = `${window.visualViewport.height}px`
 }
@@ -35,7 +36,7 @@ const panelKey = ref(0)
 
 const closed = computed(() => session.value?.status === 2)
 
-async function load() {
+async function load(): Promise<void> {
   try {
     session.value = await consultDetail(id)
   } catch {
@@ -43,7 +44,7 @@ async function load() {
   }
 }
 
-async function accept() {
+async function accept(): Promise<void> {
   busy.value = true
   try {
     await acceptConsult(id)
@@ -55,7 +56,7 @@ async function accept() {
   }
 }
 
-async function finish() {
+async function finish(): Promise<void> {
   busy.value = true
   try {
     await closeConsult(id, { summary: summary.value.trim() })

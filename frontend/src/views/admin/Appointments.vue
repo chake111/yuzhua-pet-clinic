@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { type LocationQueryRaw, type LocationQueryValue, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { AppointmentVo, DoctorVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { accept, appointmentPage, cancel, doctorPage, finish } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
@@ -10,48 +11,69 @@ import { dayLabel, money, toDate, today } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
+type DoctorOption = DoctorVo & { id: number }
+
+interface FilterState {
+  pageNum: number
+  pageSize: number
+  status: number | null
+  payStatus: number | null
+  doctorId: number | null
+}
+
+type QueryVal = LocationQueryValue | LocationQueryValue[] | undefined
+const queryStr = (v: QueryVal): string => (typeof v === 'string' ? v : '')
+const numberParam = (v: QueryVal, fallback: number | null = null): number | null => {
+  const raw = queryStr(v)
+  return raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : fallback
+}
+
 const store = useAdminStore()
 const route = useRoute()
 const router = useRouter()
-const rows = ref([])
+const rows = ref<AppointmentVo[]>([])
 const total = ref(0)
 const loading = ref(false)
-const doctors = ref([])
-const range = ref(route.query.day ? [route.query.day, route.query.day]
-  : route.query.start && route.query.end ? [route.query.start, route.query.end]
-    : store.isDoctor ? [today(), today()] : [])
+const doctors = ref<DoctorOption[]>([])
+const initDay = queryStr(route.query.day)
+const initStart = queryStr(route.query.start)
+const initEnd = queryStr(route.query.end)
+const range = ref<string[]>(
+  initDay ? [initDay, initDay]
+    : initStart && initEnd ? [initStart, initEnd]
+      : store.isDoctor ? [today(), today()] : []
+)
 const failed = ref(false)
 const loaded = ref(false)
-const actingId = ref(null)
+const actingId = ref<number | null>(null)
 let requestId = 0
 const shortcuts = [
-  { text: '今天', value: () => [new Date(), new Date()] },
-  { text: '明天', value: () => { const d = new Date(); d.setDate(d.getDate() + 1); return [d, d] } },
-  { text: '未来 7 天', value: () => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
+  { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
+  { text: '明天', value: (): [Date, Date] => { const d = new Date(); d.setDate(d.getDate() + 1); return [d, d] } },
+  { text: '未来 7 天', value: (): [Date, Date] => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
 ]
-const numberParam = (v, fallback = null) => v !== undefined && Number.isFinite(Number(v)) ? Number(v) : fallback
 
-const q = reactive({
-  pageNum: Math.max(1, numberParam(route.query.page, 1)),
+const q = reactive<FilterState>({
+  pageNum: Math.max(1, numberParam(route.query.page, 1) ?? 1),
   pageSize: 20,
   status: numberParam(route.query.status),
   payStatus: numberParam(route.query.payStatus),
   doctorId: numberParam(route.query.doctorId)
 })
 
-async function load() {
+async function load(): Promise<void> {
   const current = ++requestId
   loading.value = true
   failed.value = false
   try {
     const page = await appointmentPage({
-      pageNum: Math.max(1, numberParam(route.query.page, 1)),
+      pageNum: Math.max(1, numberParam(route.query.page, 1) ?? 1),
       pageSize: q.pageSize,
-      status: numberParam(route.query.status) ?? undefined,
-      payStatus: numberParam(route.query.payStatus) ?? undefined,
+      status: (numberParam(route.query.status) ?? undefined) as Schema<'AppointmentStatus'> | undefined,
+      payStatus: (numberParam(route.query.payStatus) ?? undefined) as Schema<'PayStatus'> | undefined,
       doctorId: numberParam(route.query.doctorId) ?? undefined,
-      start: route.query.day || route.query.start || undefined,
-      end: route.query.day || route.query.end || undefined
+      start: queryStr(route.query.day) || queryStr(route.query.start) || undefined,
+      end: queryStr(route.query.day) || queryStr(route.query.end) || undefined
     })
     if (current !== requestId) return
     rows.value = page.records
@@ -66,22 +88,24 @@ async function load() {
   }
 }
 
-function applyQuery(query) {
+function applyQuery(query: LocationQueryRaw): void {
   const location = { path: '/admin/appointments', query }
-  if (router.resolve(location).fullPath === route.fullPath) load()
-  else router.push(location)
+  if (router.resolve(location).fullPath === route.fullPath) void load()
+  else void router.push(location)
 }
-function navigate(page = 1) {
+function navigate(page = 1): void {
   // 原因: 地址中保存已应用查询条件，翻页不提交表单草稿
   applyQuery({ ...route.query, page: String(page) })
 }
-function search() {
-  const query = { page: '1' }
-  for (const key of ['status', 'payStatus', 'doctorId']) if (q[key] !== null && q[key] !== '') query[key] = String(q[key])
-  if (range.value?.[0] && range.value?.[1]) Object.assign(query, { start: range.value[0], end: range.value[1] })
+function search(): void {
+  const query: Record<string, string> = { page: '1' }
+  if (q.status !== null) query.status = String(q.status)
+  if (q.payStatus !== null) query.payStatus = String(q.payStatus)
+  if (q.doctorId !== null) query.doctorId = String(q.doctorId)
+  if (range.value[0] && range.value[1]) Object.assign(query, { start: range.value[0], end: range.value[1] })
   applyQuery(query)
 }
-function reset() {
+function reset(): void {
   Object.assign(q, { status: null, payStatus: null, doctorId: null })
   // 原因: 医生默认视图为今日接诊清单，重置时回到今天而非全量日期
   range.value = store.isDoctor ? [today(), today()] : []
@@ -89,22 +113,32 @@ function reset() {
 }
 watch(() => route.query, (query, previous) => {
   if (route.path !== '/admin/appointments') return
-  q.pageNum = Math.max(1, numberParam(query.page, 1))
-  const filtersChanged = ['status', 'payStatus', 'doctorId', 'day', 'start', 'end'].some(key => query[key] !== previous[key])
+  q.pageNum = Math.max(1, numberParam(query.page, 1) ?? 1)
+  const filtersChanged = (['status', 'payStatus', 'doctorId', 'day', 'start', 'end'] as const)
+    .some((key) => query[key] !== previous[key])
   if (filtersChanged) {
-    for (const key of ['status', 'payStatus', 'doctorId']) q[key] = numberParam(query[key])
-    range.value = query.day ? [query.day, query.day] : query.start && query.end ? [query.start, query.end] : []
+    q.status = numberParam(query.status)
+    q.payStatus = numberParam(query.payStatus)
+    q.doctorId = numberParam(query.doctorId)
+    const d = queryStr(query.day)
+    const s = queryStr(query.start)
+    const e = queryStr(query.end)
+    range.value = d ? [d, d] : s && e ? [s, e] : []
   }
-  load()
+  void load()
 })
-const detailLocation = row => ({ path: `/admin/appointment/${row.id}`, query: { returnTo: route.fullPath } })
+const detailLocation = (row: AppointmentVo) => ({ path: `/admin/appointment/${row.id}`, query: { returnTo: route.fullPath } })
 
 const groups = computed(() => {
-  const buckets = new Map()
+  const buckets = new Map<string, AppointmentVo[]>()
   for (const row of rows.value) {
     const key = toDate(row.appointmentDate)
-    if (!buckets.has(key)) buckets.set(key, [])
-    buckets.get(key).push(row)
+    let list = buckets.get(key)
+    if (!list) {
+      list = []
+      buckets.set(key, list)
+    }
+    list.push(row)
   }
   return [...buckets.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -113,20 +147,20 @@ const groups = computed(() => {
       list: [...list].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || '') || (a.queueNo || 0) - (b.queueNo || 0))
     }))
 })
-const weekday = date => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
-const dayTag = date => {
+const weekday = (date: string): string => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
+const dayTag = (date: string): string => {
   const label = dayLabel(date)
   return label === '今天' || label === '明天' ? label : ''
 }
-const canAccept = row => row.status === 0 && row.payStatus === 1
-const isTodayOnly = () => route.query.day === today()
+const canAccept = (row: AppointmentVo): boolean => row.status === 0 && row.payStatus === 1
+const isTodayOnly = (): boolean => route.query.day === today()
   || (route.query.start === today() && route.query.end === today())
 const emptyText = computed(() => store.isDoctor && isTodayOnly()
   ? '今天没有符合条件的预约'
   : '没有符合条件的预约单')
 
-const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-function showWeek() {
+const dateStr = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+function showWeek(): void {
   const end = new Date()
   end.setDate(end.getDate() + 6)
   range.value = [today(), dateStr(end)]
@@ -134,61 +168,63 @@ function showWeek() {
 }
 
 // 原因: 接诊与结束为一次性状态迁移，单行执行期间加锁防连点触发状态冲突报错
-async function run(row, action) {
-  if (actingId.value) return
+async function run(row: AppointmentVo, action: (id: number) => Promise<void>): Promise<void> {
+  if (actingId.value || row.id == null) return
   actingId.value = row.id
   try {
-    await action(row)
+    await action(row.id)
   } finally {
     actingId.value = null
   }
 }
 
-const doAccept = row => run(row, async () => {
-  await accept(row.id)
+const doAccept = (row: AppointmentVo): Promise<void> => run(row, async (id) => {
+  await accept(id)
   ElMessage.success('已开始接诊')
-  load()
+  void load()
 })
 
-async function doFinish(row) {
+async function doFinish(row: AppointmentVo): Promise<void> {
   const ok = await ElMessageBox.confirm('完成后该单可写病历、可由宠物主人评价，确定结束就诊？', '结束就诊', {
     type: 'warning', confirmButtonText: '确定完成', cancelButtonText: '取消'
   }).then(() => true).catch(() => false)
   if (!ok) return
-  await run(row, async () => {
-    await finish(row.id)
+  await run(row, async (id) => {
+    await finish(id)
     ElMessage.success('本次就诊已完成')
-    load()
+    void load()
   })
 }
 
-async function doCancel(row) {
-  const { value } = await ElMessageBox.prompt('已支付的预约取消后将标记为已退款', '取消预约单', {
+async function doCancel(row: AppointmentVo): Promise<void> {
+  const res = await ElMessageBox.prompt('已支付的预约取消后将标记为已退款', '取消预约单', {
     inputPlaceholder: '取消原因（选填）', confirmButtonText: '确认取消', cancelButtonText: '再想想'
-  }).catch(() => ({}))
-  if (value === undefined) return
-  await run(row, async () => {
-    await cancel(row.id, { reason: value || undefined })
+  }).catch(() => null)
+  if (!res) return
+  await run(row, async (id) => {
+    await cancel(id, { reason: res.value || undefined })
     ElMessage.success('预约单已取消')
-    load()
+    void load()
   })
 }
 
 onMounted(() => {
   if (store.isAdmin) {
-    doctorPage({ pageNum: 1, pageSize: 100 }).then((p) => (doctors.value = p.records))
-    load()
+    void doctorPage({ pageNum: 1, pageSize: 100 })
+      .then((p) => { doctors.value = p.records.filter((d): d is DoctorOption => d.id != null) })
+      .catch(() => {})
+    void load()
     return
   }
-  // 原因: 医生首次进入无日期参数时默认落到今日，并将条件写入地址栏便于分享与刷新
+  // 原因: 默认未带日期参数时补齐今日筛选并写入地址栏，便于刷新与分享保留条件
   if (!route.query.day && !(route.query.start && route.query.end)) {
-    router.replace({
+    void router.replace({
       path: '/admin/appointments',
       query: { ...route.query, start: today(), end: today() }
     })
     return
   }
-  load()
+  void load()
 })
 </script>
 

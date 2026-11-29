@@ -1,0 +1,491 @@
+
+> yuzhua-frontend@1.0.0 api:check
+> node tools/api-schema.mjs --check
+
+✨ openapi-typescript 7.13.0
+
+> yuzhua-frontend@1.0.0 typecheck
+> vue-tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit
+
+
+> yuzhua-frontend@1.0.0 style-guard
+> node tools/style-guard/check.mjs
+
+样式护栏通过
+
+> yuzhua-frontend@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: api-schema.mjs --write 生成 LF 文件且 --check 一致通过、漂移失败
+ok 1 - api-schema.mjs --write 生成 LF 文件且 --check 一致通过、漂移失败
+  ---
+  duration_ms: 4152.9539
+  type: 'test'
+  ...
+# Subtest: 品牌常量不含旧名
+ok 2 - 品牌常量不含旧名
+  ---
+  duration_ms: 3.1807
+  type: 'test'
+  ...
+# Subtest: parseEntryAssetsFromHtml 提取入口脚本/样式/modulepreload 并忽略外链与普通资源
+ok 3 - parseEntryAssetsFromHtml 提取入口脚本/样式/modulepreload 并忽略外链与普通资源
+  ---
+  duration_ms: 3.6609
+  type: 'test'
+  ...
+# Subtest: 合规 dist 产物通过全部门禁，且 demo-preload.json 严格排除 dynamicImports
+ok 4 - 合规 dist 产物通过全部门禁，且 demo-preload.json 严格排除 dynamicImports
+  ---
+  duration_ms: 82.4547
+  type: 'test'
+  ...
+# Subtest: gzipDirectory（--gzip-only 模式）为 >=256B 可压缩文本生成 .gz 并跳过过小文件
+ok 5 - gzipDirectory（--gzip-only 模式）为 >=256B 可压缩文本生成 .gz 并跳过过小文件
+  ---
+  duration_ms: 26.3329
+  type: 'test'
+  ...
+# Subtest: index.html gzip 超过 14 KB 时拦截失败
+ok 6 - index.html gzip 超过 14 KB 时拦截失败
+  ---
+  duration_ms: 73.7731
+  type: 'test'
+  ...
+# Subtest: 首屏入口关键路径总 gzip 超过 85 KB 时拦截失败
+ok 7 - 首屏入口关键路径总 gzip 超过 85 KB 时拦截失败
+  ---
+  duration_ms: 108.9069
+  type: 'test'
+  ...
+# Subtest: 入口关键路径 chunk 文件名或内容包含 echarts 时拦截失败
+ok 8 - 入口关键路径 chunk 文件名或内容包含 echarts 时拦截失败
+  ---
+  duration_ms: 98.2395
+  type: 'test'
+  ...
+# Subtest: dist/assets/ 单张图片超过 50 KB 时拦截失败
+ok 9 - dist/assets/ 单张图片超过 50 KB 时拦截失败
+  ---
+  duration_ms: 41.7637
+  type: 'test'
+  ...
+# Subtest: 关键文本资产缺失同名 .gz 时拦截失败
+ok 10 - 关键文本资产缺失同名 .gz 时拦截失败
+  ---
+  duration_ms: 39.8137
+  type: 'test'
+  ...
+# Subtest: demo-preload.json 缺失或指向不存在资产时拦截失败
+ok 11 - demo-preload.json 缺失或指向不存在资产时拦截失败
+  ---
+  duration_ms: 72.7635
+  type: 'test'
+  ...
+# business-rules passed: payment deadline, governance, suggestion draft, admin history, schedule availability, notice draft
+# Subtest: tests\\business-rules.test.mjs
+ok 4 - tests\\business-rules.test.mjs
+  ---
+  duration_ms: 210.4068
+  type: 'test'
+  ...
+# Subtest: 高风险白名单文件：export 必须带 <=16 行且无类型标注的 JSDoc，非 export 禁止 JSDoc
+ok 13 - 高风险白名单文件：export 必须带 <=16 行且无类型标注的 JSDoc，非 export 禁止 JSDoc
+  ---
+  duration_ms: 159.9614
+  type: 'test'
+  ...
+# Subtest: 非白名单源文件与 Vue 组件严禁写 JSDoc
+ok 14 - 非白名单源文件与 Vue 组件严禁写 JSDoc
+  ---
+  duration_ms: 21.6481
+  type: 'test'
+  ...
+# Subtest: 全文件非文档注释白名单：仅限缩进一致 <=6 行的 // 原因: 或 // TODO(\#n):，禁行尾与块注释
+ok 15 - 全文件非文档注释白名单：仅限缩进一致 <=6 行的 // 原因: 或 // TODO(\#n):，禁行尾与块注释
+  ---
+  duration_ms: 22.3731
+  type: 'test'
+  ...
+# Subtest: Vue <template> 注释仅限 <=3 行 <!-- 原因: / TODO(\#n): -->，且 <style> 豁免
+ok 16 - Vue <template> 注释仅限 <=3 行 <!-- 原因: / TODO(\#n): -->，且 <style> 豁免
+  ---
+  duration_ms: 10.8877
+  type: 'test'
+  ...
+# Subtest: 指令型注释豁免、禁令与抑制棘轮校验
+ok 17 - 指令型注释豁免、禁令与抑制棘轮校验
+  ---
+  duration_ms: 101.7313
+  type: 'test'
+  ...
+# Subtest: 拦截注释代码、变更叙述、超密度与禁用词表（含反引号豁免）
+ok 18 - 拦截注释代码、变更叙述、超密度与禁用词表（含反引号豁免）
+  ---
+  duration_ms: 20.3592
+  type: 'test'
+  ...
+# Subtest: 测试基线：禁止无断言空测试与测试文件中的死代码/变更叙述
+ok 19 - 测试基线：禁止无断言空测试与测试文件中的死代码/变更叙述
+  ---
+  duration_ms: 13.0272
+  type: 'test'
+  ...
+# Subtest: .guardrails 目录显式排除不触发规则
+ok 20 - .guardrails 目录显式排除不触发规则
+  ---
+  duration_ms: 2.0189
+  type: 'test'
+  ...
+# PASS 屏蔽当前图片关闭预览并清理切换列表
+# PASS 屏蔽整场会话清理该面板预览
+# PASS client：会话处置和离开页面清理症状照片，保留其他会话预览
+# PASS admin：会话处置和离开页面清理症状照片，保留其他会话预览
+# PASS 屏蔽非当前图片后切换列表清除该图片
+# PASS 治理当前面板时保留其他来源的预览
+# PASS 断线期间恢复的消息随新连接历史显示
+# PASS 新连接同步期间屏蔽事件继续过滤随后到达的旧快照
+# PASS 双方在线恢复对方消息发送READ，恢复本人消息不发送
+# PASS 同步期间恢复的消息在历史就绪后确认已读
+# PASS 页面不可见时收到对侧消息不标已读，切回可见才补标
+# PASS onState(error) 不清 historyReady，已读不会被永久卡住
+# PASS historyReady 是 read 的前置门：断线期间根本不尝试发，重连后由 HISTORY 补上
+# PASS visibilitychange 真的接线：挂 1 次、卸载解 1 次、切回前台补发 READ
+# PASS 在线与结束状态更新符合预期
+# Subtest: tests\\consult-governance.test.mjs
+ok 6 - tests\\consult-governance.test.mjs
+  ---
+  duration_ms: 417.0398
+  type: 'test'
+  ...
+# PASS 保存回执到达后才清空草稿
+# PASS 业务拒绝保留草稿并提示原因
+# PASS 非预期异常与断连同样保留草稿
+# PASS 发送期间新输入的文字不被回执清掉
+# PASS 草稿被改写时整段保留，不吞用户新内容
+# PASS 空白草稿不触发发送
+# PASS 图片与文字共用保存回执
+# PASS 图片已上传但保存失败时明确提示
+# PASS ACK 按 requestId 对应到具体一次发送
+# PASS ERROR 帧按 requestId 拒绝并带上服务端原因
+# PASS 连接断开时待确认的发送全部拒绝
+# Subtest: tests\\consult-send.test.mjs
+ok 7 - tests\\consult-send.test.mjs
+  ---
+  duration_ms: 428.4881
+  type: 'test'
+  ...
+# Subtest: isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或未知帧
+ok 23 - isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或未知帧
+  ---
+  duration_ms: 1.3473
+  type: 'test'
+  ...
+# Subtest: 合法角色按登录侧返回对应演示账号与传入口令
+ok 24 - 合法角色按登录侧返回对应演示账号与传入口令
+  ---
+  duration_ms: 2.3802
+  type: 'test'
+  ...
+# Subtest: 跨端角色严格隔离，禁止用户端预填后台账号或反向越界
+ok 25 - 跨端角色严格隔离，禁止用户端预填后台账号或反向越界
+  ---
+  duration_ms: 0.2615
+  type: 'test'
+  ...
+# Subtest: 演示口令缺失或为空时安全降级为空串，不回退任何硬编码密码
+ok 26 - 演示口令缺失或为空时安全降级为空串，不回退任何硬编码密码
+  ---
+  duration_ms: 0.9982
+  type: 'test'
+  ...
+# Subtest: 非字符串、数组、空值、未知角色与原型属性名一律返回 null
+ok 27 - 非字符串、数组、空值、未知角色与原型属性名一律返回 null
+  ---
+  duration_ms: 0.2401
+  type: 'test'
+  ...
+# warning: in the working copy of 'frontend/src/utils/calc.ts', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'frontend/src/utils/calc.ts', LF will be replaced by CRLF the next time Git touches it
+# Subtest: JaCoCo XML：新增可执行行 >= 80% 时 PASS，< 80% 时 FAIL 并列明未覆盖行号
+ok 28 - JaCoCo XML：新增可执行行 >= 80% 时 PASS，< 80% 时 FAIL 并列明未覆盖行号
+  ---
+  duration_ms: 4.0858
+  type: 'test'
+  ...
+# Subtest: Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判定 >= 80% 与 < 80%
+ok 29 - Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判定 >= 80% 与 < 80%
+  ---
+  duration_ms: 0.8701
+  type: 'test'
+  ...
+# Subtest: 零可执行增量行（纯 record VO、dto/entity/props/config、package-info、Vue/文档或删除行）短路 PASS
+ok 30 - 零可执行增量行（纯 record VO、dto/entity/props/config、package-info、Vue/文档或删除行）短路 PASS
+  ---
+  duration_ms: 0.393
+  type: 'test'
+  ...
+# Subtest: CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)
+ok 31 - CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)
+  ---
+  duration_ms: 1127.1789
+  type: 'test'
+  ...
+# Subtest: Home.vue（首屏 ∩ client 视图）同时受首屏禁导、底层 http 与跨端隔离约束
+ok 32 - Home.vue（首屏 ∩ client 视图）同时受首屏禁导、底层 http 与跨端隔离约束
+  ---
+  duration_ms: 6040.1911
+  type: 'test'
+  ...
+# Subtest: LoginForm.vue（首屏 ∩ 通用组件）同时受首屏禁导与组件反向依赖约束
+ok 33 - LoginForm.vue（首屏 ∩ 通用组件）同时受首屏禁导与组件反向依赖约束
+  ---
+  duration_ms: 191.7781
+  type: 'test'
+  ...
+# Subtest: messageBox.ts 允许具名导入 ElMessageBox，但仍拦截全量导入与上层依赖
+ok 34 - messageBox.ts 允许具名导入 ElMessageBox，但仍拦截全量导入与上层依赖
+  ---
+  duration_ms: 4541.4648
+  type: 'test'
+  ...
+# Subtest: ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user、@/api/admin 与相对路径回绕
+ok 35 - ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user、@/api/admin 与相对路径回绕
+  ---
+  duration_ms: 2178.138
+  type: 'test'
+  ...
+# http-error passed: business/network/timeout, silent and 401
+# Subtest: tests\\http-error.test.mjs
+ok 12 - tests\\http-error.test.mjs
+  ---
+  duration_ms: 303.6127
+  type: 'test'
+  ...
+# Subtest: 优先使用 crypto.randomUUID
+ok 37 - 优先使用 crypto.randomUUID
+  ---
+  duration_ms: 1.552
+  type: 'test'
+  ...
+# Subtest: 没有 randomUUID 时走兜底，字符集与长度符合服务端校验
+ok 38 - 没有 randomUUID 时走兜底，字符集与长度符合服务端校验
+  ---
+  duration_ms: 0.3794
+  type: 'test'
+  ...
+# Subtest: 连续两次兜底结果不同，且不超过 64 字符
+ok 39 - 连续两次兜底结果不同，且不超过 64 字符
+  ---
+  duration_ms: 0.4093
+  type: 'test'
+  ...
+# schedule-period passed: boundaries, switching, legacy edits, batch uniqueness, capacity minimum
+# Subtest: tests\\schedule-period.test.mjs
+ok 14 - tests\\schedule-period.test.mjs
+  ---
+  duration_ms: 282.9944
+  type: 'test'
+  ...
+# Subtest: stripComments：注释被抹成空格，行号不位移
+ok 41 - stripComments：注释被抹成空格，行号不位移
+  ---
+  duration_ms: 2.6302
+  type: 'test'
+  ...
+# Subtest: extractStyleBlocks：单块、多块与没有 style 的情况
+ok 42 - extractStyleBlocks：单块、多块与没有 style 的情况
+  ---
+  duration_ms: 1.232
+  type: 'test'
+  ...
+# Subtest: parseRules：普通规则、多选择器与 @media 里的规则
+ok 43 - parseRules：普通规则、多选择器与 @media 里的规则
+  ---
+  duration_ms: 0.5439
+  type: 'test'
+  ...
+# Subtest: parseRules：忽略注释与只有容器的空块
+ok 44 - parseRules：忽略注释与只有容器的空块
+  ---
+  duration_ms: 0.2342
+  type: 'test'
+  ...
+# Subtest: parseRules：行号随 lineOffset 偏移
+ok 45 - parseRules：行号随 lineOffset 偏移
+  ---
+  duration_ms: 0.2198
+  type: 'test'
+  ...
+# Subtest: declaredProps：去重、忽略空段与没有冒号的片段
+ok 46 - declaredProps：去重、忽略空段与没有冒号的片段
+  ---
+  duration_ms: 0.3679
+  type: 'test'
+  ...
+# Subtest: parseTableColumns：width、min-width、两者并存与都没有
+ok 47 - parseTableColumns：width、min-width、两者并存与都没有
+  ---
+  duration_ms: 0.6839
+  type: 'test'
+  ...
+# Subtest: columnBudget：缺宽度的列按 0 计
+ok 48 - columnBudget：缺宽度的列按 0 计
+  ---
+  duration_ms: 0.2465
+  type: 'test'
+  ...
+# Subtest: extractTables：弹窗里的表格被标记出来
+ok 49 - extractTables：弹窗里的表格被标记出来
+  ---
+  duration_ms: 0.7636
+  type: 'test'
+  ...
+# Subtest: auditSources：.pc-page-heading 复活时报错
+ok 50 - auditSources：.pc-page-heading 复活时报错
+  ---
+  duration_ms: 1.0468
+  type: 'test'
+  ...
+# Subtest: auditSources：页标题字号只允许在 main.css 声明
+ok 51 - auditSources：页标题字号只允许在 main.css 声明
+  ---
+  duration_ms: 0.6146
+  type: 'test'
+  ...
+# Subtest: auditSources：页面骨架只允许保留间距类覆盖
+ok 52 - auditSources：页面骨架只允许保留间距类覆盖
+  ---
+  duration_ms: 0.5086
+  type: 'test'
+  ...
+# Subtest: auditSources：骨架规则不误伤后代选择器与用户端
+ok 53 - auditSources：骨架规则不误伤后代选择器与用户端
+  ---
+  duration_ms: 0.2694
+  type: 'test'
+  ...
+# Subtest: auditSources：表格列宽超出预算时报错，弹窗表格不计入
+ok 54 - auditSources：表格列宽超出预算时报错，弹窗表格不计入
+  ---
+  duration_ms: 0.3219
+  type: 'test'
+  ...
+# Subtest: auditSources：外壳宽度写死时报错，用令牌则通过
+ok 55 - auditSources：外壳宽度写死时报错，用令牌则通过
+  ---
+  duration_ms: 0.4134
+  type: 'test'
+  ...
+# Subtest: auditSources：一次返回多处违规，且按文件顺序排列
+ok 56 - auditSources：一次返回多处违规，且按文件顺序排列
+  ---
+  duration_ms: 0.3506
+  type: 'test'
+  ...
+# Subtest: collectSources：递归收集 css/vue，路径用 / 分隔
+ok 57 - collectSources：递归收集 css/vue，路径用 / 分隔
+  ---
+  duration_ms: 9.4341
+  type: 'test'
+  ...
+# Subtest: auditSources：模板里写回 .pc-page-heading 也算复活
+ok 58 - auditSources：模板里写回 .pc-page-heading 也算复活
+  ---
+  duration_ms: 0.2705
+  type: 'test'
+  ...
+# Subtest: auditSources：.pc-title 不带 h1 前缀同样不许声明字号
+ok 59 - auditSources：.pc-title 不带 h1 前缀同样不许声明字号
+  ---
+  duration_ms: 0.2534
+  type: 'test'
+  ...
+# Subtest: parseRules：字符串里的花括号不参与深度计算
+ok 60 - parseRules：字符串里的花括号不参与深度计算
+  ---
+  duration_ms: 0.2883
+  type: 'test'
+  ...
+# Subtest: parseRules：转义引号不会提前结束字符串
+ok 61 - parseRules：转义引号不会提前结束字符串
+  ---
+  duration_ms: 0.1938
+  type: 'test'
+  ...
+# Subtest: lineOf：返回字面量首次出现的行号
+ok 62 - lineOf：返回字面量首次出现的行号
+  ---
+  duration_ms: 0.159
+  type: 'test'
+  ...
+# Subtest: auditSources：pageTitleFile 可换，便于检查别的入口文件
+ok 63 - auditSources：pageTitleFile 可换，便于检查别的入口文件
+  ---
+  duration_ms: 0.2284
+  type: 'test'
+  ...
+# Subtest: parseRules：多余的右括号不会让解析器崩掉
+ok 64 - parseRules：多余的右括号不会让解析器崩掉
+  ---
+  duration_ms: 0.1857
+  type: 'test'
+  ...
+# Subtest: 集成：真实 src 通过全部规则
+ok 65 - 集成：真实 src 通过全部规则
+  ---
+  duration_ms: 62.2572
+  type: 'test'
+  ...
+# Subtest: 集成：医生表与病历表都在预算内，且状态列留有余量
+ok 66 - 集成：医生表与病历表都在预算内，且状态列留有余量
+  ---
+  duration_ms: 44.3135
+  type: 'test'
+  ...
+# Subtest: 集成：医生表的密度阶梯在任意宽度下都放得下
+ok 67 - 集成：医生表的密度阶梯在任意宽度下都放得下
+  ---
+  duration_ms: 3.3091
+  type: 'test'
+  ...
+# Subtest: 集成：密度阶梯里的列宽与 Doctors.vue 模板一致
+ok 68 - 集成：密度阶梯里的列宽与 Doctors.vue 模板一致
+  ---
+  duration_ms: 41.2149
+  type: 'test'
+  ...
+# Subtest: tableDensity：五档分别收起哪些列
+ok 69 - tableDensity：五档分别收起哪些列
+  ---
+  duration_ms: 0.2338
+  type: 'test'
+  ...
+# Subtest: tableDensity：阶梯里写了也不许收掉医生、状态与操作
+ok 70 - tableDensity：阶梯里写了也不许收掉医生、状态与操作
+  ---
+  duration_ms: 0.1096
+  type: 'test'
+  ...
+# Subtest: tableDensity：阶梯没有兜底档时回落到最后一档，空阶梯返回空集合
+ok 71 - tableDensity：阶梯没有兜底档时回落到最后一档，空阶梯返回空集合
+  ---
+  duration_ms: 0.0979
+  type: 'test'
+  ...
+# Subtest: tableDensity：visibleWidth 只累加可见列
+ok 72 - tableDensity：visibleWidth 只累加可见列
+  ---
+  duration_ms: 0.153
+  type: 'test'
+  ...
+1..72
+# tests 72
+# suites 0
+# pass 72
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13835.535

@@ -1,23 +1,28 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { ConsultSessionVo, Schema } from '@/api/types'
 import { acceptConsult, consultSessions } from '@/api/admin'
 import { SESSION_STATUS, options, tagType, text } from '@/utils/dict'
 import { maskPhone, since } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 
 const ALL = 'all'
-const rows = ref([])
+const rows = ref<ConsultSessionVo[]>([])
 const loading = ref(false)
 const tab = ref(ALL)
-const busyId = ref(null)
+const busyId = ref<number | null>(null)
 const pageNum = ref(1)
 const total = ref(0)
 
-async function load() {
+async function load(): Promise<void> {
   loading.value = true
   try {
-    const page = await consultSessions({ pageNum: pageNum.value, pageSize: 20, status: tab.value === ALL ? undefined : Number(tab.value) })
+    const page = await consultSessions({
+      pageNum: pageNum.value,
+      pageSize: 20,
+      status: tab.value === ALL ? undefined : (Number(tab.value) as Schema<'ConsultSessionStatus'>)
+    })
     rows.value = page.records
     total.value = page.total
   } finally {
@@ -25,7 +30,8 @@ async function load() {
   }
 }
 
-async function accept(row) {
+async function accept(row: ConsultSessionVo): Promise<void> {
+  if (row.id == null) return
   busyId.value = row.id
   try {
     await acceptConsult(row.id)
@@ -42,7 +48,7 @@ const tabOptions = computed(() => [
 ])
 const unreadTotal = computed(() => rows.value.reduce((n, s) => n + (s.myUnread || 0), 0))
 
-onMounted(load)
+onMounted(() => { void load() })
 </script>
 
 <template>

@@ -1,0 +1,188 @@
+{
+  "generatedAt": "2026-11-27T01:20:00+08:00",
+  "base": "9159757",
+  "headBackend": "f8de85d72ddf5b2be4631b5d6430b4bdc53ff946",
+  "headFrontend": "0a77929b3eea6f98fcaa372700f246b57e2ca177",
+  "mode": "advisory",
+  "thresholdPct": 70,
+  "java": {
+    "tool": "pitest-maven",
+    "targetClassPatterns": 64,
+    "killed": 568,
+    "total": 1349,
+    "scorePct": 42.11,
+    "elapsedSec": 86
+  },
+  "ts": {
+    "tool": "@stryker-mutator/core",
+    "targetFiles": 27,
+    "killed": 805,
+    "total": 2411,
+    "scorePct": 33.39,
+    "elapsedSec": 1052.61,
+    "perFile": {
+      "src/api/admin.ts": {
+        "total": 197,
+        "killed": 0,
+        "survived": 197,
+        "scorePct": 0
+      },
+      "src/api/common.ts": {
+        "total": 2,
+        "killed": 0,
+        "survived": 2,
+        "scorePct": 0
+      },
+      "src/api/http.ts": {
+        "total": 203,
+        "killed": 0,
+        "survived": 203,
+        "scorePct": 0
+      },
+      "src/api/httpError.ts": {
+        "total": 29,
+        "killed": 27,
+        "survived": 2,
+        "scorePct": 93.1
+      },
+      "src/api/user.ts": {
+        "total": 94,
+        "killed": 0,
+        "survived": 94,
+        "scorePct": 0
+      },
+      "src/stores/admin.ts": {
+        "total": 38,
+        "killed": 0,
+        "survived": 38,
+        "scorePct": 0
+      },
+      "src/stores/client.ts": {
+        "total": 27,
+        "killed": 0,
+        "survived": 27,
+        "scorePct": 0
+      },
+      "src/stores/session.ts": {
+        "total": 19,
+        "killed": 0,
+        "survived": 19,
+        "scorePct": 0
+      },
+      "src/utils/consultPanelState.ts": {
+        "total": 506,
+        "killed": 230,
+        "survived": 276,
+        "scorePct": 45.45
+      },
+      "src/utils/consultSocket.ts": {
+        "total": 281,
+        "killed": 133,
+        "survived": 148,
+        "scorePct": 47.33
+      },
+      "src/utils/demoPreset.ts": {
+        "total": 48,
+        "killed": 38,
+        "survived": 10,
+        "scorePct": 79.17
+      },
+      "src/utils/deptIcons.ts": {
+        "total": 93,
+        "killed": 0,
+        "survived": 93,
+        "scorePct": 0
+      },
+      "src/utils/dict.ts": {
+        "total": 41,
+        "killed": 0,
+        "survived": 41,
+        "scorePct": 0
+      },
+      "src/utils/format.ts": {
+        "total": 144,
+        "killed": 30,
+        "survived": 114,
+        "scorePct": 20.83
+      },
+      "src/utils/idempotencyKey.ts": {
+        "total": 7,
+        "killed": 5,
+        "survived": 2,
+        "scorePct": 71.43
+      },
+      "src/utils/imageGalleryState.ts": {
+        "total": 20,
+        "killed": 7,
+        "survived": 13,
+        "scorePct": 35
+      },
+      "src/utils/imageViewer.ts": {
+        "total": 55,
+        "killed": 17,
+        "survived": 38,
+        "scorePct": 30.91
+      },
+      "src/utils/listScroll.ts": {
+        "total": 8,
+        "killed": 0,
+        "survived": 8,
+        "scorePct": 0
+      },
+      "src/utils/medicalRecord.ts": {
+        "total": 21,
+        "killed": 0,
+        "survived": 21,
+        "scorePct": 0
+      },
+      "src/utils/messageBox.ts": {
+        "total": 59,
+        "killed": 0,
+        "survived": 59,
+        "scorePct": 0
+      },
+      "src/utils/noticeDraftRules.ts": {
+        "total": 21,
+        "killed": 18,
+        "survived": 3,
+        "scorePct": 85.71
+      },
+      "src/utils/paymentDeadline.ts": {
+        "total": 67,
+        "killed": 49,
+        "survived": 18,
+        "scorePct": 73.13
+      },
+      "src/utils/schedule.ts": {
+        "total": 21,
+        "killed": 0,
+        "survived": 21,
+        "scorePct": 0
+      },
+      "src/utils/scheduleFormRules.ts": {
+        "total": 227,
+        "killed": 161,
+        "survived": 66,
+        "scorePct": 70.93
+      },
+      "src/utils/tableDensity.ts": {
+        "total": 89,
+        "killed": 87,
+        "survived": 2,
+        "scorePct": 97.75
+      },
+      "src/utils/toast.ts": {
+        "total": 84,
+        "killed": 0,
+        "survived": 84,
+        "scorePct": 0
+      },
+      "src/utils/token.ts": {
+        "total": 10,
+        "killed": 3,
+        "survived": 7,
+        "scorePct": 30
+      }
+    }
+  }
+}

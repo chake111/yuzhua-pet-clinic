@@ -15,7 +15,8 @@
   ],
   "ignoreDependencies": [
     "openapi-typescript",
-    "@stryker-mutator/core"
+    "@stryker-mutator/core",
+    "@stryker-mutator/command-runner"
   ],
   "ignoreExportsUsedInFile": true
 }
