@@ -1,10 +1,26 @@
 import { getToken } from './token.ts'
 import type { AuthKind, ConsultWsClientFrame, ConsultWsServerFrame, Schema } from '../api/types.ts'
 
+/**
+ * 问诊 WebSocket 连接与会话同步状态联合类型。
+ *
+ * `connect`、`open`、`close`、`error` 为可恢复阶段（退避重连在 `close` 与 `connect` 间流转）；
+ * `replaced`（同账号异页顶替）、`failed`（缺 token 或重连 4 次耗尽）与 `sync-failed`（首包 HISTORY 同步失败）
+ * 为不可恢复终态，上层须停止自动重连并提示刷新。
+ */
+export type ConsultConnState =
+  | 'connect'
+  | 'open'
+  | 'close'
+  | 'error'
+  | 'replaced'
+  | 'failed'
+  | 'sync-failed'
+
 interface ConsultSocketOptions {
   kind?: AuthKind
   onFrame?: (frame: ConsultWsServerFrame) => void
-  onState?: (state: string) => void
+  onState?: (state: ConsultConnState) => void
 }
 
 interface PendingAck {
@@ -60,7 +76,7 @@ export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
 export class ConsultSocket {
   private readonly kind: AuthKind
   private readonly onFrame: (frame: ConsultWsServerFrame) => void
-  private readonly onState: (state: string) => void
+  private readonly onState: (state: ConsultConnState) => void
   private room: number | null = null
   private ws: WebSocket | null = null
   private pingTimer: ReturnType<typeof setInterval> | null = null

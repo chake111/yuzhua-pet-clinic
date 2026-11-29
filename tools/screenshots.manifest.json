@@ -251,7 +251,7 @@
         },
         {
           "type": "waitFor",
-          "selector": "[aria-label=\"问诊消息\"]"
+          "selector": ".box .msg"
         }
       ],
       "assertText": [
@@ -710,7 +710,7 @@
         },
         {
           "type": "waitFor",
-          "selector": "[aria-label=\"问诊回复\"]"
+          "selector": ".box .msg"
         }
       ],
       "assertText": [
@@ -791,7 +791,7 @@
         },
         {
           "type": "waitFor",
-          "selector": "[aria-label=\"问诊回复\"]"
+          "selector": ".box .msg"
         },
         {
           "type": "click",

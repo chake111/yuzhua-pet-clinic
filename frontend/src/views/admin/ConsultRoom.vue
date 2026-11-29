@@ -8,21 +8,28 @@ import { acceptConsult, closeConsult, consultDetail, consultMessages } from '@/a
 import { SESSION_STATUS, text } from '@/utils/dict'
 import { maskPhone } from '@/utils/format'
 import { resolvePreviewOwner } from '@/utils/consultPanelState'
+import ChatSkeleton from '@/components/ChatSkeleton.vue'
 import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
+import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
 const router = useRouter()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('admin', id)
 const session = ref<ConsultSessionVo | null>(null)
+const failed = ref(false)
 const loading = ref(true)
 const busy = ref(false)
 const finishOpen = ref(false)
 const summary = ref('')
 const detailsOpen = ref(false)
+// 原因: 接诊/结束动作后递增 key 强制面板重挂，从库中拉取最新系统消息
+const panelKey = ref(0)
 const phone = ref(window.innerWidth <= 700)
 const viewportHeight = ref<string | undefined>(undefined)
+const closed = computed(() => session.value?.status === 2)
+
 function resizeLayout(): void {
   phone.value = window.innerWidth <= 700
   if (window.visualViewport?.scale === 1) viewportHeight.value = `${window.visualViewport.height}px`
@@ -31,16 +38,17 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeLayout)
   window.visualViewport?.removeEventListener('resize', resizeLayout)
 })
-// 原因: 接诊/结束动作后递增 key 强制面板重挂，从库中拉取最新系统消息
-const panelKey = ref(0)
-
-const closed = computed(() => session.value?.status === 2)
 
 async function load(): Promise<void> {
+  loading.value = true
+  failed.value = false
   try {
     session.value = await consultDetail(id)
   } catch {
     session.value = null
+    failed.value = true
+  } finally {
+    loading.value = false
   }
 }
 
@@ -69,81 +77,80 @@ async function finish(): Promise<void> {
   }
 }
 
-onMounted(async () => {
+onMounted(() => {
   resizeLayout()
   window.addEventListener('resize', resizeLayout)
   window.visualViewport?.addEventListener('resize', resizeLayout)
-  try {
-    await load()
-  } finally {
-    loading.value = false
-  }
+  void load()
 })
 </script>
 
 <template>
-  <div class="consult-page" :style="{ '--chat-viewport': viewportHeight }" v-loading="loading">
-    <template v-if="session">
-      <header class="head">
-        <el-button text class="back" aria-label="返回问诊列表" @click="router.push('/admin/consult')">
-          <el-icon :size="20"><ArrowLeft /></el-icon>
-        </el-button>
-        <div class="identity">
-          <h1>{{ session.petName || '未命名宠物' }}</h1>
+  <div class="consult-page" :style="{ '--chat-viewport': viewportHeight }">
+    <header class="head">
+      <el-button text class="back" aria-label="返回问诊列表" @click="router.push('/admin/consult')">
+        <el-icon :size="20"><ArrowLeft /></el-icon>
+      </el-button>
+      <div class="identity">
+        <h1>{{ session ? (session.petName || '未命名宠物') : '在线问诊' }}</h1>
+        <template v-if="session">
           <span class="pc-muted">主人 · {{ session.userNickname || '未命名用户' }}</span>
           <span class="session-status" role="status">{{ text(SESSION_STATUS, session.status) }}</span>
-        </div>
+        </template>
+      </div>
+      <template v-if="session">
         <el-button text class="details-button" @click="detailsOpen = true"><el-icon><Document /></el-icon>{{ closed ? '资料与小结' : '病情资料' }}</el-button>
         <el-button v-if="session.status === 0" type="primary" :loading="busy" @click="accept">
           接诊
         </el-button>
         <el-button v-if="!closed" :disabled="busy" @click="finishOpen = true">结束问诊</el-button>
-      </header>
+      </template>
+    </header>
 
-      <div class="workspace">
-        <section class="panel" aria-label="问诊沟通">
-          <ConsultPanel :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
-                        :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
-        </section>
-        <el-drawer v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"
-                   :size="phone ? 'auto' : '400px'" :style="phone ? { maxHeight: '80dvh', borderRadius: '16px 16px 0 0' } : {}">
-          <div id="consult-details" class="details-body">
-            <section v-if="session.summary" class="detail-section summary">
-              <h3>问诊小结</h3>
-              <p>{{ session.summary }}</p>
-            </section>
-            <section class="detail-section">
-              <h3>症状描述</h3>
-              <p>{{ session.symptom || '未填写症状描述' }}</p>
-            </section>
-            <section v-if="session.images" class="detail-section">
-              <h3>症状照片</h3>
-              <ImageGallery :urls="session.images" :size="72" :gap="8" label="宠物主人上传的症状照片" :preview-owner="previewOwner" />
-            </section>
-            <section class="detail-section contact">
-              <h3>联系方式</h3>
-              <p>{{ maskPhone(session.userPhone) || '未填写' }}</p>
-            </section>
-          </div>
-        </el-drawer>
-      </div>
+    <div class="workspace">
+      <section class="panel" aria-label="问诊沟通" :aria-busy="!session && loading">
+        <LoadFailure v-if="!session && failed" @retry="load" />
+        <ChatSkeleton v-else-if="!session && loading" shell kind="admin" />
+        <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
+                      :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
+        <el-empty v-else description="找不到这个会话，或它不属于你">
+          <el-button type="primary" @click="router.push('/admin/consult')">返回列表</el-button>
+        </el-empty>
+      </section>
+      <el-drawer v-if="session" v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"
+                 :size="phone ? 'auto' : '400px'" :style="phone ? { maxHeight: '80dvh', borderRadius: '16px 16px 0 0' } : {}">
+        <div id="consult-details" class="details-body">
+          <section v-if="session.summary" class="detail-section summary">
+            <h3>问诊小结</h3>
+            <p>{{ session.summary }}</p>
+          </section>
+          <section class="detail-section">
+            <h3>症状描述</h3>
+            <p>{{ session.symptom || '未填写症状描述' }}</p>
+          </section>
+          <section v-if="session.images" class="detail-section">
+            <h3>症状照片</h3>
+            <ImageGallery :urls="session.images" :size="72" :gap="8" label="宠物主人上传的症状照片" :preview-owner="previewOwner" />
+          </section>
+          <section class="detail-section contact">
+            <h3>联系方式</h3>
+            <p>{{ maskPhone(session.userPhone) || '未填写' }}</p>
+          </section>
+        </div>
+      </el-drawer>
+    </div>
 
-      <el-dialog v-model="finishOpen" title="结束问诊" width="min(440px, 92vw)">
-        <p class="pc-muted dlg-tip">
-          结束后将不能继续回复。
-        </p>
-        <el-input v-model="summary" type="textarea" :rows="3" maxlength="500" show-word-limit
-                  placeholder="记录本次沟通要点、观察事项及到院建议（选填）" />
-        <template #footer>
-          <el-button @click="finishOpen = false">取消</el-button>
-          <el-button type="primary" :loading="busy" @click="finish">确认结束</el-button>
-        </template>
-      </el-dialog>
-    </template>
-
-    <el-empty v-else-if="!loading" description="找不到这个会话，或它不属于你">
-      <el-button type="primary" @click="router.push('/admin/consult')">返回列表</el-button>
-    </el-empty>
+    <el-dialog v-if="session" v-model="finishOpen" title="结束问诊" width="min(440px, 92vw)">
+      <p class="pc-muted dlg-tip">
+        结束后将不能继续回复。
+      </p>
+      <el-input v-model="summary" type="textarea" :rows="3" maxlength="500" show-word-limit
+                placeholder="记录本次沟通要点、观察事项及到院建议（选填）" />
+      <template #footer>
+        <el-button @click="finishOpen = false">取消</el-button>
+        <el-button type="primary" :loading="busy" @click="finish">确认结束</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
