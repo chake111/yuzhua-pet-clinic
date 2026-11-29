@@ -9,6 +9,7 @@ import {
 } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, tagType, text } from '@/utils/dict'
 import { dayLabel, toDate, today } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import {
   type SchedulePeriodItem,
   buildScheduleUpdatePayload,
@@ -24,6 +25,7 @@ import {
   samePeriodTime,
   validateBatchTemplates
 } from '@/utils/scheduleFormRules'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 type DoctorOption = DoctorVo & { id: number }
@@ -56,7 +58,9 @@ interface BatchDraft {
 
 const rows = ref<ScheduleVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const { loading } = loader
+const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const doctors = ref<DoctorOption[]>([])
 const range = ref<string[]>([])
 const shortcuts = [
@@ -93,21 +97,17 @@ const periodError = (p: SchedulePeriodItem): string => getPeriodError(p, text(PE
 const periodTime = (v: number) => getPeriodDefaultTimes(v)
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await schedulePage({
-      pageNum: q.pageNum,
-      pageSize: q.pageSize,
-      doctorId: applied.doctorId ?? undefined,
-      status: applied.status ?? undefined,
-      start: appliedRange[0] || undefined,
-      end: appliedRange[1] || undefined
-    })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  const page = await loader.run(() => schedulePage({
+    pageNum: q.pageNum,
+    pageSize: q.pageSize,
+    doctorId: applied.doctorId ?? undefined,
+    status: applied.status ?? undefined,
+    start: appliedRange[0] || undefined,
+    end: appliedRange[1] || undefined
+  }))
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -267,9 +267,15 @@ onMounted(() => {
       <el-button type="primary" @click="openCreate">新建时段</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>排班时段</b><span>共 {{ total }} 个</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="该区间还没有排班">
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+
+    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
+      <div class="admin-list-summary"><b>排班时段</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 个</span></div>
+      <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <template #empty>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <span v-else-if="phase === 'empty'">该区间还没有排班</span>
+        </template>
         <el-table-column label="医生" min-width="120">
           <template #default="{ row }"><div class="schedule-stack"><b>{{ row.doctorName }}</b><span class="pc-muted">{{ row.doctorTitle }}</span></div></template>
         </el-table-column>
@@ -423,4 +429,5 @@ onMounted(() => {
 .schedule-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .schedule-stack b { font-weight: 600; }
 .schedule-stack .el-tag { height: auto; white-space: normal; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

@@ -8,6 +8,7 @@ import { accept, appointmentPage, cancel, doctorPage, finish } from '@/api/admin
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, options, tagType, text } from '@/utils/dict'
 import { dayLabel, money, toDate, today } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
@@ -33,7 +34,9 @@ const route = useRoute()
 const router = useRouter()
 const rows = ref<AppointmentVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const { loading } = loader
+const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const doctors = ref<DoctorOption[]>([])
 const initDay = queryStr(route.query.day)
 const initStart = queryStr(route.query.start)
@@ -43,10 +46,7 @@ const range = ref<string[]>(
     : initStart && initEnd ? [initStart, initEnd]
       : store.isDoctor ? [today(), today()] : []
 )
-const failed = ref(false)
-const loaded = ref(false)
 const actingId = ref<number | null>(null)
-let requestId = 0
 const shortcuts = [
   { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
   { text: '明天', value: (): [Date, Date] => { const d = new Date(); d.setDate(d.getDate() + 1); return [d, d] } },
@@ -62,30 +62,18 @@ const q = reactive<FilterState>({
 })
 
 async function load(): Promise<void> {
-  const current = ++requestId
-  loading.value = true
-  failed.value = false
-  try {
-    const page = await appointmentPage({
-      pageNum: Math.max(1, numberParam(route.query.page, 1) ?? 1),
-      pageSize: q.pageSize,
-      status: (numberParam(route.query.status) ?? undefined) as Schema<'AppointmentStatus'> | undefined,
-      payStatus: (numberParam(route.query.payStatus) ?? undefined) as Schema<'PayStatus'> | undefined,
-      doctorId: numberParam(route.query.doctorId) ?? undefined,
-      start: queryStr(route.query.day) || queryStr(route.query.start) || undefined,
-      end: queryStr(route.query.day) || queryStr(route.query.end) || undefined
-    })
-    if (current !== requestId) return
-    rows.value = page.records
-    total.value = page.total
-  } catch {
-    if (current === requestId) failed.value = true
-  } finally {
-    if (current === requestId) {
-      loading.value = false
-      loaded.value = true
-    }
-  }
+  const page = await loader.run(() => appointmentPage({
+    pageNum: Math.max(1, numberParam(route.query.page, 1) ?? 1),
+    pageSize: q.pageSize,
+    status: (numberParam(route.query.status) ?? undefined) as Schema<'AppointmentStatus'> | undefined,
+    payStatus: (numberParam(route.query.payStatus) ?? undefined) as Schema<'PayStatus'> | undefined,
+    doctorId: numberParam(route.query.doctorId) ?? undefined,
+    start: queryStr(route.query.day) || queryStr(route.query.start) || undefined,
+    end: queryStr(route.query.day) || queryStr(route.query.end) || undefined
+  }))
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function applyQuery(query: LocationQueryRaw): void {
@@ -247,14 +235,22 @@ onMounted(() => {
       <el-button type="primary" :loading="loading" @click="search">查询</el-button>
     </div>
 
-    <LoadFailure v-if="failed" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else-if="store.isDoctor" class="pc-card appt-card" :aria-busy="loading">
       <div class="list-head">
         <h2>接诊清单</h2>
-        <span v-if="!loading">共 {{ total }} 单<span v-if="total > q.pageSize"> · 本页 {{ rows.length }} 单</span></span>
+        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <span v-else>共 {{ total }} 单<span v-if="total > q.pageSize"> · 本页 {{ rows.length }} 单</span></span>
       </div>
-      <div v-loading="loading">
+      <div v-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
+        <div v-for="i in 3" :key="i" class="pc-card sk-card">
+          <div class="sk-row"><span class="sk sk-line-lg sk-w-25" /><span class="sk sk-line sk-w-45" /></div>
+          <span class="sk sk-line-sm sk-w-65" />
+          <span class="sk sk-line-sm sk-w-85" />
+        </div>
+      </div>
+      <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <section v-for="g in groups" :key="g.date" class="day-group" :aria-label="`${toDate(g.date)}预约`">
           <header class="day-head">
             <time :datetime="g.date">{{ toDate(g.date) }}</time>
@@ -297,7 +293,7 @@ onMounted(() => {
             </div>
           </article>
         </section>
-        <el-empty v-if="!loading && loaded && !rows.length" :description="emptyText">
+        <el-empty v-if="phase === 'empty'" :description="emptyText">
           <el-button v-if="isTodayOnly()" type="primary" @click="showWeek">查看未来 7 天</el-button>
           <el-button v-else @click="reset">回到今天</el-button>
         </el-empty>
@@ -307,9 +303,13 @@ onMounted(() => {
                      @current-change="navigate" />
     </div>
 
-    <div v-else class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>预约列表</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" row-key="id" empty-text="没有符合条件的预约单">
+    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
+      <div class="admin-list-summary"><b>预约列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <el-table :data="rows" row-key="id" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <template #empty>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <span v-else-if="phase === 'empty'">没有符合条件的预约单</span>
+        </template>
         <el-table-column label="宠物 / 预约单号" min-width="190">
           <template #default="{ row }"><div class="cell-stack"><b>{{ row.petName }} <span class="pc-muted">{{ row.petSpecies }}</span></b><router-link class="link" :to="detailLocation(row)">{{ row.orderNo }}</router-link></div></template>
         </el-table-column>
@@ -355,6 +355,7 @@ onMounted(() => {
 .cell-stack b span { font-weight: 400; }
 .link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--color-muted); overflow-wrap: anywhere; }
 .queue { white-space: nowrap; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 
 /* —— 医生接诊清单 —— */
 .appt-card { padding: 20px 24px; container-type: inline-size; }

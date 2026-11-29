@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import type { DepartmentVo, DoctorVo, Schema } from '@/api/types'
@@ -9,7 +9,9 @@ import {
 } from '@/api/admin'
 import { ONLINE, WORK_STATUS, options, tagType, text } from '@/utils/dict'
 import { money, toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { hiddenColumns } from '@/utils/tableDensity'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 interface DoctorFilterState {
@@ -46,7 +48,9 @@ type DepartmentOption = DepartmentVo & { id: number }
 
 const rows = ref<DoctorVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const { loading } = loader
+const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const depts = ref<DepartmentOption[]>([])
 const q = reactive<DoctorFilterState>({ pageNum: 1, pageSize: 20, keyword: '', departmentId: null, status: null, sort: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
@@ -60,21 +64,17 @@ const form = ref<DoctorDraft>(blank())
 const specialtyTags = ref<string[]>([])
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await doctorPage({
-      pageNum: q.pageNum,
-      pageSize: q.pageSize,
-      keyword: applied.keyword.trim() || undefined,
-      departmentId: applied.departmentId ?? undefined,
-      status: applied.status ?? undefined,
-      sort: applied.sort || undefined
-    })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  const page = await loader.run(() => doctorPage({
+    pageNum: q.pageNum,
+    pageSize: q.pageSize,
+    keyword: applied.keyword.trim() || undefined,
+    departmentId: applied.departmentId ?? undefined,
+    status: applied.status ?? undefined,
+    sort: applied.sort || undefined
+  }))
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -200,16 +200,24 @@ const hidden = computed(() => hiddenColumns(cardWidth.value))
 const pinActions = computed(() => cardWidth.value >= 450)
 let observer: ResizeObserver | null = null
 
+function bindTableObserver(el: HTMLElement | null): void {
+  observer?.disconnect()
+  if (!el) return
+  // 原因: 挂载即同步测量一次内容宽度，防止首帧按 0 宽渲染再跳变造成闪烁
+  const style = getComputedStyle(el)
+  cardWidth.value = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  observer?.observe(el)
+}
+
+watch(tableCard, (el) => {
+  if (observer) bindTableObserver(el)
+})
+
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
     if (entry) cardWidth.value = entry.contentRect.width
   })
-  if (tableCard.value) {
-    // 原因: 挂载即同步测量一次内容宽度，防止首帧按 0 宽渲染再跳变造成闪烁
-    const style = getComputedStyle(tableCard.value)
-    cardWidth.value = tableCard.value.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    observer.observe(tableCard.value)
-  }
+  bindTableObserver(tableCard.value)
   void departmentList()
     .then((r) => { depts.value = (r || []).filter((d): d is DepartmentOption => d.id != null) })
     .catch(() => {})
@@ -239,9 +247,15 @@ onBeforeUnmount(() => observer?.disconnect())
       <el-button type="primary" @click="openCreate">新增医生</el-button>
     </div>
 
-    <div ref="tableCard" class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>医生档案</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="没有符合条件的医生">
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+
+    <div v-else ref="tableCard" class="pc-card pc-scroll-x" :aria-busy="loading">
+      <div class="admin-list-summary"><b>医生档案</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <template #empty>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <span v-else-if="phase === 'empty'">没有符合条件的医生</span>
+        </template>
         <el-table-column label="医生" min-width="160">
           <template #default="{ row }">
             <div class="who">
@@ -360,4 +374,5 @@ onBeforeUnmount(() => observer?.disconnect())
 .sp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .sc { color: var(--color-warning); font-weight: 600; }
 .full { width: 100%; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>
