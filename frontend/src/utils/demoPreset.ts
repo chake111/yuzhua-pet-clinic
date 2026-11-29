@@ -13,7 +13,7 @@ const DEMO_PRESETS: Record<string, Record<string, string>> = {
   }
 }
 
-// 原因: 仅用于登录页表单预填而不触发自动登录；口令由 VITE_DEMO_PASSWORD 注入，缺失时降级为空串
+// 原因: 仅用于登录页表单预填而不触发自动登录
 export function resolveDemoPreset(
   side: unknown,
   demoQuery: unknown,
@@ -37,6 +37,7 @@ export function resolveDemoPreset(
   if (!username) {
     return null
   }
+  // 原因: VITE_DEMO_PASSWORD 缺失、为空或非字符串时降级为空串，避免回退硬编码口令
   const password = typeof demoPassword === 'string' && demoPassword.length > 0 ? demoPassword : ''
   return {
     username,

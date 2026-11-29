@@ -54,9 +54,8 @@ export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
 /**
  * 图文问诊 WebSocket 客户端（用户端与医生工作台共用）。
  *
- * 浏览器建连无法自定义请求头，token 仅能通过 query 传参；握手携带 sessionId 自动订阅。
- * 收到当前房间的 HISTORY 时清零重试计数并透传帧；指数退避重连上限 4 次，reason='replaced' 时直接终止。
- * chatConfirmed 仅在收到匹配 requestId 的 ACK 时 resolve；ERROR、断连/close 或 10s 超时均 reject 以便上层保留草稿。
+ * 浏览器无法在 WebSocket 握手请求头中附带 Bearer token，鉴权凭据通过 query 传参；
+ * 封装带 ACK 确认的消息发送、断线退避重连与心跳保活，具体连接状态与帧通过回调通知上层。
  */
 export class ConsultSocket {
   private readonly kind: AuthKind
@@ -150,6 +149,7 @@ export class ConsultSocket {
       this.onState('replaced')
       return
     }
+    // 原因: 连续重连 4 次仍失败后转入 failed 终态，避免服务不可用时无限指数退避重试
     if (this.retry >= 4) {
       this.dead = true
       this.onState('failed')
