@@ -93,7 +93,7 @@ router.beforeEach((to) => {
     if (!store.logged) return { path: '/admin/login', query: { redirect: to.fullPath } }
     const roles = to.meta.roles
     if (roles && (!store.role || !roles.includes(store.role))) {
-      // 原因: 角色越界访问管理或临床页面时退回各自工作台首页，避免空白页
+      // 原因: 管理端角色不匹配或缺失时统一退回 /admin/dashboard（该页对受限角色开放，避免重定向环）
       return { path: '/admin/dashboard' }
     }
     return true

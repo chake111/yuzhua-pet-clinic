@@ -15,9 +15,9 @@ export const useUserStore = defineStore('client', () => {
     fetchProfile: userApi.profile
   })
 
-  // 原因: LoginVo 的 name 仅是登录瞬间快照，改资料后更新的是 nickname，必须优先读取
   const logged = computed(() => !!token.value)
   const userId = computed(() => user.value?.id)
+  // 原因: LoginVo 的 name 仅是登录瞬间快照，改资料后更新的是 nickname，必须优先读取
   const nickname = computed(
     () => user.value?.nickname || user.value?.name || user.value?.username || ''
   )
