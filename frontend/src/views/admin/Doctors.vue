@@ -90,7 +90,6 @@ function openCreate(): void {
   open.value = true
 }
 
-// 原因: 列表行 DoctorVo 手机号已脱敏，编辑前必须拉详情防止保存时把手机号覆写成空
 let editSeq = 0
 
 function toDoctorDraft(detail: Schema<'AdminDoctorDetailVo'>): DoctorDraft {
@@ -117,6 +116,7 @@ async function openEdit(row: DoctorVo): Promise<void> {
   const seq = ++editSeq
   let detail: Schema<'AdminDoctorDetailVo'>
   try {
+    // 原因: 列表行 DoctorVo 手机号已脱敏，编辑前须拉取详情防止保存时把手机号覆写成空
     detail = await doctorDetail(row.id)
   } catch {
     // 原因: 请求失败不打开空白可提交表单，避免误覆写医生档案
