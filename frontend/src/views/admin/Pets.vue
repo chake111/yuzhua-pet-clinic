@@ -7,6 +7,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { petPage, removePet, updatePet } from '@/api/admin'
 import { DEWORM, PET_GENDER, SPECIES, VACCINE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { formatPetHealthSummary } from '@/utils/allergy'
 import StatusChip from '@/components/StatusChip.vue'
 
 interface PetFilterState {
@@ -156,7 +157,7 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="健康摘要" min-width="180">
           <template #default="{ row }">
-            <span class="pc-muted">{{ row.allergy || row.medicalHistory || '—' }}</span>
+            <span class="pc-muted">{{ formatPetHealthSummary(row.allergy, row.medicalHistory) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="录入" width="110">

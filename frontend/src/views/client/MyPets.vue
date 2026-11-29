@@ -9,6 +9,7 @@ import type { PetVo } from '@/api/types'
 import { pets, removePet } from '@/api/user'
 import { PET_GENDER, DEWORM, VACCINE, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { hasRealAllergy } from '@/utils/allergy'
 import PetForm from '@/views/client/components/PetForm.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -98,7 +99,7 @@ onMounted(() => {
           <StatusChip :tone="tagType(VACCINE, p.vaccineStatus)">疫苗：{{ text(VACCINE, p.vaccineStatus) }}</StatusChip>
           <StatusChip :tone="tagType(DEWORM, p.dewormFlag)">驱虫：{{ text(DEWORM, p.dewormFlag) }}</StatusChip>
         </div>
-        <div v-if="p.allergy" class="warn">
+        <div v-if="p.allergy?.trim()" :class="hasRealAllergy(p.allergy) ? 'warn' : 'allergy-note'">
           <b>过敏史</b><p>{{ p.allergy }}</p>
         </div>
         <div v-if="p.medicalHistory" class="history">
@@ -141,9 +142,12 @@ onMounted(() => {
 .tags { display: flex; gap: 8px; flex-wrap: wrap; }
 .tags :deep(.chip) { font-size: var(--font-label); height: auto; min-height: 24px; white-space: normal; padding-block: 3px; }
 .warn { margin-top: 12px; font-size: var(--font-reading); color: var(--color-warning); background: var(--color-warning-soft); border-radius: var(--radius-sm); padding: 12px; }
+.allergy-note { margin-top: 12px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--font-reading); color: var(--color-muted); background: var(--color-surface-soft); border-radius: var(--radius-sm); padding: 8px 12px; }
 .history { margin-top: 12px; font-size: var(--font-reading); color: var(--color-body); }
 .warn b, .history b { font-weight: 600; }
+.allergy-note b { font-weight: 600; color: var(--color-body); }
 .warn p, .history p { margin: 4px 0 0; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.allergy-note p { margin: 0; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .footer { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--color-hairline-soft); }
 .born { font-size: var(--font-meta); }
 .ops { margin-left: auto; display: flex; align-items: center; gap: 12px; }
