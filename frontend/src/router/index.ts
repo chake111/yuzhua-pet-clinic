@@ -1,10 +1,11 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
 import ClientLayout from '@/layouts/ClientLayout.vue'
 import Home from '@/views/client/Home.vue'
 import ClientLogin from '@/views/client/Login.vue'
 import AdminLogin from '@/views/admin/Login.vue'
 import { useAdminStore } from '@/stores/admin'
 import { useUserStore } from '@/stores/client'
+import { finishRouteProgress, handleRouteAfterEach, startRouteProgress } from '@/utils/routeProgress'
 import type { Schema } from '@/api/types'
 
 declare module 'vue-router' {
@@ -104,10 +105,22 @@ router.beforeEach((to) => {
   return true
 })
 
+router.beforeEach((_to, from) => {
+  if (from !== START_LOCATION) startRouteProgress()
+})
+
 // 原因: Element Plus 弹窗挂载在 body 上且登录/注册不在布局内，需挂 body 级作用域类覆盖全局样式
 router.afterEach((to) => {
   document.body.classList.toggle('client-mode', !to.path.startsWith('/admin'))
   document.body.classList.toggle('admin-mode', to.path.startsWith('/admin'))
+})
+
+router.afterEach((_to, _from, failure) => {
+  handleRouteAfterEach(failure)
+})
+
+router.onError(() => {
+  finishRouteProgress()
 })
 
 export default router

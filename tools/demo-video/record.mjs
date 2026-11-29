@@ -891,8 +891,8 @@ async function runRecording(args, storyboard, brand) {
     // --- S01: 宠主首页搜「耳」 ---
     const s1LoadStart = Date.now()
     await ownerPage.goto(`${base}${s1.routes.owner}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    await ownerPage.waitForSelector('h1:has-text("为爱宠，找到合适的医生")', { state: 'visible' })
-    await ownerPage.locator('.el-loading-mask').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {})
+    await ownerPage.waitForSelector('.doctors article.doctor', { state: 'visible', timeout: 20000 })
+    await ownerPage.waitForFunction(() => document.querySelectorAll('[aria-busy="true"]').length === 0, { timeout: 10000 })
     await waitForImagesAndFonts(ownerPage)
     await ownerPage.waitForTimeout(180)
     const s1StartMs = Date.now()
@@ -1363,9 +1363,9 @@ async function runRecording(args, storyboard, brand) {
     const s7LoadStart = Date.now()
     await adminPage.goto(`${base}${actOpenDash.target}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
     await adminPage.waitForFunction(() => document.querySelectorAll('div.cv canvas').length >= 4, { timeout: 20000 })
-    await adminPage.locator('.el-loading-mask').first().waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {})
+    await adminPage.waitForFunction(() => document.querySelectorAll('[aria-busy="true"]').length === 0, { timeout: 10000 })
     await waitForImagesAndFonts(adminPage)
-    await adminPage.waitForTimeout(350) // 等待 v-loading 淡出与 ECharts 初帧完全稳定
+    await adminPage.waitForTimeout(350)
     const s7StartMs = Date.now()
     adminClip.addGap(s7.shotId, 'page_load', s7LoadStart, s7StartMs, 0)
     const kpiTarget = await adminClip.measureTarget(adminPage.locator('.kpi, .overview, h2:has-text("今日概览")').first(), 'h2:has-text("今日概览")')

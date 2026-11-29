@@ -3,7 +3,7 @@ export default {
   testRunner: 'command',
   commandRunner: {
     command:
-      'node --test tests/allergy.test.mjs tests/brand.test.mjs tests/business-rules.test.mjs tests/consult-governance.test.mjs tests/consult-send.test.mjs tests/consult-socket.test.mjs tests/demo-preset.test.mjs tests/http-error.test.mjs tests/idempotencyKey.test.mjs tests/schedule-period.test.mjs tests/style-guard.test.mjs'
+      'node --test tests/allergy.test.mjs tests/brand.test.mjs tests/business-rules.test.mjs tests/consult-governance.test.mjs tests/consult-send.test.mjs tests/consult-socket.test.mjs tests/demo-preset.test.mjs tests/http-error.test.mjs tests/idempotencyKey.test.mjs tests/loading-phase.test.mjs tests/route-progress.test.mjs tests/schedule-period.test.mjs tests/style-guard.test.mjs'
   },
   coverageAnalysis: 'off',
   concurrency: 4,

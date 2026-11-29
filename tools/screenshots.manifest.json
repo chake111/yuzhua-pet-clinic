@@ -76,7 +76,7 @@
       },
       "deviceScaleFactor": 1,
       "role": "client",
-      "waitFor": "h1:has-text(\"为爱宠，找到合适的医生\")",
+      "waitFor": ".doctors article.doctor",
       "assertText": [
         "愈爪",
         "就诊科室",
@@ -178,7 +178,7 @@
       },
       "deviceScaleFactor": 2,
       "role": "client",
-      "waitFor": "h1:has-text(\"宠物档案\")",
+      "waitFor": "article.pet",
       "assertText": [
         "愈爪",
         "宠物档案",
@@ -275,7 +275,7 @@
       },
       "deviceScaleFactor": 2,
       "role": "client",
-      "waitFor": "h1:has-text(\"病历处方\")",
+      "waitFor": ".pc-card.row",
       "assertText": [
         "病历处方",
         "诊断",
@@ -374,7 +374,7 @@
         },
         {
           "type": "waitFor",
-          "selector": "h1:has-text(\"评价本次就诊\")"
+          "selector": "section.who"
         }
       ],
       "assertText": [

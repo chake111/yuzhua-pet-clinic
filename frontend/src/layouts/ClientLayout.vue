@@ -18,6 +18,7 @@ const store = useUserStore()
 const route = useRoute()
 const router = useRouter()
 const isConsultRoom = computed(() => route.name === 'consultRoom')
+const viewKey = computed(() => (Object.keys(route.params).length ? route.path : undefined))
 const unread = ref(0)
 const menuOpen = ref(false)
 const menuWrapEl = ref<HTMLElement | null>(null)
@@ -146,7 +147,7 @@ function logout(): void {
     </header>
 
     <main class="body">
-      <router-view />
+      <router-view :key="viewKey" />
     </main>
 
     <nav v-if="!isConsultRoom" class="tabs" aria-label="主导航" :style="{ '--active-tab': activeTab }">

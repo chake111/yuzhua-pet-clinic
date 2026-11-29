@@ -92,3 +92,47 @@ test('ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user�
   assert.equal(badMsgs.length, 3)
   assert.ok(badMsgs.every((m) => m.includes('通用组件禁止')))
 })
+
+test('RouteProgressBar.vue 与 DoctorCardSkeleton.vue 同时受首屏禁导与组件反向依赖约束', async () => {
+  for (const relPath of ['src/components/RouteProgressBar.vue', 'src/components/DoctorCardSkeleton.vue']) {
+    const okMsgs = await restrictedMessages(
+      sfcScript(["import { computed } from 'vue'", 'void computed']),
+      relPath
+    )
+    assert.deepEqual(okMsgs, [])
+
+    const badMsgs = await restrictedMessages(
+      sfcScript([
+        "import { ElSkeleton } from 'element-plus'",
+        "import Home from '@/views/client/Home.vue'",
+        'void [ElSkeleton, Home]'
+      ]),
+      relPath
+    )
+    assert.equal(badMsgs.length, 2, `${relPath} 应命中两条禁导规则`)
+    assert.ok(badMsgs.some((m) => m.includes('首屏关键路径')))
+    assert.ok(badMsgs.some((m) => m.includes('通用组件禁止')))
+  }
+})
+
+test('routeProgress.ts 与 loadingPhase.ts 同时受首屏禁导与工具层反向依赖约束', async () => {
+  for (const relPath of ['src/utils/routeProgress.ts', 'src/utils/loadingPhase.ts']) {
+    const okMsgs = await restrictedMessages(
+      "import { ref } from 'vue'\nexport const ok = ref(false)\n",
+      relPath
+    )
+    assert.deepEqual(okMsgs, [])
+
+    const badMsgs = await restrictedMessages(
+      [
+        "import { ElMessage } from 'element-plus'",
+        "import Home from '@/views/client/Home.vue'",
+        'export { ElMessage, Home }'
+      ].join('\n'),
+      relPath
+    )
+    assert.equal(badMsgs.length, 2, `${relPath} 应命中两条禁导规则`)
+    assert.ok(badMsgs.some((m) => m.includes('首屏关键路径')))
+    assert.ok(badMsgs.some((m) => m.includes('工具层禁止')))
+  }
+})

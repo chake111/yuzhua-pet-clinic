@@ -282,6 +282,7 @@ async function main() {
       await page.evaluate(() => document.fonts?.ready).catch(() => {})
       if (shot.waitFor) await page.waitForSelector(shot.waitFor, { state: 'visible', timeout: 25000 })
       for (const action of shot.actions || []) await runAction(page, action)
+      await page.waitForFunction(() => document.querySelectorAll('[aria-busy="true"]').length === 0, { timeout: 15000 })
       await waitForImages(page)
       await page.evaluate(() => window.scrollTo(0, 0))
 
