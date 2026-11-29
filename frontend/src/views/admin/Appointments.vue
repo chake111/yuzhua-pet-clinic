@@ -216,7 +216,7 @@ onMounted(() => {
     void load()
     return
   }
-  // 原因: 医生首次进入无日期参数时默认落到今日，并将条件写入地址栏便于分享与刷新
+  // 原因: 默认未带日期参数时补齐今日筛选并写入地址栏，便于刷新与分享保留条件
   if (!route.query.day && !(route.query.start && route.query.end)) {
     void router.replace({
       path: '/admin/appointments',

@@ -20,7 +20,7 @@ const row = ref<AppointmentVo | null>(null)
 const record = ref<MedicalRecordVo | null>(null)
 const loading = ref(true)
 const failed = ref(false)
-// 原因: 允许从评价管理页跳转进入，返回时优先回到来源页而非固定跳回预约列表
+// 原因: 允许从评价管理页进入并优先回退来源页；returnTo 仅采纳 /admin/appointments 或 /admin/reviews 白名单以防开放重定向，非法值回落预约列表
 const returnTo = computed(() => typeof route.query.returnTo === 'string' && /^\/admin\/(?:appointments|reviews)(?:\?|$)/.test(route.query.returnTo) ? route.query.returnTo : '/admin/appointments')
 const backLabel = computed(() => returnTo.value.startsWith('/admin/reviews') ? '返回评价管理' : '返回预约列表')
 
