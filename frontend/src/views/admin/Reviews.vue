@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, ReviewVo, Schema } from '@/api/types'
@@ -7,6 +7,7 @@ import { doctorPage, replyReview, reviewPage, reviewStatus } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { REVIEW_STATUS, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import ImageGallery from '@/components/ImageGallery.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -24,8 +25,10 @@ const store = useAdminStore()
 const route = useRoute()
 const rows = ref<ReviewVo[]>([])
 const total = ref(0)
-const loading = ref(false)
-const failed = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0
+}))
 const doctors = ref<DoctorOption[]>([])
 const q = reactive<ReviewFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
@@ -37,22 +40,17 @@ const busy = ref(false)
 const reply = ref('')
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    const page = await reviewPage({
+  const page = await loader.run(() =>
+    reviewPage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       doctorId: applied.doctorId ?? undefined,
       status: applied.status ?? undefined
     })
-    rows.value = page.records
-    total.value = page.total
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  )
+  if (page === undefined) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -135,14 +133,35 @@ onMounted(() => {
       </el-select>
       <div class="sp" />
       <el-button @click="reset">重置</el-button>
-      <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+      <el-button type="primary" :loading="loader.loading.value" @click="search">查询</el-button>
     </div>
 
-    <LoadFailure v-if="failed" @retry="load" />
-    <template v-else>
-      <div class="admin-list-summary"><b>评价列表</b><span>共 {{ total }} 条</span></div>
+    <div class="admin-list-summary">
+      <b>评价列表</b>
+      <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+      <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
+    </div>
 
-      <div v-loading="loading" class="list">
+    <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <template v-else-if="phase === 'initial'">
+        <div v-for="i in 4" :key="i" class="pc-card sk-card sk-rev" aria-hidden="true">
+          <div class="sk-row">
+            <span class="sk sk-circle sk-rev-ava" />
+            <div class="sk-stack sk-grow">
+              <span class="sk sk-line sk-w-25" />
+              <span class="sk sk-line-sm sk-w-65" />
+            </div>
+            <span class="sk sk-rev-score" />
+          </div>
+          <span class="sk sk-line sk-w-85" />
+          <span class="sk sk-line sk-w-50" />
+          <div class="sk-row">
+            <span class="sk sk-rev-btn" />
+          </div>
+        </div>
+      </template>
+      <template v-else>
         <article v-for="r in rows" :key="r.id" class="pc-card rev">
           <header>
             <el-avatar :size="32" :src="r.userAvatar">{{ r.userNickname?.[0] }}</el-avatar>
@@ -189,14 +208,14 @@ onMounted(() => {
           </footer>
         </article>
 
-        <div v-if="!loading && !rows.length" class="pc-card empty-card">
+        <div v-if="phase === 'empty'" class="pc-card empty-card">
           <el-empty description="还没有收到评价" />
         </div>
-      </div>
+      </template>
+    </div>
 
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
-                     :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
-    </template>
+    <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+                   :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
 
     <el-dialog v-model="open" title="回复评价" width="520px">
       <p v-if="editing" class="quote">{{ editing.content || '（用户未填写内容）' }}</p>
@@ -214,7 +233,12 @@ onMounted(() => {
 .sp { flex: 1; }
 .w130 { width: 130px; }
 .w150 { width: 150px; }
-.list { display: grid; gap: 12px; }
+.list { display: grid; gap: 12px; min-height: 200px; }
+.sk-rev { min-height: 156px; }
+.sk-rev-ava { width: 32px; height: 32px; }
+.sk-grow { flex: 1; gap: 6px; }
+.sk-rev-score { width: 150px; height: 42px; flex-shrink: 0; }
+.sk-rev-btn { width: 64px; height: 28px; border-radius: var(--radius-xs); }
 .rev header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

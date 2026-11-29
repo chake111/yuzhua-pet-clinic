@@ -8,6 +8,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { accept, appointmentDetail, finish, recordOfAppointment, saveRecord } from '@/api/admin'
 import { APPT_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import ImageGallery from '@/components/ImageGallery.vue'
 import ImageUpload from '@/components/ImageUpload.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -33,8 +34,10 @@ const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.orderId))
 const order = ref<AppointmentVo | null>(null)
-const loading = ref(true)
-const failed = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: order.value !== null
+}))
 const action = ref<'' | 'accept' | 'save' | 'finish'>('')
 const busy = computed(() => Boolean(action.value))
 const saved = ref(false)
@@ -66,22 +69,15 @@ const canAccept = computed(() => order.value?.status === 0 && order.value?.paySt
 
 async function load(): Promise<void> {
   const current = ++loadRequest
-  loading.value = true
-  failed.value = false
-  try {
-    const [appointment, record] = await Promise.all([appointmentDetail(id.value), recordOfAppointment(id.value)])
-    if (current !== loadRequest) return
-    order.value = appointment
-    for (const key of FORM_KEYS) {
-      form[key] = record?.[key] || ''
-    }
-    saved.value = Boolean(record)
-    baseline.value = snapshot()
-  } catch {
-    if (current === loadRequest) failed.value = true
-  } finally {
-    if (current === loadRequest) loading.value = false
+  const res = await loader.run(() => Promise.all([appointmentDetail(id.value), recordOfAppointment(id.value)]))
+  if (res === undefined || current !== loadRequest) return
+  const [appointment, record] = res
+  order.value = appointment
+  for (const key of FORM_KEYS) {
+    form[key] = record?.[key] || ''
   }
+  saved.value = Boolean(record)
+  baseline.value = snapshot()
 }
 
 async function doAccept(): Promise<void> {
@@ -172,6 +168,7 @@ function beforeUnload(event: BeforeUnloadEvent): void {
 onBeforeRouteLeave(confirmLeave)
 onBeforeRouteUpdate((to, from) => to.params.orderId === from.params.orderId || confirmLeave())
 watch(id, () => {
+  loader.reset()
   order.value = null
   Object.assign(form, blank())
   baseline.value = snapshot()
@@ -186,13 +183,44 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   loadRequest++
+  loader.reset()
   window.removeEventListener('beforeunload', beforeUnload)
 })
 </script>
 
 <template>
-  <div class="page" v-loading="loading">
-    <LoadFailure v-if="failed" @retry="load" />
+  <div class="page" :aria-busy="loader.loading.value">
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+    <div v-else-if="phase === 'initial'" class="record-sheet sk-sheet" aria-hidden="true">
+      <div class="sheet-heading">
+        <div class="sk-stack sk-head-col">
+          <span class="sk sk-sheet-title" />
+          <span class="sk sk-line-sm sk-w-45" />
+        </div>
+        <div class="sk-stack sk-meta-col">
+          <span class="sk sk-pill sk-status-pill" />
+          <span class="sk sk-line-sm sk-meta-line" />
+        </div>
+      </div>
+      <div class="patient-line">
+        <span class="sk sk-line-lg sk-patient-name" />
+        <span class="sk sk-line-sm sk-patient-sub" />
+      </div>
+      <div v-for="i in 4" :key="i" class="record-section">
+        <span class="sk sk-line sk-sec-label" />
+        <div class="sk-stack">
+          <span class="sk sk-line-sm sk-w-25" />
+          <span class="sk sk-field-box" />
+        </div>
+      </div>
+      <div class="record-toolbar">
+        <span class="sk sk-line-sm sk-save-line" />
+        <div class="rec-ops">
+          <span class="sk sk-op-btn" />
+          <span class="sk sk-op-btn" />
+        </div>
+      </div>
+    </div>
     <article v-else-if="order" class="record-sheet" aria-label="门诊病历">
       <header class="sheet-heading">
         <div>
@@ -290,6 +318,18 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .record-sheet { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 36px 0; background: var(--color-canvas); border: 1px solid var(--color-hairline); animation: sheet-in .24s var(--ease); }
+.sk-sheet { animation: none; pointer-events: none; }
+.sk-head-col { width: 240px; gap: 8px; }
+.sk-sheet-title { width: 140px; height: 28px; }
+.sk-meta-col { align-items: flex-end; gap: 8px; }
+.sk-status-pill { width: 76px; }
+.sk-meta-line { width: 200px; }
+.sk-patient-name { width: 100px; }
+.sk-patient-sub { width: 180px; }
+.sk-sec-label { width: 76px; margin-top: 6px; }
+.sk-field-box { width: 100%; height: 74px; border-radius: var(--radius-xs); }
+.sk-save-line { width: 110px; }
+.sk-op-btn { width: 96px; height: 40px; border-radius: var(--radius-sm); }
 .sheet-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
 .sheet-heading h1 { margin: 0; font-size: 27px; line-height: 1.4; letter-spacing: 1px; }
 .sheet-subtitle, .visit-meta p { margin: 6px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.7; }
