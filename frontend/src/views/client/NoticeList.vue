@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, View } from '@element-plus/icons-vue'
 import type { NoticeVo, Schema } from '@/api/types'
 import { notices } from '@/api/user'
 import { NOTICE_TYPE, options, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
 
 type NoticeTypeFilter = 'all' | Schema<'NoticeType'>
@@ -16,8 +17,15 @@ const router = useRouter()
 const route = useRoute()
 const rows = ref<NoticeVo[]>([])
 const total = ref(0)
-const failed = ref(false)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() =>
+  resolveViewPhase({
+    loading: loader.loading.value,
+    loadedOnce: loader.loadedOnce.value,
+    failed: loader.failed.value,
+    hasData: rows.value.length > 0
+  })
+)
 const rawType = Number(route.query.type)
 const q = reactive<{ type: NoticeTypeFilter; keyword: string; pageNum: number; pageSize: number }>({
   type: rawType === 1 || rawType === 2 || rawType === 3 ? rawType : 'all',
@@ -27,23 +35,18 @@ const q = reactive<{ type: NoticeTypeFilter; keyword: string; pageNum: number; p
 })
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
+  const page = await loader.run(async () => {
     await router.replace({ query: { type: q.type === 'all' ? undefined : q.type, keyword: q.keyword.trim() || undefined, page: q.pageNum > 1 ? q.pageNum : undefined } })
-    const page = await notices({
+    return notices({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       type: q.type === 'all' ? undefined : q.type,
       keyword: q.keyword.trim() || undefined
     })
-    rows.value = page.records
-    total.value = page.total
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  })
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function reset(): void {
@@ -58,7 +61,7 @@ onMounted(() => {
 
 <template>
   <div class="pc-narrow">
-    <LoadFailure v-if="failed" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <h1 class="pc-title">公告与科普</h1>
     <div class="filter pc-card">
       <el-segmented v-model="q.type" :options="[{ value: 'all', label: '全部' }, ...options(NOTICE_TYPE)]"
@@ -69,20 +72,35 @@ onMounted(() => {
       </el-input>
     </div>
 
-    <div v-loading="loading" class="list">
-      <article v-for="n in rows" :key="n.id" class="pc-card row" @click="router.push(`/notice/${n.id}`)">
-        <div class="txt">
-          <h2><router-link :to="`/notice/${n.id}`" @click.stop><em v-if="n.topFlag === 1" class="top">置顶</em>{{ n.title }}</router-link></h2>
-          <p class="pc-muted">{{ n.summary }}</p>
-          <div class="meta">
-            <StatusChip tone="plain">{{ text(NOTICE_TYPE, n.type) }}</StatusChip>
-            <span>{{ toDate(n.publishTime || n.createTime) }}</span>
-            <span class="vc"><el-icon><View /></el-icon>{{ n.viewCount || 0 }}</span>
+    <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
+      <template v-if="phase === 'initial'">
+        <div v-for="i in 4" :key="`ns-${i}`" class="pc-card sk-card sk-notice-item" aria-hidden="true">
+          <div class="sk-notice-body">
+            <span class="sk sk-line sk-w-75" />
+            <span class="sk sk-line-sm" />
+            <div class="sk-notice-meta">
+              <span class="sk sk-pill sk-notice-tag" />
+              <span class="sk sk-line-sm sk-w-25" />
+            </div>
           </div>
+          <span class="sk sk-cover" />
         </div>
-        <el-image v-if="n.cover" :src="n.cover" fit="cover" class="cover" :alt="n.title" />
-      </article>
-      <el-empty v-if="!failed && !loading && !rows.length" description="暂无内容" />
+      </template>
+      <template v-else-if="phase !== 'failed'">
+        <article v-for="n in rows" :key="n.id" class="pc-card row" @click="router.push(`/notice/${n.id}`)">
+          <div class="txt">
+            <h2><router-link :to="`/notice/${n.id}`" @click.stop><em v-if="n.topFlag === 1" class="top">置顶</em>{{ n.title }}</router-link></h2>
+            <p class="pc-muted">{{ n.summary }}</p>
+            <div class="meta">
+              <StatusChip tone="plain">{{ text(NOTICE_TYPE, n.type) }}</StatusChip>
+              <span>{{ toDate(n.publishTime || n.createTime) }}</span>
+              <span class="vc"><el-icon><View /></el-icon>{{ n.viewCount || 0 }}</span>
+            </div>
+          </div>
+          <el-image v-if="n.cover" :src="n.cover" fit="cover" class="cover" :alt="n.title" />
+        </article>
+        <el-empty v-if="phase === 'empty'" description="暂无内容" />
+      </template>
     </div>
 
     <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
@@ -112,4 +130,10 @@ h2 { margin: 0; font-size: var(--font-reading); font-weight: 600; color: var(--c
 .meta { flex-wrap: wrap; gap: 6px 10px; }
 h2 { overflow-wrap: anywhere; }
 @media (max-width: 420px) { .cover { width: 72px; height: 72px; } }
+.sk-notice-item { flex-direction: row; align-items: flex-start; }
+.sk-notice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.sk-notice-meta { display: flex; align-items: center; gap: 10px; }
+.sk-notice-tag { width: 52px; }
+.sk-cover { width: 96px; height: 72px; border-radius: var(--radius-sm); flex-shrink: 0; }
+@media (max-width: 420px) { .sk-cover { width: 72px; height: 72px; } }
 </style>
