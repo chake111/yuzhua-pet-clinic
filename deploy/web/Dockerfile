@@ -1,4 +1,4 @@
-FROM node:22-alpine3.21 AS build
+FROM node:22-alpine AS build
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci --no-audit --no-fund
