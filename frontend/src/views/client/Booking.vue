@@ -64,7 +64,7 @@ const slotLabel = computed(() => picked.value
   ? `${toDate(picked.value.workDate).slice(5).replace('-', '/')} ${text(PERIOD, picked.value.period)} ${picked.value.startTime?.slice(0, 5) ?? ''}–${picked.value.endTime?.slice(0, 5) ?? ''}`
   : '')
 
-// 原因: nowTick 每分钟刷新一次以驱动 bookable 自动禁用跨过结束时间的时段
+// 原因: 由定时刷新的响应式时钟 nowTick 驱动 bookable 自动禁用跨过结束时间的时段
 const nowTick = ref('')
 let nowTimer: ReturnType<typeof setInterval> | null = null
 const clockNow = (): void => {

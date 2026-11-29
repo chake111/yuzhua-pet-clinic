@@ -49,7 +49,7 @@ function firstBookable(list?: readonly ScheduleVo[]): ScheduleVo | null {
 }
 const nextSlot = computed(() => firstBookable(currentDay.value?.list))
 
-// 原因: nowTick 每分钟刷新一次以驱动 bookable 自动禁用跨过结束时间的时段
+// 原因: 由定时刷新的响应式时钟 nowTick 驱动 bookable 自动禁用跨过结束时间的时段
 const nowTick = ref('')
 let nowTimer: ReturnType<typeof setInterval> | null = null
 const clockNow = (): void => {

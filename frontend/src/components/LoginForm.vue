@@ -9,7 +9,6 @@ interface LoginCredentials {
   password: string
 }
 
-// 原因: 使用原生表单控件配合 Element Plus 同名类名，避免将 el-form 依赖打入首屏入口包
 const props = withDefaults(defineProps<{
   login: (form: LoginCredentials) => Promise<LoginVo>
   onSuccess: (vo: LoginVo) => void
@@ -93,6 +92,7 @@ function onEnter(event: KeyboardEvent): void {
 
 <template>
   <LoginScene :staff="staff">
+    <!-- 原因: 使用原生表单控件配合 Element Plus 同名类名，避免将 el-form 依赖打入首屏入口包 -->
     <form class="el-form el-form--large el-form--label-top" novalidate @submit.prevent="submit" @keydown.enter="onEnter">
       <div class="el-form-item el-form-item--large el-form-item--label-top is-required" :class="{ 'is-error': errors.username }">
         <label class="el-form-item__label" for="login-username">账号</label>

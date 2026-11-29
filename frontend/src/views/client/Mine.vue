@@ -29,7 +29,7 @@ const on = (to: string): boolean => route.path === to
 </script>
 
 <template>
-  <!-- 原因: 四个个人中心子页共用此外壳容器，统一控制页面边距 -->
+  <!-- 原因: 个人中心子页共用此外壳容器，统一控制页面边距 -->
   <div class="pc-narrow">
     <section class="pc-card prof">
       <el-avatar :size="52" :src="store.user?.avatar" alt="">{{ store.nickname?.[0] }}</el-avatar>

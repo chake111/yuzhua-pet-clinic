@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// 原因: @element-plus/icons-vue 为单文件桶模块，首屏内联 11 个固定路径以避免全站图标打入入口 chunk
+// 原因: @element-plus/icons-vue 为单文件桶模块，首屏内联固定图标路径以避免全站图标打入入口 chunk
 const ICON_PATHS: Record<string, readonly string[]> = {
   HomeFilled: [
     'M512 128 128 447.936V896h255.936V640H640v256h255.936V447.936z'
