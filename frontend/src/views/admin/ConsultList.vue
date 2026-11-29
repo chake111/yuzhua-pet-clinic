@@ -5,29 +5,30 @@ import type { ConsultSessionVo, Schema } from '@/api/types'
 import { acceptConsult, consultSessions } from '@/api/admin'
 import { SESSION_STATUS, options, tagType, text } from '@/utils/dict'
 import { maskPhone, since } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 const ALL = 'all'
 const rows = ref<ConsultSessionVo[]>([])
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const tab = ref(ALL)
 const busyId = ref<number | null>(null)
 const pageNum = ref(1)
 const total = ref(0)
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await consultSessions({
+  const page = await loader.run(() =>
+    consultSessions({
       pageNum: pageNum.value,
       pageSize: 20,
       status: tab.value === ALL ? undefined : (Number(tab.value) as Schema<'ConsultSessionStatus'>)
     })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  )
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 async function accept(row: ConsultSessionVo): Promise<void> {
@@ -56,12 +57,21 @@ onMounted(() => { void load() })
     <div class="pc-card filter">
       <el-segmented v-model="tab" :options="tabOptions" @change="pageNum = 1; load()" />
       <div class="sp" />
-      <span class="pc-muted tip">共 {{ total }} 场 · 本页未读 {{ unreadTotal }} 条</span>
-      <el-button :loading="loading" @click="load">刷新</el-button>
+      <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+      <span v-else-if="phase !== 'failed'" class="pc-muted tip">共 {{ total }} 场 · 本页未读 {{ unreadTotal }} 条</span>
+      <el-button :loading="loader.loading.value" @click="load">刷新</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <el-table :data="rows" v-loading="loading" empty-text="还没有患者发起问诊">
+    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有患者发起问诊' : ''">
+          <template #empty>
+            <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
+              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+            </div>
+            <span v-else-if="phase === 'empty'">还没有患者发起问诊</span>
+          </template>
         <el-table-column label="患者" min-width="160">
           <template #default="{ row }">
             <div class="who">
@@ -109,8 +119,9 @@ onMounted(() => { void load() })
             </router-link>
           </template>
         </el-table-column>
-      </el-table>
-      <el-pagination v-if="total > 20" v-model:current-page="pageNum" :page-size="20" :total="total"
+        </el-table>
+      </div>
+      <el-pagination v-if="phase !== 'failed' && total > 20" v-model:current-page="pageNum" :page-size="20" :total="total"
                      layout="total, prev, pager, next" @current-change="load" />
     </div>
   </div>
@@ -123,4 +134,5 @@ onMounted(() => { void load() })
 .who .name { display: flex; align-items: center; gap: 6px; }
 .who b { font-size: 13px; font-weight: 600; }
 .who .pc-muted { font-size: 12px; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

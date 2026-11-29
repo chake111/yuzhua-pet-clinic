@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import type { NoticeVo, Schema } from '@/api/types'
@@ -7,8 +7,10 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { createNotice, noticeDetail, noticePage, noticeStatus, removeNotice, updateNotice } from '@/api/admin'
 import { NOTICE_STATUS, NOTICE_TYPE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { buildNoticePayload, validateNoticeDraft } from '@/utils/noticeDraftRules'
 import ImageUpload from '@/components/ImageUpload.vue'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 interface NoticeFilterState {
@@ -31,7 +33,8 @@ interface NoticeDraft {
 
 const rows = ref<NoticeVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<NoticeFilterState>({ pageNum: 1, pageSize: 20, type: null, status: null, keyword: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: NoticeFilterState = { ...q }
@@ -43,20 +46,18 @@ const blank = (): NoticeDraft => ({ title: '', cover: '', summary: '', content: 
 const form = ref<NoticeDraft>(blank())
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await noticePage({
+  const page = await loader.run(() =>
+    noticePage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       type: applied.type ?? undefined,
       status: applied.status ?? undefined,
       keyword: applied.keyword.trim() || undefined
     })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  )
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -164,14 +165,26 @@ onMounted(() => { void load() })
       <el-select v-model="q.status" placeholder="全部状态" clearable class="w130">
         <el-option v-for="o in options(NOTICE_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-button :loading="loading" @click="search">查询</el-button>
+      <el-button :loading="loader.loading.value" @click="search">查询</el-button>
       <div class="sp" />
       <el-button type="primary" @click="openCreate">新建内容</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>公告科普</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="还没有内容">
+    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+      <div class="admin-list-summary">
+        <b>公告科普</b>
+        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
+      </div>
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有内容' : ''">
+          <template #empty>
+            <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
+              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+            </div>
+            <span v-else-if="phase === 'empty'">还没有内容</span>
+          </template>
         <el-table-column label="标题" min-width="240">
           <template #default="{ row }">
             <em v-if="row.topFlag === 1" class="top">置顶</em>
@@ -203,8 +216,9 @@ onMounted(() => { void load() })
             <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+        </el-table>
+      </div>
+      <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
@@ -254,4 +268,5 @@ onMounted(() => { void load() })
 .top { font-style: normal; font-size: 11px; color: #fff; background: var(--color-warning); border-radius: 4px; padding: 1px 5px; margin-right: 6px; }
 .sm { font-size: 12px; margin-top: 3px; }
 .full { width: 100%; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

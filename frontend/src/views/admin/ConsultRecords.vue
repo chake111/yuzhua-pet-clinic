@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import type { ConsultMessageVo, ConsultSessionVo, Schema } from '@/api/types'
@@ -10,6 +10,8 @@ import { CONSULT_MSG_STATUS, MODERATE_STATUS, SESSION_STATUS, options, tagType, 
 import { toDateTime } from '@/utils/format'
 import { openImageViewer } from '@/utils/imageViewer'
 import { prependConsultRecords } from '@/utils/consultPanelState'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 interface ConsultFilterState {
@@ -27,7 +29,8 @@ const normalizeMessages = (records: readonly ConsultMessageVo[]): ConsultRecordM
 const store = useAdminStore()
 const rows = ref<ConsultSessionVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<ConsultFilterState>({ pageNum: 1, pageSize: 20, status: null, moderateStatus: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点击查询的表单草稿生效
 let applied: ConsultFilterState = { ...q }
@@ -37,22 +40,21 @@ const sess = ref<ConsultSessionVo | null>(null)
 const msgs = ref<ConsultRecordMessage[]>([])
 const msgTotal = ref(0)
 const msgLoading = ref(false)
+const msgFailed = ref(false)
 const msgHasMore = ref(false)
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await consultPage({
+  const page = await loader.run(() =>
+    consultPage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       status: applied.status ?? undefined,
       moderateStatus: applied.moderateStatus ?? undefined
     })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  )
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -71,6 +73,7 @@ async function openRoom(row: ConsultSessionVo): Promise<void> {
   open.value = true
   msgs.value = []
   msgHasMore.value = false
+  msgFailed.value = false
   msgLoading.value = true
   try {
     const page = await consultMessages(row.id, { pageNum: 1, pageSize: 100 })
@@ -79,6 +82,8 @@ async function openRoom(row: ConsultSessionVo): Promise<void> {
     msgHasMore.value = page.records.length < page.total
     // 原因: 后端按 id 倒序返回消息，需反转为时间正序展示
     msgs.value = prependConsultRecords([], normalizeMessages(page.records))
+  } catch {
+    if (sess.value?.id === row.id) msgFailed.value = true
   } finally {
     msgLoading.value = false
   }
@@ -163,12 +168,24 @@ onMounted(() => { void load() })
       <el-select v-model="q.moderateStatus" placeholder="全部处置" clearable class="w140">
         <el-option v-for="o in options(MODERATE_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-button :loading="loading" @click="search">查询</el-button>
+      <el-button :loading="loader.loading.value" @click="search">查询</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>问诊记录</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="没有符合条件的会话">
+    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+      <div class="admin-list-summary">
+        <b>问诊记录</b>
+        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
+      </div>
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的会话' : ''">
+          <template #empty>
+            <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
+              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+            </div>
+            <span v-else-if="phase === 'empty'">没有符合条件的会话</span>
+          </template>
         <el-table-column label="宠物主人" min-width="140">
           <template #default="{ row }">
             <div>{{ row.userNickname || '—' }}</div>
@@ -215,8 +232,9 @@ onMounted(() => { void load() })
             </template>
           </template>
         </el-table-column>
-      </el-table>
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+        </el-table>
+      </div>
+      <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
@@ -233,30 +251,39 @@ onMounted(() => { void load() })
           <el-descriptions-item label="问诊小结" :span="2">{{ sess.summary || '—' }}</el-descriptions-item>
         </el-descriptions>
 
-        <div class="msgs" v-loading="msgLoading">
-          <el-empty v-if="!msgLoading && !msgs.length" description="还没有消息" :image-size="72" />
-          <div v-for="m in msgs" :key="m.id" class="msg" :class="[(m.senderRole || '').toLowerCase(), { hidden: m.hidden === 1 }]">
-            <div class="meta">
-              <b>{{ m.senderRole === 'SYSTEM' ? '系统' : (m.senderName || roleName(m)) }}</b>
-              <span class="pc-muted">{{ roleName(m) }}   {{ toDateTime(m.createTime) }}</span>
-              <span v-if="m.hidden === 1" class="hidden-tag">{{ text(CONSULT_MSG_STATUS, 1) }}：{{ m.hiddenReason || '—' }}</span>
-              <el-button v-if="store.isAdmin" link size="small"
-                         :type="m.hidden === 1 ? 'success' : 'warning'"
-                         @click="toggleHidden(m, m.hidden === 1 ? 0 : 1)">
-                {{ m.hidden === 1 ? '恢复' : '屏蔽' }}
-              </el-button>
-            </div>
-            <div class="bubble">
-              <el-image v-if="m.msgType === 'IMAGE'" :src="m.content" fit="cover" class="pic"
-                        @click="openViewer(m)" />
-              <template v-else-if="m.msgType === 'SUGGEST'">
-                <b>建议到院就医</b><span v-if="m.content">：{{ m.content }}</span>
-              </template>
-              <template v-else>{{ m.content }}</template>
+        <div class="msgs" :aria-busy="msgLoading">
+          <LoadFailure v-if="msgFailed && !msgs.length" @retry="sess && openRoom(sess)" />
+          <div v-else-if="msgLoading && !msgs.length" class="sk-stack sk-msg-list" aria-hidden="true">
+            <div v-for="i in 4" :key="i" class="sk-msg-item">
+              <span class="sk sk-line-sm sk-w-35" />
+              <span class="sk sk-msg-bar" />
             </div>
           </div>
-          <el-button v-if="msgHasMore" :loading="msgLoading" @click="loadEarlier">加载更早消息</el-button>
-          <p class="pc-muted more">已加载 {{ msgs.length }} 条（共 {{ msgTotal }} 条）</p>
+          <template v-else>
+            <el-empty v-if="!msgs.length" description="还没有消息" :image-size="72" />
+            <div v-for="m in msgs" :key="m.id" class="msg" :class="[(m.senderRole || '').toLowerCase(), { hidden: m.hidden === 1 }]">
+              <div class="meta">
+                <b>{{ m.senderRole === 'SYSTEM' ? '系统' : (m.senderName || roleName(m)) }}</b>
+                <span class="pc-muted">{{ roleName(m) }}   {{ toDateTime(m.createTime) }}</span>
+                <span v-if="m.hidden === 1" class="hidden-tag">{{ text(CONSULT_MSG_STATUS, 1) }}：{{ m.hiddenReason || '—' }}</span>
+                <el-button v-if="store.isAdmin" link size="small"
+                           :type="m.hidden === 1 ? 'success' : 'warning'"
+                           @click="toggleHidden(m, m.hidden === 1 ? 0 : 1)">
+                  {{ m.hidden === 1 ? '恢复' : '屏蔽' }}
+                </el-button>
+              </div>
+              <div class="bubble">
+                <el-image v-if="m.msgType === 'IMAGE'" :src="m.content" fit="cover" class="pic"
+                          @click="openViewer(m)" />
+                <template v-else-if="m.msgType === 'SUGGEST'">
+                  <b>建议到院就医</b><span v-if="m.content">：{{ m.content }}</span>
+                </template>
+                <template v-else>{{ m.content }}</template>
+              </div>
+            </div>
+            <el-button v-if="msgHasMore" :loading="msgLoading" @click="loadEarlier">加载更早消息</el-button>
+            <p class="pc-muted more">已加载 {{ msgs.length }} 条（共 {{ msgTotal }} 条）</p>
+          </template>
         </div>
       </template>
     </el-drawer>
@@ -284,4 +311,8 @@ onMounted(() => { void load() })
 .hidden-tag { font-size: 12px; color: var(--color-danger-text); }
 .pic { max-width: 180px; border-radius: 6px; display: block; }
 .more { font-size: 12px; }
+.sk-msg-list { min-height: 220px; }
+.sk-msg-item { display: flex; flex-direction: column; gap: 6px; }
+.sk-msg-bar { height: 34px; width: 82%; border-radius: var(--radius-sm); }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>
