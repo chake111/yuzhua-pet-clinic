@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -37,15 +38,15 @@ public class AdminPetController {
 
     @Operation(summary = "修改宠物档案（纠正明显错误，归属不变）")
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody PetForm req) {
+    public EmptyResult update(@PathVariable Long id, @Valid @RequestBody PetForm req) {
         petService.updateByAdmin(id, req);
-        return Result.ok("已保存", null);
+        return EmptyResult.ok("已保存");
     }
 
     @Operation(summary = "删除宠物档案（处理重复录入；历史预约里冗余了宠物名，不受影响）")
     @DeleteMapping("/{id}")
-    public Result<Void> remove(@PathVariable Long id) {
+    public EmptyResult remove(@PathVariable Long id) {
         petService.removeByAdmin(id);
-        return Result.ok("已删除", null);
+        return EmptyResult.ok("已删除");
     }
 }

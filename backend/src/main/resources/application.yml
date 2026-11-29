@@ -48,12 +48,14 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 springdoc:
+  enable-default-api-docs: true
   swagger-ui:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: alpha
   api-docs:
     path: /v3/api-docs
+    version: openapi_3_1
 
 management:
   endpoints:

@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -58,18 +59,18 @@ public class AdminConsultController {
     @Operation(summary = "接诊：待接诊会话转为进行中")
     @PostMapping("/{id}/accept")
     @RequireRole(AdminRole.DOCTOR)
-    public Result<Void> accept(@PathVariable Long id) {
+    public EmptyResult accept(@PathVariable Long id) {
         consultService.accept(id);
-        return Result.ok("已接诊", null);
+        return EmptyResult.ok("已接诊");
     }
 
     @Operation(summary = "结束问诊，可附一段问诊小结（线上只建议、确诊要面诊）")
     @PostMapping("/{id}/close")
     @RequireRole(AdminRole.DOCTOR)
-    public Result<Void> close(@PathVariable Long id,
-                              @RequestBody(required = false) @Valid @Nullable ConsultCloseForm form) {
+    public EmptyResult close(@PathVariable Long id,
+                             @RequestBody(required = false) @Valid @Nullable ConsultCloseForm form) {
         consultService.close(id, form == null ? null : form.summary());
-        return Result.ok("已结束", null);
+        return EmptyResult.ok("已结束");
     }
 
     @Operation(summary = "会话历史消息，新→旧分页（医生走参与方校验；管理员只读）")
@@ -83,9 +84,9 @@ public class AdminConsultController {
     @Operation(summary = "标记已读（医生）")
     @PostMapping("/{id}/read")
     @RequireRole(AdminRole.DOCTOR)
-    public Result<Void> read(@PathVariable Long id) {
+    public EmptyResult read(@PathVariable Long id) {
         consultService.markRead(id);
-        return Result.ok("已读", null);
+        return EmptyResult.ok("已读");
     }
 
     @Operation(summary = "有未读的会话数（医生）")
@@ -98,20 +99,20 @@ public class AdminConsultController {
     @Operation(summary = "屏蔽 / 恢复一条消息（仅管理员；被屏蔽内容对参与方不可见，审计视图仍可见）")
     @PutMapping("/message/{msgId}/hidden")
     @RequireRole(AdminRole.ADMIN)
-    public Result<Void> hideMessage(@PathVariable Long msgId,
-                                    @RequestParam Integer hidden,
-                                    @RequestParam(required = false) @Nullable String reason) {
+    public EmptyResult hideMessage(@PathVariable Long msgId,
+                                   @RequestParam Integer hidden,
+                                   @RequestParam(required = false) @Nullable String reason) {
         consultService.changeMessageHidden(msgId, hidden, reason);
-        return Result.ok(hidden == 1 ? "已屏蔽" : "已恢复", null);
+        return EmptyResult.ok(hidden == 1 ? "已屏蔽" : "已恢复");
     }
 
     @Operation(summary = "处置会话：1 无效关闭 2 违规屏蔽，0 撤销（仅管理员；非 0 会连带关闭会话）")
     @PutMapping("/{id}/moderate")
     @RequireRole(AdminRole.ADMIN)
-    public Result<Void> moderate(@PathVariable Long id,
-                                 @RequestParam ConsultModerationStatus moderateStatus,
-                                 @RequestParam(required = false) @Nullable String reason) {
+    public EmptyResult moderate(@PathVariable Long id,
+                                @RequestParam ConsultModerationStatus moderateStatus,
+                                @RequestParam(required = false) @Nullable String reason) {
         consultService.moderate(id, moderateStatus, reason);
-        return Result.ok(moderateStatus == ConsultModerationStatus.NORMAL ? "已撤销处置" : "已处置", null);
+        return EmptyResult.ok(moderateStatus == ConsultModerationStatus.NORMAL ? "已撤销处置" : "已处置");
     }
 }

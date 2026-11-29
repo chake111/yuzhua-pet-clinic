@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -43,16 +44,16 @@ public class AdminReviewController {
     @Operation(summary = "回复评价")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     @PostMapping("/{id}/reply")
-    public Result<Void> reply(@PathVariable Long id, @Valid @RequestBody ReplyForm req) {
+    public EmptyResult reply(@PathVariable Long id, @Valid @RequestBody ReplyForm req) {
         reviewService.reply(id, req.reply());
-        return Result.ok("已回复", null);
+        return EmptyResult.ok("已回复");
     }
 
     @Operation(summary = "显示 / 隐藏评价（仅管理员，会重算医生评分）")
     @PutMapping("/{id}/status")
     @RequireRole(AdminRole.ADMIN)
-    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
+    public EmptyResult changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
         reviewService.changeStatus(id, status);
-        return Result.ok(status == EnableStatus.ENABLED ? "已显示" : "已隐藏", null);
+        return EmptyResult.ok(status == EnableStatus.ENABLED ? "已显示" : "已隐藏");
     }
 }

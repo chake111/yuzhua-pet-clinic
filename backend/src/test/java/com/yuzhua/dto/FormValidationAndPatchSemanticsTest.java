@@ -1,7 +1,7 @@
 package com.yuzhua.dto;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.GlobalExceptionHandler;
-import com.yuzhua.common.Result;
 import com.yuzhua.config.JacksonConfig;
 import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
@@ -175,38 +175,38 @@ class FormValidationAndPatchSemanticsTest {
     static class ValidationProbeController {
 
         @PostMapping("/probe/notice")
-        public Result<Void> notice(@Valid @RequestBody NoticeForm form) {
-            return Result.ok(null);
+        public EmptyResult notice(@Valid @RequestBody NoticeForm form) {
+            return EmptyResult.ok();
         }
 
         @PostMapping("/probe/schedule-batch")
-        public Result<Void> scheduleBatch(@Valid @RequestBody ScheduleBatchForm form) {
-            return Result.ok(null);
+        public EmptyResult scheduleBatch(@Valid @RequestBody ScheduleBatchForm form) {
+            return EmptyResult.ok();
         }
 
         @PostMapping("/probe/pet")
-        public Result<Void> pet(@Valid @RequestBody PetForm form) {
-            return Result.ok(null);
+        public EmptyResult pet(@Valid @RequestBody PetForm form) {
+            return EmptyResult.ok();
         }
 
         @PostMapping("/probe/record")
-        public Result<Void> record(@Valid @RequestBody MedicalRecordForm form) {
-            return Result.ok(null);
+        public EmptyResult record(@Valid @RequestBody MedicalRecordForm form) {
+            return EmptyResult.ok();
         }
 
         @PostMapping("/probe/department")
-        public Result<Void> department(@Valid @RequestBody DepartmentForm form) {
-            return Result.ok(null);
+        public EmptyResult department(@Valid @RequestBody DepartmentForm form) {
+            return EmptyResult.ok();
         }
 
         @PostMapping("/probe/cancel")
-        public Result<Void> cancel(@RequestBody(required = false) @Valid @Nullable CancelForm form) {
-            return Result.ok(null);
+        public EmptyResult cancel(@RequestBody(required = false) @Valid @Nullable CancelForm form) {
+            return EmptyResult.ok();
         }
 
         @PostMapping("/probe/consult-close")
-        public Result<Void> consultClose(@RequestBody(required = false) @Valid @Nullable ConsultCloseForm form) {
-            return Result.ok(null);
+        public EmptyResult consultClose(@RequestBody(required = false) @Valid @Nullable ConsultCloseForm form) {
+            return EmptyResult.ok();
         }
     }
 }

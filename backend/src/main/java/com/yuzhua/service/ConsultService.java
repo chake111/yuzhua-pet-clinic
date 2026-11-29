@@ -27,6 +27,7 @@ import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.consult.ws.ConsultPushGateway;
+import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.ConsultMessageVo;
 import com.yuzhua.vo.ConsultSessionVo;
@@ -39,7 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -125,7 +125,8 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             throw new BizException("这个会话已被接诊，请刷新");
         }
         ConsultMessage sys = systemMessage(sid, "医生已接诊，会话开始。");
-        consultPush.push(sid, sessionFrame(sid, ConsultSessionStatus.ACTIVE, null, sys));
+        consultPush.push(sid, new ConsultWsServerFrame.SessionFrame(
+                sid, ConsultSessionStatus.ACTIVE, null, toMessageVo(sys)));
     }
 
     /**
@@ -158,7 +159,8 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             throw new BizException("会话状态刚刚变化，请刷新后再试");
         }
         ConsultMessage sys = systemMessage(sid, byDoctor ? "医生已结束本次问诊。" : "用户已关闭本次问诊。");
-        consultPush.push(sid, sessionFrame(sid, ConsultSessionStatus.CLOSED, concl, sys));
+        consultPush.push(sid, new ConsultWsServerFrame.SessionFrame(
+                sid, ConsultSessionStatus.CLOSED, concl, toMessageVo(sys)));
     }
 
     public ConsultSession requireMember(Long sessionId) {
@@ -269,7 +271,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         return PageResult.of(page, ConsultService::toMessageVo);
     }
 
-    public List<ConsultMessage> recent(Long sessionId, int limit) {
+    public List<ConsultMessageVo> recent(Long sessionId, int limit) {
         int n = Math.min(Math.max(limit, 1), RECENT_MAX);
         List<ConsultMessage> rows = messageMapper.selectList(Wrappers.<ConsultMessage>lambdaQuery()
                 .eq(ConsultMessage::getSessionId, sessionId)
@@ -277,7 +279,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 .orderByDesc(ConsultMessage::getId)
                 .last("LIMIT " + n));
         Collections.reverse(rows);
-        return rows;
+        return rows.stream().map(ConsultService::toMessageVo).toList();
     }
 
     /**
@@ -285,7 +287,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
      * 清零仅由 {@link #markRead} 在同锁内完成，避免在线推送丢帧导致红点永久丢失。
      */
     @Transactional
-    public ConsultMessage send(Long sessionId, @Nullable String msgType, @Nullable String content) {
+    public ConsultMessageVo send(Long sessionId, @Nullable ConsultMsgType msgType, @Nullable String content) {
         ConsultSession s = lockMember(sessionId);
         if (s.getStatus() == ConsultSessionStatus.CLOSED) {
             throw new BizException("问诊已结束，会话已关闭");
@@ -298,17 +300,11 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         ConsultMessage m = buildMessage(sid, u, byDoctor, type, text);
         messageMapper.insert(m);
         baseMapper.touchOnMessage(sid, preview(type, text), byDoctor, true);
-        return m;
+        return toMessageVo(m);
     }
 
-    private ConsultMsgType normalizeMessageType(@Nullable String msgType, boolean byDoctor) {
-        String raw = msgType == null || msgType.isBlank() ? ConsultMsgType.TEXT.code() : msgType.trim().toUpperCase();
-        ConsultMsgType type;
-        try {
-            type = ConsultMsgType.fromCode(raw);
-        } catch (IllegalArgumentException e) {
-            throw new BizException("消息类型只支持 TEXT、IMAGE 或 SUGGEST");
-        }
+    private ConsultMsgType normalizeMessageType(@Nullable ConsultMsgType msgType, boolean byDoctor) {
+        ConsultMsgType type = msgType == null ? ConsultMsgType.TEXT : msgType;
         if (type == ConsultMsgType.SYSTEM) {
             throw new BizException("消息类型只支持 TEXT、IMAGE 或 SUGGEST");
         }
@@ -429,8 +425,8 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         m.setHiddenReason(null);
         m.setHiddenBy(null);
         m.setHiddenTime(null);
-        consultPush.push(sid, Map.of("type", "MESSAGE_VISIBILITY", "sessionId", sid,
-                "messageId", messageId, "hidden", hidden, "message", hidden == 0 ? m : Map.of()));
+        consultPush.push(sid, new ConsultWsServerFrame.MessageVisibilityFrame(
+                sid, messageId, hidden, hidden == 0 ? toMessageVo(m) : null));
     }
 
     /**
@@ -452,7 +448,8 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                     .set(ConsultSession::getModerateBy, null)
                     .set(ConsultSession::getModerateTime, null)
                     .eq(ConsultSession::getId, sessionId));
-            consultPush.push(sessionId, Map.of("type", "MODERATION", "sessionId", sessionId, "moderateStatus", 0));
+            consultPush.push(sessionId,
+                    new ConsultWsServerFrame.ModerationFrame(sessionId, ConsultModerationStatus.NORMAL));
             return;
         }
         String why = blankToNull(reason);
@@ -480,8 +477,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             systemMessage(sessionId, "该会话已由管理员处置关闭。");
         }
         // 原因: pushModeration 内部注册 afterCommit，在事务提交后先发 MODERATION 帧再清退房间订阅，防旧连接续收正文
-        consultPush.pushModeration(sessionId, Map.of(
-                "type", "MODERATION", "sessionId", sessionId, "moderateStatus", moderateStatus.code()));
+        consultPush.pushModeration(sessionId, new ConsultWsServerFrame.ModerationFrame(sessionId, moderateStatus));
     }
 
     private void refreshSessionAggregates(Long sessionId) {
@@ -523,17 +519,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         messageMapper.insert(m);
         baseMapper.touchOnMessage(sessionId, text, false, false);
         return m;
-    }
-
-    private Map<String, Object> sessionFrame(Long sessionId, ConsultSessionStatus status,
-                                             @Nullable String summary, ConsultMessage message) {
-        Map<String, Object> frame = new HashMap<>();
-        frame.put("type", "SESSION");
-        frame.put("sessionId", sessionId);
-        frame.put("status", status.code());
-        frame.put("summary", summary == null ? "" : summary);
-        frame.put("message", message);
-        return frame;
     }
 
     private static ConsultSessionVo toVo(ConsultSession s, boolean asDoctor,

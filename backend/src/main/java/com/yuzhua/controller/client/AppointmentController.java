@@ -1,5 +1,7 @@
 package com.yuzhua.controller.client;
 
+import com.yuzhua.common.EmptyResult;
+import com.yuzhua.common.OptionalResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AppointmentStatus;
@@ -50,9 +52,9 @@ public class AppointmentController {
 
     @Operation(summary = "取消预约（号源退回池子，已支付则标记退款）")
     @PostMapping("/{id}/cancel")
-    public Result<Void> cancel(@PathVariable Long id, @RequestBody(required = false) @Valid @Nullable CancelForm req) {
+    public EmptyResult cancel(@PathVariable Long id, @RequestBody(required = false) @Valid @Nullable CancelForm req) {
         appointmentService.cancelByUser(id, req == null ? null : req.reason());
-        return Result.ok("已取消，号源已退回", null);
+        return EmptyResult.ok("已取消，号源已退回");
     }
 
     @Operation(summary = "我的预约分页")
@@ -70,7 +72,7 @@ public class AppointmentController {
 
     @Operation(summary = "这次预约的病历（医生未写则为空）")
     @GetMapping("/{id}/record")
-    public Result<MedicalRecordVo> record(@PathVariable Long id) {
-        return Result.ok(recordService.ofAppointmentForOwner(id));
+    public OptionalResult<MedicalRecordVo> record(@PathVariable Long id) {
+        return OptionalResult.of(recordService.ofAppointmentForOwner(id));
     }
 }

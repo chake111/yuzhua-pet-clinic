@@ -146,8 +146,8 @@ class DoctorReviewHistoryTest {
         UserContext.set(admin);
 
         PageResult<ReviewVo> page = s.pageForStaff(null, null, new PageQuery());
-        assertEquals(1, page.getRecords().size());
-        ReviewVo vo = page.getRecords().get(0);
+        assertEquals(1, page.records().size());
+        ReviewVo vo = page.records().get(0);
         assertEquals("奶糖", vo.petName());
         assertEquals("猫", vo.petSpecies());
         assertEquals("PC202610010001", vo.orderNo());

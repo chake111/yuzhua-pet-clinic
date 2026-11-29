@@ -1,9 +1,15 @@
 package com.yuzhua.it;
 
+import com.yuzhua.contract.OpenApiContractTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,7 +52,7 @@ class ObservabilityIT extends MySqlITSupport {
     }
 
     @Test
-    void prometheusExposesHttpServerRequestsWithApplicationTag() {
+    void prometheusExposesHttpServerRequestsWithApplicationTag() throws Exception {
         // 先制造一次真实请求；空闲实例不会凭空出现 http.server.requests
         String home = rest().get().uri("/client/catalog/home")
                 .exchange()
@@ -86,6 +92,16 @@ class ObservabilityIT extends MySqlITSupport {
         assertThat(apiDocs)
                 .contains("\"openapi\":\"3.1.0\"")
                 .contains("/client/catalog/home");
+
+        String fullApiDocs = rest().get().uri("/v3/api-docs")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        JsonMapper pretty = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+        String actualCanonical = OpenApiContractTest.toCanonicalLfJson(pretty, objectMapper.readTree(fullApiDocs));
+        String committed = Files.readString(OpenApiContractTest.resolveContractPath(), StandardCharsets.UTF_8);
+        assertThat(actualCanonical).isEqualTo(committed);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -42,8 +43,8 @@ public class AdminUserController {
 
     @Operation(summary = "禁用/恢复账号。status: 0 禁用 1 正常")
     @PutMapping("/{id}/status")
-    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
+    public EmptyResult changeStatus(@PathVariable Long id, @RequestParam EnableStatus status) {
         sysUserService.changeStatus(id, status);
-        return Result.ok("已更新", null);
+        return EmptyResult.ok("已更新");
     }
 }

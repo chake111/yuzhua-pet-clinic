@@ -1,5 +1,6 @@
 package com.yuzhua.controller.admin;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
 import com.yuzhua.dto.AuthDto;
@@ -44,8 +45,8 @@ public class AdminAuthController {
     @Operation(summary = "修改密码")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     @PutMapping("/password")
-    public Result<Void> changePassword(@Valid @RequestBody AuthDto.ChangePassword req) {
+    public EmptyResult changePassword(@Valid @RequestBody AuthDto.ChangePassword req) {
         adminUserService.changePassword(req);
-        return Result.ok("密码已修改，请重新登录", null);
+        return EmptyResult.ok("密码已修改，请重新登录");
     }
 }
