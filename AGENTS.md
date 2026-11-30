@@ -60,7 +60,8 @@
 
 - **主动遵循工程最佳实践并收口缺口**：改代码、配工作流或提交前，主动核对上游机制与相邻配置——遇到靠人工记忆的临时绕过（如手写 `[skip ci]`），顺手补齐结构性约束（如 `paths-ignore`、ESLint 禁导、包体预算或本地仿真验证）；改动涉及外部状态、破坏性操作或扩大既有契约时，先交代影响并确认再动手。
 - 提交信息用 Conventional Commits，主题必须含中文（`commitlint.config.cjs`）；PR 审查用中文、按严重级别（`.pr_agent.toml`）。
-- 纯文档、截图与本地工具脚本变更不触发线上重部署：`.github/workflows/deploy.yml` 已通过 `paths-ignore` 排除 `docs/**`、`*.md`、`tools/**`、`deploy/demo/agent-shots/**` 等非镜像构建路径；直推纯文档或工作流元配置至 `main` 时，可在提交正文附 `[skip ci]` 跳过冗余 Actions。
+- **创建 PR 必须使用受限 Bot 账号（`yuzhua-ai-bot`）**：`main` 开启了 `enforce_admins=true`、`required_approving_review_count=1` 与 `require_code_owner_reviews=true`（`.github/CODEOWNERS` 为 `@chake111`），由人类维护者 `chake111` 自建 PR 会触发自审死锁。执行 `gh pr create` 前须用 `gh auth status` 核验当前激活账号为 `yuzhua-ai-bot`（必要时 `gh auth switch --user yuzhua-ai-bot` 切换，或单条命令内经 `gh auth token --user yuzhua-ai-bot` 注入进程级 `GH_TOKEN`）；若本机未登录 `yuzhua-ai-bot` 应先提示，禁止直接用 `chake111` 创建 PR。
+- 纯文档、截图与本地工具脚本变更不触发线上重部署：`.github/workflows/deploy.yml` 已通过 `paths-ignore` 排除 `docs/**`、`*.md`、`tools/**`、`deploy/demo/agent-shots/**` 等非镜像构建路径；**凡经 PR 合入 `main` 的提交（含纯文档）严禁附 `[skip ci]`**（否则跳过 `main` 必需检查 `backend` / `frontend` 导致无法合入），`[skip ci]` 仅适用于无必需状态检查的直推场景。
 - 新增迁移放 `sql/migrations/YYYYMMDD_*.sql`，同步更新 `sql/01_schema.sql`；存量部署先跑迁移再上代码。
 - 不改历史证据、JWT 历史密钥黑名单与 `docs/品牌沿革.md` 的旧名记录。
 - 部署与排障入口：`compose.yaml`、`deploy/nginx/default.conf`、`docs/部署步骤.md`、`docs/工程规范与门禁说明.md`、`docs/adr/0012-frontend-cold-start-and-asset-delivery.md`、`docs/adr/0013-code-quality-types-and-architecture-guardrails.md`。
