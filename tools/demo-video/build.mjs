@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 演示视频一键可再生构建入口（遵守仓库 AGENTS.md 三条规矩）：
- *   规矩一：品牌文案唯一事实源 frontend/src/brand.js，严禁硬编码；
+ *   规矩一：品牌文案唯一事实源 frontend/src/brand.ts，严禁硬编码；
  *   规矩二：一条命令可再生（默认全流程，中间产物与成片落 output/demo-video/<日期>/ 不入库）；
  *   规矩三：前置健康检查、幂等准备、HyperFrames check 零错误门禁、ffprobe 硬指标核验。
  *
@@ -16,7 +16,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BRAND } from '../../frontend/src/brand.js'
+import { BRAND } from '../../frontend/src/brand.ts'
 import { buildRenderPlan, MAX_TOTAL_DURATION_SEC, validateStoryboard } from './compose/render-plan.mjs'
 import { preprocessAllClips } from './compose/ffmpeg-prep.mjs'
 import { generateHyperFramesProject } from './compose/generate-project.mjs'
@@ -373,7 +373,7 @@ async function main() {
   const preview360Path = join(dateOutputDir, 'yuzhua-demo-360p.mp4')
   const coverOutputPath = join(REPO_ROOT, 'docs', 'demo-video', 'cover.png')
 
-  log(`品牌来源: frontend/src/brand.js -> "${BRAND.name}"（${BRAND.tagline}）`)
+  log(`品牌来源: frontend/src/brand.ts -> "${BRAND.name}"（${BRAND.tagline}）`)
   log(`分镜校验通过: ${storyboard.shots.length} 镜头，总预算 ${sbCheck.totalBudgetSec}s（上限 ${MAX_TOTAL_DURATION_SEC}s）`)
   log(`输出目录: ${dateOutputDir} | stage=${stage} | date=${dateStr}`)
 

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const FRONTEND_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const FRONTEND_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const SCRIPT_PATH = resolve(FRONTEND_ROOT, 'tools', 'api-schema.mjs')
 const scratch = mkdtempSync(join(tmpdir(), 'api-schema-check-'))
 after(() => rmSync(scratch, { recursive: true, force: true }))

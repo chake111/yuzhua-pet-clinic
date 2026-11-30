@@ -1,6 +1,6 @@
-import { toast } from '@/utils/toast'
-import { clearToken, getToken } from '@/utils/token'
-import { httpFailureAction } from './httpError'
+import { toast } from '../utils/toast.ts'
+import { clearToken, getToken } from '../utils/token.ts'
+import { httpFailureAction } from './httpError.ts'
 import type {
   AuthKind,
   HttpMethod,
@@ -10,7 +10,7 @@ import type {
   RequestBody,
   ResponseData,
   Schema
-} from './types'
+} from './types.ts'
 import type { paths } from './schema.d.ts'
 
 const BASE_URL = '/api'

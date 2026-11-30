@@ -3,7 +3,7 @@
  * 演示视频 Playwright 录制与断言脚本（P2）。
  *
  * 规矩与约束：
- * - 规矩一：动态加载 frontend/src/brand.js，脚本与分镜均不硬编码品牌名。
+ * - 规矩一：动态加载 frontend/src/brand.ts，脚本与分镜均不硬编码品牌名。
  * - 规矩二：所有录屏与 timeline.json 输出到 output/demo-video/<日期>/（不入库）。
  * - 规矩三：零 pageerror / console.error、逐镜头 assertText、零账号密码泄露断言、
  *           DPR 2 分辨率与 0 灰边自动校验、北京时间 21:30 门禁。
@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '..', '..')
 const DEFAULT_STORYBOARD = join(ROOT, 'tools', 'demo-video', 'storyboard.json')
-const BRAND_MODULE_PATH = join(ROOT, 'frontend', 'src', 'brand.js')
+const BRAND_MODULE_PATH = join(ROOT, 'frontend', 'src', 'brand.ts')
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -97,7 +97,7 @@ function nowInTimezone(tz = 'Asia/Shanghai') {
 const round3 = (n) => Math.round(n * 1000) / 1000
 const round4 = (n) => Math.round(n * 10000) / 10000
 
-async function loadBrand(brandSourceRel = 'frontend/src/brand.js') {
+async function loadBrand(brandSourceRel = 'frontend/src/brand.ts') {
   const abs = resolve(ROOT, brandSourceRel)
   if (!existsSync(abs)) throw new Error(`找不到品牌唯一事实源: ${abs}`)
   const mod = await import(pathToFileURL(abs).href)
@@ -155,8 +155,8 @@ function validateStoryboard(storyboard, brand) {
   if (brandHits.length) {
     issues.push(`发现硬编码品牌名（应改用 {{brand.name}}）：\n  - ${brandHits.join('\n  - ')}`)
   }
-  if (storyboard.brandSource !== 'frontend/src/brand.js') {
-    issues.push(`brandSource 应为 frontend/src/brand.js（实际 ${storyboard.brandSource}）`)
+  if (storyboard.brandSource !== 'frontend/src/brand.ts') {
+    issues.push(`brandSource 应为 frontend/src/brand.ts（实际 ${storyboard.brandSource}）`)
   }
   if (storyboard.videoSpec?.silent !== true) {
     issues.push('videoSpec.silent 必须为 true（全片静音）')
@@ -362,7 +362,7 @@ function startReadOnlyStaticServer(rootDir) {
     const server = http.createServer((req, res) => {
       try {
         const pathname = decodeURIComponent((req.url || '/').split('?')[0])
-        const rel = pathname === '/' ? 'agent-draft.html' : pathname.replace(/^\/+/, '')
+        const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '')
         const abs = resolve(absRoot, rel)
         if (!abs.startsWith(absRoot) || !existsSync(abs) || statSync(abs).isDirectory()) {
           res.writeHead(404)
@@ -1394,7 +1394,7 @@ async function runRecording(args, storyboard, brand) {
     clipMetas.set('admin-dashboard', await adminClip.closeAndFinalize(outDir))
 
     // =========================================================================
-    // Clip 5: landing-demo (S08: 本地只读静态服 + 首帧前样式净化 deploy/demo/agent-draft.html)
+    // Clip 5: landing-demo (S08: 本地只读静态服 + 首帧前样式净化 deploy/demo/index.html)
     // =========================================================================
     console.log('\n[phase] Clip 5: landing-demo (S08)')
     const landingClip = new ClipSession({
@@ -1551,7 +1551,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2))
   if (!existsSync(args.storyboard)) throw new Error(`找不到分镜文件: ${args.storyboard}`)
   const storyboard = JSON.parse(readFileSync(args.storyboard, 'utf8'))
-  const brand = await loadBrand(storyboard.brandSource || 'frontend/src/brand.js')
+  const brand = await loadBrand(storyboard.brandSource || 'frontend/src/brand.ts')
   const check = validateStoryboard(storyboard, brand)
 
   if (args.dryRun) {

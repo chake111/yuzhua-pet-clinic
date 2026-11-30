@@ -1,14 +1,14 @@
 /**
- * 将 brand.js + storyboard.json + timeline.json 编译为确定性的合成计划（renderPlan）。
+ * 将 brand.ts + storyboard.json + timeline.json 编译为确定性的合成计划（renderPlan）。
  *
  * 关键不变量：
- * 1. 所有品牌文案仅从 frontend/src/brand.js 注入，绝不硬编码。
+ * 1. 所有品牌文案仅从 frontend/src/brand.ts 注入，绝不硬编码。
  * 2. 所有原始秒数均以原始 WebM 第 0 帧为原点，由 gaps[] 唯一事实源计算裁切段与时间映射。
  * 3. 分屏镜头（split）依据 syncPairs[].leftMinusRightSec 锁死左右两路的时间轴与空档裁切，
  *    确保左右画面的实时交互与已读回执误差 ≤ 1 帧。
  * 4. 全片总时长硬上限 ≤ 60.0s（默认预算 ≤ 58.0s），每条字幕 ≤ 14 字。
  */
-import { BRAND } from '../../../frontend/src/brand.js'
+import { BRAND } from '../../../frontend/src/brand.ts'
 
 export const MAX_TOTAL_DURATION_SEC = 60.0
 export const DEFAULT_BUDGET_SEC = 58.0
@@ -19,7 +19,7 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const round3 = (v) => Math.round(v * 1000) / 1000
 
 /**
- * 将字符串中的 {{brand.*}} 占位符替换为 frontend/src/brand.js 的正式文案。
+ * 将字符串中的 {{brand.*}} 占位符替换为 frontend/src/brand.ts 的正式文案。
  */
 export function interpolateBrand(value) {
   if (typeof value === 'string') {
@@ -59,7 +59,7 @@ export function validateStoryboard(rawStoryboard) {
   // 规矩一：检查原始 JSON 文本中是否硬编码了品牌名（允许使用 {{brand.name}}）
   const rawText = JSON.stringify(rawStoryboard)
   if (rawText.includes(BRAND.name)) {
-    errors.push(`storyboard.json 含硬编码品牌名（应使用 {{brand.name}} 占位符从 frontend/src/brand.js 注入）`)
+    errors.push(`storyboard.json 含硬编码品牌名（应使用 {{brand.name}} 占位符从 frontend/src/brand.ts 注入）`)
   }
 
   let totalBudgetSec = 0
