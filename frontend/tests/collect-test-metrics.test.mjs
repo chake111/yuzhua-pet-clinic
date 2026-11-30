@@ -124,11 +124,13 @@ test('单端模式容错缺失文件、Top-10 慢测试排序、基线 Delta、�
     assert.equal(javaMetrics.slowTestsTop10[1]?.durationMs, 13000)
     assert.equal(javaMetrics.slowTestsTop10[1]?.slow, false)
 
+    const baselineData = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8'))
+    const jwtBase = baselineData.modules['backend/src/main/java/com/yuzhua/security/JwtUtils.java'].baseline
     const jwt = javaMetrics.modules.find((m) => m.path === 'backend/src/main/java/com/yuzhua/security/JwtUtils.java')
     assert.equal(jwt?.lineCoveragePct, 50)
     assert.equal(jwt?.mutationScorePct, 66.66)
-    assert.equal(jwt?.baselinePct, 70)
-    assert.equal(jwt?.deltaPct, -3.34)
+    assert.equal(jwt?.baselinePct, jwtBase)
+    assert.equal(jwt?.deltaPct, Number((66.66 - jwtBase).toFixed(2)))
     assert.deepEqual(jwt?.survivedLines, [44])
 
     assert.deepEqual(javaMetrics.zeroCoverageTier1, [
@@ -157,11 +159,12 @@ test('单端模式容错缺失文件、Top-10 慢测试排序、基线 Delta、�
     }))
 
     const tsMetrics = collectTestMetrics({ repoDir: tmpDir, lang: 'ts' })
+    const allergyBase = baselineData.modules['frontend/src/utils/allergy.ts'].baseline
     const allergy = tsMetrics.modules.find((m) => m.path === 'frontend/src/utils/allergy.ts')
     assert.equal(allergy?.lineCoveragePct, 100)
     assert.equal(allergy?.mutationScorePct, 50)
-    assert.equal(allergy?.baselinePct, 97.87)
-    assert.equal(allergy?.deltaPct, -47.87)
+    assert.equal(allergy?.baselinePct, allergyBase)
+    assert.equal(allergy?.deltaPct, Number((50 - allergyBase).toFixed(2)))
     assert.deepEqual(allergy?.survivedLines, [7])
     assert.ok(tsMetrics.zeroCoverageTier1.includes('frontend/src/api/http.ts'))
 
