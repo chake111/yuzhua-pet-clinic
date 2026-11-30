@@ -260,15 +260,29 @@ test('集成：医生表与病历表都在预算内，且状态列留有余量',
 })
 
 test('集成：医生表的密度阶梯在任意宽度下都放得下', () => {
-  // 扫 450–1800 每一像素：切到更窄一档时，可见列必须立刻放得下，不允许有"过渡区"溢出。
-  // 450 是最窄一档（医生 + 状态 + 操作）；再窄就取消固定操作列、整表横向滚动，见 Doctors.vue 的 pinActions。
-  for (let width = 450; width <= 1800; width++) {
+  // 扫 320–2400 每一像素：验证可见列与宽度单调非减，[450, 2400] 不溢出，[320, 449] 固定收至 450px。
+  let prevWidth = 0
+  let prevShownKeys = []
+  for (let width = 320; width <= 2400; width++) {
     const hidden = hiddenColumns(width)
     const shown = DOCTOR_COLUMNS.filter((c) => !hidden.has(c.key))
-    const total = shown.reduce((sum, c) => sum + c.width, 0)
-    assert.ok(total <= width, `容器 ${width}px 时可见列仍有 ${total}px，溢出 ${total - width}px`)
+    const shownKeys = shown.map((c) => c.key)
+    const total = visibleWidth(width)
+    assert.ok(total >= 450 && total <= TABLE_BUDGET, `容器 ${width}px 时 visibleWidth=${total} 超出 [450, ${TABLE_BUDGET}]`)
+    assert.ok(total >= prevWidth, `容器 ${width}px 时 visibleWidth=${total} 小于前一像素 ${prevWidth}`)
+    assert.ok(
+      prevShownKeys.every((key) => shownKeys.includes(key)),
+      `容器 ${width}px 时可见列非单调非减`
+    )
+    if (width < 450) {
+      assert.equal(total, 450, `容器 ${width}px (<450) 时 visibleWidth 应固定为 450`)
+    } else {
+      assert.ok(total <= width, `容器 ${width}px 时可见列仍有 ${total}px，溢出 ${total - width}px`)
+    }
     assert.ok(shown.some((c) => c.key === 'status'), `容器 ${width}px 时状态列被收掉`)
     assert.ok(shown.some((c) => c.key === 'actions'), `容器 ${width}px 时操作列被收掉`)
+    prevWidth = total
+    prevShownKeys = shownKeys
   }
 })
 
