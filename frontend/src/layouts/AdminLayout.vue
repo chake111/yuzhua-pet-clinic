@@ -67,6 +67,7 @@ const detail = computed(() => detailCrumb.find((d) => d.re.test(route.path)))
 const active = computed(() => detail.value ? detail.value.parent : menus.value.find((m) => route.path === m.to)?.to || '')
 const parentLabel = computed(() => menus.value.find((m) => m.to === active.value)?.label)
 const crumb = computed(() => detail.value?.label || parentLabel.value || '工作台')
+const viewKey = computed(() => (Object.keys(route.params).length ? route.path : undefined))
 
 async function poll(): Promise<void> {
   if (!store.isDoctor) {
@@ -160,7 +161,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
       <section class="body">
         <div v-if="!detail" class="admin-page-heading"><h1>{{ crumb }}</h1></div>
-        <router-view />
+        <router-view :key="viewKey" />
       </section>
     </div>
   </div>

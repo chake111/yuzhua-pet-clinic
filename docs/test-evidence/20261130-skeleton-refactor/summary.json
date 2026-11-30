@@ -1,0 +1,800 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-29T16:52:09.902Z",
+  "mode": "verify",
+  "baseUrl": "http://127.0.0.1:8088",
+  "delayMs": 2500,
+  "wsDelayMs": 1600,
+  "browserChannel": "msedge",
+  "consultSessions": {
+    "client": 1,
+    "doctor": 1
+  },
+  "overallPassed": true,
+  "assertions": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "groups": {
+      "staticChromeClickable": {
+        "passed": true,
+        "checks": [
+          {
+            "id": "client-home",
+            "path": "/",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".hero h1",
+                "passed": true
+              },
+              {
+                "label": "搜索输入框",
+                "selector": "input[aria-label=\"搜索医生\"]",
+                "passed": true
+              },
+              {
+                "label": "搜索按钮",
+                "selector": ".hero button:has-text(\"搜索\")",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "client-doctors",
+            "path": "/doctors",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".doctor-list h1",
+                "passed": true
+              },
+              {
+                "label": "搜索输入框",
+                "selector": "input[aria-label=\"搜索医生\"]",
+                "passed": true
+              },
+              {
+                "label": "搜索按钮",
+                "selector": ".filter button:has-text(\"搜索\")",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "client-doctor-detail",
+            "path": "/doctor/1",
+            "passed": true,
+            "items": [
+              {
+                "label": "顶栏返回首页",
+                "selector": "header.top a.brand",
+                "passed": true
+              },
+              {
+                "label": "底栏主导航",
+                "selector": "nav.tabs button.tab",
+                "passed": true
+              },
+              {
+                "label": "页内返回键",
+                "selector": ".doctor-detail button.back",
+                "skipped": true,
+                "passed": true
+              },
+              {
+                "label": "页内静态标题",
+                "selector": ".doctor-detail .page-head h1",
+                "skipped": true,
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "client-booking",
+            "path": "/book/1",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".booking-page h1",
+                "passed": true
+              },
+              {
+                "label": "返回键",
+                "selector": ".booking-page button.back",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "client-consult-list",
+            "path": "/consult",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".list-heading h1",
+                "passed": true
+              },
+              {
+                "label": "发起问诊 CTA",
+                "selector": ".list-heading button:has-text(\"发起问诊\")",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "client-my-orders",
+            "path": "/me/orders",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".wrap h1",
+                "passed": true
+              },
+              {
+                "label": "状态筛选 Tab",
+                "selector": ".el-tabs__item",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "client-consult-room",
+            "path": "/consult/1",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": "header.head h1",
+                "passed": true
+              },
+              {
+                "label": "返回键",
+                "selector": "header.head button.back",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "admin-appointments",
+            "path": "/admin/appointments",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".admin-page-heading h1",
+                "passed": true
+              },
+              {
+                "label": "状态筛选框",
+                "selector": ".filter .el-select",
+                "passed": true
+              },
+              {
+                "label": "重置按钮",
+                "selector": ".filter button:has-text(\"重置\")",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "admin-doctors",
+            "path": "/admin/doctors",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".admin-page-heading h1",
+                "passed": true
+              },
+              {
+                "label": "关键词搜索框",
+                "selector": ".filter input",
+                "passed": true
+              },
+              {
+                "label": "新增医生 CTA",
+                "selector": ".filter button:has-text(\"新增医生\")",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "admin-pets",
+            "path": "/admin/pets",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".admin-page-heading h1",
+                "passed": true
+              },
+              {
+                "label": "关键词搜索框",
+                "selector": ".filter input",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "admin-dashboard",
+            "path": "/admin/dashboard",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".admin-page-heading h1",
+                "passed": true
+              },
+              {
+                "label": "侧栏导航项",
+                "selector": ".side .el-menu-item",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          },
+          {
+            "id": "admin-consult-room",
+            "path": "/admin/consult/1",
+            "passed": true,
+            "items": [
+              {
+                "label": "页标题",
+                "selector": ".consult-page header.head h1",
+                "passed": true
+              },
+              {
+                "label": "返回键",
+                "selector": ".consult-page header.head button.back",
+                "passed": true
+              }
+            ],
+            "loadingMaskCount": 0
+          }
+        ]
+      },
+      "noFakeEmptyState": {
+        "passed": true,
+        "checks": [
+          {
+            "id": "client-consult-room:api-delay",
+            "path": "/consult/1",
+            "passed": true,
+            "skCount": 11
+          },
+          {
+            "id": "client-consult-room:ws-sync",
+            "path": "/consult/1",
+            "passed": true,
+            "skCount": 8
+          },
+          {
+            "id": "admin-appointments:table-empty",
+            "path": "/admin/appointments",
+            "passed": true,
+            "tableSkCount": 28
+          },
+          {
+            "id": "admin-doctors:table-empty",
+            "path": "/admin/doctors",
+            "passed": true,
+            "tableSkCount": 28
+          },
+          {
+            "id": "admin-pets:table-empty",
+            "path": "/admin/pets",
+            "passed": true,
+            "tableSkCount": 6
+          },
+          {
+            "id": "admin-consult-room:api-delay",
+            "path": "/admin/consult/1",
+            "passed": true,
+            "skCount": 12
+          },
+          {
+            "id": "admin-consult-room:ws-sync",
+            "path": "/admin/consult/1",
+            "passed": true,
+            "skCount": 8
+          }
+        ]
+      },
+      "reducedMotionStatic": {
+        "passed": true,
+        "checks": [
+          {
+            "id": "reduced-home",
+            "path": "/",
+            "skCount": 78,
+            "animatedNames": [],
+            "passed": true
+          },
+          {
+            "id": "reduced-doctors",
+            "path": "/doctors",
+            "skCount": 60,
+            "animatedNames": [],
+            "passed": true
+          },
+          {
+            "id": "reduced-admin-appointments",
+            "path": "/admin/appointments",
+            "skCount": 29,
+            "animatedNames": [],
+            "passed": true
+          }
+        ]
+      },
+      "routeProgressBar": {
+        "passed": true,
+        "checks": [
+          {
+            "id": "route-progress-weak-net",
+            "passed": true,
+            "maxOpacityWhileActive": 1,
+            "finalOpacity": 0,
+            "shot": "shots/route-progress-active.png"
+          },
+          {
+            "id": "route-progress-overlap-cancel",
+            "passed": true,
+            "heldA": 37,
+            "heldB": 7,
+            "droppedDuringOverlap": false,
+            "finalOpacity": 0
+          }
+        ]
+      }
+    }
+  },
+  "metrics": [
+    {
+      "id": "client-home",
+      "path": "/",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0.0113,
+      "clsEntryCount": 1,
+      "containerSelector": ".home",
+      "loadingHeightPx": 1422,
+      "steadyHeightPx": 2414,
+      "heightDeltaPx": 992,
+      "docLoadingHeightPx": 1554,
+      "docSteadyHeightPx": 2546,
+      "docHeightDeltaPx": 992,
+      "loadingSkCount": 78,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-home-loading.png"
+    },
+    {
+      "id": "client-doctors",
+      "path": "/doctors",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0.0001,
+      "clsEntryCount": 1,
+      "containerSelector": ".doctor-list",
+      "loadingHeightPx": 902,
+      "steadyHeightPx": 2686,
+      "heightDeltaPx": 1784,
+      "docLoadingHeightPx": 1034,
+      "docSteadyHeightPx": 2818,
+      "docHeightDeltaPx": 1784,
+      "loadingSkCount": 60,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-doctors-loading.png"
+    },
+    {
+      "id": "client-doctor-detail",
+      "path": "/doctor/1",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0,
+      "clsEntryCount": 0,
+      "containerSelector": ".doctor-detail",
+      "loadingHeightPx": 775,
+      "steadyHeightPx": 1761,
+      "heightDeltaPx": 986,
+      "docLoadingHeightPx": 932,
+      "docSteadyHeightPx": 1893,
+      "docHeightDeltaPx": 961,
+      "loadingSkCount": 19,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-doctor-detail-loading.png"
+    },
+    {
+      "id": "client-booking",
+      "path": "/book/1",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0,
+      "clsEntryCount": 0,
+      "containerSelector": ".booking-page",
+      "loadingHeightPx": 811,
+      "steadyHeightPx": 1121,
+      "heightDeltaPx": 310,
+      "docLoadingHeightPx": 943,
+      "docSteadyHeightPx": 1253,
+      "docHeightDeltaPx": 310,
+      "loadingSkCount": 16,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-booking-loading.png"
+    },
+    {
+      "id": "client-consult-list",
+      "path": "/consult",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0,
+      "clsEntryCount": 0,
+      "containerSelector": ".pc-narrow",
+      "loadingHeightPx": 588,
+      "steadyHeightPx": 432,
+      "heightDeltaPx": 156,
+      "docLoadingHeightPx": 932,
+      "docSteadyHeightPx": 932,
+      "docHeightDeltaPx": 0,
+      "loadingSkCount": 16,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-consult-list-loading.png"
+    },
+    {
+      "id": "client-my-orders",
+      "path": "/me/orders",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0,
+      "clsEntryCount": 0,
+      "containerSelector": ".wrap",
+      "loadingHeightPx": 718,
+      "steadyHeightPx": 3502,
+      "heightDeltaPx": 2784,
+      "docLoadingHeightPx": 1076,
+      "docSteadyHeightPx": 3860,
+      "docHeightDeltaPx": 2784,
+      "loadingSkCount": 27,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-my-orders-loading.png"
+    },
+    {
+      "id": "client-consult-room",
+      "path": "/consult/1",
+      "role": "client",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "cls": 0.046,
+      "clsEntryCount": 2,
+      "containerSelector": ".page",
+      "loadingHeightPx": 932,
+      "steadyHeightPx": 932,
+      "heightDeltaPx": 0,
+      "docLoadingHeightPx": 932,
+      "docSteadyHeightPx": 932,
+      "docHeightDeltaPx": 0,
+      "loadingSkCount": 11,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/client-consult-room-loading.png",
+      "wsSyncShot": "shots/client-consult-room-ws-sync.png"
+    },
+    {
+      "id": "admin-appointments",
+      "path": "/admin/appointments",
+      "role": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cls": 0.0042,
+      "clsEntryCount": 1,
+      "containerSelector": ".page",
+      "loadingHeightPx": 535,
+      "steadyHeightPx": 1837,
+      "heightDeltaPx": 1302,
+      "docLoadingHeightPx": 900,
+      "docSteadyHeightPx": 1997,
+      "docHeightDeltaPx": 1097,
+      "loadingSkCount": 29,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/admin-appointments-loading.png"
+    },
+    {
+      "id": "admin-doctors",
+      "path": "/admin/doctors",
+      "role": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cls": 0.0008,
+      "clsEntryCount": 1,
+      "containerSelector": ".page",
+      "loadingHeightPx": 535,
+      "steadyHeightPx": 1270,
+      "heightDeltaPx": 735,
+      "docLoadingHeightPx": 900,
+      "docSteadyHeightPx": 1430,
+      "docHeightDeltaPx": 530,
+      "loadingSkCount": 29,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/admin-doctors-loading.png"
+    },
+    {
+      "id": "admin-pets",
+      "path": "/admin/pets",
+      "role": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cls": 0.0005,
+      "clsEntryCount": 1,
+      "containerSelector": ".page",
+      "loadingHeightPx": 487,
+      "steadyHeightPx": 959,
+      "heightDeltaPx": 472,
+      "docLoadingHeightPx": 900,
+      "docSteadyHeightPx": 1119,
+      "docHeightDeltaPx": 219,
+      "loadingSkCount": 7,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/admin-pets-loading.png"
+    },
+    {
+      "id": "admin-dashboard",
+      "path": "/admin/dashboard",
+      "role": "admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cls": 0.0004,
+      "clsEntryCount": 1,
+      "containerSelector": ".page",
+      "loadingHeightPx": 970,
+      "steadyHeightPx": 989,
+      "heightDeltaPx": 19,
+      "docLoadingHeightPx": 1130,
+      "docSteadyHeightPx": 1149,
+      "docHeightDeltaPx": 19,
+      "loadingSkCount": 20,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/admin-dashboard-loading.png"
+    },
+    {
+      "id": "admin-consult-room",
+      "path": "/admin/consult/1",
+      "role": "doctor",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cls": 0.0135,
+      "clsEntryCount": 1,
+      "containerSelector": ".consult-page",
+      "loadingHeightPx": 796,
+      "steadyHeightPx": 796,
+      "heightDeltaPx": 0,
+      "docLoadingHeightPx": 900,
+      "docSteadyHeightPx": 900,
+      "docHeightDeltaPx": 0,
+      "loadingSkCount": 12,
+      "loadingMaskCount": 0,
+      "loadingShot": "shots/admin-consult-room-loading.png",
+      "wsSyncShot": "shots/admin-consult-room-ws-sync.png"
+    }
+  ],
+  "comparison": {
+    "baselineFile": "E:\\git_repo\\pet-clinic\\docs\\test-evidence\\20261130-skeleton-baseline\\summary.json",
+    "baselineGeneratedAt": "2026-11-29T16:21:10.190Z",
+    "baselineAssertionsPassed": 0,
+    "currentAssertionsPassed": 4,
+    "pages": [
+      {
+        "id": "client-home",
+        "path": "/",
+        "baselineCls": 0.0195,
+        "currentCls": 0.0113,
+        "clsDelta": -0.0082,
+        "baselineLoadingHeightPx": 1417,
+        "currentLoadingHeightPx": 1422,
+        "baselineSteadyHeightPx": 2414,
+        "currentSteadyHeightPx": 2414,
+        "baselineHeightDeltaPx": 997,
+        "currentHeightDeltaPx": 992,
+        "heightDeltaChangePx": -5
+      },
+      {
+        "id": "client-doctors",
+        "path": "/doctors",
+        "baselineCls": 0.0529,
+        "currentCls": 0.0001,
+        "clsDelta": -0.0528,
+        "baselineLoadingHeightPx": 430,
+        "currentLoadingHeightPx": 902,
+        "baselineSteadyHeightPx": 2686,
+        "currentSteadyHeightPx": 2686,
+        "baselineHeightDeltaPx": 2256,
+        "currentHeightDeltaPx": 1784,
+        "heightDeltaChangePx": -472
+      },
+      {
+        "id": "client-doctor-detail",
+        "path": "/doctor/1",
+        "baselineCls": 0.0764,
+        "currentCls": 0,
+        "clsDelta": -0.0764,
+        "baselineLoadingHeightPx": 116,
+        "currentLoadingHeightPx": 775,
+        "baselineSteadyHeightPx": 1761,
+        "currentSteadyHeightPx": 1761,
+        "baselineHeightDeltaPx": 1645,
+        "currentHeightDeltaPx": 986,
+        "heightDeltaChangePx": -659
+      },
+      {
+        "id": "client-booking",
+        "path": "/book/1",
+        "baselineCls": 0.0524,
+        "currentCls": 0,
+        "clsDelta": -0.0524,
+        "baselineLoadingHeightPx": 220,
+        "currentLoadingHeightPx": 811,
+        "baselineSteadyHeightPx": 1121,
+        "currentSteadyHeightPx": 1121,
+        "baselineHeightDeltaPx": 901,
+        "currentHeightDeltaPx": 310,
+        "heightDeltaChangePx": -591
+      },
+      {
+        "id": "client-consult-list",
+        "path": "/consult",
+        "baselineCls": 0.006,
+        "currentCls": 0,
+        "clsDelta": -0.006,
+        "baselineLoadingHeightPx": 324,
+        "currentLoadingHeightPx": 588,
+        "baselineSteadyHeightPx": 432,
+        "currentSteadyHeightPx": 432,
+        "baselineHeightDeltaPx": 108,
+        "currentHeightDeltaPx": 156,
+        "heightDeltaChangePx": 48
+      },
+      {
+        "id": "client-my-orders",
+        "path": "/me/orders",
+        "baselineCls": 0.0487,
+        "currentCls": 0,
+        "clsDelta": -0.0487,
+        "baselineLoadingHeightPx": 286,
+        "currentLoadingHeightPx": 718,
+        "baselineSteadyHeightPx": 3502,
+        "currentSteadyHeightPx": 3502,
+        "baselineHeightDeltaPx": 3216,
+        "currentHeightDeltaPx": 2784,
+        "heightDeltaChangePx": -432
+      },
+      {
+        "id": "client-consult-room",
+        "path": "/consult/1",
+        "baselineCls": 0.046,
+        "currentCls": 0.046,
+        "clsDelta": 0,
+        "baselineLoadingHeightPx": 932,
+        "currentLoadingHeightPx": 932,
+        "baselineSteadyHeightPx": 932,
+        "currentSteadyHeightPx": 932,
+        "baselineHeightDeltaPx": 0,
+        "currentHeightDeltaPx": 0,
+        "heightDeltaChangePx": 0
+      },
+      {
+        "id": "admin-appointments",
+        "path": "/admin/appointments",
+        "baselineCls": 0.0454,
+        "currentCls": 0.0042,
+        "clsDelta": -0.0412,
+        "baselineLoadingHeightPx": 247,
+        "currentLoadingHeightPx": 535,
+        "baselineSteadyHeightPx": 1837,
+        "currentSteadyHeightPx": 1837,
+        "baselineHeightDeltaPx": 1590,
+        "currentHeightDeltaPx": 1302,
+        "heightDeltaChangePx": -288
+      },
+      {
+        "id": "admin-doctors",
+        "path": "/admin/doctors",
+        "baselineCls": 0.0587,
+        "currentCls": 0.0008,
+        "clsDelta": -0.0579,
+        "baselineLoadingHeightPx": 247,
+        "currentLoadingHeightPx": 535,
+        "baselineSteadyHeightPx": 1270,
+        "currentSteadyHeightPx": 1270,
+        "baselineHeightDeltaPx": 1023,
+        "currentHeightDeltaPx": 735,
+        "heightDeltaChangePx": -288
+      },
+      {
+        "id": "admin-pets",
+        "path": "/admin/pets",
+        "baselineCls": 0.0409,
+        "currentCls": 0.0005,
+        "clsDelta": -0.0404,
+        "baselineLoadingHeightPx": 247,
+        "currentLoadingHeightPx": 487,
+        "baselineSteadyHeightPx": 959,
+        "currentSteadyHeightPx": 959,
+        "baselineHeightDeltaPx": 712,
+        "currentHeightDeltaPx": 472,
+        "heightDeltaChangePx": -240
+      },
+      {
+        "id": "admin-dashboard",
+        "path": "/admin/dashboard",
+        "baselineCls": 0.0287,
+        "currentCls": 0.0004,
+        "clsDelta": -0.0283,
+        "baselineLoadingHeightPx": 0,
+        "currentLoadingHeightPx": 970,
+        "baselineSteadyHeightPx": 989,
+        "currentSteadyHeightPx": 989,
+        "baselineHeightDeltaPx": 989,
+        "currentHeightDeltaPx": 19,
+        "heightDeltaChangePx": -970
+      },
+      {
+        "id": "admin-consult-room",
+        "path": "/admin/consult/1",
+        "baselineCls": 0.0135,
+        "currentCls": 0.0135,
+        "clsDelta": 0,
+        "baselineLoadingHeightPx": 796,
+        "currentLoadingHeightPx": 796,
+        "baselineSteadyHeightPx": 796,
+        "currentSteadyHeightPx": 796,
+        "baselineHeightDeltaPx": 0,
+        "currentHeightDeltaPx": 0,
+        "heightDeltaChangePx": 0
+      }
+    ]
+  },
+  "pageErrors": []
+}

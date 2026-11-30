@@ -11,6 +11,7 @@ import {
 import { PERIOD, text } from '@/utils/dict'
 import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
 import { newIdempotencyKey } from '@/utils/idempotencyKey'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { groupSlotsByDate, localNow, type DateSlotGroup } from '@/utils/schedule'
 import ImageUpload from '@/components/ImageUpload.vue'
 import PetForm from '@/views/client/components/PetForm.vue'
@@ -25,9 +26,16 @@ const doctorId = Number(route.params.doctorId)
 const doctor = ref<DoctorVo | null>(null)
 const slotList = ref<ScheduleVo[]>([])
 const myPets = ref<PetVo[]>([])
-const failed = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() =>
+  resolveViewPhase({
+    loading: loader.loading.value,
+    loadedOnce: loader.loadedOnce.value,
+    failed: loader.failed.value,
+    hasData: Boolean(doctor.value)
+  })
+)
 const petsFailed = ref(false)
-const loading = ref(true)
 const busy = ref(false)
 
 const petOpen = ref(false)
@@ -183,7 +191,7 @@ function validateBeforeSubmit(): ErrorField | undefined {
 }
 
 async function submit(): Promise<void> {
-  if (busy.value || loading.value) return
+  if (busy.value || loader.loading.value) return
   if (paidOrder.value) {
     await router.replace(`/order/${paidOrder.value.id}`)
     return
@@ -241,32 +249,55 @@ onBeforeUnmount(() => {
 })
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    const [d] = await Promise.all([doctorDetail(doctorId), reloadSlots(), loadPets(true)])
-    doctor.value = d
-    if (!d) return
-    if (d.status !== 1) form.scheduleId = null
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  const d = await loader.run(async () => {
+    const [doc] = await Promise.all([doctorDetail(doctorId), reloadSlots(), loadPets(true)])
+    return doc
+  })
+  if (d === undefined) return
+  doctor.value = d
+  if (d && d.status !== 1) form.scheduleId = null
 }
 
 </script>
 
 <template>
-  <div class="pc-narrow has-cta booking-page" :style="{ '--cta-bar-height': `${ctaHeight}px` }" v-loading="loading">
+  <div class="pc-narrow has-cta booking-page" :style="{ '--cta-bar-height': `${ctaHeight}px` }" :aria-busy="loader.loading.value">
     <header class="page-head">
       <button class="back" type="button" aria-label="返回上一页" @click="goBack">
         <el-icon><ArrowLeft /></el-icon>
       </button>
       <h1 class="pc-title">确认挂号</h1>
     </header>
-    <LoadFailure v-if="failed" @retry="load" />
-    <el-empty v-else-if="!loading && !doctor" description="暂无医生信息" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+    <div v-else-if="phase === 'initial'" class="sk-booking" aria-hidden="true">
+      <div class="sk-row">
+        <span class="sk sk-circle sk-doc-ava" />
+        <div class="sk-stack sk-grow">
+          <span class="sk sk-line sk-w-35" />
+          <span class="sk sk-line-sm sk-w-50" />
+        </div>
+      </div>
+      <div class="pc-card sk-card blk">
+        <span class="sk sk-line sk-w-25" />
+        <div class="sk-date-row">
+          <span v-for="i in 4" :key="i" class="sk sk-date-cell" />
+        </div>
+        <div class="sk-slot-row">
+          <span v-for="i in 3" :key="i" class="sk sk-slot-cell" />
+        </div>
+      </div>
+      <div class="pc-card sk-card blk">
+        <span class="sk sk-line sk-w-25" />
+        <div class="sk-pet-row">
+          <span v-for="i in 2" :key="i" class="sk sk-pet-cell" />
+        </div>
+      </div>
+      <div class="pc-card sk-card blk">
+        <span class="sk sk-line sk-w-25" />
+        <span class="sk sk-area" />
+      </div>
+    </div>
+    <el-empty v-else-if="phase === 'empty'" description="暂无医生信息" />
     <template v-else-if="doctor">
 
     <section class="who">
@@ -456,5 +487,15 @@ async function load(): Promise<void> {
   .day-switch-enter-active, .day-switch-leave-active { transition: none; }
   .day-switch-enter-from, .day-switch-leave-to { transform: none; }
 }
+.sk-booking { min-height: 540px; }
+.sk-doc-ava { width: 48px; height: 48px; }
+.sk-grow { flex: 1; min-width: 0; }
+.sk-date-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sk-date-cell { height: 80px; border-radius: var(--radius-sm); }
+.sk-slot-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sk-slot-cell { height: 76px; border-radius: var(--radius-sm); }
+.sk-pet-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sk-pet-cell { height: 64px; border-radius: var(--radius-sm); }
+.sk-area { height: 92px; border-radius: var(--radius-sm); }
 
 </style>

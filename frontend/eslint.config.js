@@ -153,10 +153,12 @@ const ENTRY_COMPONENTS = [
   'src/components/LoginForm.vue',
   'src/components/LoginScene.vue',
   'src/components/DoctorCard.vue',
+  'src/components/DoctorCardSkeleton.vue',
   'src/components/LoadFailure.vue',
   'src/components/DeptIcon.vue',
   'src/components/StatusChip.vue',
-  'src/components/EntryIcon.vue'
+  'src/components/EntryIcon.vue',
+  'src/components/RouteProgressBar.vue'
 ]
 const ENTRY_OTHER = [
   'src/main.ts',
@@ -255,14 +257,14 @@ export default [
     }
   },
   {
-    files: ['src/utils/toast.ts'],
+    files: ['src/utils/toast.ts', 'src/utils/routeProgress.ts', 'src/utils/loadingPhase.ts'],
     rules: {
       'no-restricted-imports': restrictImports(ENTRY_CRITICAL_PATHS, [...ENTRY_CRITICAL_PATTERNS, ...UTILS_PATTERNS])
     }
   },
   {
     files: ['src/utils/**/*.{js,ts}'],
-    ignores: ['src/utils/messageBox.ts', 'src/utils/toast.ts'],
+    ignores: ['src/utils/messageBox.ts', 'src/utils/toast.ts', 'src/utils/routeProgress.ts', 'src/utils/loadingPhase.ts'],
     rules: {
       'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], UTILS_PATTERNS)
     }

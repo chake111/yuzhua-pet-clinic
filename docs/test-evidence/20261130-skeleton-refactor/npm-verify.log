@@ -1,0 +1,812 @@
+
+> yuzhua-frontend@1.0.0 verify
+> npm run api:check && npm run typecheck && npm run lint && npm run style-guard && npm run deadcode && npm run test:coverage && npm run build && npm run bundle-budget
+
+
+> yuzhua-frontend@1.0.0 api:check
+> node tools/api-schema.mjs --check
+
+✨ openapi-typescript 7.13.0
+
+> yuzhua-frontend@1.0.0 typecheck
+> vue-tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit
+
+
+> yuzhua-frontend@1.0.0 lint
+> eslint src tests tools eslint.config.js vite.config.ts
+
+
+> yuzhua-frontend@1.0.0 style-guard
+> node tools/style-guard/check.mjs
+
+样式护栏通过
+
+> yuzhua-frontend@1.0.0 deadcode
+> knip
+
+
+> yuzhua-frontend@1.0.0 test:coverage
+> node --test --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 "--test-coverage-include=tools/style-guard/index.mjs" "--test-coverage-include=src/utils/tableDensity.ts" "tests/*.test.mjs"
+
+TAP version 13
+# Subtest: 空值、空白与纯标点不判定为真实过敏
+ok 1 - 空值、空白与纯标点不判定为真实过敏
+  ---
+  duration_ms: 2.1184
+  type: 'test'
+  ...
+# Subtest: 精确无过敏表达及首尾中英文标点与 NFKC 归一化均返回 false
+ok 2 - 精确无过敏表达及首尾中英文标点与 NFKC 归一化均返回 false
+  ---
+  duration_ms: 0.4334
+  type: 'test'
+  ...
+# Subtest: 真实过敏与混合过敏语句一律返回 true（防漏报）
+ok 3 - 真实过敏与混合过敏语句一律返回 true（防漏报）
+  ---
+  duration_ms: 0.2324
+  type: 'test'
+  ...
+# Subtest: 后台健康摘要不让无过敏遮盖既往病史，并兼顾真实过敏与原文回退
+ok 4 - 后台健康摘要不让无过敏遮盖既往病史，并兼顾真实过敏与原文回退
+  ---
+  duration_ms: 0.2672
+  type: 'test'
+  ...
+# Subtest: api-schema.mjs --write 生成 LF 文件且 --check 一致通过、漂移失败
+ok 5 - api-schema.mjs --write 生成 LF 文件且 --check 一致通过、漂移失败
+  ---
+  duration_ms: 5505.1874
+  type: 'test'
+  ...
+# Subtest: 品牌常量不含旧名
+ok 6 - 品牌常量不含旧名
+  ---
+  duration_ms: 4.7088
+  type: 'test'
+  ...
+# Subtest: parseEntryAssetsFromHtml 提取入口脚本/样式/modulepreload 并忽略外链与普通资源
+ok 7 - parseEntryAssetsFromHtml 提取入口脚本/样式/modulepreload 并忽略外链与普通资源
+  ---
+  duration_ms: 3.1434
+  type: 'test'
+  ...
+# Subtest: 合规 dist 产物通过全部门禁，且 demo-preload.json 严格排除 dynamicImports
+ok 8 - 合规 dist 产物通过全部门禁，且 demo-preload.json 严格排除 dynamicImports
+  ---
+  duration_ms: 99.698
+  type: 'test'
+  ...
+# Subtest: gzipDirectory（--gzip-only 模式）为 >=256B 可压缩文本生成 .gz 并跳过过小文件
+ok 9 - gzipDirectory（--gzip-only 模式）为 >=256B 可压缩文本生成 .gz 并跳过过小文件
+  ---
+  duration_ms: 19.454
+  type: 'test'
+  ...
+# Subtest: index.html gzip 超过 14 KB 时拦截失败
+ok 10 - index.html gzip 超过 14 KB 时拦截失败
+  ---
+  duration_ms: 84.2237
+  type: 'test'
+  ...
+# Subtest: 首屏入口关键路径总 gzip 超过 85 KB 时拦截失败
+ok 11 - 首屏入口关键路径总 gzip 超过 85 KB 时拦截失败
+  ---
+  duration_ms: 107.5785
+  type: 'test'
+  ...
+# Subtest: 入口关键路径 chunk 文件名或内容包含 echarts 时拦截失败
+ok 12 - 入口关键路径 chunk 文件名或内容包含 echarts 时拦截失败
+  ---
+  duration_ms: 143.8165
+  type: 'test'
+  ...
+# Subtest: dist/assets/ 单张图片超过 50 KB 时拦截失败
+ok 13 - dist/assets/ 单张图片超过 50 KB 时拦截失败
+  ---
+  duration_ms: 65.4062
+  type: 'test'
+  ...
+# Subtest: 关键文本资产缺失同名 .gz 时拦截失败
+ok 14 - 关键文本资产缺失同名 .gz 时拦截失败
+  ---
+  duration_ms: 49.3929
+  type: 'test'
+  ...
+# Subtest: demo-preload.json 缺失或指向不存在资产时拦截失败
+ok 15 - demo-preload.json 缺失或指向不存在资产时拦截失败
+  ---
+  duration_ms: 81.3854
+  type: 'test'
+  ...
+# business-rules passed: payment deadline, governance, suggestion draft, admin history, schedule availability, notice draft
+# Subtest: tests\\business-rules.test.mjs
+ok 5 - tests\\business-rules.test.mjs
+  ---
+  duration_ms: 228.7318
+  type: 'test'
+  ...
+# Subtest: 高风险白名单文件：export 必须带 <=16 行且无类型标注的 JSDoc，非 export 禁止 JSDoc
+ok 17 - 高风险白名单文件：export 必须带 <=16 行且无类型标注的 JSDoc，非 export 禁止 JSDoc
+  ---
+  duration_ms: 159.8132
+  type: 'test'
+  ...
+# Subtest: 非白名单源文件与 Vue 组件严禁写 JSDoc
+ok 18 - 非白名单源文件与 Vue 组件严禁写 JSDoc
+  ---
+  duration_ms: 22.6588
+  type: 'test'
+  ...
+# Subtest: 全文件非文档注释白名单：仅限缩进一致 <=6 行的 // 原因: 或 // TODO(\#n):，禁行尾与块注释
+ok 19 - 全文件非文档注释白名单：仅限缩进一致 <=6 行的 // 原因: 或 // TODO(\#n):，禁行尾与块注释
+  ---
+  duration_ms: 20.5067
+  type: 'test'
+  ...
+# Subtest: Vue <template> 注释仅限 <=3 行 <!-- 原因: / TODO(\#n): -->，且 <style> 豁免
+ok 20 - Vue <template> 注释仅限 <=3 行 <!-- 原因: / TODO(\#n): -->，且 <style> 豁免
+  ---
+  duration_ms: 12.0528
+  type: 'test'
+  ...
+# Subtest: 指令型注释豁免、禁令与抑制棘轮校验
+ok 21 - 指令型注释豁免、禁令与抑制棘轮校验
+  ---
+  duration_ms: 111.3413
+  type: 'test'
+  ...
+# Subtest: 拦截注释代码、变更叙述、超密度与禁用词表（含反引号豁免）
+ok 22 - 拦截注释代码、变更叙述、超密度与禁用词表（含反引号豁免）
+  ---
+  duration_ms: 19.2608
+  type: 'test'
+  ...
+# Subtest: 测试基线：禁止无断言空测试与测试文件中的死代码/变更叙述
+ok 23 - 测试基线：禁止无断言空测试与测试文件中的死代码/变更叙述
+  ---
+  duration_ms: 15.0489
+  type: 'test'
+  ...
+# Subtest: .guardrails 目录显式排除不触发规则
+ok 24 - .guardrails 目录显式排除不触发规则
+  ---
+  duration_ms: 2.5144
+  type: 'test'
+  ...
+# PASS 屏蔽当前图片关闭预览并清理切换列表
+# PASS 屏蔽整场会话清理该面板预览
+# PASS client：会话处置和离开页面清理症状照片，保留其他会话预览
+# PASS admin：会话处置和离开页面清理症状照片，保留其他会话预览
+# PASS 屏蔽非当前图片后切换列表清除该图片
+# PASS 治理当前面板时保留其他来源的预览
+# PASS 断线期间恢复的消息随新连接历史显示
+# PASS 新连接同步期间屏蔽事件继续过滤随后到达的旧快照
+# PASS 双方在线恢复对方消息发送READ，恢复本人消息不发送
+# PASS 同步期间恢复的消息在历史就绪后确认已读
+# PASS 页面不可见时收到对侧消息不标已读，切回可见才补标
+# PASS onState(error) 不清 historyReady，已读不会被永久卡住
+# PASS historyReady 是 read 的前置门：断线期间根本不尝试发，重连后由 HISTORY 补上
+# PASS visibilitychange 真的接线：挂 1 次、卸载解 1 次、切回前台补发 READ
+# PASS 在线与结束状态更新符合预期
+# PASS resolveChatEmptyView 覆盖全部 7 种连接状态、空区与终态边界
+# PASS 正常已结束会话在 HISTORY 到达前返回 skeleton，到达后返回 empty 且不置 moderated
+# PASS MODERATION 帧仅在 shouldStop 时置 moderated 并在 openConsult 时复位
+# PASS 已有消息时重连或终态保留消息，零消息进入终态不显示骨架或空态
+# Subtest: tests\\consult-governance.test.mjs
+ok 7 - tests\\consult-governance.test.mjs
+  ---
+  duration_ms: 605.9233
+  type: 'test'
+  ...
+# PASS 保存回执到达后才清空草稿
+# PASS 业务拒绝保留草稿并提示原因
+# PASS 非预期异常与断连同样保留草稿
+# PASS 发送期间新输入的文字不被回执清掉
+# PASS 草稿被改写时整段保留，不吞用户新内容
+# PASS 空白草稿不触发发送
+# PASS 图片与文字共用保存回执
+# PASS 图片已上传但保存失败时明确提示
+# PASS ACK 按 requestId 对应到具体一次发送
+# PASS ERROR 帧按 requestId 拒绝并带上服务端原因
+# PASS 连接断开时待确认的发送全部拒绝
+# Subtest: tests\\consult-send.test.mjs
+ok 8 - tests\\consult-send.test.mjs
+  ---
+  duration_ms: 576.7882
+  type: 'test'
+  ...
+# Subtest: isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或未知帧
+ok 27 - isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或未知帧
+  ---
+  duration_ms: 1.7901
+  type: 'test'
+  ...
+# Subtest: 合法角色按登录侧返回对应演示账号与传入口令
+ok 28 - 合法角色按登录侧返回对应演示账号与传入口令
+  ---
+  duration_ms: 2.7409
+  type: 'test'
+  ...
+# Subtest: 跨端角色严格隔离，禁止用户端预填后台账号或反向越界
+ok 29 - 跨端角色严格隔离，禁止用户端预填后台账号或反向越界
+  ---
+  duration_ms: 0.2998
+  type: 'test'
+  ...
+# Subtest: 演示口令缺失或为空时安全降级为空串，不回退任何硬编码密码
+ok 30 - 演示口令缺失或为空时安全降级为空串，不回退任何硬编码密码
+  ---
+  duration_ms: 0.5739
+  type: 'test'
+  ...
+# Subtest: 非字符串、数组、空值、未知角色与原型属性名一律返回 null
+ok 31 - 非字符串、数组、空值、未知角色与原型属性名一律返回 null
+  ---
+  duration_ms: 0.241
+  type: 'test'
+  ...
+# warning: in the working copy of 'frontend/src/utils/calc.ts', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'frontend/src/utils/calc.ts', LF will be replaced by CRLF the next time Git touches it
+# Subtest: JaCoCo XML：新增可执行行 >= 80% 时 PASS，< 80% 时 FAIL 并列明未覆盖行号
+ok 32 - JaCoCo XML：新增可执行行 >= 80% 时 PASS，< 80% 时 FAIL 并列明未覆盖行号
+  ---
+  duration_ms: 4.906
+  type: 'test'
+  ...
+# Subtest: Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判定 >= 80% 与 < 80%
+ok 33 - Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判定 >= 80% 与 < 80%
+  ---
+  duration_ms: 2.9879
+  type: 'test'
+  ...
+# Subtest: 零可执行增量行（纯 record VO、dto/entity/props/config、package-info、Vue/文档或删除行）短路 PASS
+ok 34 - 零可执行增量行（纯 record VO、dto/entity/props/config、package-info、Vue/文档或删除行）短路 PASS
+  ---
+  duration_ms: 0.5136
+  type: 'test'
+  ...
+# Subtest: CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)
+ok 35 - CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)
+  ---
+  duration_ms: 1357.0558
+  type: 'test'
+  ...
+# Subtest: Home.vue（首屏 ∩ client 视图）同时受首屏禁导、底层 http 与跨端隔离约束
+ok 36 - Home.vue（首屏 ∩ client 视图）同时受首屏禁导、底层 http 与跨端隔离约束
+  ---
+  duration_ms: 9287.0629
+  type: 'test'
+  ...
+# Subtest: LoginForm.vue（首屏 ∩ 通用组件）同时受首屏禁导与组件反向依赖约束
+ok 37 - LoginForm.vue（首屏 ∩ 通用组件）同时受首屏禁导与组件反向依赖约束
+  ---
+  duration_ms: 400.599
+  type: 'test'
+  ...
+# Subtest: messageBox.ts 允许具名导入 ElMessageBox，但仍拦截全量导入与上层依赖
+ok 38 - messageBox.ts 允许具名导入 ElMessageBox，但仍拦截全量导入与上层依赖
+  ---
+  duration_ms: 7588.0757
+  type: 'test'
+  ...
+# Subtest: ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user、@/api/admin 与相对路径回绕
+ok 39 - ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user、@/api/admin 与相对路径回绕
+  ---
+  duration_ms: 5321.6116
+  type: 'test'
+  ...
+# Subtest: RouteProgressBar.vue 与 DoctorCardSkeleton.vue 同时受首屏禁导与组件反向依赖约束
+ok 40 - RouteProgressBar.vue 与 DoctorCardSkeleton.vue 同时受首屏禁导与组件反向依赖约束
+  ---
+  duration_ms: 485.0343
+  type: 'test'
+  ...
+# Subtest: routeProgress.ts 与 loadingPhase.ts 同时受首屏禁导与工具层反向依赖约束
+ok 41 - routeProgress.ts 与 loadingPhase.ts 同时受首屏禁导与工具层反向依赖约束
+  ---
+  duration_ms: 10780.3155
+  type: 'test'
+  ...
+# http-error passed: business/network/timeout, silent and 401
+# Subtest: tests\\http-error.test.mjs
+ok 13 - tests\\http-error.test.mjs
+  ---
+  duration_ms: 371.8585
+  type: 'test'
+  ...
+# Subtest: 优先使用 crypto.randomUUID
+ok 43 - 优先使用 crypto.randomUUID
+  ---
+  duration_ms: 2.0075
+  type: 'test'
+  ...
+# Subtest: 没有 randomUUID 时走兜底，字符集与长度符合服务端校验
+ok 44 - 没有 randomUUID 时走兜底，字符集与长度符合服务端校验
+  ---
+  duration_ms: 0.4537
+  type: 'test'
+  ...
+# Subtest: 连续两次兜底结果不同，且不超过 64 字符
+ok 45 - 连续两次兜底结果不同，且不超过 64 字符
+  ---
+  duration_ms: 0.3473
+  type: 'test'
+  ...
+# Subtest: resolveViewPhase 完整覆盖 5 种视图阶段与刷新失败保留规则
+ok 46 - resolveViewPhase 完整覆盖 5 种视图阶段与刷新失败保留规则
+  ---
+  duration_ms: 1.1455
+  type: 'test'
+  ...
+# Subtest: createViewLoader 支持默认与首载初始态，首载失败后重试直接回到 initial
+ok 47 - createViewLoader 支持默认与首载初始态，首载失败后重试直接回到 initial
+  ---
+  duration_ms: 2.0848
+  type: 'test'
+  ...
+# Subtest: createViewLoader 竞态丢弃过期成功与过期失败响应，刷新失败保留旧数据
+ok 48 - createViewLoader 竞态丢弃过期成功与过期失败响应，刷新失败保留旧数据
+  ---
+  duration_ms: 0.5837
+  type: 'test'
+  ...
+# Subtest: createViewLoader reset 复位状态并使在途请求失效
+ok 49 - createViewLoader reset 复位状态并使在途请求失效
+  ---
+  duration_ms: 0.3276
+  type: 'test'
+  ...
+# Subtest: 初值为 false，start 幂等且 finish 正确复位
+ok 50 - 初值为 false，start 幂等且 finish 正确复位
+  ---
+  duration_ms: 3.1814
+  type: 'test'
+  ...
+# Subtest: 重叠导航取消不提前熄灭进度条，完成与其他失败正确复位
+ok 51 - 重叠导航取消不提前熄灭进度条，完成与其他失败正确复位
+  ---
+  duration_ms: 9.3241
+  type: 'test'
+  ...
+# Subtest: 守卫重定向后最终完成正确复位，不泄露状态
+ok 52 - 守卫重定向后最终完成正确复位，不泄露状态
+  ---
+  duration_ms: 2.3542
+  type: 'test'
+  ...
+# schedule-period passed: boundaries, switching, legacy edits, batch uniqueness, capacity minimum
+# Subtest: tests\\schedule-period.test.mjs
+ok 17 - tests\\schedule-period.test.mjs
+  ---
+  duration_ms: 332.7233
+  type: 'test'
+  ...
+# Subtest: stripComments：注释被抹成空格，行号不位移
+ok 54 - stripComments：注释被抹成空格，行号不位移
+  ---
+  duration_ms: 2.3997
+  type: 'test'
+  ...
+# Subtest: extractStyleBlocks：单块、多块与没有 style 的情况
+ok 55 - extractStyleBlocks：单块、多块与没有 style 的情况
+  ---
+  duration_ms: 1.67
+  type: 'test'
+  ...
+# Subtest: parseRules：普通规则、多选择器与 @media 里的规则
+ok 56 - parseRules：普通规则、多选择器与 @media 里的规则
+  ---
+  duration_ms: 0.7094
+  type: 'test'
+  ...
+# Subtest: parseRules：忽略注释与只有容器的空块
+ok 57 - parseRules：忽略注释与只有容器的空块
+  ---
+  duration_ms: 0.2833
+  type: 'test'
+  ...
+# Subtest: parseRules：行号随 lineOffset 偏移
+ok 58 - parseRules：行号随 lineOffset 偏移
+  ---
+  duration_ms: 0.2028
+  type: 'test'
+  ...
+# Subtest: declaredProps：去重、忽略空段与没有冒号的片段
+ok 59 - declaredProps：去重、忽略空段与没有冒号的片段
+  ---
+  duration_ms: 4.2562
+  type: 'test'
+  ...
+# Subtest: parseTableColumns：width、min-width、两者并存与都没有
+ok 60 - parseTableColumns：width、min-width、两者并存与都没有
+  ---
+  duration_ms: 0.8665
+  type: 'test'
+  ...
+# Subtest: columnBudget：缺宽度的列按 0 计
+ok 61 - columnBudget：缺宽度的列按 0 计
+  ---
+  duration_ms: 0.2879
+  type: 'test'
+  ...
+# Subtest: extractTables：弹窗里的表格被标记出来
+ok 62 - extractTables：弹窗里的表格被标记出来
+  ---
+  duration_ms: 0.7792
+  type: 'test'
+  ...
+# Subtest: auditSources：.pc-page-heading 复活时报错
+ok 63 - auditSources：.pc-page-heading 复活时报错
+  ---
+  duration_ms: 0.8675
+  type: 'test'
+  ...
+# Subtest: auditSources：页标题字号只允许在 main.css 声明
+ok 64 - auditSources：页标题字号只允许在 main.css 声明
+  ---
+  duration_ms: 0.4316
+  type: 'test'
+  ...
+# Subtest: auditSources：页面骨架只允许保留间距类覆盖
+ok 65 - auditSources：页面骨架只允许保留间距类覆盖
+  ---
+  duration_ms: 0.5319
+  type: 'test'
+  ...
+# Subtest: auditSources：骨架规则不误伤后代选择器与用户端
+ok 66 - auditSources：骨架规则不误伤后代选择器与用户端
+  ---
+  duration_ms: 0.2787
+  type: 'test'
+  ...
+# Subtest: auditSources：表格列宽超出预算时报错，弹窗表格不计入
+ok 67 - auditSources：表格列宽超出预算时报错，弹窗表格不计入
+  ---
+  duration_ms: 0.3655
+  type: 'test'
+  ...
+# Subtest: auditSources：外壳宽度写死时报错，用令牌则通过
+ok 68 - auditSources：外壳宽度写死时报错，用令牌则通过
+  ---
+  duration_ms: 0.4089
+  type: 'test'
+  ...
+# Subtest: auditSources：一次返回多处违规，且按文件顺序排列
+ok 69 - auditSources：一次返回多处违规，且按文件顺序排列
+  ---
+  duration_ms: 0.255
+  type: 'test'
+  ...
+# Subtest: collectSources：递归收集 css/vue，路径用 / 分隔
+ok 70 - collectSources：递归收集 css/vue，路径用 / 分隔
+  ---
+  duration_ms: 15.4379
+  type: 'test'
+  ...
+# Subtest: auditSources：模板里写回 .pc-page-heading 也算复活
+ok 71 - auditSources：模板里写回 .pc-page-heading 也算复活
+  ---
+  duration_ms: 0.3044
+  type: 'test'
+  ...
+# Subtest: auditSources：.pc-title 不带 h1 前缀同样不许声明字号
+ok 72 - auditSources：.pc-title 不带 h1 前缀同样不许声明字号
+  ---
+  duration_ms: 0.2156
+  type: 'test'
+  ...
+# Subtest: parseRules：字符串里的花括号不参与深度计算
+ok 73 - parseRules：字符串里的花括号不参与深度计算
+  ---
+  duration_ms: 0.2984
+  type: 'test'
+  ...
+# Subtest: parseRules：转义引号不会提前结束字符串
+ok 74 - parseRules：转义引号不会提前结束字符串
+  ---
+  duration_ms: 0.2212
+  type: 'test'
+  ...
+# Subtest: lineOf：返回字面量首次出现的行号
+ok 75 - lineOf：返回字面量首次出现的行号
+  ---
+  duration_ms: 0.2103
+  type: 'test'
+  ...
+# Subtest: auditSources：pageTitleFile 可换，便于检查别的入口文件
+ok 76 - auditSources：pageTitleFile 可换，便于检查别的入口文件
+  ---
+  duration_ms: 0.2896
+  type: 'test'
+  ...
+# Subtest: parseRules：多余的右括号不会让解析器崩掉
+ok 77 - parseRules：多余的右括号不会让解析器崩掉
+  ---
+  duration_ms: 0.2286
+  type: 'test'
+  ...
+# Subtest: 集成：真实 src 通过全部规则
+ok 78 - 集成：真实 src 通过全部规则
+  ---
+  duration_ms: 112.6976
+  type: 'test'
+  ...
+# Subtest: 集成：医生表与病历表都在预算内，且状态列留有余量
+ok 79 - 集成：医生表与病历表都在预算内，且状态列留有余量
+  ---
+  duration_ms: 52.6535
+  type: 'test'
+  ...
+# Subtest: 集成：医生表的密度阶梯在任意宽度下都放得下
+ok 80 - 集成：医生表的密度阶梯在任意宽度下都放得下
+  ---
+  duration_ms: 6.3263
+  type: 'test'
+  ...
+# Subtest: 集成：密度阶梯里的列宽与 Doctors.vue 模板一致
+ok 81 - 集成：密度阶梯里的列宽与 Doctors.vue 模板一致
+  ---
+  duration_ms: 50.723
+  type: 'test'
+  ...
+# Subtest: tableDensity：五档分别收起哪些列
+ok 82 - tableDensity：五档分别收起哪些列
+  ---
+  duration_ms: 0.2821
+  type: 'test'
+  ...
+# Subtest: tableDensity：阶梯里写了也不许收掉医生、状态与操作
+ok 83 - tableDensity：阶梯里写了也不许收掉医生、状态与操作
+  ---
+  duration_ms: 0.1471
+  type: 'test'
+  ...
+# Subtest: tableDensity：阶梯没有兜底档时回落到最后一档，空阶梯返回空集合
+ok 84 - tableDensity：阶梯没有兜底档时回落到最后一档，空阶梯返回空集合
+  ---
+  duration_ms: 0.12
+  type: 'test'
+  ...
+# Subtest: tableDensity：visibleWidth 只累加可见列
+ok 85 - tableDensity：visibleWidth 只累加可见列
+  ---
+  duration_ms: 0.3312
+  type: 'test'
+  ...
+1..85
+# tests 85
+# suites 0
+# pass 85
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 35182.3342
+# start of coverage report
+# ------------------------------------------------------------------
+# file              | line % | branch % | funcs % | uncovered lines
+# ------------------------------------------------------------------
+# src               |        |          |         | 
+#  utils            |        |          |         | 
+#   tableDensity.ts | 100.00 |   100.00 |  100.00 | 
+# tools             |        |          |         | 
+#  style-guard      |        |          |         | 
+#   index.mjs       | 100.00 |    96.51 |  100.00 | 
+# ------------------------------------------------------------------
+# all files         | 100.00 |    96.91 |  100.00 | 
+# ------------------------------------------------------------------
+# end of coverage report
+
+> yuzhua-frontend@1.0.0 build
+> node -r ./esbuild-tmp-shim.cjs node_modules/vite/bin/vite.js build && node tools/postbuild-assets.mjs
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2476 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32massets/logo-DcgZEwI_.svg                           [39m[1m[2m  0.74 kB[22m[1m[22m[2m │ gzip:  0.40 kB[22m
+[2mdist/[22m[32mindex.html                                         [39m[1m[2m  3.17 kB[22m[1m[22m[2m │ gzip:  1.69 kB[22m
+[2mdist/[22m[32massets/tuantuan-8wo1R5K3.webp                      [39m[1m[2m 30.58 kB[22m[1m[22m
+[2mdist/[22m[32m.vite/manifest.json                                [39m[1m[2m 70.57 kB[22m[1m[22m[2m │ gzip:  6.97 kB[22m
+[2mdist/[22m[35massets/el-tooltip-D7jGJQuE.css                     [39m[1m[2m  0.02 kB[22m[1m[22m[2m │ gzip:  0.04 kB[22m
+[2mdist/[22m[35massets/ChangePasswordForm-D0kmjYfl.css             [39m[1m[2m  0.05 kB[22m[1m[22m[2m │ gzip:  0.07 kB[22m
+[2mdist/[22m[35massets/PetForm-DCyfVhSn.css                        [39m[1m[2m  0.13 kB[22m[1m[22m[2m │ gzip:  0.11 kB[22m
+[2mdist/[22m[35massets/el-overlay-Boq-0vby.css                     [39m[1m[2m  0.21 kB[22m[1m[22m[2m │ gzip:  0.16 kB[22m
+[2mdist/[22m[35massets/NotFound-C1HSd5gq.css                       [39m[1m[2m  0.29 kB[22m[1m[22m[2m │ gzip:  0.20 kB[22m
+[2mdist/[22m[35massets/Records-Dy4vDD_4.css                        [39m[1m[2m  0.36 kB[22m[1m[22m[2m │ gzip:  0.22 kB[22m
+[2mdist/[22m[35massets/Pets-DB0yD7Rj.css                           [39m[1m[2m  0.39 kB[22m[1m[22m[2m │ gzip:  0.22 kB[22m
+[2mdist/[22m[35massets/ConsultList-BSQBsKrP.css                    [39m[1m[2m  0.41 kB[22m[1m[22m[2m │ gzip:  0.23 kB[22m
+[2mdist/[22m[35massets/Notices-Daajhhhy.css                        [39m[1m[2m  0.43 kB[22m[1m[22m[2m │ gzip:  0.25 kB[22m
+[2mdist/[22m[35massets/Users-BsgidsG9.css                          [39m[1m[2m  0.44 kB[22m[1m[22m[2m │ gzip:  0.23 kB[22m
+[2mdist/[22m[35massets/MyProfile-B4TWdzO5.css                      [39m[1m[2m  0.45 kB[22m[1m[22m[2m │ gzip:  0.24 kB[22m
+[2mdist/[22m[35massets/Doctors-ek-F72bs.css                        [39m[1m[2m  0.54 kB[22m[1m[22m[2m │ gzip:  0.26 kB[22m
+[2mdist/[22m[35massets/Register-BtcHhchy.css                       [39m[1m[2m  0.55 kB[22m[1m[22m[2m │ gzip:  0.29 kB[22m
+[2mdist/[22m[35massets/el-image-BayqNUqQ.css                       [39m[1m[2m  0.60 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[35massets/Profile-Be3KMLct.css                        [39m[1m[2m  0.70 kB[22m[1m[22m[2m │ gzip:  0.33 kB[22m
+[2mdist/[22m[35massets/RecordDetail-B0UHhft5.css                   [39m[1m[2m  0.75 kB[22m[1m[22m[2m │ gzip:  0.35 kB[22m
+[2mdist/[22m[35massets/ImageViewerHost-DWmj-cL5.css                [39m[1m[2m  0.84 kB[22m[1m[22m[2m │ gzip:  0.41 kB[22m
+[2mdist/[22m[35massets/Departments-Bdax324Y.css                    [39m[1m[2m  0.90 kB[22m[1m[22m[2m │ gzip:  0.43 kB[22m
+[2mdist/[22m[35massets/el-avatar-ChSQbsJk.css                      [39m[1m[2m  0.90 kB[22m[1m[22m[2m │ gzip:  0.36 kB[22m
+[2mdist/[22m[35massets/ImageGallery-BxVfXKy2.css                   [39m[1m[2m  0.91 kB[22m[1m[22m[2m │ gzip:  0.39 kB[22m
+[2mdist/[22m[35massets/Mine-B_RnHH4L.css                           [39m[1m[2m  1.04 kB[22m[1m[22m[2m │ gzip:  0.45 kB[22m
+[2mdist/[22m[35massets/ImageUpload-Dbd03qXh.css                    [39m[1m[2m  1.09 kB[22m[1m[22m[2m │ gzip:  0.44 kB[22m
+[2mdist/[22m[35massets/el-empty-CVP3GKYY.css                       [39m[1m[2m  1.18 kB[22m[1m[22m[2m │ gzip:  0.47 kB[22m
+[2mdist/[22m[35massets/RecordDetail-CDZn91Vd.css                   [39m[1m[2m  1.27 kB[22m[1m[22m[2m │ gzip:  0.44 kB[22m
+[2mdist/[22m[35massets/el-badge-D2f8IdHS.css                       [39m[1m[2m  1.29 kB[22m[1m[22m[2m │ gzip:  0.48 kB[22m
+[2mdist/[22m[35massets/NewConsult-CtGYlMfG.css                     [39m[1m[2m  1.41 kB[22m[1m[22m[2m │ gzip:  0.50 kB[22m
+[2mdist/[22m[35massets/ConsultRoom-CA1gbOf1.css                    [39m[1m[2m  1.42 kB[22m[1m[22m[2m │ gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/ConsultRecords-DNtBjUDE.css                 [39m[1m[2m  1.44 kB[22m[1m[22m[2m │ gzip:  0.55 kB[22m
+[2mdist/[22m[35massets/el-page-header-DpeVLac0.css                 [39m[1m[2m  1.50 kB[22m[1m[22m[2m │ gzip:  0.52 kB[22m
+[2mdist/[22m[35massets/MyRecords-FZVKmAzW.css                      [39m[1m[2m  1.54 kB[22m[1m[22m[2m │ gzip:  0.56 kB[22m
+[2mdist/[22m[35massets/NoticeDetail-D1LHt6mh.css                   [39m[1m[2m  1.61 kB[22m[1m[22m[2m │ gzip:  0.55 kB[22m
+[2mdist/[22m[35massets/el-rate-DMnj_Zp-.css                        [39m[1m[2m  1.62 kB[22m[1m[22m[2m │ gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/ReviewForm-DdmBuoHb.css                     [39m[1m[2m  1.70 kB[22m[1m[22m[2m │ gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/ConsultList-DdDf-IDx.css                    [39m[1m[2m  1.71 kB[22m[1m[22m[2m │ gzip:  0.60 kB[22m
+[2mdist/[22m[35massets/NoticeList-b5Tok9u6.css                     [39m[1m[2m  1.79 kB[22m[1m[22m[2m │ gzip:  0.60 kB[22m
+[2mdist/[22m[35massets/PetPicker-w3sx5BAJ.css                      [39m[1m[2m  1.96 kB[22m[1m[22m[2m │ gzip:  0.72 kB[22m
+[2mdist/[22m[35massets/DoctorList-bX_WDcqp.css                     [39m[1m[2m  1.96 kB[22m[1m[22m[2m │ gzip:  0.68 kB[22m
+[2mdist/[22m[35massets/ConsultRoom-CFVu8Uaq.css                    [39m[1m[2m  2.07 kB[22m[1m[22m[2m │ gzip:  0.70 kB[22m
+[2mdist/[22m[35massets/el-image-viewer-gMO4unAN.css                [39m[1m[2m  2.20 kB[22m[1m[22m[2m │ gzip:  0.68 kB[22m
+[2mdist/[22m[35massets/Dashboard-DlXKMRAa.css                      [39m[1m[2m  2.83 kB[22m[1m[22m[2m │ gzip:  0.83 kB[22m
+[2mdist/[22m[35massets/MyPets-BdbRNw_J.css                         [39m[1m[2m  3.07 kB[22m[1m[22m[2m │ gzip:  0.85 kB[22m
+[2mdist/[22m[35massets/el-radio-button-CP7zFYBB.css                [39m[1m[2m  3.20 kB[22m[1m[22m[2m │ gzip:  0.79 kB[22m
+[2mdist/[22m[35massets/el-segmented-BrBfuYty.css                   [39m[1m[2m  3.39 kB[22m[1m[22m[2m │ gzip:  0.83 kB[22m
+[2mdist/[22m[35massets/el-descriptions-JWA4q49d.css                [39m[1m[2m  3.46 kB[22m[1m[22m[2m │ gzip:  0.62 kB[22m
+[2mdist/[22m[35massets/el-dialog-xSqOu1ov.css                      [39m[1m[2m  3.61 kB[22m[1m[22m[2m │ gzip:  0.99 kB[22m
+[2mdist/[22m[35massets/el-popper-CdRa5pJV.css                      [39m[1m[2m  3.85 kB[22m[1m[22m[2m │ gzip:  0.91 kB[22m
+[2mdist/[22m[35massets/Reviews-nddhSULy.css                        [39m[1m[2m  3.88 kB[22m[1m[22m[2m │ gzip:  1.12 kB[22m
+[2mdist/[22m[35massets/MedicalRecordSheet-DD4hMKrf.css             [39m[1m[2m  3.91 kB[22m[1m[22m[2m │ gzip:  0.98 kB[22m
+[2mdist/[22m[35massets/el-switch-D4DpnEEB.css                      [39m[1m[2m  3.93 kB[22m[1m[22m[2m │ gzip:  0.96 kB[22m
+[2mdist/[22m[35massets/Appointments-CJ6OGYKQ.css                   [39m[1m[2m  4.06 kB[22m[1m[22m[2m │ gzip:  1.07 kB[22m
+[2mdist/[22m[35massets/AppointmentDetail-Cbwfc4_R.css              [39m[1m[2m  4.09 kB[22m[1m[22m[2m │ gzip:  1.10 kB[22m
+[2mdist/[22m[35massets/el-drawer-DTZA-gSw.css                      [39m[1m[2m  4.10 kB[22m[1m[22m[2m │ gzip:  1.07 kB[22m
+[2mdist/[22m[35massets/MySchedule-BlM2b8bn.css                     [39m[1m[2m  4.16 kB[22m[1m[22m[2m │ gzip:  0.96 kB[22m
+[2mdist/[22m[35massets/el-input-number-Cp42U08B.css                [39m[1m[2m  4.37 kB[22m[1m[22m[2m │ gzip:  0.91 kB[22m
+[2mdist/[22m[35massets/el-radio-group-D4zDdkaV.css                 [39m[1m[2m  4.47 kB[22m[1m[22m[2m │ gzip:  0.98 kB[22m
+[2mdist/[22m[35massets/messageBox-BfgoYLdd.css                     [39m[1m[2m  4.80 kB[22m[1m[22m[2m │ gzip:  1.17 kB[22m
+[2mdist/[22m[35massets/el-form-item-FJlhuP5i.css                   [39m[1m[2m  5.84 kB[22m[1m[22m[2m │ gzip:  1.01 kB[22m
+[2mdist/[22m[35massets/el-pagination-paQ4fmUo.css                  [39m[1m[2m  7.05 kB[22m[1m[22m[2m │ gzip:  1.20 kB[22m
+[2mdist/[22m[35massets/base-5CsF5IUF.css                           [39m[1m[2m  7.80 kB[22m[1m[22m[2m │ gzip:  1.97 kB[22m
+[2mdist/[22m[35massets/Workbench-BULWoX05.css                      [39m[1m[2m  9.13 kB[22m[1m[22m[2m │ gzip:  2.04 kB[22m
+[2mdist/[22m[35massets/ConsultPanel-DzQxUGRe.css                   [39m[1m[2m  9.21 kB[22m[1m[22m[2m │ gzip:  2.08 kB[22m
+[2mdist/[22m[35massets/DoctorDetail-C_UWXbcL.css                   [39m[1m[2m  9.37 kB[22m[1m[22m[2m │ gzip:  2.04 kB[22m
+[2mdist/[22m[35massets/el-dropdown-item-HcSjJkjA.css               [39m[1m[2m 10.18 kB[22m[1m[22m[2m │ gzip:  1.43 kB[22m
+[2mdist/[22m[35massets/el-input-BTCMdhiN.css                       [39m[1m[2m 11.20 kB[22m[1m[22m[2m │ gzip:  1.88 kB[22m
+[2mdist/[22m[35massets/OrderDetail-DA1OR-Re.css                    [39m[1m[2m 11.34 kB[22m[1m[22m[2m │ gzip:  2.32 kB[22m
+[2mdist/[22m[35massets/Booking-BcniJnce.css                        [39m[1m[2m 11.85 kB[22m[1m[22m[2m │ gzip:  2.97 kB[22m
+[2mdist/[22m[35massets/AdminLayout-DWeYzE7V.css                    [39m[1m[2m 13.52 kB[22m[1m[22m[2m │ gzip:  2.55 kB[22m
+[2mdist/[22m[35massets/Schedules-BPBYdpn-.css                      [39m[1m[2m 15.50 kB[22m[1m[22m[2m │ gzip:  2.81 kB[22m
+[2mdist/[22m[35massets/el-select-De5g2loW.css                      [39m[1m[2m 16.95 kB[22m[1m[22m[2m │ gzip:  2.71 kB[22m
+[2mdist/[22m[35massets/MyOrders-r4VGEUJM.css                       [39m[1m[2m 19.11 kB[22m[1m[22m[2m │ gzip:  3.01 kB[22m
+[2mdist/[22m[35massets/el-button-BMfkKDg_.css                      [39m[1m[2m 19.95 kB[22m[1m[22m[2m │ gzip:  2.17 kB[22m
+[2mdist/[22m[35massets/el-table-column-CGtjekpn.css                [39m[1m[2m 26.12 kB[22m[1m[22m[2m │ gzip:  3.81 kB[22m
+[2mdist/[22m[35massets/el-date-picker-CnrcpGza.css                 [39m[1m[2m 31.32 kB[22m[1m[22m[2m │ gzip:  4.35 kB[22m
+[2mdist/[22m[35massets/el-col-JJvwCnWd.css                         [39m[1m[2m 36.53 kB[22m[1m[22m[2m │ gzip:  3.53 kB[22m
+[2mdist/[22m[35massets/index-CbSPRcVq.css                          [39m[1m[2m 49.15 kB[22m[1m[22m[2m │ gzip:  9.68 kB[22m
+[2mdist/[22m[36massets/refs-D6FW0B1r.js                            [39m[1m[2m  0.06 kB[22m[1m[22m[2m │ gzip:  0.08 kB[22m
+[2mdist/[22m[36massets/event-BB_Ol6Sd.js                           [39m[1m[2m  0.08 kB[22m[1m[22m[2m │ gzip:  0.09 kB[22m
+[2mdist/[22m[36massets/validator-8LNwfZgZ.js                       [39m[1m[2m  0.09 kB[22m[1m[22m[2m │ gzip:  0.10 kB[22m
+[2mdist/[22m[36massets/common-BsDOEHyL.js                          [39m[1m[2m  0.10 kB[22m[1m[22m[2m │ gzip:  0.11 kB[22m
+[2mdist/[22m[36massets/castArray-DFLxG0Yk.js                       [39m[1m[2m  0.14 kB[22m[1m[22m[2m │ gzip:  0.14 kB[22m
+[2mdist/[22m[36massets/typescript-BLyfMek1.js                      [39m[1m[2m  0.19 kB[22m[1m[22m[2m │ gzip:  0.16 kB[22m
+[2mdist/[22m[36massets/clamp-WSx0DPd-.js                           [39m[1m[2m  0.27 kB[22m[1m[22m[2m │ gzip:  0.18 kB[22m
+[2mdist/[22m[36massets/allergy-nCcsTBoZ.js                         [39m[1m[2m  0.33 kB[22m[1m[22m[2m │ gzip:  0.30 kB[22m
+[2mdist/[22m[36massets/schedule-ByRN7CO8.js                        [39m[1m[2m  0.42 kB[22m[1m[22m[2m │ gzip:  0.26 kB[22m
+[2mdist/[22m[36massets/index-DPewyait.js                           [39m[1m[2m  0.52 kB[22m[1m[22m[2m │ gzip:  0.39 kB[22m
+[2mdist/[22m[36massets/index-Dqablqfb.js                           [39m[1m[2m  0.63 kB[22m[1m[22m[2m │ gzip:  0.39 kB[22m
+[2mdist/[22m[36massets/vnode-DiMXjFMb.js                           [39m[1m[2m  0.69 kB[22m[1m[22m[2m │ gzip:  0.43 kB[22m
+[2mdist/[22m[36massets/paymentDeadline-ANWsqa66.js                 [39m[1m[2m  0.72 kB[22m[1m[22m[2m │ gzip:  0.35 kB[22m
+[2mdist/[22m[36massets/NotFound-DB39XhF2.js                        [39m[1m[2m  0.80 kB[22m[1m[22m[2m │ gzip:  0.58 kB[22m
+[2mdist/[22m[36massets/index-utUfNkOM.js                           [39m[1m[2m  0.84 kB[22m[1m[22m[2m │ gzip:  0.51 kB[22m
+[2mdist/[22m[36massets/omit-szmpLlIL.js                            [39m[1m[2m  0.96 kB[22m[1m[22m[2m │ gzip:  0.58 kB[22m
+[2mdist/[22m[36massets/debounce-CIany-gd.js                        [39m[1m[2m  1.06 kB[22m[1m[22m[2m │ gzip:  0.57 kB[22m
+[2mdist/[22m[36massets/constants-DoaumT5s.js                       [39m[1m[2m  1.42 kB[22m[1m[22m[2m │ gzip:  0.87 kB[22m
+[2mdist/[22m[36massets/index-wkwS_tHV.js                           [39m[1m[2m  1.47 kB[22m[1m[22m[2m │ gzip:  0.80 kB[22m
+[2mdist/[22m[36massets/ImageGallery-DqejyWNz.js                    [39m[1m[2m  1.53 kB[22m[1m[22m[2m │ gzip:  0.91 kB[22m
+[2mdist/[22m[36massets/index-CD0BfFaU.js                           [39m[1m[2m  1.64 kB[22m[1m[22m[2m │ gzip:  0.57 kB[22m
+[2mdist/[22m[36massets/Mine-35oElDsf.js                            [39m[1m[2m  1.69 kB[22m[1m[22m[2m │ gzip:  1.03 kB[22m
+[2mdist/[22m[36massets/ImageViewerHost--gRh1WM3.js                 [39m[1m[2m  1.80 kB[22m[1m[22m[2m │ gzip:  1.13 kB[22m
+[2mdist/[22m[36massets/scroll-2s1_uEv9.js                          [39m[1m[2m  1.81 kB[22m[1m[22m[2m │ gzip:  0.96 kB[22m
+[2mdist/[22m[36massets/scheduleFormRules-D52L_fn0.js               [39m[1m[2m  1.82 kB[22m[1m[22m[2m │ gzip:  0.99 kB[22m
+[2mdist/[22m[36massets/index-htjn90Bp.js                           [39m[1m[2m  1.95 kB[22m[1m[22m[2m │ gzip:  0.98 kB[22m
+[2mdist/[22m[36massets/el-col-Cf4WNaoX.js                          [39m[1m[2m  2.12 kB[22m[1m[22m[2m │ gzip:  0.92 kB[22m
+[2mdist/[22m[36massets/ImageUpload-tgk2uZm8.js                     [39m[1m[2m  2.18 kB[22m[1m[22m[2m │ gzip:  1.26 kB[22m
+[2mdist/[22m[36massets/el-overlay-CtkriLwO.js                      [39m[1m[2m  2.32 kB[22m[1m[22m[2m │ gzip:  1.09 kB[22m
+[2mdist/[22m[36massets/ChangePasswordForm-DGBUxn9h.js              [39m[1m[2m  2.34 kB[22m[1m[22m[2m │ gzip:  1.14 kB[22m
+[2mdist/[22m[36massets/el-page-header-BH0U2TNX.js                  [39m[1m[2m  2.38 kB[22m[1m[22m[2m │ gzip:  0.98 kB[22m
+[2mdist/[22m[36massets/PetPicker-DUG7T1la.js                       [39m[1m[2m  2.47 kB[22m[1m[22m[2m │ gzip:  1.33 kB[22m
+[2mdist/[22m[36massets/MedicalRecordSheet-DzLWwcz7.js              [39m[1m[2m  2.58 kB[22m[1m[22m[2m │ gzip:  1.40 kB[22m
+[2mdist/[22m[36massets/RecordDetail-BKHAODwe.js                    [39m[1m[2m  2.78 kB[22m[1m[22m[2m │ gzip:  1.41 kB[22m
+[2mdist/[22m[36massets/el-avatar-BqpO8HA8.js                       [39m[1m[2m  2.84 kB[22m[1m[22m[2m │ gzip:  1.30 kB[22m
+[2mdist/[22m[36massets/RecordDetail-C4YLnc0c.js                    [39m[1m[2m  3.09 kB[22m[1m[22m[2m │ gzip:  1.44 kB[22m
+[2mdist/[22m[36massets/NoticeDetail-s7sZgMXo.js                    [39m[1m[2m  3.15 kB[22m[1m[22m[2m │ gzip:  1.69 kB[22m
+[2mdist/[22m[36massets/index-CQyS8jJB.js                           [39m[1m[2m  3.24 kB[22m[1m[22m[2m │ gzip:  2.16 kB[22m
+[2mdist/[22m[36massets/Profile-B4XUqT3p.js                         [39m[1m[2m  3.40 kB[22m[1m[22m[2m │ gzip:  1.61 kB[22m
+[2mdist/[22m[36massets/el-segmented-vcjl4aom.js                    [39m[1m[2m  3.41 kB[22m[1m[22m[2m │ gzip:  1.61 kB[22m
+[2mdist/[22m[36massets/MyRecords-BmtYgD-5.js                       [39m[1m[2m  3.58 kB[22m[1m[22m[2m │ gzip:  1.80 kB[22m
+[2mdist/[22m[36massets/Register-B8N8gnBu.js                        [39m[1m[2m  4.03 kB[22m[1m[22m[2m │ gzip:  1.90 kB[22m
+[2mdist/[22m[36massets/ConsultList-C07GYohf.js                     [39m[1m[2m  4.04 kB[22m[1m[22m[2m │ gzip:  2.10 kB[22m
+[2mdist/[22m[36massets/DoctorList-DPhlUpgT.js                      [39m[1m[2m  4.33 kB[22m[1m[22m[2m │ gzip:  2.15 kB[22m
+[2mdist/[22m[36massets/MyProfile-Dveqvslr.js                       [39m[1m[2m  4.42 kB[22m[1m[22m[2m │ gzip:  1.99 kB[22m
+[2mdist/[22m[36massets/el-image-DMW5TzFw.js                        [39m[1m[2m  4.51 kB[22m[1m[22m[2m │ gzip:  2.02 kB[22m
+[2mdist/[22m[36massets/el-empty-DCmCy6zh.js                        [39m[1m[2m  4.53 kB[22m[1m[22m[2m │ gzip:  1.64 kB[22m
+[2mdist/[22m[36massets/use-dialog-BwHLat0y.js                      [39m[1m[2m  4.61 kB[22m[1m[22m[2m │ gzip:  1.83 kB[22m
+[2mdist/[22m[36massets/NoticeList-BFJMU78G.js                      [39m[1m[2m  4.62 kB[22m[1m[22m[2m │ gzip:  2.24 kB[22m
+[2mdist/[22m[36massets/_baseClone-C1r70Hey.js                      [39m[1m[2m  4.77 kB[22m[1m[22m[2m │ gzip:  1.95 kB[22m
+[2mdist/[22m[36massets/core-BGVzS-G6.js                            [39m[1m[2m  4.82 kB[22m[1m[22m[2m │ gzip:  2.15 kB[22m
+[2mdist/[22m[36massets/el-descriptions-_kH98P3n.js                 [39m[1m[2m  4.82 kB[22m[1m[22m[2m │ gzip:  1.90 kB[22m
+[2mdist/[22m[36massets/Records-BxQ-z_BJ.js                         [39m[1m[2m  4.88 kB[22m[1m[22m[2m │ gzip:  2.32 kB[22m
+[2mdist/[22m[36massets/el-dialog-DP_bKjXw.js                       [39m[1m[2m  4.91 kB[22m[1m[22m[2m │ gzip:  2.14 kB[22m
+[2mdist/[22m[36massets/ConsultList-DNholHI9.js                     [39m[1m[2m  4.98 kB[22m[1m[22m[2m │ gzip:  2.43 kB[22m
+[2mdist/[22m[36massets/el-drawer-CbBn9ndH.js                       [39m[1m[2m  5.15 kB[22m[1m[22m[2m │ gzip:  2.34 kB[22m
+[2mdist/[22m[36massets/ConsultRoom-B-QFwddC.js                     [39m[1m[2m  5.18 kB[22m[1m[22m[2m │ gzip:  2.54 kB[22m
+[2mdist/[22m[36massets/el-switch-DjtxdGCp.js                       [39m[1m[2m  5.23 kB[22m[1m[22m[2m │ gzip:  1.82 kB[22m
+[2mdist/[22m[36massets/el-rate-pn_8hkHB.js                         [39m[1m[2m  5.30 kB[22m[1m[22m[2m │ gzip:  2.30 kB[22m
+[2mdist/[22m[36massets/ReviewForm-BVpXt5SW.js                      [39m[1m[2m  5.31 kB[22m[1m[22m[2m │ gzip:  2.53 kB[22m
+[2mdist/[22m[36massets/MySchedule-oW4Xc4a9.js                      [39m[1m[2m  5.40 kB[22m[1m[22m[2m │ gzip:  2.59 kB[22m
+[2mdist/[22m[36massets/index-COFw4wmJ.js                           [39m[1m[2m  5.49 kB[22m[1m[22m[2m │ gzip:  2.25 kB[22m
+[2mdist/[22m[36massets/el-radio-group-FL-Vnt0z.js                  [39m[1m[2m  5.55 kB[22m[1m[22m[2m │ gzip:  2.27 kB[22m
+[2mdist/[22m[36massets/NewConsult-YFOKeNgn.js                      [39m[1m[2m  5.67 kB[22m[1m[22m[2m │ gzip:  2.73 kB[22m
+[2mdist/[22m[36massets/createSeriesData-DrBS9pEq.js                [39m[1m[2m  5.68 kB[22m[1m[22m[2m │ gzip:  2.41 kB[22m
+[2mdist/[22m[36massets/ConsultRoom-C88D6PtW.js                     [39m[1m[2m  5.92 kB[22m[1m[22m[2m │ gzip:  2.81 kB[22m
+[2mdist/[22m[36massets/MyPets-DHpIDP8v.js                          [39m[1m[2m  6.21 kB[22m[1m[22m[2m │ gzip:  2.94 kB[22m
+[2mdist/[22m[36massets/PetForm-NNFRMzev.js                         [39m[1m[2m  6.34 kB[22m[1m[22m[2m │ gzip:  2.39 kB[22m
+[2mdist/[22m[36massets/index-Cg-e0qaB.js                           [39m[1m[2m  7.17 kB[22m[1m[22m[2m │ gzip:  3.15 kB[22m
+[2mdist/[22m[36massets/el-image-viewer-BE8ZGNPH.js                 [39m[1m[2m  7.46 kB[22m[1m[22m[2m │ gzip:  3.02 kB[22m
+[2mdist/[22m[36massets/el-input-number-BwIrVzLC.js                 [39m[1m[2m  7.49 kB[22m[1m[22m[2m │ gzip:  2.98 kB[22m
+[2mdist/[22m[36massets/Departments-BIZ3i2fs.js                     [39m[1m[2m  7.71 kB[22m[1m[22m[2m │ gzip:  3.34 kB[22m
+[2mdist/[22m[36massets/Users-yd0DRa5g.js                           [39m[1m[2m  7.78 kB[22m[1m[22m[2m │ gzip:  3.35 kB[22m
+[2mdist/[22m[36massets/Reviews-BkgUM9ti.js                         [39m[1m[2m  8.19 kB[22m[1m[22m[2m │ gzip:  3.69 kB[22m
+[2mdist/[22m[36massets/consultPanelState-CdMBNaiC.js               [39m[1m[2m  8.50 kB[22m[1m[22m[2m │ gzip:  3.17 kB[22m
+[2mdist/[22m[36massets/el-popper-kfy4qPg3.js                       [39m[1m[2m  8.58 kB[22m[1m[22m[2m │ gzip:  3.47 kB[22m
+[2mdist/[22m[36massets/event-QlHYDVw6.js                           [39m[1m[2m  8.86 kB[22m[1m[22m[2m │ gzip:  3.73 kB[22m
+[2mdist/[22m[36massets/AppointmentDetail-B6atl7yI.js               [39m[1m[2m  8.94 kB[22m[1m[22m[2m │ gzip:  3.60 kB[22m
+[2mdist/[22m[36massets/Notices-Ci5VeglZ.js                         [39m[1m[2m 10.11 kB[22m[1m[22m[2m │ gzip:  3.83 kB[22m
+[2mdist/[22m[36massets/DoctorDetail-WaO5KwAv.js                    [39m[1m[2m 10.13 kB[22m[1m[22m[2m │ gzip:  4.34 kB[22m
+[2mdist/[22m[36massets/ConsultRecords-BrjAYXUF.js                  [39m[1m[2m 10.94 kB[22m[1m[22m[2m │ gzip:  4.46 kB[22m
+[2mdist/[22m[36massets/Pets-BQhGdoIt.js                            [39m[1m[2m 10.95 kB[22m[1m[22m[2m │ gzip:  4.04 kB[22m
+[2mdist/[22m[36massets/el-pagination-BbmgV9Ph.js                   [39m[1m[2m 12.05 kB[22m[1m[22m[2m │ gzip:  4.15 kB[22m
+[2mdist/[22m[36massets/Workbench-7SkbmRPc.js                       [39m[1m[2m 12.22 kB[22m[1m[22m[2m │ gzip:  5.00 kB[22m
+[2mdist/[22m[36massets/messageBox-D08C3KKw.js                      [39m[1m[2m 12.44 kB[22m[1m[22m[2m │ gzip:  4.63 kB[22m
+[2mdist/[22m[36massets/Dashboard-BcJR6myS.js                       [39m[1m[2m 12.62 kB[22m[1m[22m[2m │ gzip:  4.70 kB[22m
+[2mdist/[22m[36massets/OrderDetail-vgWtUvdo.js                     [39m[1m[2m 13.67 kB[22m[1m[22m[2m │ gzip:  5.72 kB[22m
+[2mdist/[22m[36massets/Appointments-BbovBQgT.js                    [39m[1m[2m 13.97 kB[22m[1m[22m[2m │ gzip:  5.39 kB[22m
+[2mdist/[22m[36massets/Doctors-D39tfCG6.js                         [39m[1m[2m 14.07 kB[22m[1m[22m[2m │ gzip:  5.25 kB[22m
+[2mdist/[22m[36massets/ConsultPanel-CB8T5HXI.js                    [39m[1m[2m 14.54 kB[22m[1m[22m[2m │ gzip:  6.15 kB[22m
+[2mdist/[22m[36massets/el-dropdown-item-CK-UN1S-.js                [39m[1m[2m 15.28 kB[22m[1m[22m[2m │ gzip:  5.44 kB[22m
+[2mdist/[22m[36massets/el-input-v60GdiZ8.js                        [39m[1m[2m 16.29 kB[22m[1m[22m[2m │ gzip:  5.85 kB[22m
+[2mdist/[22m[36massets/Booking-BNEudg1B.js                         [39m[1m[2m 18.16 kB[22m[1m[22m[2m │ gzip:  7.51 kB[22m
+[2mdist/[22m[36massets/Schedules-DmZ3w_sO.js                       [39m[1m[2m 19.34 kB[22m[1m[22m[2m │ gzip:  7.04 kB[22m
+[2mdist/[22m[36massets/MyOrders-BIm88k7w.js                        [39m[1m[2m 19.96 kB[22m[1m[22m[2m │ gzip:  8.42 kB[22m
+[2mdist/[22m[36massets/AdminLayout-Cn2IDcV5.js                     [39m[1m[2m 21.16 kB[22m[1m[22m[2m │ gzip:  8.18 kB[22m
+[2mdist/[22m[36massets/el-form-item-DqEMHZ-B.js                    [39m[1m[2m 27.79 kB[22m[1m[22m[2m │ gzip:  9.71 kB[22m
+[2mdist/[22m[36massets/el-button-vH2X7NLu.js                       [39m[1m[2m 30.48 kB[22m[1m[22m[2m │ gzip: 11.44 kB[22m
+[2mdist/[22m[36massets/renderers-CdYWd300.js                       [39m[1m[2m 32.93 kB[22m[1m[22m[2m │ gzip: 12.74 kB[22m
+[2mdist/[22m[36massets/el-select-C0A_1PGv.js                       [39m[1m[2m 34.85 kB[22m[1m[22m[2m │ gzip: 11.87 kB[22m
+[2mdist/[22m[36massets/index-B6DTc_aQ.js                           [39m[1m[2m 40.59 kB[22m[1m[22m[2m │ gzip: 14.54 kB[22m
+[2mdist/[22m[36massets/base-Dxmv5KFu.js                            [39m[1m[2m 51.03 kB[22m[1m[22m[2m │ gzip: 17.28 kB[22m
+[2mdist/[22m[36massets/el-table-column-DZ1_fXEb.js                 [39m[1m[2m 90.23 kB[22m[1m[22m[2m │ gzip: 30.92 kB[22m
+[2mdist/[22m[36massets/el-date-picker-D3jqQDX-.js                  [39m[1m[2m103.48 kB[22m[1m[22m[2m │ gzip: 28.83 kB[22m
+[2mdist/[22m[36massets/customGraphicKeyframeAnimation-BwipPccT.js  [39m[1m[2m126.52 kB[22m[1m[22m[2m │ gzip: 42.29 kB[22m
+[2mdist/[22m[36massets/graphic-BXAK6xMP.js                         [39m[1m[2m146.69 kB[22m[1m[22m[2m │ gzip: 49.45 kB[22m
+[2mdist/[22m[36massets/index-DRTGXEF3.js                           [39m[1m[2m184.19 kB[22m[1m[22m[2m │ gzip: 69.06 kB[22m
+[2mdist/[22m[36massets/Axis-C25cQT2J.js                            [39m[1m[2m228.50 kB[22m[1m[22m[2m │ gzip: 78.84 kB[22m
+[2mdist/[22m[36massets/components-C5hwjtgx.js                      [39m[1m[2m231.95 kB[22m[1m[22m[2m │ gzip: 74.11 kB[22m
+[2mdist/[22m[36massets/charts-CZ3gWZ01.js                          [39m[1m[2m249.38 kB[22m[1m[22m[2m │ gzip: 82.13 kB[22m
+[32m✓ built in 11.27s[39m
+[postbuild-assets] demo-preload.json 写入 4 个入口资产；生成 177 个 .gz（扫描 188，跳过 11）
+
+> yuzhua-frontend@1.0.0 bundle-budget
+> node tools/bundle-budget.mjs
+
+[bundle-budget] 首屏包体与预压缩门禁汇总：
+  - /index.html: gzip 1.65 KB (1688 B) / 上限 14.00 KB (14336 B)（raw 3315 B，.gz 有）
+  - 首屏入口关键路径 (2 项): gzip 76.81 KB (78653 B) / 上限 85.00 KB (87040 B)
+      * /assets/index-DRTGXEF3.js: gzip 67.39 KB (69006 B)（raw 185550 B，.gz 有）
+      * /assets/index-CbSPRcVq.css: gzip 9.42 KB (9647 B)（raw 49149 B，.gz 有）
+  - dist/assets 图片 (1 张，单图上限 50.00 KB (51200 B)):
+      * /assets/tuantuan-8wo1R5K3.webp: 29.87 KB (30584 B)
+  - /demo-preload.json: 4 个预热资产
+[bundle-budget] 门禁通过

@@ -1,5 +1,8 @@
+import type { ConsultConnState } from './consultSocket.ts'
+
 export type ConsultKind = 'client' | 'admin'
 export type ConsultPreviewOwner = string | symbol | null
+export type ChatEmptyView = 'skeleton' | 'empty' | 'none'
 
 export interface ConsultMessageItem {
   id: number
@@ -59,7 +62,7 @@ export interface ConsultPanelDeps {
   createSocket: (options: {
     kind: ConsultKind
     onFrame: (frame: ConsultIncomingFrame) => void
-    onState: (state: string) => void
+    onState: (state: ConsultConnState) => void
   }) => ConsultSocketLike
   openImageViewer: (
     urls: readonly string[],
@@ -81,6 +84,18 @@ export interface ConsultPanelDeps {
 
 export function resolvePreviewOwner(role: ConsultKind, sessionId: number): string {
   return `${role}:consult:${sessionId}`
+}
+
+export function resolveChatEmptyView(
+  state: ConsultConnState,
+  historyReady: boolean,
+  rowCount: number,
+  moderated: boolean
+): ChatEmptyView {
+  if (rowCount > 0) return 'none'
+  if (moderated || state === 'failed' || state === 'sync-failed' || state === 'replaced') return 'none'
+  if (historyReady) return 'empty'
+  return 'skeleton'
 }
 
 export function mergeConsultMessages<T extends { id: number; isRead?: number }>(
@@ -158,7 +173,7 @@ interface InternalCtx {
   hasMore: StateBox<boolean>
   historyReady: StateBox<boolean>
   online: StateBox<boolean>
-  state: StateBox<string>
+  state: StateBox<ConsultConnState>
   loadingMore: StateBox<boolean>
   draft: StateBox<string>
   sending: StateBox<boolean>
@@ -167,6 +182,7 @@ interface InternalCtx {
   suggestNote: StateBox<string>
   suggesting: StateBox<boolean>
   serverClosed: StateBox<boolean>
+  moderated: StateBox<boolean>
   pageVisible: StateBox<boolean>
   confirmedReadIds: Set<number>
   hiddenIds: Set<number>
@@ -266,7 +282,10 @@ function createFrameHandlers(ctx: InternalCtx): Record<string, (f: ConsultIncomi
       const patch = buildModerationPatch(f.moderateStatus ?? 0)
       if (patch.serverClosed) ctx.serverClosed.value = true
       if (patch.clearRows) ctx.rows.value = []
-      if (patch.shouldStop) ctx.stop()
+      if (patch.shouldStop) {
+        ctx.moderated.value = true
+        ctx.stop()
+      }
       ctx.deps.emit('statusChanged', f)
     },
     ERROR: (f) => {
@@ -409,7 +428,7 @@ function createInitialCtx(deps: ConsultPanelDeps): InternalCtx {
     hasMore: box(false),
     historyReady: box(false),
     online: box(false),
-    state: box('connect'),
+    state: box<ConsultConnState>('connect'),
     loadingMore: box(false),
     draft: box(''),
     sending: box(false),
@@ -418,6 +437,7 @@ function createInitialCtx(deps: ConsultPanelDeps): InternalCtx {
     suggestNote: box(''),
     suggesting: box(false),
     serverClosed: box(false),
+    moderated: box(false),
     pageVisible: box(true),
     confirmedReadIds: new Set<number>(),
     hiddenIds: new Set<number>(),
@@ -453,7 +473,7 @@ function createConnectionActions(ctx: InternalCtx) {
     handlers[frame.type]?.(frame)
   }
 
-  const onState = (nextState: string): void => {
+  const onState = (nextState: ConsultConnState): void => {
     // 原因: ws.onerror 可能无后续 close 而单独触发，连接仍可用；改写 state 或清 historyReady 会锁死已读发送
     if (nextState === 'error') {
       ctx.online.value = false
@@ -477,6 +497,7 @@ function createConnectionActions(ctx: InternalCtx) {
     ctx.confirmedReadIds.clear()
     ctx.hiddenIds.clear()
     ctx.serverClosed.value = false
+    ctx.moderated.value = false
     ctx.rows.value = []
     ctx.hasMore.value = false
     ctx.online.value = false
@@ -528,6 +549,7 @@ export function createConsultPanelController(deps: ConsultPanelDeps) {
     suggestNote: ctx.suggestNote,
     suggesting: ctx.suggesting,
     serverClosed: ctx.serverClosed,
+    moderated: ctx.moderated,
     pageVisible: ctx.pageVisible,
     myRole: ctx.myRole,
     isRoomClosed: ctx.isRoomClosed,

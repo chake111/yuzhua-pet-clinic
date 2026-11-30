@@ -3,6 +3,7 @@ import { createApp } from 'vue'
 import './styles/entry-el.css'
 import './styles/main.css'
 import './styles/admin.css'
+import './styles/skeleton.css'
 import App from './App.vue'
 import router from './router'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import type { Schema, UserDetailVo, UserVo } from '@/api/types'
@@ -7,6 +7,8 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { userDetail, userPage, userStatus } from '@/api/admin'
 import { ACCOUNT_STATUS, APPT_STATUS, PERIOD, PET_GENDER, USER_GENDER, options, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 interface UserFilterState {
@@ -18,7 +20,8 @@ interface UserFilterState {
 
 const rows = ref<UserVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<UserFilterState>({ pageNum: 1, pageSize: 20, keyword: '', status: null })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: UserFilterState = { ...q }
@@ -28,19 +31,17 @@ const det = ref<UserDetailVo | null>(null)
 const busy = ref(false)
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await userPage({
+  const page = await loader.run(() =>
+    userPage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       keyword: applied.keyword.trim() || undefined,
       status: applied.status ?? undefined
     })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  )
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -86,13 +87,25 @@ onMounted(() => { void load() })
       <el-select v-model="q.status" placeholder="全部状态" clearable class="w120">
         <el-option v-for="o in options(ACCOUNT_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-button :loading="loading" @click="search">查询</el-button>
+      <el-button :loading="loader.loading.value" @click="search">查询</el-button>
       <div class="sp" />
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>宠物主人</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="没有符合条件的宠物主人">
+    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+      <div class="admin-list-summary">
+        <b>宠物主人</b>
+        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
+      </div>
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的宠物主人' : ''">
+          <template #empty>
+            <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
+              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+            </div>
+            <span v-else-if="phase === 'empty'">没有符合条件的宠物主人</span>
+          </template>
         <el-table-column label="宠物主人" min-width="180">
           <template #default="{ row }">
             <div class="who">
@@ -127,8 +140,9 @@ onMounted(() => { void load() })
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+        </el-table>
+      </div>
+      <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
@@ -193,4 +207,5 @@ onMounted(() => { void load() })
 .who .pc-muted { font-size: 12px; }
 .blk { margin: 0 0 8px; }
 h4.blk { margin-top: 18px; font-size: 14px; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

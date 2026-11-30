@@ -6,7 +6,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import type { DepartmentVo, DoctorVo } from '@/api/types'
 import { departments, doctors } from '@/api/user'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import DoctorCard from '@/components/DoctorCard.vue'
+import DoctorCardSkeleton from '@/components/DoctorCardSkeleton.vue'
 
 interface DoctorFilterState {
   keyword: string
@@ -24,8 +26,15 @@ const deptOptions = computed(() =>
   dept.value.filter((d): d is DepartmentVo & { id: number } => typeof d.id === 'number')
 )
 const total = ref(0)
-const failed = ref(false)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() =>
+  resolveViewPhase({
+    loading: loader.loading.value,
+    loadedOnce: loader.loadedOnce.value,
+    failed: loader.failed.value,
+    hasData: list.value.length > 0
+  })
+)
 const q = reactive<DoctorFilterState>({
   keyword: typeof route.query.keyword === 'string' ? route.query.keyword : '',
   departmentId: typeof route.query.departmentId === 'string' && route.query.departmentId ? Number(route.query.departmentId) : null,
@@ -35,11 +44,9 @@ const q = reactive<DoctorFilterState>({
 })
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
+  const res = await loader.run(async () => {
     await patchUrl()
-    const [page, ds] = await Promise.all([
+    return Promise.all([
       doctors({
         keyword: q.keyword || undefined,
         departmentId: q.departmentId ?? undefined,
@@ -49,14 +56,12 @@ async function load(): Promise<void> {
       }),
       departments()
     ])
-    dept.value = ds || []
-    list.value = page.records
-    total.value = page.total
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  })
+  if (!res) return
+  const [page, ds] = res
+  dept.value = ds || []
+  list.value = page.records
+  total.value = page.total
 }
 
 function reset(): void {
@@ -77,10 +82,10 @@ onMounted(() => {
 
 <template>
   <div class="pc-narrow doctor-list">
-    <LoadFailure v-if="failed" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div class="list-heading">
       <h1 class="pc-title">找医生</h1>
-      <p class="result-count pc-muted" aria-live="polite">{{ failed ? '暂时无法获取医生列表' : loading ? '正在查找医生…' : `共 ${total} 位医生` }}</p>
+      <p class="result-count pc-muted" aria-live="polite">{{ phase === 'failed' ? '暂时无法获取医生列表' : phase === 'initial' || phase === 'refreshing' ? '正在查找医生…' : `共 ${total} 位医生` }}</p>
     </div>
 
     <div class="filter">
@@ -99,9 +104,12 @@ onMounted(() => {
       </el-radio-group>
     </div>
 
-    <div v-loading="loading" class="result">
-      <DoctorCard v-for="d in list" :key="d.id" :doctor="d" />
-      <el-empty v-if="!failed && !loading && !list.length" description="没有符合条件的医生，换个科室或关键词试试" />
+    <div class="result" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
+      <DoctorCardSkeleton v-if="phase === 'initial'" />
+      <template v-else-if="phase !== 'failed'">
+        <DoctorCard v-for="d in list" :key="d.id" :doctor="d" />
+        <el-empty v-if="phase === 'empty'" description="没有符合条件的医生，换个科室或关键词试试" />
+      </template>
     </div>
 
     <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"

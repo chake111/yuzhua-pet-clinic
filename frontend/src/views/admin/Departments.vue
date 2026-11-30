@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { DepartmentVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -8,13 +8,17 @@ import {
 } from '@/api/admin'
 import { ACCOUNT_STATUS, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 import DeptIcon from '@/components/DeptIcon.vue'
 import { DEPT_ICONS } from '@/utils/deptIcons'
 
 const rows = ref<DepartmentVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const { loading } = loader
+const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive({ pageNum: 1, pageSize: 20 })
 
 const open = ref(false)
@@ -24,14 +28,10 @@ const blank = (): Schema<'DepartmentForm'> => ({ name: '', code: '', icon: 'stet
 const form = ref<Schema<'DepartmentForm'>>(blank())
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await departmentPage({ pageNum: q.pageNum, pageSize: q.pageSize })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  const page = await loader.run(() => departmentPage({ pageNum: q.pageNum, pageSize: q.pageSize }))
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function openCreate(): void {
@@ -100,13 +100,19 @@ onMounted(() => { void load() })
   <div class="page">
     <div class="pc-card filter">
       <div class="sp" />
-      <el-button @click="load">刷新</el-button>
+      <el-button :loading="loading" @click="load">刷新</el-button>
       <el-button type="primary" @click="openCreate">新增科室</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>科室列表</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="还没有科室">
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+
+    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
+      <div class="admin-list-summary"><b>科室列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <template #empty>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <span v-else-if="phase === 'empty'">还没有科室</span>
+        </template>
         <el-table-column label="图标" width="70">
           <template #default="{ row }">
             <span class="ico"><DeptIcon :name="row.icon" :size="24" /></span>
@@ -190,4 +196,5 @@ onMounted(() => { void load() })
 .em span { color: var(--color-muted); }
 .em.on { border-color: var(--color-ink); background: var(--color-surface-soft); color: var(--color-ink); }
 .em.on span { color: var(--color-ink); }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

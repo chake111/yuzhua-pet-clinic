@@ -57,6 +57,10 @@ body.admin-mode .el-button--primary.is-disabled:hover {
   color: var(--color-muted);
 }
 
+body.admin-mode .el-button.is-loading::before {
+  background-color: transparent;
+}
+
 body.admin-mode :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
 /* 输入控件由 Element 外框表示焦点，内部编辑区域不再叠加描边；含 body 下的弹窗。 */
 body.admin-mode :is(.el-input__inner, .el-textarea__inner, .el-select__input, .el-range-input):focus-visible { outline: none; }

@@ -29,7 +29,7 @@ function loadEcharts(): Promise<EChartsModule> {
 
 <script setup lang="ts">
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DashboardVo, Schema } from '@/api/types'
 import { consultUnread, dashboard } from '@/api/admin'
@@ -37,17 +37,22 @@ import LoadFailure from '@/components/LoadFailure.vue'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, tagType, text } from '@/utils/dict'
 import { money, today } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 
 const store = useAdminStore()
 const router = useRouter()
 const days = ref(14)
 const vo = ref<DashboardVo | null>(null)
-const loading = ref(false)
-const failed = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({
+  loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: vo.value !== null
+}))
+const chartsLoading = ref(false)
+const chartFailed = ref(false)
 const unreadCount = ref<number | null>(null)
 const unreadLoading = ref(false)
 const unreadFailed = ref(false)
-let requestId = 0
+let chartRunId = 0
 let unreadRequestId = 0
 let echartsLib: EChartsModule | null = null
 
@@ -132,41 +137,43 @@ function buildRankOption(items: readonly Schema<'NamedCountVo'>[], color: string
 }
 
 async function draw(v: DashboardVo, current: number): Promise<void> {
-  let echarts: EChartsModule
+  chartFailed.value = false
+  chartsLoading.value = !echartsLib
   try {
-    echarts = await loadEcharts()
+    const echarts = await loadEcharts()
+    if (current !== chartRunId) return
+    echartsLib = echarts
+    mount(echarts, elTrend.value, buildTrendOption(v.trend || []))
+    mount(echarts, elStatus.value, buildStatusOption(v.statusDist || []))
+    mount(echarts, elDept.value, buildRankOption(v.deptDist || [], ONGOING))
+    mount(echarts, elTop.value, buildRankOption(v.topDoctors || [], WARNING))
   } catch {
-    return
+    if (current === chartRunId) chartFailed.value = true
+  } finally {
+    if (current === chartRunId) chartsLoading.value = false
   }
-  if (current !== requestId) return
-  echartsLib = echarts
+}
 
-  mount(echarts, elTrend.value, buildTrendOption(v.trend || []))
-  mount(echarts, elStatus.value, buildStatusOption(v.statusDist || []))
-  mount(echarts, elDept.value, buildRankOption(v.deptDist || [], ONGOING))
-  mount(echarts, elTop.value, buildRankOption(v.topDoctors || [], WARNING))
+function retryCharts(): void {
+  if (!vo.value) return
+  const current = ++chartRunId
+  chartFailed.value = false
+  chartsLoading.value = true
+  void draw(vo.value, current)
 }
 
 async function load(): Promise<void> {
-  const current = ++requestId
-  loading.value = true
-  failed.value = false
-  try {
-    const result = await dashboard(days.value)
-    if (current !== requestId) return
-    vo.value = result
-  } catch {
-    if (current === requestId) {
-      disposeCharts()
-      failed.value = true
-    }
-    return
-  } finally {
-    if (current === requestId) loading.value = false
-  }
-  // 原因: 图表容器位于 v-if="vo" 内部，须等一帧 DOM 挂载后 ref 才非空
+  const result = await loader.run(() => dashboard(days.value))
+  if (result === undefined) return
+  const current = ++chartRunId
+  vo.value = result
+  if (!echartsLib) chartsLoading.value = true
+  // 原因: 图表容器位于 v-else-if="vo" 内部，须等一帧 DOM 挂载后 ref 才非空
   await nextTick()
-  if (current !== requestId || !vo.value) return
+  if (current !== chartRunId || !vo.value) {
+    if (current === chartRunId) chartsLoading.value = false
+    return
+  }
   await draw(vo.value, current)
 }
 
@@ -192,83 +199,135 @@ onMounted(() => {
   if (store.isDoctor) void loadUnread()
 })
 onBeforeUnmount(() => {
-  requestId++
+  chartRunId++
   unreadRequestId++
+  loader.reset()
   disposeCharts()
 })
 </script>
 
 <template>
-  <div class="page" v-loading="loading">
-    <LoadFailure v-if="failed" @retry="load" />
-    <template v-else-if="vo">
-      <div class="bar"><h2>{{ store.isDoctor ? '今日接诊' : '今日概览' }}</h2><span class="pc-muted">{{ today() }}</span></div>
-      <div v-if="store.isDoctor" class="kpis doctor-tasks">
-        <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today(), status: 0 } })">
-          <span class="lb">今日待接诊</span><b>{{ vo.todayPending }}</b>
-          <i class="pc-muted">含待支付预约 · 查看预约 →</i>
-        </button>
-        <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today(), status: 1 } })">
-          <span class="lb">今日接诊中</span><b>{{ vo.todayAccepted }}</b>
-          <i class="pc-muted">继续接诊 →</i>
-        </button>
-        <div class="kpi">
-          <span class="lb">未读问诊</span>
-          <b :class="{ unknown: unreadLoading || unreadFailed }" aria-live="polite">
-            {{ unreadLoading ? '正在获取…' : unreadFailed ? '暂未获取' : unreadCount }}
-          </b>
-          <i v-if="!unreadLoading && !unreadFailed" class="pc-muted">{{ unreadCount ? '个问诊有新消息' : '暂无新消息' }}</i>
-          <div class="task-actions">
-            <el-button link type="primary" @click="router.push('/admin/consult')">查看问诊 →</el-button>
-            <el-button v-if="unreadFailed" link @click="loadUnread">重试</el-button>
+  <div class="page" :aria-busy="loader.loading.value || chartsLoading">
+    <div class="bar"><h2>{{ store.isDoctor ? '今日接诊' : '今日概览' }}</h2><span class="pc-muted">{{ today() }}</span></div>
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+    <template v-else>
+      <template v-if="phase === 'initial'">
+        <div class="kpis" aria-hidden="true">
+          <div v-for="i in 3" :key="i" class="kpi sk-kpi">
+            <span class="sk sk-line-sm sk-w-35" />
+            <span class="sk sk-kpi-num" />
+            <span class="sk sk-line-sm sk-w-65" />
           </div>
         </div>
-      </div>
-      <div v-else class="kpis">
-        <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today() } })">
-          <span class="lb">今日预约</span><b>{{ vo.todayOrders }}</b>
-          <i class="pc-muted">{{ text(APPT_STATUS, 0) }} {{ vo.todayPending }}   {{ text(APPT_STATUS, 1) }} {{ vo.todayAccepted }}   {{ text(APPT_STATUS, 2) }} {{ vo.todayFinished }}</i>
-        </button>
-        <div class="kpi">
-          <span class="lb">今日营收</span><b class="money">{{ money(vo.todayIncome) }}</b>
-          <i class="pc-muted">模拟支付口径</i>
+        <section class="pc-card pending sk-pending" aria-hidden="true">
+          <span class="sk sk-line sk-w-25" />
+          <span class="sk sk-line sk-w-35" />
+        </section>
+        <span class="sk sk-line-sm sk-w-35" aria-hidden="true" />
+      </template>
+      <template v-else-if="vo">
+        <div v-if="store.isDoctor" class="kpis doctor-tasks" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+          <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today(), status: 0 } })">
+            <span class="lb">今日待接诊</span><b>{{ vo.todayPending }}</b>
+            <i class="pc-muted">含待支付预约 · 查看预约 →</i>
+          </button>
+          <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today(), status: 1 } })">
+            <span class="lb">今日接诊中</span><b>{{ vo.todayAccepted }}</b>
+            <i class="pc-muted">继续接诊 →</i>
+          </button>
+          <div class="kpi">
+            <span class="lb">未读问诊</span>
+            <b :class="{ unknown: unreadLoading || unreadFailed }" aria-live="polite">
+              {{ unreadLoading ? '正在获取…' : unreadFailed ? '暂未获取' : unreadCount }}
+            </b>
+            <i v-if="!unreadLoading && !unreadFailed" class="pc-muted">{{ unreadCount ? '个问诊有新消息' : '暂无新消息' }}</i>
+            <div class="task-actions">
+              <el-button link type="primary" @click="router.push('/admin/consult')">查看问诊 →</el-button>
+              <el-button v-if="unreadFailed" link @click="loadUnread">重试</el-button>
+            </div>
+          </div>
         </div>
-        <div class="kpi">
-          <span class="lb">医生在线</span><b>{{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</b>
+        <div v-else class="kpis" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+          <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today() } })">
+            <span class="lb">今日预约</span><b>{{ vo.todayOrders }}</b>
+            <i class="pc-muted">{{ text(APPT_STATUS, 0) }} {{ vo.todayPending }}   {{ text(APPT_STATUS, 1) }} {{ vo.todayAccepted }}   {{ text(APPT_STATUS, 2) }} {{ vo.todayFinished }}</i>
+          </button>
+          <div class="kpi">
+            <span class="lb">今日营收</span><b class="money">{{ money(vo.todayIncome) }}</b>
+            <i class="pc-muted">模拟支付口径</i>
+          </div>
+          <div class="kpi">
+            <span class="lb">医生在线</span><b>{{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</b>
+          </div>
         </div>
-      </div>
 
-      <section class="pc-card pending">
-        <h2>待关注事项</h2>
-        <div class="pending-item"><span>待回复评价</span><b>{{ vo.reviewPendingReply }}</b><el-button @click="router.push('/admin/reviews')">查看评价</el-button></div>
-        <div class="pending-item"><span>待支付预约</span><b>{{ vo.unpaidTimeoutRisk }}</b><el-button @click="router.push({ path: '/admin/appointments', query: { status: 0, payStatus: 0 } })">查看预约</el-button></div>
-      </section>
-      <p class="archive-summary pc-muted">{{ store.isDoctor ? '已服务宠物主人' : '宠物主人' }} {{ vo.totalUsers }} 位 · 宠物档案 {{ vo.totalPets }} 份</p>
+        <section class="pc-card pending" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+          <h2>待关注事项</h2>
+          <div class="pending-item"><span>待回复评价</span><b>{{ vo.reviewPendingReply }}</b><el-button @click="router.push('/admin/reviews')">查看评价</el-button></div>
+          <div class="pending-item"><span>待支付预约</span><b>{{ vo.unpaidTimeoutRisk }}</b><el-button @click="router.push({ path: '/admin/appointments', query: { status: 0, payStatus: 0 } })">查看预约</el-button></div>
+        </section>
+        <p class="archive-summary pc-muted" :class="{ 'pc-refreshing': phase === 'refreshing' }">{{ store.isDoctor ? '已服务宠物主人' : '宠物主人' }} {{ vo.totalUsers }} 位 · 宠物档案 {{ vo.totalPets }} 份</p>
+      </template>
+
       <div class="bar"><h2>业务统计</h2><el-radio-group v-model="days" size="small" @change="load"><el-radio-button :value="7">近 7 天</el-radio-button><el-radio-button :value="14">近 14 天</el-radio-button><el-radio-button :value="30">近 30 天</el-radio-button></el-radio-group></div>
-      <div v-if="store.isDoctor" class="doctor-summary pc-card">
-        <el-button link @click="router.push({ path: '/admin/appointments', query: { day: today() } })">今日预约 {{ vo.todayOrders }} 单 →</el-button>
-        <span>已完成 {{ vo.todayFinished }} 单</span>
-        <span>今日营收 {{ money(vo.todayIncome) }}（模拟支付）</span>
-        <span>医生在线 {{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</span>
-      </div>
-      <div class="grid">
-        <section class="pc-card chart trend">
-          <h3>预约量与营收趋势</h3>
-          <div v-show="vo.trend?.length" ref="elTrend" class="cv" /><el-empty v-if="!vo.trend?.length" description="该时段暂无统计数据" />
-        </section>
-        <section class="pc-card chart">
-          <h3>预约状态分布</h3>
-          <div v-show="vo.statusDist?.length" ref="elStatus" class="cv" /><el-empty v-if="!vo.statusDist?.length" description="该时段暂无统计数据" />
-        </section>
-        <section class="pc-card chart">
-          <h3>科室预约量</h3>
-          <div v-show="vo.deptDist?.length" ref="elDept" class="cv" /><el-empty v-if="!vo.deptDist?.length" description="该时段暂无统计数据" />
-        </section>
-        <section class="pc-card chart">
-          <h3>医生接诊量排行</h3>
-          <div v-show="vo.topDoctors?.length" ref="elTop" class="cv" /><el-empty v-if="!vo.topDoctors?.length" description="该时段暂无统计数据" />
-        </section>
-      </div>
+
+      <template v-if="phase === 'initial'">
+        <div v-if="store.isDoctor" class="doctor-summary pc-card" aria-hidden="true">
+          <span v-for="i in 4" :key="i" class="sk sk-line-sm sk-doc-item" />
+        </div>
+        <div class="grid" aria-hidden="true">
+          <section v-for="i in 4" :key="i" class="pc-card chart">
+            <span class="sk sk-line sk-w-35 sk-chart-title" />
+            <span class="sk sk-cv" />
+          </section>
+        </div>
+      </template>
+      <template v-else-if="vo">
+        <div v-if="store.isDoctor" class="doctor-summary pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+          <el-button link @click="router.push({ path: '/admin/appointments', query: { day: today() } })">今日预约 {{ vo.todayOrders }} 单 →</el-button>
+          <span>已完成 {{ vo.todayFinished }} 单</span>
+          <span>今日营收 {{ money(vo.todayIncome) }}（模拟支付）</span>
+          <span>医生在线 {{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</span>
+        </div>
+        <div class="grid" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+          <section class="pc-card chart trend">
+            <h3>预约量与营收趋势</h3>
+            <div v-show="vo.trend?.length" class="cv-wrap">
+              <div ref="elTrend" class="cv" />
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
+            </div>
+            <el-empty v-if="!vo.trend?.length" description="该时段暂无统计数据" />
+          </section>
+          <section class="pc-card chart">
+            <h3>预约状态分布</h3>
+            <div v-show="vo.statusDist?.length" class="cv-wrap">
+              <div ref="elStatus" class="cv" />
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
+            </div>
+            <el-empty v-if="!vo.statusDist?.length" description="该时段暂无统计数据" />
+          </section>
+          <section class="pc-card chart">
+            <h3>科室预约量</h3>
+            <div v-show="vo.deptDist?.length" class="cv-wrap">
+              <div ref="elDept" class="cv" />
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
+            </div>
+            <el-empty v-if="!vo.deptDist?.length" description="该时段暂无统计数据" />
+          </section>
+          <section class="pc-card chart">
+            <h3>医生接诊量排行</h3>
+            <div v-show="vo.topDoctors?.length" class="cv-wrap">
+              <div ref="elTop" class="cv" />
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
+            </div>
+            <el-empty v-if="!vo.topDoctors?.length" description="该时段暂无统计数据" />
+          </section>
+        </div>
+      </template>
     </template>
   </div>
 </template>
@@ -296,7 +355,16 @@ button.kpi:hover { border-color: var(--color-primary); }
 .doctor-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; font-size: 13px; color: var(--color-muted); }
 .grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
 .chart h3 { margin: 0 0 8px; font-size: 14px; }
+.cv-wrap { position: relative; height: 260px; }
 .cv { height: 260px; }
+.cv-overlay { position: absolute; inset: 0; background: var(--color-canvas); display: flex; }
+.sk-cv { width: 100%; height: 260px; border-radius: var(--radius-sm); }
+.cv-fallback { position: absolute; inset: 0; background: var(--color-canvas); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 13px; }
+.sk-kpi { min-height: 126px; pointer-events: none; }
+.sk-kpi-num { width: 42%; height: 34px; }
+.sk-pending { min-height: 68px; pointer-events: none; }
+.sk-doc-item { width: 120px; }
+.sk-chart-title { margin-bottom: 10px; }
 h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .pending { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
 .pending-item { display: flex; align-items: center; gap: 16px; font-size: 14px; }

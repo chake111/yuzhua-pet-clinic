@@ -12,6 +12,7 @@ import {
 } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import {
   canSubmitPayment, formatPayCountdown, isPayExpired, needPayment, remainingPaySeconds
 } from '@/utils/paymentDeadline'
@@ -42,8 +43,15 @@ const router = useRouter()
 const id = Number(route.params.id)
 const order = ref<AppointmentVo | null>(null)
 const record = ref<MedicalRecordVo | null>(null)
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const phase = computed(() =>
+  resolveViewPhase({
+    loading: loader.loading.value,
+    loadedOnce: loader.loadedOnce.value,
+    failed: loader.failed.value,
+    hasData: Boolean(order.value)
+  })
+)
 const action = ref('')
 const busy = computed(() => !!action.value)
 let timer: ReturnType<typeof setInterval> | null = null
@@ -245,17 +253,15 @@ const ops = computed<OrderOp[]>(() => {
 })
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    order.value = await appointmentDetail(id)
+  const res = await loader.run(async () => {
+    const detail = await appointmentDetail(id)
     // 原因: 医生尚未写病历时接口返回空 data，降级为 null 渲染空病历状态
-    record.value = (await appointmentRecord(id).catch(() => null)) || null
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+    const rec = (await appointmentRecord(id).catch(() => null)) || null
+    return { detail, rec }
+  })
+  if (!res) return
+  order.value = res.detail
+  record.value = res.rec
 }
 
 async function pay(): Promise<void> {
@@ -300,7 +306,7 @@ onMounted(() => {
   void load()
   timer = setInterval(() => {
     now.value = Date.now()
-    if (needPay.value && !paymentAllowed.value && !loading.value && now.value - expiryRefresh >= 60000) {
+    if (needPay.value && !paymentAllowed.value && !loader.loading.value && now.value - expiryRefresh >= 60000) {
       expiryRefresh = now.value
       void load()
     }
@@ -312,10 +318,43 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pc-narrow detail" :class="{ 'has-cta': needPay && !overdue }" v-loading="loading">
+  <div class="pc-narrow detail" :class="{ 'has-cta': Boolean(order) && needPay && !overdue }" :aria-busy="loader.loading.value">
     <h1 class="sr-only">预约详情</h1>
-    <LoadFailure v-if="failed" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+    <div v-else-if="phase === 'initial'" class="sk-order" aria-hidden="true">
+      <div class="sk-order-hero">
+        <span class="sk sk-order-date" />
+        <div class="sk-order-slot">
+          <span class="sk sk-line sk-w-65" />
+          <span class="sk sk-line-sm" />
+        </div>
+      </div>
+      <div class="sk-order-status">
+        <span class="sk sk-pill sk-order-chip" />
+        <span class="sk sk-line-sm sk-w-25" />
+      </div>
+      <div class="sk-rail">
+        <div v-for="i in 4" :key="i" class="sk-rail-step">
+          <span class="sk sk-circle sk-rail-dot" />
+          <span class="sk sk-line-sm sk-w-65" />
+        </div>
+      </div>
+      <span class="sk sk-order-notice" />
+      <div class="sk-order-sec">
+        <span class="sk sk-line sk-w-25" />
+        <div v-for="i in 4" :key="i" class="sk-order-fact">
+          <span class="sk sk-line-sm" />
+          <span class="sk sk-line sk-w-65" />
+        </div>
+      </div>
+      <div class="sk-order-sec">
+        <span class="sk sk-line sk-w-25" />
+        <span class="sk sk-line" />
+        <span class="sk sk-line sk-w-75" />
+      </div>
+    </div>
     <template v-else-if="order">
+      <div :class="{ 'pc-refreshing': phase === 'refreshing' }">
       <section class="hero" :class="{ 'hero-verdict': verdict }">
         <template v-if="verdict">
           <div class="verdict" :class="`t-${verdict.tone}`">
@@ -430,6 +469,7 @@ onBeforeUnmount(() => {
           @click="op.run()"
         >{{ op.label }}</el-button>
       </div>
+      </div>
 
       <div v-if="needPay && !overdue" class="pay-bar pc-cta-bar" role="region" aria-label="预约支付">
         <div class="sum">
@@ -450,7 +490,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <el-empty v-else-if="!loading" description="暂无预约信息" />
+    <el-empty v-else-if="phase === 'empty'" description="暂无预约信息" />
   </div>
 </template>
 
@@ -674,4 +714,16 @@ onBeforeUnmount(() => {
   .pay-actions .el-button--primary:active { transform: scale(.98); }
 }
 @keyframes payment-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.sk-order { display: flex; flex-direction: column; gap: 18px; min-height: 560px; }
+.sk-order-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.sk-order-date { width: 160px; height: 54px; border-radius: var(--radius-sm); }
+.sk-order-slot { width: 96px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.sk-order-status { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--color-hairline); }
+.sk-order-chip { width: 72px; }
+.sk-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sk-rail-step { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sk-rail-dot { width: 12px; height: 12px; }
+.sk-order-notice { height: 64px; border-radius: var(--radius-sm); }
+.sk-order-sec { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--color-hairline); }
+.sk-order-fact { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
 </style>

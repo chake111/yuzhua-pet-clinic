@@ -8,6 +8,7 @@ import { doctorDetail, doctorReviews, doctorSchedules } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { PERIOD, text } from '@/utils/dict'
 import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { groupSlotsByDate, localNow, type DateSlotGroup } from '@/utils/schedule'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -20,14 +21,20 @@ const store = useUserStore()
 const id = Number(route.params.id)
 
 const doctor = ref<DoctorVo | null>(null)
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const phase = computed(() =>
+  resolveViewPhase({
+    loading: loader.loading.value,
+    loadedOnce: loader.loadedOnce.value,
+    failed: loader.failed.value,
+    hasData: Boolean(doctor.value)
+  })
+)
 const reviewsFailed = ref(false)
 const slots = ref<ScheduleVo[]>([])
 const reviews = ref<ReviewVo[]>([])
 const reviewTotal = ref(0)
 const reviewPage = ref(1)
-const loadingSlots = ref(false)
 const days = 7
 
 const grouped = computed(() =>
@@ -129,28 +136,62 @@ onBeforeUnmount(() => {
 })
 
 async function load(): Promise<void> {
-  loading.value = true
-  loadingSlots.value = true
-  failed.value = false
-  try {
+  const res = await loader.run(async () => {
     const [d, s] = await Promise.all([doctorDetail(id), doctorSchedules(id, { days })])
-    doctor.value = d
-    slots.value = s || []
-    pickDate()
-    if (d) await loadReviews()
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-    loadingSlots.value = false
+    if (!d) return { d: null, s: s || [], rev: null, revFailed: false }
+    try {
+      const page = await doctorReviews(id, { pageNum: reviewPage.value, pageSize: 5 })
+      return { d, s: s || [], rev: page, revFailed: false }
+    } catch {
+      return { d, s: s || [], rev: null, revFailed: true }
+    }
+  })
+  if (!res) return
+  doctor.value = res.d
+  slots.value = res.s
+  pickDate()
+  reviewsFailed.value = res.revFailed
+  if (res.rev) {
+    reviews.value = res.rev.records
+    reviewTotal.value = res.rev.total
   }
 }
 
 </script>
 
 <template>
-  <div class="pc-narrow has-cta doctor-detail" v-loading="loading">
-    <LoadFailure v-if="failed" @retry="load" />
+  <div class="pc-narrow has-cta doctor-detail" :aria-busy="loader.loading.value">
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+    <div v-else-if="phase === 'initial'" class="sk-detail" aria-hidden="true">
+      <div class="pc-card sk-card sk-prof">
+        <div class="sk-row">
+          <span class="sk sk-circle sk-ava-lg" />
+          <div class="sk-stack sk-grow">
+            <span class="sk sk-line-lg sk-w-45" />
+            <span class="sk sk-line-sm sk-w-75" />
+          </div>
+        </div>
+        <span class="sk sk-line-sm sk-w-65" />
+        <div class="sk-chips">
+          <span v-for="i in 3" :key="i" class="sk sk-pill sk-chip-w" />
+        </div>
+      </div>
+      <span class="sk sk-line-lg sk-w-35 sk-sec-gap" />
+      <div class="pc-card sk-card">
+        <div class="sk-dates">
+          <span v-for="i in 4" :key="i" class="sk sk-date-box" />
+        </div>
+        <div class="sk-slot-list">
+          <span v-for="i in 3" :key="i" class="sk sk-slot-box" />
+        </div>
+      </div>
+      <span class="sk sk-line-lg sk-w-25 sk-sec-gap" />
+      <div class="sk-stack">
+        <span class="sk sk-line" />
+        <span class="sk sk-line sk-w-85" />
+        <span class="sk sk-line sk-w-65" />
+      </div>
+    </div>
     <template v-else-if="doctor">
       <section class="pc-card profile">
         <div class="profile-main">
@@ -185,7 +226,7 @@ async function load(): Promise<void> {
         <h2>近期号源</h2>
         <span class="pc-muted">未来 {{ days }} 天</span>
       </div>
-      <div v-loading="loadingSlots" class="sched pc-card">
+      <div class="sched pc-card">
         <template v-if="grouped.length">
           <div class="date-strip pc-date-strip" role="group" aria-label="选择就诊日期">
             <button v-for="g in grouped" :key="g.date" type="button" class="date-option pc-date-option"
@@ -210,7 +251,7 @@ async function load(): Promise<void> {
             </div>
           </Transition>
         </template>
-        <el-empty v-else-if="!loadingSlots" description="近期暂无可预约时段" />
+        <el-empty v-else description="近期暂无可预约时段" />
       </div>
 
       <div class="sec">
@@ -259,7 +300,7 @@ async function load(): Promise<void> {
         <el-button size="large" type="primary" class="go" @click="goBookNext">立即挂号</el-button>
       </div>
     </template>
-    <el-empty v-else-if="!loading" description="暂无医生信息" />
+    <el-empty v-else-if="phase === 'empty'" description="暂无医生信息" />
   </div>
 </template>
 
@@ -455,5 +496,20 @@ async function load(): Promise<void> {
 
 @media (prefers-reduced-motion: reduce) {
   .date-option, .slot, .day-switch-enter-active, .day-switch-leave-active { transition: none; }
+}
+.sk-detail { display: flex; flex-direction: column; gap: 12px; min-height: 540px; }
+.sk-prof { padding: 20px; }
+.sk-ava-lg { width: 76px; height: 76px; }
+.sk-grow { flex: 1; min-width: 0; }
+.sk-chips { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-hairline-soft); }
+.sk-chip-w { width: 72px; }
+.sk-sec-gap { margin-top: 12px; }
+.sk-dates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sk-date-box { height: 72px; border-radius: var(--radius-sm); }
+.sk-slot-list { display: grid; gap: 6px; }
+.sk-slot-box { height: 52px; border-radius: var(--radius-sm); }
+@media (min-width: 560px) {
+  .sk-slot-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sk-slot-box { height: 84px; }
 }
 </style>

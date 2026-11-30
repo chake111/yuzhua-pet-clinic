@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import * as viewer from '../src/utils/imageViewer.ts'
-import { createConsultPanelController, resolvePreviewOwner } from '../src/utils/consultPanelState.ts'
+import {
+  createConsultPanelController,
+  resolveChatEmptyView,
+  resolvePreviewOwner
+} from '../src/utils/consultPanelState.ts'
 import { buildPreviewPayload, normalizeGalleryImages } from '../src/utils/imageGalleryState.ts'
 
-function panel(kind = 'client', previewOwner = null, doc = null) {
+function panel(kind = 'client', previewOwner = null, doc = null, closed = false) {
   let reads = 0
   let attempts = 0
   let writable = true
   const events = []
   const toDateTime = (value) => value || ''
   const ctrl = createConsultPanelController({
-    getProps: () => ({ sessionId: 9, kind, closed: false, previewOwner, peerLabel: '医生', doctorId: null }),
+    getProps: () => ({ sessionId: 9, kind, closed, previewOwner, peerLabel: '医生', doctorId: null }),
     emit: (...args) => events.push(args),
     notify: { error() {}, warning() {}, success() {} },
     uploadFile: async () => ({ url: '/api/uploads/sent.png' }),
@@ -255,6 +259,103 @@ await check('在线与结束状态更新符合预期', () => {
   assert.equal(p.online.value, true)
   p.onFrame({ type: 'SESSION', sessionId: 9, status: 2 })
   assert.equal(p.isRoomClosed(), true)
+  assert.equal(p.moderated.value, false)
+})
+
+await check('resolveChatEmptyView 覆盖全部 7 种连接状态、空区与终态边界', () => {
+  for (const state of ['connect', 'open', 'close', 'error']) {
+    assert.equal(resolveChatEmptyView(state, false, 0, false), 'skeleton')
+    assert.equal(resolveChatEmptyView(state, true, 0, false), 'empty')
+    assert.equal(resolveChatEmptyView(state, false, 0, true), 'none')
+    assert.equal(resolveChatEmptyView(state, true, 0, true), 'none')
+    assert.equal(resolveChatEmptyView(state, false, 2, false), 'none')
+    assert.equal(resolveChatEmptyView(state, true, 2, false), 'none')
+  }
+  for (const state of ['replaced', 'failed', 'sync-failed']) {
+    assert.equal(resolveChatEmptyView(state, false, 0, false), 'none')
+    assert.equal(resolveChatEmptyView(state, true, 0, false), 'none')
+    assert.equal(resolveChatEmptyView(state, false, 1, false), 'none')
+    assert.equal(resolveChatEmptyView(state, true, 1, false), 'none')
+    assert.equal(resolveChatEmptyView(state, false, 0, true), 'none')
+  }
+})
+
+await check('正常已结束会话在 HISTORY 到达前返回 skeleton，到达后返回 empty 且不置 moderated', () => {
+  const p = panel('client', null, null, true)
+  assert.equal(p.isRoomClosed(), true)
+  assert.equal(p.moderated.value, false)
+  assert.equal(resolveChatEmptyView(p.state.value, p.historyReady.value, p.rows.value.length, p.moderated.value), 'skeleton')
+  p.onState('open')
+  assert.equal(resolveChatEmptyView(p.state.value, p.historyReady.value, p.rows.value.length, p.moderated.value), 'skeleton')
+  history(p, [])
+  assert.equal(p.moderated.value, false)
+  assert.equal(resolveChatEmptyView(p.state.value, p.historyReady.value, p.rows.value.length, p.moderated.value), 'empty')
+})
+
+await check('MODERATION 帧仅在 shouldStop 时置 moderated 并在 openConsult 时复位', () => {
+  const p = panel()
+  p.onState('open')
+  history(p, [])
+  p.onFrame({ type: 'MODERATION', sessionId: 9, moderateStatus: 0 })
+  assert.equal(p.moderated.value, false)
+  assert.equal(resolveChatEmptyView(p.state.value, p.historyReady.value, p.rows.value.length, p.moderated.value), 'empty')
+
+  for (const status of [1, 2]) {
+    const target = panel()
+    target.onState('open')
+    history(target, [image(1)])
+    target.onFrame({ type: 'MODERATION', sessionId: 9, moderateStatus: status })
+    assert.equal(target.moderated.value, true)
+    assert.equal(target.rows.value.length, 0)
+    assert.equal(target.historyReady.value, false)
+    assert.equal(
+      resolveChatEmptyView(target.state.value, target.historyReady.value, target.rows.value.length, target.moderated.value),
+      'none'
+    )
+    target.openConsult()
+    assert.equal(target.moderated.value, false)
+    assert.equal(
+      resolveChatEmptyView(target.state.value, target.historyReady.value, target.rows.value.length, target.moderated.value),
+      'skeleton'
+    )
+  }
+})
+
+await check('已有消息时重连或终态保留消息，零消息进入终态不显示骨架或空态', () => {
+  const loaded = panel()
+  loaded.onState('open')
+  history(loaded, [image(1)])
+  for (const nextState of ['close', 'connect', 'failed', 'replaced']) {
+    loaded.onState(nextState)
+    assert.equal(loaded.rows.value.length, 1)
+    assert.equal(
+      resolveChatEmptyView(loaded.state.value, loaded.historyReady.value, loaded.rows.value.length, loaded.moderated.value),
+      'none'
+    )
+  }
+
+  const syncFailed = panel()
+  syncFailed.onState('open')
+  syncFailed.onFrame({ type: 'ERROR', sessionId: 9, msg: '同步异常' })
+  assert.equal(syncFailed.state.value, 'sync-failed')
+  assert.equal(
+    resolveChatEmptyView(
+      syncFailed.state.value,
+      syncFailed.historyReady.value,
+      syncFailed.rows.value.length,
+      syncFailed.moderated.value
+    ),
+    'none'
+  )
+
+  for (const terminal of ['failed', 'replaced']) {
+    const empty = panel()
+    empty.onState(terminal)
+    assert.equal(
+      resolveChatEmptyView(empty.state.value, empty.historyReady.value, empty.rows.value.length, empty.moderated.value),
+      'none'
+    )
+  }
 })
 
 viewer.closeImageViewer()

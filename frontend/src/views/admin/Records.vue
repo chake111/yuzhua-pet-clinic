@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import type { DoctorVo, MedicalRecordVo } from '@/api/types'
 import { doctorPage, recordPage } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { toDate } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import LoadFailure from '@/components/LoadFailure.vue'
 
 type DoctorOption = DoctorVo & { id: number }
 
@@ -20,26 +22,24 @@ const store = useAdminStore()
 const router = useRouter()
 const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const { loading } = loader
+const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const doctors = ref<DoctorOption[]>([])
 const q = reactive<RecordFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, keyword: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: RecordFilterState = { ...q }
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await recordPage({
-      pageNum: q.pageNum,
-      pageSize: q.pageSize,
-      doctorId: applied.doctorId ?? undefined,
-      keyword: applied.keyword.trim() || undefined
-    })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  const page = await loader.run(() => recordPage({
+    pageNum: q.pageNum,
+    pageSize: q.pageSize,
+    doctorId: applied.doctorId ?? undefined,
+    keyword: applied.keyword.trim() || undefined
+  }))
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -67,12 +67,18 @@ onMounted(() => {
         <el-option v-for="d in doctors" :key="d.id" :label="d.name" :value="d.id" />
       </el-select>
       <div class="sp" />
-      <el-button @click="search">查询</el-button>
+      <el-button :loading="loading" @click="search">查询</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>病历列表</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="还没有病历记录">
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
+
+    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
+      <div class="admin-list-summary"><b>病历列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <template #empty>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <span v-else-if="phase === 'empty'">还没有病历记录</span>
+        </template>
         <el-table-column label="病历号" min-width="170">
           <template #default="{ row }">
             <router-link class="link" :to="`/admin/record/${row.id}`">{{ row.recordNo }}</router-link>
@@ -114,4 +120,5 @@ onMounted(() => {
 .w220 { width: 220px; }
 .link { color: var(--color-ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 .warm { color: var(--color-warning); }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

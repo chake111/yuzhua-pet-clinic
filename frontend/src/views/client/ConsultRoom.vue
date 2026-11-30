@@ -9,6 +9,7 @@ import type { ConsultSessionVo } from '@/api/types'
 import { closeConsult, consultDetail, consultMessages } from '@/api/user'
 import { SESSION_STATUS, tagType, text } from '@/utils/dict'
 import { resolvePreviewOwner } from '@/utils/consultPanelState'
+import ChatSkeleton from '@/components/ChatSkeleton.vue'
 import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -74,7 +75,7 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
 </script>
 
 <template>
-  <div class="pc-narrow page" :style="viewportHeight ? { height: `${viewportHeight}px` } : undefined" v-loading="loading">
+  <div class="pc-narrow page" :style="viewportHeight ? { height: `${viewportHeight}px` } : undefined">
     <header class="head">
       <el-button text class="back" aria-label="返回问诊列表" @click="router.push('/consult')">
         <el-icon :size="22"><ArrowLeft /></el-icon>
@@ -91,33 +92,31 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
         {{ closed ? '资料与小结' : '问诊资料' }}
       </el-button>
     </header>
-    <LoadFailure v-if="failed" @retry="load" />
-    <template v-else-if="session">
-      <div class="panel">
-        <ConsultPanel :key="panelKey" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
-                      :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
-                      @status-changed="load" @presence-changed="onPresenceChanged" />
+    <div class="panel" :aria-busy="!session && loading">
+      <LoadFailure v-if="!session && failed" @retry="load" />
+      <ChatSkeleton v-else-if="!session && loading" shell kind="client" />
+      <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
+                    :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
+                    @status-changed="load" @presence-changed="onPresenceChanged" />
+      <el-empty v-else description="找不到这个问诊会话">
+        <el-button type="primary" @click="router.push('/consult')">返回列表</el-button>
+      </el-empty>
+    </div>
+    <el-drawer v-if="session" v-model="detailsOpen" title="问诊资料" direction="btt" size="auto"
+               :style="{ maxWidth: '760px', margin: '0 auto', maxHeight: '80dvh', borderRadius: '16px 16px 0 0' }">
+      <div class="details">
+        <StatusChip :tone="tagType(SESSION_STATUS, session.status)">{{ text(SESSION_STATUS, session.status) }}</StatusChip>
+        <section><h2>就诊宠物</h2><p>{{ session.petName }}</p></section>
+        <section><h2>病情描述</h2><p>{{ session.symptom || '未填写病情描述' }}</p></section>
+        <section v-if="session.images">
+          <h2>症状照片</h2>
+          <ImageGallery :urls="session.images" :size="80" :gap="8" :preview-owner="previewOwner" label="症状照片" />
+        </section>
+        <section><h2>接诊医生</h2><p>{{ session.doctorName }}</p></section>
+        <section><h2>问诊小结</h2><p>{{ session.summary || (closed ? '本次问诊未填写小结' : '医生结束问诊后可在这里查看。') }}</p></section>
+        <el-button v-if="session.status === 0" class="close-session" @click="closeSession">关闭会话</el-button>
       </div>
-      <el-drawer v-model="detailsOpen" title="问诊资料" direction="btt" size="auto"
-                 :style="{ maxWidth: '760px', margin: '0 auto', maxHeight: '80dvh', borderRadius: '16px 16px 0 0' }">
-        <div class="details">
-          <StatusChip :tone="tagType(SESSION_STATUS, session.status)">{{ text(SESSION_STATUS, session.status) }}</StatusChip>
-          <section><h2>就诊宠物</h2><p>{{ session.petName }}</p></section>
-          <section><h2>病情描述</h2><p>{{ session.symptom || '未填写病情描述' }}</p></section>
-          <section v-if="session.images">
-            <h2>症状照片</h2>
-            <ImageGallery :urls="session.images" :size="80" :gap="8" :preview-owner="previewOwner" label="症状照片" />
-          </section>
-          <section><h2>接诊医生</h2><p>{{ session.doctorName }}</p></section>
-          <section><h2>问诊小结</h2><p>{{ session.summary || (closed ? '本次问诊未填写小结' : '医生结束问诊后可在这里查看。') }}</p></section>
-          <el-button v-if="session.status === 0" class="close-session" @click="closeSession">关闭会话</el-button>
-        </div>
-      </el-drawer>
-    </template>
-
-    <el-empty v-else-if="!loading" description="找不到这个问诊会话">
-      <el-button type="primary" @click="router.push('/consult')">返回列表</el-button>
-    </el-empty>
+    </el-drawer>
   </div>
 </template>
 

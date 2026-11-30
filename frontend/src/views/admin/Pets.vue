@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import type { PetForm, PetVo } from '@/api/types'
@@ -7,6 +7,9 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { petPage, removePet, updatePet } from '@/api/admin'
 import { DEWORM, PET_GENDER, SPECIES, VACCINE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { formatPetHealthSummary } from '@/utils/allergy'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 interface PetFilterState {
@@ -17,7 +20,8 @@ interface PetFilterState {
 
 const rows = ref<PetVo[]>([])
 const total = ref(0)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<PetFilterState>({ pageNum: 1, pageSize: 20, keyword: '' })
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: PetFilterState = { ...q }
@@ -29,18 +33,16 @@ const blank = (): PetForm => ({ name: '', species: '' })
 const form = ref<PetForm>(blank())
 
 async function load(): Promise<void> {
-  loading.value = true
-  try {
-    const page = await petPage({
+  const page = await loader.run(() =>
+    petPage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       keyword: applied.keyword.trim() || undefined
     })
-    rows.value = page.records
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+  )
+  if (!page) return
+  rows.value = page.records
+  total.value = page.total
 }
 
 function search(): void {
@@ -120,13 +122,25 @@ onMounted(() => { void load() })
     <div class="pc-card filter">
       <el-input v-model="q.keyword" placeholder="宠物名 / 主人昵称 / 手机号" clearable class="w240"
                 :prefix-icon="Search" @keyup.enter="search" />
-      <el-button :loading="loading" @click="search">查询</el-button>
+      <el-button :loading="loader.loading.value" @click="search">查询</el-button>
       <div class="sp" />
     </div>
 
-    <div class="pc-card pc-scroll-x">
-      <div class="admin-list-summary"><b>宠物档案</b><span>共 {{ total }} 条</span></div>
-      <el-table :data="rows" v-loading="loading" empty-text="没有符合条件的宠物">
+    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+      <div class="admin-list-summary">
+        <b>宠物档案</b>
+        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
+      </div>
+      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的宠物' : ''">
+          <template #empty>
+            <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
+              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+            </div>
+            <span v-else-if="phase === 'empty'">没有符合条件的宠物</span>
+          </template>
         <el-table-column label="宠物" min-width="150">
           <template #default="{ row }">
             <div class="who">
@@ -156,7 +170,7 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="健康摘要" min-width="180">
           <template #default="{ row }">
-            <span class="pc-muted">{{ row.allergy || row.medicalHistory || '—' }}</span>
+            <span class="pc-muted">{{ formatPetHealthSummary(row.allergy, row.medicalHistory) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="录入" width="110">
@@ -168,8 +182,9 @@ onMounted(() => { void load() })
             <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+        </el-table>
+      </div>
+      <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
@@ -250,4 +265,5 @@ onMounted(() => { void load() })
 .who .pc-muted { font-size: 12px; }
 .full { width: 100%; }
 .note { margin: 0; font-size: 12px; }
+:deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

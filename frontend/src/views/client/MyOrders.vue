@@ -9,6 +9,7 @@ import type { AppointmentVo, Schema } from '@/api/types'
 import { appointmentPage, cancelAppointment, payAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
+import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/utils/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -26,8 +27,15 @@ const list = ref<AppointmentVo[]>([])
 const total = ref(0)
 const pageNum = ref(Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1))
 const pageSize = 10
-const failed = ref(false)
-const loading = ref(false)
+const loader = createViewLoader(true)
+const phase = computed(() =>
+  resolveViewPhase({
+    loading: loader.loading.value,
+    loadedOnce: loader.loadedOnce.value,
+    failed: loader.failed.value,
+    hasData: list.value.length > 0
+  })
+)
 const payingId = ref<number | null>(null)
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
@@ -49,19 +57,14 @@ const needPay = (row: AppointmentVo): boolean => needPayment(row)
 const canPay = (row: AppointmentVo, nowMs: number): boolean => canSubmitPayment(row, nowMs)
 
 async function load(): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
+  const page = await loader.run(async () => {
     await router.replace({ query: { tab: tab.value === 'all' ? undefined : tab.value, page: pageNum.value > 1 ? pageNum.value : undefined } })
     const s = tabs.value.find((t) => t.key === tab.value)?.status
-    const page = await appointmentPage({ pageNum: pageNum.value, pageSize, status: s ?? undefined })
-    list.value = page.records
-    total.value = page.total
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+    return appointmentPage({ pageNum: pageNum.value, pageSize, status: s ?? undefined })
+  })
+  if (!page) return
+  list.value = page.records
+  total.value = page.total
 }
 
 function changeTab(): void {
@@ -105,7 +108,7 @@ onMounted(() => {
   void loadWithSavedScroll(load)
   timer = setInterval(() => {
     now.value = Date.now()
-    if (!loading.value && now.value - expiryRefresh >= 60000 && list.value.some((o) => needPay(o) && !canPay(o, now.value))) {
+    if (!loader.loading.value && now.value - expiryRefresh >= 60000 && list.value.some((o) => needPay(o) && !canPay(o, now.value))) {
       expiryRefresh = now.value
       void load()
     }
@@ -118,53 +121,71 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="wrap">
-    <LoadFailure v-if="failed" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <h1 class="pc-title">我的预约</h1>
     <el-tabs v-model="tab" class="tabs" stretch @tab-change="changeTab">
       <el-tab-pane v-for="t in tabs" :key="t.key" :label="t.label" :name="t.key" />
     </el-tabs>
 
-    <div v-loading="loading" class="list">
-      <article v-for="o in list" :key="o.id" class="pc-card order" @click="router.push(`/order/${o.id}`)">
-        <header>
-          <router-link :to="`/order/${o.id}`" @click.stop><b>{{ o.doctorName }}</b></router-link>
-          <span class="pc-muted">{{ o.departmentName }} {{ text(PERIOD, o.period) }}</span>
-          <StatusChip class="st" :tone="tagType(APPT_STATUS, o.status)">{{ text(APPT_STATUS, o.status) }}</StatusChip>
-        </header>
-
-        <div class="grid">
-          <div><i>就诊时间</i>{{ toDate(o.appointmentDate) }} {{ o.startTime?.slice(0, 5) }}</div>
-          <div><i>就诊宠物</i>{{ o.petName }}（{{ o.petSpecies }}）</div>
-          <div><i>问诊方式</i>{{ text(CONSULT_TYPE, o.consultType) }}</div>
-          <div><i>排队号</i>{{ o.queueNo ? o.queueNo + ' 号' : '—' }}</div>
+    <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
+      <template v-if="phase === 'initial'">
+        <div v-for="i in 3" :key="`os-${i}`" class="pc-card sk-card" aria-hidden="true">
+          <div class="sk-order-top">
+            <span class="sk sk-line sk-w-35" />
+            <span class="sk sk-pill sk-order-tag" />
+          </div>
+          <div class="sk-order-grid">
+            <span v-for="j in 4" :key="j" class="sk sk-line-sm sk-w-75" />
+          </div>
+          <span class="sk sk-order-sym" />
+          <div class="sk-order-top">
+            <span class="sk sk-line sk-w-25" />
+            <span class="sk sk-pill sk-order-act" />
+          </div>
         </div>
+      </template>
+      <template v-else-if="phase !== 'failed'">
+        <article v-for="o in list" :key="o.id" class="pc-card order" @click="router.push(`/order/${o.id}`)">
+          <header>
+            <router-link :to="`/order/${o.id}`" @click.stop><b>{{ o.doctorName }}</b></router-link>
+            <span class="pc-muted">{{ o.departmentName }} {{ text(PERIOD, o.period) }}</span>
+            <StatusChip class="st" :tone="tagType(APPT_STATUS, o.status)">{{ text(APPT_STATUS, o.status) }}</StatusChip>
+          </header>
 
-        <p class="sym">{{ o.symptom }}</p>
-
-        <footer @click.stop>
-          <div class="money">
-            <b>{{ money(o.amount) }}</b>
-            <StatusChip :tone="tagType(PAY_STATUS, o.payStatus)">{{ text(PAY_STATUS, o.payStatus) }}</StatusChip>
-            <span v-if="needPay(o) && left(o)" class="cd">剩 {{ Math.floor(left(o) / 60) }}:{{ String(left(o) % 60).padStart(2, '0') }} 关闭</span>
+          <div class="grid">
+            <div><i>就诊时间</i>{{ toDate(o.appointmentDate) }} {{ o.startTime?.slice(0, 5) }}</div>
+            <div><i>就诊宠物</i>{{ o.petName }}（{{ o.petSpecies }}）</div>
+            <div><i>问诊方式</i>{{ text(CONSULT_TYPE, o.consultType) }}</div>
+            <div><i>排队号</i>{{ o.queueNo ? o.queueNo + ' 号' : '—' }}</div>
           </div>
-          <div class="ops">
-            <el-button size="small" @click="router.push(`/order/${o.id}`)">详情</el-button>
-            <template v-if="needPay(o)">
-              <el-button size="small" @click="cancel(o)">取消</el-button>
-              <el-button size="small" type="primary" :loading="payingId === o.id" :disabled="!canPay(o, now) || (payingId !== null && payingId !== o.id)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
-            </template>
-            <el-button v-if="o.sessionId && o.status !== 3" size="small" @click="router.push(`/consult/${o.sessionId}`)">去问诊</el-button>
-            <el-button v-if="o.recordId" size="small" @click="router.push(`/record/${o.recordId}`)">病历</el-button>
-            <el-button v-if="o.status === 2 && o.isReviewed !== 1" size="small" @click="router.push(`/review/${o.id}`)">评价</el-button>
-            <StatusChip v-if="o.isReviewed === 1" tone="plain">已评价</StatusChip>
-          </div>
-        </footer>
-        <p class="pc-muted ct">下单于 {{ toDateTime(o.createTime) }}</p>
-      </article>
 
-      <el-empty v-if="!failed && !loading && !list.length" description="还没有预约记录">
-        <el-button type="primary" @click="router.push('/doctors')">去找医生</el-button>
-      </el-empty>
+          <p class="sym">{{ o.symptom }}</p>
+
+          <footer @click.stop>
+            <div class="money">
+              <b>{{ money(o.amount) }}</b>
+              <StatusChip :tone="tagType(PAY_STATUS, o.payStatus)">{{ text(PAY_STATUS, o.payStatus) }}</StatusChip>
+              <span v-if="needPay(o) && left(o)" class="cd">剩 {{ Math.floor(left(o) / 60) }}:{{ String(left(o) % 60).padStart(2, '0') }} 关闭</span>
+            </div>
+            <div class="ops">
+              <el-button size="small" @click="router.push(`/order/${o.id}`)">详情</el-button>
+              <template v-if="needPay(o)">
+                <el-button size="small" @click="cancel(o)">取消</el-button>
+                <el-button size="small" type="primary" :loading="payingId === o.id" :disabled="!canPay(o, now) || (payingId !== null && payingId !== o.id)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
+              </template>
+              <el-button v-if="o.sessionId && o.status !== 3" size="small" @click="router.push(`/consult/${o.sessionId}`)">去问诊</el-button>
+              <el-button v-if="o.recordId" size="small" @click="router.push(`/record/${o.recordId}`)">病历</el-button>
+              <el-button v-if="o.status === 2 && o.isReviewed !== 1" size="small" @click="router.push(`/review/${o.id}`)">评价</el-button>
+              <StatusChip v-if="o.isReviewed === 1" tone="plain">已评价</StatusChip>
+            </div>
+          </footer>
+          <p class="pc-muted ct">下单于 {{ toDateTime(o.createTime) }}</p>
+        </article>
+
+        <el-empty v-if="phase === 'empty'" description="还没有预约记录">
+          <el-button type="primary" @click="router.push('/doctors')">去找医生</el-button>
+        </el-empty>
+      </template>
     </div>
 
     <el-pagination v-if="total > pageSize" v-model:current-page="pageNum" :page-size="pageSize" :total="total"
@@ -207,5 +228,10 @@ header b { overflow-wrap: anywhere; }
 .ops { margin-left: auto; }
 .ops .el-button { margin-left: 0; }
 .ct { font-size: var(--font-meta); }
+.sk-order-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sk-order-tag { width: 64px; }
+.sk-order-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.sk-order-sym { height: 42px; border-radius: var(--radius-sm); }
+.sk-order-act { width: 88px; }
 
 </style>

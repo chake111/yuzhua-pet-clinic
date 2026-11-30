@@ -10,11 +10,13 @@ import { closeImageViewerFor, openImageViewer } from '@/utils/imageViewer'
 import { ConsultSocket } from '@/utils/consultSocket'
 import {
   createConsultPanelController,
+  resolveChatEmptyView,
   type ConsultIncomingFrame,
   type ConsultKind,
   type ConsultMessageItem,
   type ConsultPreviewOwner
 } from '@/utils/consultPanelState'
+import ChatSkeleton from '@/components/ChatSkeleton.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 const emit = defineEmits<{
@@ -159,10 +161,12 @@ const suggestOpen = toRef(ctrl.suggestOpen, 'value')
 const suggestNote = toRef(ctrl.suggestNote, 'value')
 const suggesting = toRef(ctrl.suggesting, 'value')
 const serverClosed = toRef(ctrl.serverClosed, 'value')
+const moderated = toRef(ctrl.moderated, 'value')
 const { loadEarlier, openShot, send, suggest } = ctrl
 
 const moreLabel = computed(() => `加载更早的消息（已载入 ${rows.value.length} 条）`)
 const roomClosed = computed(() => props.closed || serverClosed.value)
+const emptyView = computed(() => resolveChatEmptyView(state.value, historyReady.value, rows.value.length, moderated.value))
 const presence = computed(() => {
   if (roomClosed.value || !historyReady.value || state.value !== 'open') return ''
   return online.value ? `${props.peerLabel}在线` : `${props.peerLabel}暂时离线，可先留言`
@@ -212,7 +216,7 @@ onBeforeUnmount(() => ctrl.unmount())
       <StatusChip v-else tone="warning">正在同步会话…</StatusChip>
     </div>
 
-    <div ref="box" class="box" tabindex="0" role="log" aria-label="问诊消息记录">
+    <div ref="box" class="box" tabindex="0" role="log" aria-label="问诊消息记录" :aria-busy="emptyView === 'skeleton'">
       <div v-if="hasMore" class="more">
         <el-button link :disabled="!historyReady" :loading="loadingMore" @click="loadEarlier">{{ moreLabel }}</el-button>
       </div>
@@ -251,7 +255,8 @@ onBeforeUnmount(() => ctrl.unmount())
         </div>
       </template>
 
-      <el-empty v-if="!rows.length" :image-size="60"
+      <ChatSkeleton v-if="emptyView === 'skeleton'" />
+      <el-empty v-else-if="emptyView === 'empty'" :image-size="60"
                 :description="kind === 'client' ? '还没有消息，先说说宠物的情况' : (closed ? '暂无聊天记录' : '暂无消息，可先查看病情资料')" />
     </div>
 

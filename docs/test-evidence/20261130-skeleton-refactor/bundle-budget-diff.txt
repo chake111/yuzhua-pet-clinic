@@ -1,0 +1,29 @@
+# Bundle Budget Comparison (71bf8a7 pre-change baseline vs post-PR5b e014fc4)
+
+## Pre-change baseline (main @ 71bf8a7)
+[bundle-budget] 首屏包体与预压缩门禁汇总：
+  - /index.html: gzip 1.65 KB (1688 B) / 上限 14.00 KB (14336 B)（raw 3315 B，.gz 有）
+  - 首屏入口关键路径 (2 项): gzip 75.90 KB (77719 B) / 上限 85.00 KB (87040 B)
+      * /assets/index-PhrTVkmN.js: gzip 66.92 KB (68524 B)（raw 184294 B，.gz 有）
+      * /assets/index-Do9t405K.css: gzip 8.98 KB (9195 B)（raw 47073 B，.gz 有）
+  - dist/assets 图片 (1 张，单图上限 50.00 KB (51200 B)):
+      * /assets/tuantuan-8wo1R5K3.webp: 29.87 KB (30584 B)
+  - /demo-preload.json: 4 个预热资产
+[bundle-budget] 门禁通过
+
+## Post-refactor (feat/skeleton-pr5b-admin-other @ e014fc4)
+[bundle-budget] 首屏包体与预压缩门禁汇总：
+  - /index.html: gzip 1.65 KB (1688 B) / 上限 14.00 KB (14336 B)（raw 3315 B，.gz 有）
+  - 首屏入口关键路径 (2 项): gzip 76.81 KB (78653 B) / 上限 85.00 KB (87040 B)
+      * /assets/index-DRTGXEF3.js: gzip 67.39 KB (69006 B)（raw 185550 B，.gz 有）
+      * /assets/index-CbSPRcVq.css: gzip 9.42 KB (9647 B)（raw 49149 B，.gz 有）
+  - dist/assets 图片 (1 张，单图上限 50.00 KB (51200 B)):
+      * /assets/tuantuan-8wo1R5K3.webp: 29.87 KB (30584 B)
+  - /demo-preload.json: 4 个预热资产
+[bundle-budget] 门禁通过
+
+## Delta Summary
+- /index.html (gzip): +0 B (1688 B -> 1688 B)
+- Entry JS (gzip): +482 B (+0.47 KB, 68524 B -> 69006 B)
+- Entry CSS (gzip): +452 B (+0.44 KB, 9195 B -> 9647 B)
+- Entry Critical Path Total (gzip): +934 B (+0.91 KB, 77719 B -> 78653 B; 8.19 KB / 8387 B headroom under 85.00 KB limit)

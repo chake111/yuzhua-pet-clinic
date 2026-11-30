@@ -8,12 +8,15 @@ import type { DepartmentVo, HomeVo } from '@/api/types'
 import { homeData } from '@/api/user'
 import { NOTICE_TYPE, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
+import { createViewLoader } from '@/utils/loadingPhase'
 import DoctorCard from '@/components/DoctorCard.vue'
+import DoctorCardSkeleton from '@/components/DoctorCardSkeleton.vue'
 import DeptIcon from '@/components/DeptIcon.vue'
 
 const router = useRouter()
-const failed = ref(false)
-const loading = ref(true)
+const loader = createViewLoader(true)
+const loading = loader.loading
+const failed = loader.failed
 const keyword = ref('')
 const searchFocused = ref(false)
 const showAllDepartments = ref(false)
@@ -32,21 +35,16 @@ function takeHomePrefetch(): Promise<HomeVo | null> | null {
 }
 
 async function load(usePrefetch = false): Promise<void> {
-  loading.value = true
-  failed.value = false
-  try {
-    let res: HomeVo | null = null
+  const res = await loader.run(async () => {
+    let prefetchedData: HomeVo | null = null
     if (usePrefetch) {
       const prefetched = takeHomePrefetch()
-      if (prefetched) res = await prefetched.catch(() => null)
+      if (prefetched) prefetchedData = await prefetched.catch(() => null)
     }
-    if (!res) res = await homeData()
-    Object.assign(data, { departments: [], doctors: [], notices: [] }, res || {})
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+    return prefetchedData || homeData()
+  })
+  if (!res) return
+  Object.assign(data, { departments: [], doctors: [], notices: [] }, res)
 }
 
 function search(): void {
@@ -122,7 +120,7 @@ onMounted(() => {
         <span>{{ showAllDepartments ? '收起科室' : '全部科室' }}</span>
       </button>
     </h2>
-    <div id="home-departments" class="depts" :aria-busy="loading && !data.departments.length">
+    <div id="home-departments" class="depts" :aria-busy="loading">
       <template v-if="loading && !data.departments.length">
         <div v-for="i in 6" :key="`ds-${i}`" class="dept sk-dept" aria-hidden="true">
           <span class="sk sk-ico" />
@@ -145,27 +143,8 @@ onMounted(() => {
       推荐医生
       <router-link to="/doctors" class="el-link more">查看全部 →</router-link>
     </h2>
-    <div class="doctors" :aria-busy="loading && !data.doctors.length">
-      <template v-if="loading && !data.doctors.length">
-        <div v-for="i in 3" :key="`doc-${i}`" class="pc-card sk-doc" aria-hidden="true">
-          <div class="sk-doc-head">
-            <span class="sk sk-ava" />
-            <div class="sk-doc-meta">
-              <span class="sk sk-line w-45" />
-              <span class="sk sk-line w-65" />
-            </div>
-            <span class="sk sk-fee" />
-          </div>
-          <div class="sk-doc-tags">
-            <span class="sk sk-chip" />
-            <span class="sk sk-chip" />
-          </div>
-          <div class="sk-doc-foot">
-            <span class="sk sk-line w-50" />
-          </div>
-          <span class="sk sk-btn" />
-        </div>
-      </template>
+    <div class="doctors" :aria-busy="loading">
+      <DoctorCardSkeleton v-if="loading && !data.doctors.length" single-column />
       <DoctorCard v-for="d in data.doctors" :key="d.id" :doctor="d" />
       <div v-if="!failed && !loading && !data.doctors.length" class="pc-empty">暂无出诊医生</div>
     </div>
@@ -174,11 +153,11 @@ onMounted(() => {
       公告与养宠科普
       <router-link to="/notices" class="el-link more">更多 →</router-link>
     </h2>
-    <div class="notices pc-card" :aria-busy="loading && !data.notices.length">
+    <div class="notices pc-card" :aria-busy="loading">
       <template v-if="loading && !data.notices.length">
         <div v-for="i in 3" :key="`nt-${i}`" class="notice sk-notice" aria-hidden="true">
-          <span class="sk sk-line w-75" />
-          <span class="sk sk-line w-35" />
+          <span class="sk sk-line sk-w-75" />
+          <span class="sk sk-line sk-w-35" />
         </div>
       </template>
       <router-link v-for="n in data.notices" :key="n.id" :to="`/notice/${n.id}`" class="notice">
@@ -244,27 +223,10 @@ onMounted(() => {
 .meta { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--color-muted); flex-shrink: 0; }
 .meta i { font-style: normal; }
 
-/* 轻量静态骨架：仅在首屏数据尚未到达时占位，避免全页遮罩与布局跳动 */
-.sk { display: block; background: var(--color-surface-strong); border-radius: var(--radius-xs); }
-.sk-dept { cursor: default; pointer-events: none; }
+.sk-dept { cursor: default; pointer-events: none; min-height: 64.5px; }
 .sk-ico { width: 26px; height: 26px; border-radius: var(--radius-sm); }
 .sk-nm { width: 38px; height: 14px; }
-.sk-doc { display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
-.sk-doc-head { display: flex; align-items: center; gap: 12px; }
-.sk-ava { width: 52px; height: 52px; border-radius: var(--radius-full); flex-shrink: 0; }
-.sk-doc-meta { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-.sk-fee { width: 56px; height: 34px; flex-shrink: 0; }
-.sk-doc-tags { display: flex; gap: 8px; }
-.sk-chip { width: 64px; height: 24px; border-radius: var(--radius-full); }
-.sk-doc-foot { padding-top: 12px; border-top: 1px solid var(--color-hairline-soft); }
-.sk-btn { width: 100%; height: 44px; border-radius: var(--radius-sm); }
 .sk-notice { pointer-events: none; }
-.sk-line { height: 15px; }
-.w-35 { width: 35%; }
-.w-45 { width: 45%; }
-.w-50 { width: 50%; }
-.w-65 { width: 65%; }
-.w-75 { width: 75%; }
 
 @media (min-width: 560px) {
   .depts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
