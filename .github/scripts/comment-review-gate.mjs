@@ -6,6 +6,16 @@ import { pathToFileURL } from 'node:url'
 import Ajv from 'ajv'
 import { getCommitTimestampIso, verifyLabelActor } from './verify-label-actor.mjs'
 import { scanCodeLexical, splitVueSfc } from '../../tools/comment-audit-baseline.mjs'
+import {
+  callModelEndpoint,
+  fetchWithRetry,
+  runWithConcurrency,
+  sanitizeErrorText,
+  sanitizeOutputText,
+  stripJsonFences,
+} from './lib/llm-client.mjs'
+
+export { fetchWithRetry, runWithConcurrency, sanitizeErrorText, sanitizeOutputText }
 
 const COMMENT_MARKER = '<!-- yuzhua-comment-gate-v1 -->'
 const SEVERITY_RANK = { Blocker: 3, Major: 2, Nit: 1 }
@@ -75,25 +85,6 @@ export function detectPromptInjectionPrecheck(items) {
   return hits
 }
 
-export function sanitizeOutputText(text) {
-  return String(text || '')
-    .replace(/@/g, '@\u200b')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-export function sanitizeErrorText(text) {
-  return String(text || 'unknown error')
-    .replace(/\bBearer\s+\S+/gi, 'Bearer [REDACTED]')
-    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, 'sk-[REDACTED]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 240)
-}
-
 export function buildBatches(items, { maxFiles = 6, maxItems = 8 } = {}) {
   const batches = []
   let current = []
@@ -111,81 +102,6 @@ export function buildBatches(items, { maxFiles = 6, maxItems = 8 } = {}) {
   }
   if (current.length > 0) batches.push(current)
   return batches
-}
-
-export async function runWithConcurrency(tasks, limit = 3) {
-  const results = new Array(tasks.length)
-  let nextIdx = 0
-
-  async function worker() {
-    while (true) {
-      const idx = nextIdx++
-      if (idx >= tasks.length) break
-      results[idx] = await tasks[idx]()
-    }
-  }
-
-  const workers = Array.from({ length: Math.min(limit, tasks.length) }, () => worker())
-  await Promise.all(workers)
-  return results
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-export async function fetchWithRetry(
-  url,
-  init,
-  { fetchImpl = fetch, maxRetries = 3, maxTimeoutRetries = 1, baseDelayMs = 1000, timeoutMs = 90000 } = {}
-) {
-  let lastErr
-  let timeoutRetries = 0
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      const requestInit =
-        init?.signal || typeof AbortSignal?.timeout !== 'function' || !(timeoutMs > 0)
-          ? init
-          : { ...init, signal: AbortSignal.timeout(timeoutMs) }
-      const res = await fetchImpl(url, requestInit)
-      if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
-        if (attempt < maxRetries) {
-          const retryAfter = Number(res.headers?.get?.('retry-after') || 0)
-          const waitMs =
-            retryAfter > 0
-              ? Math.min(retryAfter * 1000, 15000)
-              : baseDelayMs * Math.pow(2, attempt)
-          await sleep(waitMs)
-          continue
-        }
-      }
-      return res
-    } catch (err) {
-      lastErr = err
-      const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError'
-      if (isTimeout) {
-        if (timeoutRetries < maxTimeoutRetries && attempt < maxRetries) {
-          timeoutRetries++
-          await sleep(baseDelayMs)
-          continue
-        }
-        throw err
-      }
-      if (attempt < maxRetries) {
-        await sleep(baseDelayMs * Math.pow(2, attempt))
-        continue
-      }
-      throw err
-    }
-  }
-  throw lastErr
-}
-
-function detectApiFormat(reviewer) {
-  if (reviewer.api_format === 'anthropic') return 'anthropic'
-  if (reviewer.provider === 'anthropic') return 'anthropic'
-  if (/anthropic\.com/i.test(String(reviewer.base_url || ''))) return 'anthropic'
-  return 'openai'
 }
 
 function redactItemComment(item) {
@@ -263,121 +179,6 @@ export function buildPass2Messages(batch, pass1Summary, rubricText, nonce) {
   ]
 }
 
-function stripJsonFences(raw) {
-  const trimmed = String(raw || '').trim()
-  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed)
-  return fenceMatch ? fenceMatch[1].trim() : trimmed
-}
-
-function mergeExtraBody(payload, reviewer) {
-  const extra = reviewer?.extra_body
-  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) {
-    return payload
-  }
-  return { ...extra, ...payload }
-}
-
-async function callModelEndpoint({
-  reviewer,
-  apiKey,
-  messages,
-  useSchema = false,
-  fetchImpl = fetch,
-  baseDelayMs = 1000,
-}) {
-  const format = detectApiFormat(reviewer)
-  const baseUrl = String(reviewer.base_url || '').replace(/\/$/, '')
-  const temperature = typeof reviewer.temperature === 'number' ? reviewer.temperature : 0.1
-
-  if (format === 'anthropic') {
-    const systemMsg = messages.find((m) => m.role === 'system')?.content || ''
-    const userMsgs = messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
-
-    const anthropicBody = mergeExtraBody(
-      {
-        model: reviewer.model_id,
-        max_tokens: 2048,
-        temperature,
-        system: systemMsg,
-        messages: userMsgs,
-      },
-      reviewer
-    )
-
-    const res = await fetchWithRetry(
-      `${baseUrl}/messages`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify(anthropicBody),
-      },
-      { fetchImpl, baseDelayMs }
-    )
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '')
-      const err = new Error(`Anthropic HTTP ${res.status}: ${errText.slice(0, 200)}`)
-      err.status = res.status
-      throw err
-    }
-    const data = await res.json()
-    const content = Array.isArray(data.content)
-      ? data.content.map((c) => c.text || '').join('')
-      : ''
-    return { content, usedFallback: false }
-  }
-
-  // OpenAI-compatible /chat/completions
-  const body = mergeExtraBody(
-    {
-      model: reviewer.model_id,
-      temperature,
-      messages,
-    },
-    reviewer
-  )
-  if (useSchema) {
-    body.response_format = {
-      type: 'json_schema',
-      json_schema: {
-        name: 'comment_review',
-        strict: true,
-        schema: REVIEW_OUTPUT_SCHEMA,
-      },
-    }
-  } else if (useSchema === false) {
-    body.response_format = { type: 'json_object' }
-  }
-
-  const res = await fetchWithRetry(
-    `${baseUrl}/chat/completions`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(body),
-    },
-    { fetchImpl, baseDelayMs }
-  )
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '')
-    const err = new Error(`OpenAI-compat HTTP ${res.status}: ${errText.slice(0, 200)}`)
-    err.status = res.status
-    throw err
-  }
-  const data = await res.json()
-  const content = data?.choices?.[0]?.message?.content || ''
-  return { content, usedFallback: false }
-}
-
 async function runSingleReviewerOnBatch({
   reviewer,
   apiKey,
@@ -429,6 +230,8 @@ async function runSingleReviewerOnBatch({
           apiKey,
           messages: pass2Msgs,
           useSchema: true,
+          schemaName: 'comment_review',
+          schema: REVIEW_OUTPUT_SCHEMA,
           fetchImpl,
           baseDelayMs,
         })
@@ -481,6 +284,8 @@ async function runSingleReviewerOnBatch({
         apiKey,
         messages: retryMsgs,
         useSchema: !usedSchemaFallback,
+        schemaName: 'comment_review',
+        schema: REVIEW_OUTPUT_SCHEMA,
         fetchImpl,
         baseDelayMs,
       }).catch(async (err) => {

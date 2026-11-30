@@ -1,0 +1,67 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/booking-race.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 100 max VUs, 1m30s max duration (incl. graceful stop):
+              * oversell: 1 iterations for each of 100 VUs (maxDuration: 1m0s, gracefulStop: 30s)
+
+
+running (0m01.0s), 009/100 VUs, 91 complete and 0 interrupted iterations
+oversell   [  91% ] 100 VUs  0m00.9s/1m0s  091/100 iters, 1 per VU
+
+
+  █ THRESHOLDS 
+
+    booking_rejected{scenario:oversell}
+    ✓ 'count==80' count=80
+
+    booking_success{scenario:oversell}
+    ✓ 'count==20' count=20
+
+    booking_unexpected{scenario:oversell}
+    ✓ 'count==0' count=0
+
+    http_req_duration{phase:booking}
+    ✓ 'p(95)<5000' p(95)=877.7ms
+
+
+  █ TOTAL RESULTS 
+
+    CUSTOM
+    booking_rejected...............: 80    77.294853/s
+      { scenario:oversell }........: 80    77.294853/s
+    booking_success................: 20    19.323713/s
+      { scenario:oversell }........: 20    19.323713/s
+    booking_unexpected.............: 0     0/s
+      { scenario:oversell }........: 0     0/s
+
+    HTTP
+    http_req_duration..............: avg=615.95ms min=58.75ms med=663.76ms max=935.9ms  p(90)=855.93ms p(95)=877.14ms
+      { expected_response:true }...: avg=615.95ms min=58.75ms med=663.76ms max=935.9ms  p(90)=855.93ms p(95)=877.14ms
+      { phase:booking }............: avg=621.24ms min=58.75ms med=666ms    max=935.9ms  p(90)=856.04ms p(95)=877.7ms 
+    http_req_failed................: 0.00% 0 out of 101
+    http_reqs......................: 101   97.584753/s
+
+    EXECUTION
+    iteration_duration.............: avg=627.61ms min=59.79ms med=671.96ms max=940.01ms p(90)=862.48ms p(95)=889.77ms
+    iterations.....................: 100   96.618567/s
+    vus............................: 9     min=9        max=9  
+    vus_max........................: 100   min=100      max=100
+
+    NETWORK
+    data_received..................: 41 kB 40 kB/s
+    data_sent......................: 45 kB 44 kB/s
+
+
+
+
+running (0m01.0s), 000/100 VUs, 100 complete and 0 interrupted iterations
+oversell ✓ [ 100% ] 100 VUs  0m00.9s/1m0s  100/100 iters, 1 per VU

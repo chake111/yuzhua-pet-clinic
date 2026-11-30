@@ -1,0 +1,90 @@
+=== 1. payment-ticket.browser.mjs (--base-url http://127.0.0.1:4173) ===
+scenario 0 success http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 retry http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 lost-response http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 unknown http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 expired http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 missing http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 later http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 0 escape http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 success http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 retry http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 lost-response http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 unknown http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 expired http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 missing http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 later http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 1 escape http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 success http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 retry http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 lost-response http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 unknown http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 expired http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 missing http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 later http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 2 escape http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 success http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 retry http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 lost-response http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 unknown http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 expired http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 missing http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 later http://127.0.0.1:4173/book/1?scheduleId=10
+scenario 3 escape http://127.0.0.1:4173/book/1?scheduleId=10
+PASS 32 payment scenarios: desktop, 390px, 320px/reduced-motion, 320x568/long-error
+
+=== 2. main_flow_browser.mjs (--standalone --base-url http://127.0.0.1:18088 --api-url http://127.0.0.1:18088/api) ===
+PASS UI-login
+PASS UI-book-pay 132
+PASS UI-record-finish-review
+PASS UI-consult-send-reload-close 4
+{"results":["appointment","consultation"],"pageErrors":[]}
+
+=== 3. skeleton_check.mjs (--base-url http://127.0.0.1:18088) ===
+[playwright] C:\Users\chake\AppData\Roaming\npm\node_modules\playwright
+[browser] msedge | mode=verify | base=http://127.0.0.1:18088
+[login] client -> zhangsan
+[login] admin -> admin
+[login] doctor -> doctor11
+[consult] clientSession=1 doctorSession=1
+[page] client-home           chrome=PASS cls=0.0113 height=1422->2414px (Δ992px)
+[page] client-doctors        chrome=PASS cls=0.0001 height=902->2686px (Δ1784px)
+[page] client-doctor-detail  chrome=PASS cls=0.0000 height=775->1517px (Δ742px)
+[page] client-booking        chrome=PASS cls=0.0000 height=811->1189px (Δ378px)
+[page] client-consult-list   chrome=PASS cls=0.0000 height=588->559px (Δ29px)
+[page] client-my-orders      chrome=PASS cls=0.0000 height=718->3497px (Δ2779px)
+[page] client-consult-room   chrome=PASS cls=0.0460 height=932->932px (Δ0px)
+[page] admin-appointments    chrome=PASS cls=0.0042 height=535->1837px (Δ1302px)
+[page] admin-doctors         chrome=PASS cls=0.0008 height=535->1270px (Δ735px)
+[page] admin-pets            chrome=PASS cls=0.0006 height=487->1030px (Δ543px)
+[page] admin-dashboard       chrome=PASS cls=0.0004 height=970->989px (Δ19px)
+[page] admin-consult-room    chrome=PASS cls=0.0135 height=796->796px (Δ0px)
+[reduced-motion] / sk=78 animated=0 -> PASS
+[reduced-motion] /doctors sk=60 animated=0 -> PASS
+[reduced-motion] /admin/appointments sk=29 animated=0 -> PASS
+[route-progress] weak-net-show active=true maxOpacity=1 finalOpacity=0 -> PASS
+[route-progress] overlap-cancel heldA=37 heldB=7 dropped=false finalOpacity=0 -> PASS
+
+=== 骨架屏弱网校验摘要 (mode=verify, base=http://127.0.0.1:18088) ===
+硬断言分组通过: 4/4 (pageErrors=0)
+  - staticChromeClickable: PASS
+  - noFakeEmptyState: PASS
+  - reducedMotionStatic: PASS
+  - routeProgressBar: PASS
+
+| 页面 | CLS | 首载容器高 px | 稳态容器高 px | Δ高 px | .sk 数 | 遮罩数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| / | 0.0113 | 1422 | 2414 | 992 | 78 | 0 |
+| /doctors | 0.0001 | 902 | 2686 | 1784 | 60 | 0 |
+| /doctor/1 | 0.0000 | 775 | 1517 | 742 | 19 | 0 |
+| /book/1 | 0.0000 | 811 | 1189 | 378 | 16 | 0 |
+| /consult | 0.0000 | 588 | 559 | 29 | 16 | 0 |
+| /me/orders | 0.0000 | 718 | 3497 | 2779 | 27 | 0 |
+| /consult/1 | 0.0460 | 932 | 932 | 0 | 11 | 0 |
+| /admin/appointments | 0.0042 | 535 | 1837 | 1302 | 29 | 0 |
+| /admin/doctors | 0.0008 | 535 | 1270 | 735 | 29 | 0 |
+| /admin/pets | 0.0006 | 487 | 1030 | 543 | 7 | 0 |
+| /admin/dashboard | 0.0004 | 970 | 989 | 19 | 20 | 0 |
+| /admin/consult/1 | 0.0135 | 796 | 796 | 0 | 12 | 0 |
+
+摘要已写入: C:\Users\chake\.gemini\antigravity\worktrees\619b9d57-63e9-41f3-b9df-d5149787c4c4\swarm-integrator-96712289\output\playwright\skeleton-check-verify\summary.json

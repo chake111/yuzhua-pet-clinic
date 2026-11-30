@@ -15,8 +15,8 @@ import {
   IMAGE_MAX,
   parseEntryAssetsFromHtml,
   validateBundleBudget
-} from '../tools/bundle-budget.mjs'
-import { gzipDirectory, writeDemoPreloadManifest } from '../tools/postbuild-assets.mjs'
+} from '../../tools/bundle-budget.mjs'
+import { gzipDirectory, writeDemoPreloadManifest } from '../../tools/postbuild-assets.mjs'
 
 function withTempDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'yuzhua-budget-test-'))

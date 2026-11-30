@@ -4,6 +4,7 @@ import com.yuzhua.common.GlobalExceptionHandler;
 import com.yuzhua.config.JacksonConfig;
 import com.yuzhua.config.OpenApiConfig;
 import com.yuzhua.props.BrandProperties;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.BeansException;
@@ -46,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@Tag("meta")
 @SpringBootTest(
         classes = OpenApiContractTest.MinimalOpenApiConfig.class,
         properties = {

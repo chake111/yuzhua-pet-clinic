@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "tier1Floor": 70,
+  "java": {
+    "tier1": [
+      "backend/src/main/java/com/yuzhua/security/**",
+      "backend/src/main/java/com/yuzhua/websocket/**",
+      "backend/src/main/java/com/yuzhua/task/**",
+      "backend/src/main/java/com/yuzhua/common/**",
+      "backend/src/main/java/com/yuzhua/config/SlowSqlInterceptor.java",
+      "backend/src/main/java/com/yuzhua/service/FileStorageService.java",
+      "backend/src/main/java/com/yuzhua/service/StatsService.java",
+      "backend/src/main/java/com/yuzhua/service/AdminUserService.java"
+    ],
+    "tier2": [
+      "backend/src/main/java/com/yuzhua/controller/**",
+      "backend/src/main/java/com/yuzhua/service/**"
+    ],
+    "tier3": [
+      "backend/src/main/java/com/yuzhua/vo/**",
+      "backend/src/main/java/com/yuzhua/dto/**",
+      "backend/src/main/java/com/yuzhua/entity/**",
+      "backend/src/main/java/com/yuzhua/props/**",
+      "backend/src/main/java/com/yuzhua/domain/enums/**",
+      "**/package-info.java"
+    ]
+  },
+  "ts": {
+    "tier1": [
+      "frontend/src/utils/allergy.ts",
+      "frontend/src/utils/demoPreset.ts",
+      "frontend/src/api/http.ts",
+      "frontend/src/api/httpError.ts",
+      "frontend/src/utils/idempotencyKey.ts",
+      "frontend/src/utils/loadingPhase.ts",
+      "frontend/src/utils/noticeDraftRules.ts",
+      "frontend/src/utils/paymentDeadline.ts",
+      "frontend/src/utils/routeProgress.ts",
+      "frontend/src/utils/scheduleFormRules.ts",
+      "frontend/src/utils/tableDensity.ts"
+    ],
+    "tier2": [
+      "frontend/src/stores/*.ts",
+      "frontend/src/utils/*.ts"
+    ],
+    "tier3": [
+      "frontend/src/api/admin.ts",
+      "frontend/src/api/user.ts",
+      "frontend/src/api/common.ts",
+      "frontend/src/api/schema.d.ts",
+      "frontend/src/api/types.ts",
+      "**/*.d.ts"
+    ]
+  }
+}

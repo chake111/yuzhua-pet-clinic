@@ -1,0 +1,73 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /scripts/booking-race.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 100 max VUs, 1m30s max duration (incl. graceful stop):
+              * race: 1 iterations for each of 100 VUs (maxDuration: 1m0s, gracefulStop: 30s)
+
+
+running (0m01.0s), 093/100 VUs, 7 complete and 0 interrupted iterations
+race   [   7% ] 100 VUs  0m00.6s/1m0s  007/100 iters, 1 per VU
+
+running (0m02.0s), 060/100 VUs, 40 complete and 0 interrupted iterations
+race   [  40% ] 100 VUs  0m01.6s/1m0s  040/100 iters, 1 per VU
+
+running (0m03.0s), 013/100 VUs, 87 complete and 0 interrupted iterations
+race   [  87% ] 100 VUs  0m02.6s/1m0s  087/100 iters, 1 per VU
+
+
+  █ THRESHOLDS 
+
+    booking_rejected{scenario:race}
+    ✓ 'count==0' count=0
+
+    booking_success{scenario:race}
+    ✓ 'count==100' count=100
+
+    booking_unexpected{scenario:race}
+    ✓ 'count==0' count=0
+
+    http_req_duration{phase:booking}
+    ✓ 'p(95)<5000' p(95)=2.77s
+
+
+  █ TOTAL RESULTS 
+
+    CUSTOM
+    booking_rejected...............: 0     0/s
+      { scenario:race }............: 0     0/s
+    booking_success................: 100   30.661514/s
+      { scenario:race }............: 100   30.661514/s
+    booking_unexpected.............: 0     0/s
+      { scenario:race }............: 0     0/s
+
+    HTTP
+    http_req_duration..............: avg=1.76s min=330.08ms med=1.82s max=2.92s p(90)=2.68s p(95)=2.77s
+      { expected_response:true }...: avg=1.76s min=330.08ms med=1.82s max=2.92s p(90)=2.68s p(95)=2.77s
+      { phase:booking }............: avg=1.78s min=352.8ms  med=1.84s max=2.92s p(90)=2.68s p(95)=2.77s
+    http_req_failed................: 0.00% 0 out of 101
+    http_reqs......................: 101   30.968129/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.78s min=356.15ms med=1.85s max=2.92s p(90)=2.69s p(95)=2.77s
+    iterations.....................: 100   30.661514/s
+    vus............................: 13    min=13       max=93 
+    vus_max........................: 100   min=100      max=100
+
+    NETWORK
+    data_received..................: 81 kB 25 kB/s
+    data_sent......................: 45 kB 14 kB/s
+
+
+
+
+running (0m03.3s), 000/100 VUs, 100 complete and 0 interrupted iterations
+race ✓ [ 100% ] 100 VUs  0m02.9s/1m0s  100/100 iters, 1 per VU

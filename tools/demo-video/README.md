@@ -2,7 +2,7 @@
 
 本目录沉淀演示视频与 B 站发布封面的端到端自动化制作链路，严格遵循仓库根目录 [AGENTS.md](../../AGENTS.md) 的三条规矩：
 
-- **规矩一（品牌单源）**：所有脚本、分镜与合成模板均不硬编码品牌名，统一从 `frontend/src/brand.js` 动态读取并注入 `{{brand.*}}` 占位符。
+- **规矩一（品牌单源）**：所有脚本、分镜与合成模板均不硬编码品牌名，统一从 `frontend/src/brand.ts` 动态读取并注入 `{{brand.*}}` 占位符。
 - **规矩二（一条命令可再生）**：由 `node tools/demo-video/build.mjs` 一键串联环境校验、上传卷种子图同步、幂等数据准备、Playwright 录屏与断言、FFmpeg 预处理、HyperFrames 离线合成、成片校验与 B 站封面生成；所有录屏、中间产物与成片统一写入 `output/demo-video/<YYYY-MM-DD>/`（已在 `.gitignore` 忽略，不入库），入库派生封面 `docs/demo-video/cover.png` 由 `--stage=cover` 或全量构建一键再生，禁止手改。
 - **规矩三（不变量与门禁前置）**：数据准备幂等守恒、录制零 `pageerror`/`console.error`/账号密码泄露、`hyperframes check --json` 零错误门禁、`ffprobe` 硬指标复核（`1920×1080`、`30fps`、`≤ 60s`、`yuv420p`、`+faststart`、纯静音单视频轨）、80% 标题安全区与封面 4:3 裁切安全区真实 DOM 包围盒校验。
 

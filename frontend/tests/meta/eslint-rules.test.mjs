@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
 
-const FRONTEND_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const FRONTEND_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const eslint = new ESLint({ cwd: FRONTEND_ROOT })
 
 async function restrictedMessages(code, relPath) {

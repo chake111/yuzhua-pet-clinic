@@ -1,6 +1,6 @@
 /**
  * P5 可再生 B 站封面生成器（1920×1080 16:9 + 居中 1440×1080 4:3 裁切安全区）：
- * - 遵守规矩一：品牌文案全部从 frontend/src/brand.js 动态读取，严禁硬编码；
+ * - 遵守规矩一：品牌文案全部从 frontend/src/brand.ts 动态读取，严禁硬编码；
  * - 遵守规矩二：由 node tools/demo-video/build.mjs --stage=cover（或 --stage=render）一键生成；
  * - 视觉规范：沿用 deploy/demo/agent-draft.html 墨色 #222222 + #f7f7f7/#ffffff + #d92549 体系，
  *   结合本轮实录高分真机画面（宠主手机端建议到院卡 + 医生门诊病历 + 管理端全院看板）、

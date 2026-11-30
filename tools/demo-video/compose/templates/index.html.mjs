@@ -2,7 +2,7 @@
  * 根合成 index.html 模板生成器。
  * 遵循 HyperFrames 契约：
  * - 根只放场景宿主、常驻进度轨宿主与字幕轨宿主；
- * - 品牌名与文案通过 data-composition-variables 从 frontend/src/brand.js 注入，绝不硬编码；
+ * - 品牌名与文案通过 data-composition-variables 从 frontend/src/brand.ts 注入，绝不硬编码；
  * - data-duration 与所有镜头严格对齐且 ≤ 60s。
  */
 import { escHtml, FONT_FACE_CSS } from './motion-helpers.mjs'

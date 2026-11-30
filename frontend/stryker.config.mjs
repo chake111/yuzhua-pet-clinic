@@ -1,21 +1,22 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+const policyPath = path.resolve(import.meta.dirname, '..', '.guardrails', 'mutation-policy.json')
+const policy = JSON.parse(fs.readFileSync(policyPath, 'utf8'))
+const tier1Mutate = policy.ts.tier1.map((p) => p.replace(/^frontend\//, ''))
+
 export default {
   packageManager: 'npm',
   testRunner: 'command',
   commandRunner: {
-    command:
-      'node --test tests/allergy.test.mjs tests/brand.test.mjs tests/business-rules.test.mjs tests/consult-governance.test.mjs tests/consult-send.test.mjs tests/consult-socket.test.mjs tests/demo-preset.test.mjs tests/http-error.test.mjs tests/idempotencyKey.test.mjs tests/loading-phase.test.mjs tests/route-progress.test.mjs tests/schedule-period.test.mjs tests/style-guard.test.mjs'
+    command: 'node --test tests/*.test.mjs'
   },
   coverageAnalysis: 'off',
   concurrency: 4,
   timeoutFactor: 3,
   incremental: true,
   incrementalFile: 'reports/mutation/stryker-incremental.json',
-  mutate: [
-    'src/{utils,stores,api}/**/*.ts',
-    '!src/api/schema.d.ts',
-    '!src/api/types.ts',
-    '!src/**/*.d.ts'
-  ],
+  mutate: tier1Mutate,
   ignorePatterns: [
     'dist',
     'reports',
@@ -32,7 +33,7 @@ export default {
   thresholds: {
     high: 80,
     low: 70,
-    break: 70
+    break: null
   },
   timeoutMS: 30000
 }

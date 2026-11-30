@@ -1,0 +1,188 @@
+{
+  "generatedAt": "2026-11-30T08:40:54.761Z",
+  "lang": "ts",
+  "scope": "tier1-calibrated",
+  "summary": {
+    "total": 785,
+    "killed": 670,
+    "survived": 115,
+    "scorePct": 85.35
+  },
+  "modules": [
+    {
+      "path": "frontend/src/api/http.ts",
+      "tier": 1,
+      "total": 203,
+      "killed": 180,
+      "survived": 23,
+      "scorePct": 88.66,
+      "survivedLines": [
+        47,
+        50,
+        59,
+        95,
+        96,
+        106,
+        109,
+        146,
+        153,
+        162,
+        180,
+        216,
+        229,
+        242,
+        262
+      ]
+    },
+    {
+      "path": "frontend/src/api/httpError.ts",
+      "tier": 1,
+      "total": 29,
+      "killed": 28,
+      "survived": 1,
+      "scorePct": 96.55,
+      "survivedLines": [
+        24
+      ]
+    },
+    {
+      "path": "frontend/src/utils/allergy.ts",
+      "tier": 1,
+      "total": 47,
+      "killed": 46,
+      "survived": 1,
+      "scorePct": 97.87,
+      "survivedLines": [
+        6
+      ]
+    },
+    {
+      "path": "frontend/src/utils/demoPreset.ts",
+      "tier": 1,
+      "total": 48,
+      "killed": 38,
+      "survived": 10,
+      "scorePct": 79.16,
+      "survivedLines": [
+        22,
+        29,
+        37,
+        41
+      ]
+    },
+    {
+      "path": "frontend/src/utils/idempotencyKey.ts",
+      "tier": 1,
+      "total": 7,
+      "killed": 5,
+      "survived": 2,
+      "scorePct": 71.42,
+      "survivedLines": [
+        11,
+        13
+      ]
+    },
+    {
+      "path": "frontend/src/utils/loadingPhase.ts",
+      "tier": 1,
+      "total": 38,
+      "killed": 36,
+      "survived": 2,
+      "scorePct": 94.73,
+      "survivedLines": [
+        33,
+        51
+      ]
+    },
+    {
+      "path": "frontend/src/utils/noticeDraftRules.ts",
+      "tier": 1,
+      "total": 21,
+      "killed": 18,
+      "survived": 3,
+      "scorePct": 85.71,
+      "survivedLines": [
+        17,
+        19,
+        30
+      ]
+    },
+    {
+      "path": "frontend/src/utils/paymentDeadline.ts",
+      "tier": 1,
+      "total": 67,
+      "killed": 51,
+      "survived": 16,
+      "scorePct": 76.11,
+      "survivedLines": [
+        8,
+        9,
+        19,
+        24,
+        28,
+        29,
+        34,
+        39,
+        40,
+        41
+      ]
+    },
+    {
+      "path": "frontend/src/utils/routeProgress.ts",
+      "tier": 1,
+      "total": 9,
+      "killed": 9,
+      "survived": 0,
+      "scorePct": 100,
+      "survivedLines": []
+    },
+    {
+      "path": "frontend/src/utils/scheduleFormRules.ts",
+      "tier": 1,
+      "total": 227,
+      "killed": 172,
+      "survived": 55,
+      "scorePct": 75.77,
+      "survivedLines": [
+        32,
+        44,
+        48,
+        53,
+        54,
+        60,
+        61,
+        65,
+        71,
+        79,
+        80,
+        82,
+        98,
+        102,
+        107,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        166,
+        167,
+        170,
+        173,
+        175
+      ]
+    },
+    {
+      "path": "frontend/src/utils/tableDensity.ts",
+      "tier": 1,
+      "total": 89,
+      "killed": 87,
+      "survived": 2,
+      "scorePct": 97.75,
+      "survivedLines": [
+        30,
+        38
+      ]
+    }
+  ]
+}

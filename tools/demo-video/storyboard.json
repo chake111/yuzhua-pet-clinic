@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "demo-video-v1",
   "titleTemplate": "{{brand.name}} · 三端协同全流程演示",
-  "brandSource": "frontend/src/brand.js",
+  "brandSource": "frontend/src/brand.ts",
   "videoSpec": {
     "width": 1920,
     "height": 1080,
@@ -36,7 +36,7 @@
     }
   },
   "visualTheme": {
-    "sourceRef": "deploy/demo/agent-draft.html",
+    "sourceRef": "deploy/demo/index.html",
     "ink": "#222222",
     "body": "#3f3f3f",
     "paper": "#ffffff",
@@ -420,10 +420,10 @@
       "viewportRefs": { "landing": "landing" },
       "featureTag": "",
       "subtitle": "",
-      "routes": { "landing": "/agent-draft.html" },
+      "routes": { "landing": "/index.html" },
       "landingCapture": {
         "staticRoot": "deploy/demo",
-        "sourceFile": "deploy/demo/agent-draft.html",
+        "sourceFile": "deploy/demo/index.html",
         "readOnly": true,
         "hideSelectors": [
           "article#top .stamp-row > p.note",
@@ -438,7 +438,7 @@
         "note": "不改 deploy/demo/ 源文件；由 record.mjs 起只读静态服并用 page.addStyleTag 隐藏待上线提示、次纸与账号密码"
       },
       "actions": [
-        { "id": "s08-open-landing", "actor": "landing", "type": "navigate", "target": "/agent-draft.html", "note": "录制只读本地演示落地页首纸（含团团、品牌与红章，零账号密码）" }
+        { "id": "s08-open-landing", "actor": "landing", "type": "navigate", "target": "/index.html", "note": "录制只读本地演示落地页首纸（含团团、品牌与红章，零账号密码）" }
       ],
       "assertText": {
         "landing": ["{{brand.name}}", "宠主挂号、问诊", "医生接诊、写病历", "管理员看全院", "看演示"]

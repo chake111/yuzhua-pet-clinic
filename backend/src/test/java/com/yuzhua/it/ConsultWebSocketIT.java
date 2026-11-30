@@ -1,0 +1,230 @@
+package com.yuzhua.it;
+
+import com.yuzhua.consult.ws.ConsultWsServerFrame;
+import com.yuzhua.domain.enums.ConsultSessionStatus;
+import com.yuzhua.websocket.ConsultPush;
+import com.yuzhua.websocket.ConsultSocketRegistry;
+import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
+import jakarta.websocket.DeploymentException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ConsultWebSocketIT extends MySqlITSupport {
+
+    private static final long SESSION_ID = 9001L;
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private ConsultSocketRegistry registry;
+
+    @Autowired
+    private ConsultPush consultPush;
+
+    private final List<WebSocketSession> openedSessions = new ArrayList<>();
+
+    @AfterEach
+    void closeSessions() throws Exception {
+        for (WebSocketSession s : openedSessions) {
+            if (s.isOpen()) {
+                s.close();
+            }
+        }
+        openedSessions.clear();
+    }
+
+    @Test
+    void rejectsMissingTokenWith401AndAdminTokenWith403() throws Exception {
+        StandardWebSocketClient client = new StandardWebSocketClient();
+        String adminToken = loginAdminToken(mockMvc, "itadmin");
+
+        CompletableFuture<WebSocketSession> noTokenFuture = client.execute(
+                new RecordingWsHandler(objectMapper), new WebSocketHttpHeaders(), wsUri(""));
+        Throwable noTokenErr = catchThrowable(() -> noTokenFuture.get(5, TimeUnit.SECONDS));
+        assertThat(noTokenErr)
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(DeploymentException.class);
+        assertThat(noTokenErr.getCause().getMessage()).contains("401");
+
+        CompletableFuture<WebSocketSession> adminFuture = client.execute(
+                new RecordingWsHandler(objectMapper), new WebSocketHttpHeaders(), wsUri("?token=" + adminToken));
+        Throwable adminErr = catchThrowable(() -> adminFuture.get(5, TimeUnit.SECONDS));
+        assertThat(adminErr)
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(DeploymentException.class);
+        assertThat(adminErr.getCause().getMessage()).contains("403");
+    }
+
+    @Test
+    void ownerAndDoctorReceiveReadyHistoryAndRealTimeMsgWithAck() throws Exception {
+        seedDoctorAndActiveSession();
+        String ownerToken = loginToken(mockMvc, "ituser");
+        String docToken = loginAdminToken(mockMvc, "itdoc");
+
+        WsPeer owner = connect("?token=" + ownerToken + "&sessionId=" + SESSION_ID);
+        WsPeer doctor = connect("?token=" + docToken + "&sessionId=" + SESSION_ID);
+
+        assertThat(owner.handler.awaitFrame(f -> "READY".equals(typeOf(f))).get("type").asString()).isEqualTo("READY");
+        assertThat(owner.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
+        assertThat(doctor.handler.awaitFrame(f -> "READY".equals(typeOf(f))).get("type").asString()).isEqualTo("READY");
+        assertThat(doctor.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
+
+        owner.session.sendMessage(new TextMessage("""
+                {"type":"CHAT","sessionId":9001,"msgType":"TEXT","content":"猫咪发烧了","requestId":"req-it-1"}
+                """));
+
+        JsonNode ack = owner.handler.awaitFrame(f -> "ACK".equals(typeOf(f)));
+        assertThat(ack.get("requestId").asString()).isEqualTo("req-it-1");
+        assertThat(ack.get("message").get("content").asString()).isEqualTo("猫咪发烧了");
+
+        JsonNode pushedMsg = doctor.handler.awaitFrame(f -> "MSG".equals(typeOf(f)));
+        assertThat(pushedMsg.get("message").get("sessionId").asLong()).isEqualTo(SESSION_ID);
+        assertThat(pushedMsg.get("message").get("content").asString()).isEqualTo("猫咪发烧了");
+    }
+
+    @Test
+    void deactivatingAccountClosesWebSocketWithPolicyViolation1008() throws Exception {
+        seedDoctorAndActiveSession();
+        String ownerToken = loginToken(mockMvc, "ituser");
+        WsPeer owner = connect("?token=" + ownerToken);
+        assertThat(owner.handler.awaitFrame(f -> "READY".equals(typeOf(f))).get("type").asString()).isEqualTo("READY");
+
+        jdbc.update("UPDATE sys_user SET status = 0 WHERE id = ?", IT_USER_ID);
+        owner.session.sendMessage(new TextMessage("{\"type\":\"PING\"}"));
+
+        CloseStatus closed = owner.handler.closedFuture.get(5, TimeUnit.SECONDS);
+        assertThat(closed.getCode()).isEqualTo(CloseStatus.POLICY_VIOLATION.getCode());
+    }
+
+    @Test
+    void adminModerationSendsModerationRemovesSubscriptionAndDropsBusinessPush() throws Exception {
+        seedDoctorAndActiveSession();
+        String ownerToken = loginToken(mockMvc, "ituser");
+        String docToken = loginAdminToken(mockMvc, "itdoc");
+        String adminToken = loginAdminToken(mockMvc, "itadmin");
+
+        WsPeer owner = connect("?token=" + ownerToken + "&sessionId=" + SESSION_ID);
+        WsPeer doctor = connect("?token=" + docToken + "&sessionId=" + SESSION_ID);
+        assertThat(owner.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
+        assertThat(doctor.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
+        assertThat(registry.inRoom(SESSION_ID)).hasSize(2);
+
+        mockMvc.perform(put("/admin/consult/{id}/moderate", SESSION_ID)
+                        .header(authHeaderName(), bearer(adminToken))
+                        .param("moderateStatus", "VIOLATION")
+                        .param("reason", "违规测试"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        JsonNode ownerMod = owner.handler.awaitFrame(f -> "MODERATION".equals(typeOf(f)));
+        JsonNode docMod = doctor.handler.awaitFrame(f -> "MODERATION".equals(typeOf(f)));
+        assertThat(ownerMod.get("sessionId").asLong()).isEqualTo(SESSION_ID);
+        assertThat(ownerMod.get("moderateStatus").asInt()).isEqualTo(2);
+        assertThat(docMod.get("moderateStatus").asInt()).isEqualTo(2);
+        assertThat(registry.inRoom(SESSION_ID)).isEmpty();
+        assertThat(owner.session.isOpen()).isTrue();
+        assertThat(doctor.session.isOpen()).isTrue();
+
+        owner.handler.frames.clear();
+        doctor.handler.frames.clear();
+        consultPush.push(SESSION_ID, new ConsultWsServerFrame.SessionFrame(SESSION_ID, ConsultSessionStatus.CLOSED, null, null));
+        Conn ownerConn = registry.find("CLIENT:" + IT_USER_ID);
+        assertThat(ownerConn).isNotNull();
+        consultPush.send(ownerConn, SESSION_ID, new ConsultWsServerFrame.SessionFrame(SESSION_ID, ConsultSessionStatus.CLOSED, null, null));
+
+        owner.session.sendMessage(new TextMessage("{\"type\":\"PING\"}"));
+        JsonNode pong = owner.handler.awaitFrame(f -> "PONG".equals(typeOf(f)));
+        assertThat(pong.get("type").asString()).isEqualTo("PONG");
+        assertThat(owner.handler.frames).noneMatch(f -> "SESSION".equals(typeOf(f)) || "MSG".equals(typeOf(f)));
+        assertThat(doctor.handler.frames).noneMatch(f -> "SESSION".equals(typeOf(f)) || "MSG".equals(typeOf(f)));
+    }
+
+    private void seedDoctorAndActiveSession() {
+        jdbc.update("INSERT INTO admin_user (id, username, password, real_name, role, doctor_id, status, token_version) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, 1, 1)",
+                9002L, "itdoc", SEED_PASSWORD_HASH, "IT医生账号", "DOCTOR", IT_DOCTOR_ID);
+        jdbc.update("INSERT INTO consult_session (id, user_id, doctor_id, pet_id, symptom, status, moderate_status) "
+                        + "VALUES (?, ?, ?, ?, ?, 1, 0)",
+                SESSION_ID, IT_USER_ID, IT_DOCTOR_ID, FIRST_PET_ID, "发烧精神差");
+    }
+
+    private WsPeer connect(String query) throws Exception {
+        StandardWebSocketClient client = new StandardWebSocketClient();
+        RecordingWsHandler handler = new RecordingWsHandler(objectMapper);
+        WebSocketSession session = client.execute(handler, new WebSocketHttpHeaders(), wsUri(query))
+                .get(5, TimeUnit.SECONDS);
+        openedSessions.add(session);
+        return new WsPeer(session, handler);
+    }
+
+    private URI wsUri(String query) {
+        return URI.create("ws://127.0.0.1:" + port + "/api/ws/consult" + query);
+    }
+
+    private static String typeOf(JsonNode node) {
+        return node.path("type").asString("");
+    }
+
+    private record WsPeer(WebSocketSession session, RecordingWsHandler handler) {
+    }
+
+    private static final class RecordingWsHandler extends TextWebSocketHandler {
+
+        private final ObjectMapper mapper;
+        private final BlockingQueue<JsonNode> frames = new LinkedBlockingQueue<>();
+        private final CompletableFuture<CloseStatus> closedFuture = new CompletableFuture<>();
+
+        private RecordingWsHandler(ObjectMapper mapper) {
+            this.mapper = mapper;
+        }
+
+        @Override
+        protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
+            frames.add(mapper.readTree(message.getPayload()));
+        }
+
+        @Override
+        public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+            closedFuture.complete(status);
+        }
+
+        private JsonNode awaitFrame(Predicate<JsonNode> matcher) throws InterruptedException {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                long remainMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                JsonNode frame = frames.poll(Math.max(remainMs, 1L), TimeUnit.MILLISECONDS);
+                if (frame != null && matcher.test(frame)) {
+                    return frame;
+                }
+            }
+            throw new AssertionError("超时未收到预期 WS 帧");
+        }
+    }
+}

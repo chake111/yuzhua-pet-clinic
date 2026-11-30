@@ -22,6 +22,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: 安装 Node.js 22.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.x'
 
       - name: 准备 CI 环境变量
         run: |
@@ -53,9 +59,47 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/actuator/metrics)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/actuator/prometheus)" = "404"
 
-      - name: 失败时输出日志
+      - name: 判断是否触发浏览器 E2E 回归
+        id: e2e-filter
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run_e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base_ref="${{ github.base_ref }}"
+          changed=$(git diff --name-only "origin/${base_ref}...HEAD")
+          if printf '%s\n' "$changed" | grep -qE '^(frontend/|deploy/|compose\.yaml$|sql/|contracts/|backend/src/main/java/com/yuzhua/(controller|websocket|service|vo|dto)/)'; then
+            echo "run_e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_e2e=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 初始化 Playwright 浏览器
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        uses: ./.github/actions/setup-playwright
+
+      - name: 运行独立栈浏览器主流程 E2E
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        run: >-
+          node tools/main_flow_browser.mjs
+          --standalone
+          --base-url http://127.0.0.1:8088
+          --api-url http://127.0.0.1:8088/api
+
+      - name: 失败时收集容器日志与调试产物
         if: failure()
-        run: docker compose logs --tail=200
+        run: |
+          mkdir -p output/playwright
+          docker compose logs --tail=200 | tee output/playwright/docker-compose.log
+
+      - name: 失败时上传 Playwright 与容器日志产物
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-e2e-failure-artifacts
+          path: output/playwright/
+          if-no-files-found: ignore
 
       - name: 清理
         if: always()

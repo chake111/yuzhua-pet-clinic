@@ -13,6 +13,13 @@ on:
       - 'commitlint.config.cjs'
       - 'LICENSE'
       - '.gitignore'
+      - 'backend/src/test/**'
+      - 'frontend/tests/**'
+      - 'frontend/stryker.config.mjs'
+      - '.guardrails/**'
+      - '.github/**'
+      - '.trivy.yaml'
+      - '.trivyignore.yaml'
   workflow_dispatch:
     inputs:
       image_tag:

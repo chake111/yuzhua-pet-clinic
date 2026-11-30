@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
 import pluginVue from 'eslint-plugin-vue'
-import commentGuard from '../tools/eslint-plugin-comment-guard.mjs'
+import commentGuard from '../../tools/eslint-plugin-comment-guard.mjs'
 
 async function lintText(code, filePath, ruleConfig = {}) {
   const isTest = filePath.startsWith('tests/')
