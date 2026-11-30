@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
+import { launchBrowser, withFailureTrace } from './lib/playwright-launch.mjs'
 
 const DEFAULT_BASE_URL = (process.env.BASE_URL || 'http://127.0.0.1:8088').replace(/\/+$/, '')
 const DEFAULT_DELAY_MS = 2500
@@ -81,42 +80,6 @@ function parseArgs(argv) {
   }
 }
 
-function loadPlaywright() {
-  const require = createRequire(import.meta.url)
-  const candidates = [process.env.PLAYWRIGHT_PACKAGE, 'playwright'].filter(Boolean)
-  if (process.env.APPDATA) {
-    candidates.push(join(process.env.APPDATA, 'npm', 'node_modules', 'playwright'))
-  }
-  try {
-    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-    const globalRoot = execFileSync(npmBin, ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-    if (globalRoot) candidates.push(join(globalRoot, 'playwright'))
-  } catch {
-    // 原因: 离线或精简环境可能缺少全局 npm，回退到已收集候选路径
-  }
-  for (const candidate of candidates) {
-    try {
-      const mod = require(candidate)
-      if (mod?.chromium) return { chromium: mod.chromium, source: candidate }
-    } catch {
-      // 原因: 按优先级逐项探测全局或本地 Playwright 安装位置
-    }
-  }
-  throw new Error('无法加载 Playwright，请设置 PLAYWRIGHT_PACKAGE 指向已安装的 playwright 目录')
-}
-
-async function launchBrowser(chromium) {
-  const channel = process.env.PLAYWRIGHT_CHANNEL || 'msedge'
-  try {
-    const browser = await chromium.launch({ channel, headless: true })
-    return { browser, channel }
-  } catch (error) {
-    console.warn(`[browser] ${channel} 启动失败，回退 chromium: ${error.message.split('\n')[0]}`)
-    const browser = await chromium.launch({ headless: true })
-    return { browser, channel: 'chromium' }
-  }
-}
-
 function createDeferred() {
   let resolveFn
   const promise = new Promise((res) => { resolveFn = res })
@@ -132,18 +95,20 @@ function waitWithTimeout(promise, ms) {
 
 async function loginRole(browser, baseUrl, roleName, cfg) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
-  const page = await context.newPage()
-  page.setDefaultTimeout(20000)
   try {
-    await page.goto(`${baseUrl}${cfg.login}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    await page.getByPlaceholder('请输入登录账号').fill(cfg.username)
-    await page.getByPlaceholder('请输入密码', { exact: true }).fill(cfg.password)
-    await page.getByRole('button', { name: '登录', exact: true }).click()
-    await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 20000 })
-    await page.waitForTimeout(300)
-    const state = await context.storageState()
-    console.log(`[login] ${roleName} -> ${cfg.username}`)
-    return state
+    return await withFailureTrace(context, `skeleton-login-${roleName}`, async () => {
+      const page = await context.newPage()
+      page.setDefaultTimeout(20000)
+      await page.goto(`${baseUrl}${cfg.login}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      await page.getByPlaceholder('请输入登录账号').fill(cfg.username)
+      await page.getByPlaceholder('请输入密码', { exact: true }).fill(cfg.password)
+      await page.getByRole('button', { name: '登录', exact: true }).click()
+      await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 20000 })
+      await page.waitForTimeout(300)
+      const state = await context.storageState()
+      console.log(`[login] ${roleName} -> ${cfg.username}`)
+      return state
+    })
   } finally {
     await context.close()
   }
@@ -588,50 +553,50 @@ function buildPageMetric({ spec, cls, loadingHeights, steadyHeights, loadingDom,
 async function runPageSample(opts) {
   const { browser, baseUrl, spec, storageState, delayMs, wsDelayMs, shotsDir } = opts
   const context = await browser.newContext({ viewport: spec.viewport, storageState })
-  const page = await context.newPage()
-  page.setDefaultTimeout(25000)
-  const pageErrors = []
-  page.on('pageerror', (err) => pageErrors.push(`${spec.id}: ${err.message}`))
-  await installClsObserver(page)
-  const apiGate = await attachApiDelay(page, delayMs, spec.apiPattern)
-  const wsGate = spec.isConsultRoom ? await attachConsultWsDelay(page, wsDelayMs) : null
-
+  let wsGate = null
   try {
-    await page.goto(`${baseUrl}${spec.path}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    const apiStarted = await waitWithTimeout(apiGate.hit.promise, 12000)
-    await page.waitForTimeout(250)
+    return await withFailureTrace(context, `skeleton-${spec.id}`, async () => {
+      const page = await context.newPage()
+      page.setDefaultTimeout(25000)
+      const pageErrors = []
+      page.on('pageerror', (err) => pageErrors.push(`${spec.id}: ${err.message}`))
+      await installClsObserver(page)
+      const apiGate = await attachApiDelay(page, delayMs, spec.apiPattern)
+      wsGate = spec.isConsultRoom ? await attachConsultWsDelay(page, wsDelayMs) : null
+      await page.goto(`${baseUrl}${spec.path}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      const apiStarted = await waitWithTimeout(apiGate.hit.promise, 12000)
+      await page.waitForTimeout(250)
 
-    const chromeItems = []
-    for (const item of spec.chromeChecks) {
-      chromeItems.push(await checkSingleChromeItem(page, item))
-    }
-    const loadingDom = await inspectLoadingDom(page, spec.containerSelector)
-    const loadingHeights = await measureHeights(page, spec.containerSelector)
-    const loadingShotRel = `shots/${spec.id}-loading.png`
-    await page.screenshot({ path: join(shotsDir, `${spec.id}-loading.png`), fullPage: false }).catch(() => {})
-    const chromeCheck = buildChromeCheckResult(spec, chromeItems, apiStarted, loadingDom.loadingMaskCount)
+      const chromeItems = []
+      for (const item of spec.chromeChecks) chromeItems.push(await checkSingleChromeItem(page, item))
+      const loadingDom = await inspectLoadingDom(page, spec.containerSelector)
+      const loadingHeights = await measureHeights(page, spec.containerSelector)
+      const loadingShotRel = `shots/${spec.id}-loading.png`
+      await page.screenshot({ path: join(shotsDir, `${spec.id}-loading.png`), fullPage: false }).catch(() => {})
+      const chromeCheck = buildChromeCheckResult(spec, chromeItems, apiStarted, loadingDom.loadingMaskCount)
 
-    const emptyChecks = []
-    if (spec.isAdminTable) emptyChecks.push(evaluateAdminTableEmptyCheck(spec, loadingDom))
-    let wsSyncShot = null
-    if (spec.isConsultRoom) {
-      emptyChecks.push(evaluateConsultEmptyCheck({
-        spec, phaseLabel: 'api-delay', text: loadingDom.rootText, emptyCount: loadingDom.visibleEmptyBoxes, skCount: loadingDom.skCount
-      }))
-      const wsResult = await inspectConsultWsWindow(page, spec, wsGate, shotsDir)
-      emptyChecks.push(wsResult.check)
-      wsSyncShot = wsResult.shot
-    }
+      const emptyChecks = []
+      if (spec.isAdminTable) emptyChecks.push(evaluateAdminTableEmptyCheck(spec, loadingDom))
+      let wsSyncShot = null
+      if (spec.isConsultRoom) {
+        emptyChecks.push(evaluateConsultEmptyCheck({
+          spec, phaseLabel: 'api-delay', text: loadingDom.rootText, emptyCount: loadingDom.visibleEmptyBoxes, skCount: loadingDom.skCount
+        }))
+        const wsResult = await inspectConsultWsWindow(page, spec, wsGate, shotsDir)
+        emptyChecks.push(wsResult.check)
+        wsSyncShot = wsResult.shot
+      }
 
-    await waitForSteadyState(page, spec, apiGate)
-    const steadyHeights = await measureHeights(page, spec.containerSelector)
-    const cls = await readCls(page)
-    const metric = buildPageMetric({ spec, cls, loadingHeights, steadyHeights, loadingDom, loadingShotRel, wsSyncShot })
-    console.log(
-      `[page] ${spec.id.padEnd(21)} chrome=${chromeCheck.passed ? 'PASS' : 'FAIL'} ` +
-      `cls=${metric.cls.toFixed(4)} height=${metric.loadingHeightPx}->${metric.steadyHeightPx}px (Δ${metric.heightDeltaPx}px)`
-    )
-    return { chromeCheck, emptyChecks, metric, pageErrors }
+      await waitForSteadyState(page, spec, apiGate)
+      const steadyHeights = await measureHeights(page, spec.containerSelector)
+      const cls = await readCls(page)
+      const metric = buildPageMetric({ spec, cls, loadingHeights, steadyHeights, loadingDom, loadingShotRel, wsSyncShot })
+      console.log(
+        `[page] ${spec.id.padEnd(21)} chrome=${chromeCheck.passed ? 'PASS' : 'FAIL'} ` +
+        `cls=${metric.cls.toFixed(4)} height=${metric.loadingHeightPx}->${metric.steadyHeightPx}px (Δ${metric.heightDeltaPx}px)`
+      )
+      return { chromeCheck, emptyChecks, metric, pageErrors }
+    })
   } finally {
     wsGate?.cleanup()
     await context.close().catch(() => {})
@@ -647,23 +612,26 @@ async function runReducedMotionCheck(browser, baseUrl, roleStates, delayMs) {
   const checks = []
   for (const target of targets) {
     const context = await browser.newContext({ viewport: target.viewport, storageState: roleStates[target.role], reducedMotion: 'reduce' })
-    const page = await context.newPage()
-    page.setDefaultTimeout(20000)
-    const apiGate = await attachApiDelay(page, delayMs, target.apiPattern)
     try {
-      await page.goto(`${baseUrl}${target.path}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
-      await waitWithTimeout(apiGate.hit.promise, 10000)
-      await page.waitForTimeout(350)
-      const res = await page.evaluate(() => {
-        const nodes = [...document.querySelectorAll('.sk')]
-        const animated = nodes.map((el) => getComputedStyle(el).animationName).filter((name) => name && name !== 'none')
-        return { skCount: nodes.length, animatedNames: [...new Set(animated)] }
+      const check = await withFailureTrace(context, `skeleton-${target.id}`, async () => {
+        const page = await context.newPage()
+        page.setDefaultTimeout(20000)
+        const apiGate = await attachApiDelay(page, delayMs, target.apiPattern)
+        await page.goto(`${baseUrl}${target.path}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+        await waitWithTimeout(apiGate.hit.promise, 10000)
+        await page.waitForTimeout(350)
+        const res = await page.evaluate(() => {
+          const nodes = [...document.querySelectorAll('.sk')]
+          const animated = nodes.map((el) => getComputedStyle(el).animationName).filter((name) => name && name !== 'none')
+          return { skCount: nodes.length, animatedNames: [...new Set(animated)] }
+        })
+        const reasons = []
+        if (res.skCount === 0) reasons.push('首载未找到 .sk 骨架元素')
+        if (res.animatedNames.length > 0) reasons.push(`reduced-motion 下仍存在动画: ${res.animatedNames.join(', ')}`)
+        console.log(`[reduced-motion] ${target.path} sk=${res.skCount} animated=${res.animatedNames.length} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
+        return { id: target.id, path: target.path, skCount: res.skCount, animatedNames: res.animatedNames, passed: reasons.length === 0, reason: reasons.join('；') || undefined }
       })
-      const reasons = []
-      if (res.skCount === 0) reasons.push('首载未找到 .sk 骨架元素')
-      if (res.animatedNames.length > 0) reasons.push(`reduced-motion 下仍存在动画: ${res.animatedNames.join(', ')}`)
-      checks.push({ id: target.id, path: target.path, skCount: res.skCount, animatedNames: res.animatedNames, passed: reasons.length === 0, reason: reasons.join('；') || undefined })
-      console.log(`[reduced-motion] ${target.path} sk=${res.skCount} animated=${res.animatedNames.length} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
+      checks.push(check)
     } finally {
       await context.close().catch(() => {})
     }
@@ -748,50 +716,52 @@ async function waitForFadeOut(page, timeoutMs = 2500) {
 
 async function runRouteProgressThrottleCheck(browser, baseUrl, shotsDir) {
   const context = await browser.newContext({ viewport: CLIENT_VIEWPORT })
-  const page = await context.newPage()
-  page.setDefaultTimeout(45000)
   try {
-    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    await page.waitForSelector('.doctors article.doctor', { state: 'visible', timeout: 25000 })
-    if ((await page.locator('.route-progress').count()) === 0) {
-      console.log('[route-progress] weak-net-show -> FAIL (未找到 .route-progress)')
-      return { id: 'route-progress-weak-net', passed: false, reason: '未找到 .route-progress 元素' }
-    }
-    await configureCdpNetwork(context, page, true)
-    await installRouteProgressProbe(page)
-
-    let shotTaken = false
-    const navDone = page.waitForURL('**/doctors', { timeout: 45000 })
-    await page.locator('nav.tabs button:has-text("找医生")').first().click()
-    const pollEnd = Date.now() + 12000
-    while (Date.now() < pollEnd) {
-      const state = await readRouteProgressProbe(page)
-      if (state.isActiveNow && state.opacityNow > 0.2) {
-        await page.screenshot({ path: join(shotsDir, 'route-progress-active.png'), fullPage: false }).catch(() => {})
-        shotTaken = true
-        break
+    return await withFailureTrace(context, 'skeleton-route-progress-weak-net', async () => {
+      const page = await context.newPage()
+      page.setDefaultTimeout(45000)
+      await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      await page.waitForSelector('.doctors article.doctor', { state: 'visible', timeout: 25000 })
+      if ((await page.locator('.route-progress').count()) === 0) {
+        console.log('[route-progress] weak-net-show -> FAIL (未找到 .route-progress)')
+        return { id: 'route-progress-weak-net', passed: false, reason: '未找到 .route-progress 元素' }
       }
-      if (new URL(page.url()).pathname === '/doctors') break
-      await page.waitForTimeout(80)
-    }
+      await configureCdpNetwork(context, page, true)
+      await installRouteProgressProbe(page)
 
-    await navDone
-    const after = await waitForFadeOut(page)
-    const reasons = []
-    if (!after.sawActive) reasons.push('弱网异步路由切换未触发 .route-progress.is-active')
-    if (after.maxOpacityWhileActive <= 0) reasons.push('激活超 150ms 后 opacity 未大于 0')
-    if (after.isActiveNow) reasons.push('导航完成后 .route-progress 未移除 .is-active')
-    if (after.opacityNow >= 0.01) reasons.push(`导航完成后未淡出，opacity=${after.opacityNow}`)
+      let shotTaken = false
+      const navDone = page.waitForURL('**/doctors', { timeout: 45000 })
+      await page.locator('nav.tabs button:has-text("找医生")').first().click()
+      const pollEnd = Date.now() + 12000
+      while (Date.now() < pollEnd) {
+        const state = await readRouteProgressProbe(page)
+        if (state.isActiveNow && state.opacityNow > 0.2) {
+          await page.screenshot({ path: join(shotsDir, 'route-progress-active.png'), fullPage: false }).catch(() => {})
+          shotTaken = true
+          break
+        }
+        if (new URL(page.url()).pathname === '/doctors') break
+        await page.waitForTimeout(80)
+      }
 
-    console.log(`[route-progress] weak-net-show active=${after.sawActive} maxOpacity=${after.maxOpacityWhileActive} finalOpacity=${after.opacityNow} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
-    return {
-      id: 'route-progress-weak-net',
-      passed: reasons.length === 0,
-      reason: reasons.join('；') || undefined,
-      maxOpacityWhileActive: after.maxOpacityWhileActive,
-      finalOpacity: after.opacityNow,
-      shot: shotTaken ? 'shots/route-progress-active.png' : null
-    }
+      await navDone
+      const after = await waitForFadeOut(page)
+      const reasons = []
+      if (!after.sawActive) reasons.push('弱网异步路由切换未触发 .route-progress.is-active')
+      if (after.maxOpacityWhileActive <= 0) reasons.push('激活超 150ms 后 opacity 未大于 0')
+      if (after.isActiveNow) reasons.push('导航完成后 .route-progress 未移除 .is-active')
+      if (after.opacityNow >= 0.01) reasons.push(`导航完成后未淡出，opacity=${after.opacityNow}`)
+
+      console.log(`[route-progress] weak-net-show active=${after.sawActive} maxOpacity=${after.maxOpacityWhileActive} finalOpacity=${after.opacityNow} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
+      return {
+        id: 'route-progress-weak-net',
+        passed: reasons.length === 0,
+        reason: reasons.join('；') || undefined,
+        maxOpacityWhileActive: after.maxOpacityWhileActive,
+        finalOpacity: after.opacityNow,
+        shot: shotTaken ? 'shots/route-progress-active.png' : null
+      }
+    })
   } finally {
     await context.close().catch(() => {})
   }
@@ -855,67 +825,66 @@ async function attachOverlapChunkGate(page, baseUrl) {
   }
 }
 
+function buildOverlapResult({ heldA, heldB, pathnameBeforeB, duringOverlap, after }) {
+  const reasons = []
+  if (heldA === 0) reasons.push('未拦截到导航 A 异步分包')
+  if (heldB === 0) reasons.push('未拦截到导航 B 异步分包')
+  if (pathnameBeforeB !== '/') reasons.push(`导航 B 尚未释放即提前跳转至 ${pathnameBeforeB}`)
+  if (duringOverlap.droppedDuringOverlap || !duringOverlap.isActiveNow) reasons.push('导航 A 取消后提前清除了 .route-progress.is-active')
+  if (after.isActiveNow || after.opacityNow >= 0.01) reasons.push(`导航 B 完成后进度条未正确淡出 (active=${after.isActiveNow}, opacity=${after.opacityNow})`)
+  console.log(`[route-progress] overlap-cancel heldA=${heldA} heldB=${heldB} dropped=${duringOverlap.droppedDuringOverlap} finalOpacity=${after.opacityNow} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
+  return {
+    id: 'route-progress-overlap-cancel',
+    passed: reasons.length === 0,
+    reason: reasons.join('；') || undefined,
+    heldA,
+    heldB,
+    droppedDuringOverlap: duringOverlap.droppedDuringOverlap,
+    finalOpacity: after.opacityNow
+  }
+}
+
 async function runRouteProgressOverlapCheck(browser, baseUrl) {
   const context = await browser.newContext({ viewport: CLIENT_VIEWPORT })
-  const page = await context.newPage()
-  page.setDefaultTimeout(45000)
   let gate = null
-
   try {
-    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    await page.waitForSelector('.doctors article.doctor', { state: 'visible', timeout: 25000 })
-    if ((await page.locator('.route-progress').count()) === 0) {
-      console.log('[route-progress] overlap-cancel -> FAIL (未找到 .route-progress)')
-      return { id: 'route-progress-overlap-cancel', passed: false, reason: '未找到 .route-progress 元素' }
-    }
+    return await withFailureTrace(context, 'skeleton-route-progress-overlap', async () => {
+      const page = await context.newPage()
+      page.setDefaultTimeout(45000)
+      await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      await page.waitForSelector('.doctors article.doctor', { state: 'visible', timeout: 25000 })
+      if ((await page.locator('.route-progress').count()) === 0) {
+        console.log('[route-progress] overlap-cancel -> FAIL (未找到 .route-progress)')
+        return { id: 'route-progress-overlap-cancel', passed: false, reason: '未找到 .route-progress 元素' }
+      }
+      await configureCdpNetwork(context, page, false)
+      gate = await attachOverlapChunkGate(page, baseUrl)
+      await installRouteProgressProbe(page)
 
-    await configureCdpNetwork(context, page, false)
-    gate = await attachOverlapChunkGate(page, baseUrl)
-    await installRouteProgressProbe(page)
+      const noticesLink = page.locator('a[href="/notices"]').first()
+      await noticesLink.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      gate.setPhase('navA')
+      await noticesLink.click()
+      await waitWithTimeout(gate.navAHit.promise, 8000)
+      await page.waitForTimeout(220)
+      await page.evaluate(() => { if (window.__rpProbe) window.__rpProbe.watchingOverlap = true })
 
-    const noticesLink = page.locator('a[href="/notices"]').first()
-    await noticesLink.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-    gate.setPhase('navA')
-    await noticesLink.click()
-    await waitWithTimeout(gate.navAHit.promise, 8000)
-    await page.waitForTimeout(220)
-    await page.evaluate(() => { if (window.__rpProbe) window.__rpProbe.watchingOverlap = true })
+      gate.setPhase('navB')
+      await page.locator('nav.tabs button:has-text("找医生")').first().click()
+      await waitWithTimeout(gate.navBHit.promise, 8000)
+      gate.releaseA()
+      await waitWithTimeout(gate.allADone.promise, 8000)
+      await page.waitForTimeout(350)
 
-    gate.setPhase('navB')
-    await page.locator('nav.tabs button:has-text("找医生")').first().click()
-    await waitWithTimeout(gate.navBHit.promise, 8000)
-
-    gate.releaseA()
-    await waitWithTimeout(gate.allADone.promise, 8000)
-    await page.waitForTimeout(350)
-
-    const duringOverlap = await readRouteProgressProbe(page)
-    const pathnameBeforeB = new URL(page.url()).pathname
-    await page.evaluate(() => { if (window.__rpProbe) window.__rpProbe.watchingOverlap = false })
-
-    const navBDone = page.waitForURL('**/doctors', { timeout: 45000 })
-    gate.releaseB()
-    await navBDone
-    const after = await waitForFadeOut(page)
-    const { heldA, heldB } = gate.counts()
-
-    const reasons = []
-    if (heldA === 0) reasons.push('未拦截到导航 A 异步分包')
-    if (heldB === 0) reasons.push('未拦截到导航 B 异步分包')
-    if (pathnameBeforeB !== '/') reasons.push(`导航 B 尚未释放即提前跳转至 ${pathnameBeforeB}`)
-    if (duringOverlap.droppedDuringOverlap || !duringOverlap.isActiveNow) reasons.push('导航 A 取消后提前清除了 .route-progress.is-active')
-    if (after.isActiveNow || after.opacityNow >= 0.01) reasons.push(`导航 B 完成后进度条未正确淡出 (active=${after.isActiveNow}, opacity=${after.opacityNow})`)
-
-    console.log(`[route-progress] overlap-cancel heldA=${heldA} heldB=${heldB} dropped=${duringOverlap.droppedDuringOverlap} finalOpacity=${after.opacityNow} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
-    return {
-      id: 'route-progress-overlap-cancel',
-      passed: reasons.length === 0,
-      reason: reasons.join('；') || undefined,
-      heldA,
-      heldB,
-      droppedDuringOverlap: duringOverlap.droppedDuringOverlap,
-      finalOpacity: after.opacityNow
-    }
+      const duringOverlap = await readRouteProgressProbe(page)
+      const pathnameBeforeB = new URL(page.url()).pathname
+      await page.evaluate(() => { if (window.__rpProbe) window.__rpProbe.watchingOverlap = false })
+      const navBDone = page.waitForURL('**/doctors', { timeout: 45000 })
+      gate.releaseB()
+      await navBDone
+      const after = await waitForFadeOut(page)
+      return buildOverlapResult({ ...gate.counts(), pathnameBeforeB, duringOverlap, after })
+    })
   } finally {
     gate?.releaseA()
     gate?.releaseB()
@@ -1060,9 +1029,8 @@ async function main() {
   }
 
   mkdirSync(opts.shotsDir, { recursive: true })
-  const { chromium, source } = loadPlaywright()
+  const { browser, channel, source } = await launchBrowser()
   console.log(`[playwright] ${source}`)
-  const { browser, channel } = await launchBrowser(chromium)
   console.log(`[browser] ${channel} | mode=${opts.mode} | base=${opts.baseUrl}`)
 
   try {

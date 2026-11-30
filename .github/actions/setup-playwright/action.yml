@@ -1,0 +1,43 @@
+name: Setup Playwright
+description: Install pinned Playwright package and cache Chromium browser binaries for CI E2E runs
+
+inputs:
+  playwright-version:
+    description: Pinned Playwright version matching local tooling
+    required: false
+    default: '1.60.0'
+
+runs:
+  using: composite
+  steps:
+    - name: Configure Playwright environment
+      shell: bash
+      run: |
+        echo "PLAYWRIGHT_BROWSERS_PATH=${{ runner.temp }}/ms-playwright" >> "$GITHUB_ENV"
+        echo "PLAYWRIGHT_PACKAGE=${{ runner.temp }}/playwright-pkg/node_modules/playwright" >> "$GITHUB_ENV"
+
+    - name: Cache Playwright browsers
+      id: cache-playwright
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/ms-playwright
+        key: playwright-${{ runner.os }}-${{ inputs.playwright-version }}
+
+    - name: Install Playwright package
+      shell: bash
+      run: |
+        PKG_DIR="${{ runner.temp }}/playwright-pkg"
+        mkdir -p "$PKG_DIR"
+        npm install --prefix "$PKG_DIR" --no-save --no-package-lock --no-audit --no-fund "playwright@${{ inputs.playwright-version }}"
+
+    - name: Install Playwright Chromium and OS dependencies
+      shell: bash
+      run: |
+        PKG_DIR="${{ runner.temp }}/playwright-pkg"
+        if [ "${{ steps.cache-playwright.outputs.cache-hit }}" = "true" ]; then
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            npx --no-install --prefix "$PKG_DIR" playwright install-deps chromium
+          fi
+        else
+          npx --no-install --prefix "$PKG_DIR" playwright install --with-deps chromium
+        fi
