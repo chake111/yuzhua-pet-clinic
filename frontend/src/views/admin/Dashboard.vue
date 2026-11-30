@@ -163,9 +163,9 @@ function retryCharts(): void {
 }
 
 async function load(): Promise<void> {
-  const current = ++chartRunId
   const result = await loader.run(() => dashboard(days.value))
-  if (result === undefined || current !== chartRunId) return
+  if (result === undefined) return
+  const current = ++chartRunId
   vo.value = result
   if (!echartsLib) chartsLoading.value = true
   // 原因: 图表容器位于 v-else-if="vo" 内部，须等一帧 DOM 挂载后 ref 才非空
