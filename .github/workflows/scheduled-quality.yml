@@ -1,0 +1,391 @@
+name: Scheduled Quality Gate (L4)
+
+on:
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-heavy:
+    name: backend-heavy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 检查近 7 天是否有主干提交
+        id: activity
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -n "$(git log -n 1 --since='7 days ago' --format=%H)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main 分支近 7 天无新提交，跳过周期重型后端回归"
+          fi
+
+      - name: 安装 JDK 25
+        if: steps.activity.outputs.run == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: 安装 Node.js 22.x
+        if: steps.activity.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.x'
+
+      - name: 后端全量验证
+        if: steps.activity.outputs.run == 'true'
+        working-directory: backend
+        run: mvn --batch-mode --no-transfer-progress verify
+
+      - name: 后端周期全量 PIT 变异测试
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        run: >-
+          node tools/run-incremental-mutation.mjs
+          --lang java
+          --scope nightly
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
+          --mode enforce
+          --report-out output/test-metrics/java-mutation.json
+
+      - name: 归集后端质量产物
+        if: always() && steps.activity.outputs.run == 'true'
+        run: |
+          mkdir -p output/ci-artifacts/backend
+          for f in backend/target/site/jacoco/jacoco.xml backend/target/pit-reports/mutations.xml output/test-metrics/java-mutation.json; do
+            if [ -f "$f" ]; then
+              cp --parents "$f" output/ci-artifacts/backend/
+            fi
+          done
+          for d in backend/target/surefire-reports backend/target/failsafe-reports; do
+            if [ -d "$d" ]; then
+              mkdir -p "output/ci-artifacts/backend/$d"
+              cp "$d"/TEST-*.xml "output/ci-artifacts/backend/$d/" 2>/dev/null || true
+            fi
+          done
+
+      - name: 上传后端质量产物
+        if: always() && steps.activity.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-quality-artifacts
+          path: output/ci-artifacts/backend/
+          if-no-files-found: ignore
+
+  frontend-heavy:
+    name: frontend-heavy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 检查近 7 天是否有主干提交
+        id: activity
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -n "$(git log -n 1 --since='7 days ago' --format=%H)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main 分支近 7 天无新提交，跳过周期重型前端回归"
+          fi
+
+      - name: 安装 Node.js 22.x
+        if: steps.activity.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装前端依赖
+        if: steps.activity.outputs.run == 'true'
+        working-directory: frontend
+        run: npm ci
+
+      - name: 前端静态检查与构建校验
+        if: steps.activity.outputs.run == 'true'
+        working-directory: frontend
+        run: |
+          npm run api:check
+          npm run typecheck
+          npm run lint
+          npm run style-guard
+          npm run deadcode
+          npm run build
+          npm run bundle-budget
+
+      - name: 前端全量测试、LCOV 与 JUnit 报告
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        working-directory: frontend
+        run: |
+          mkdir -p coverage ../output/test-metrics
+          node --test --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+            --test-reporter=junit --test-reporter-destination=../output/test-metrics/frontend-junit.xml \
+            "--test-coverage-include=tools/style-guard/index.mjs" \
+            "--test-coverage-include=src/utils/**/*.ts" \
+            "--test-coverage-include=src/stores/**/*.ts" \
+            "--test-coverage-include=src/api/**/*.ts" \
+            "tests/*.test.mjs" "tests/meta/*.test.mjs"
+          node -e '
+            const fs = require("fs");
+            const lcov = fs.readFileSync("coverage/lcov.info", "utf8");
+            const targets = ["tools/style-guard/index.mjs", "src/utils/tableDensity.ts"];
+            let cur = "", lf = 0, lh = 0, brf = 0, brh = 0, fnf = 0, fnh = 0;
+            const seen = new Set();
+            for (const line of lcov.split(/\r?\n/)) {
+              if (line.startsWith("SF:")) cur = line.slice(3).replace(/\\/g, "/");
+              else if (line === "end_of_record") cur = "";
+              else if (targets.some((t) => cur.endsWith(t))) {
+                seen.add(targets.find((t) => cur.endsWith(t)));
+                if (line.startsWith("LF:")) lf += Number(line.slice(3));
+                else if (line.startsWith("LH:")) lh += Number(line.slice(3));
+                else if (line.startsWith("BRF:")) brf += Number(line.slice(4));
+                else if (line.startsWith("BRH:")) brh += Number(line.slice(4));
+                else if (line.startsWith("FNF:")) fnf += Number(line.slice(4));
+                else if (line.startsWith("FNH:")) fnh += Number(line.slice(4));
+              }
+            }
+            const pct = (h, f) => (f === 0 ? 100 : (h / f) * 100);
+            const lp = pct(lh, lf), bp = pct(brh, brf), fp = pct(fnh, fnf);
+            console.log(`Core coverage: lines=${lp.toFixed(2)}% branches=${bp.toFixed(2)}% funcs=${fp.toFixed(2)}%`);
+            if (seen.size < targets.length || lp < 95 || bp < 95 || fp < 95) process.exit(1);
+          '
+
+      - name: 前端周期全量 Stryker 变异测试
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        run: >-
+          node tools/run-incremental-mutation.mjs
+          --lang ts
+          --scope nightly
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
+          --mode enforce
+          --report-out output/test-metrics/ts-mutation.json
+
+      - name: 归集前端质量产物
+        if: always() && steps.activity.outputs.run == 'true'
+        run: |
+          mkdir -p output/ci-artifacts/frontend
+          for f in frontend/coverage/lcov.info frontend/reports/mutation/mutation.json output/test-metrics/frontend-junit.xml output/test-metrics/ts-mutation.json; do
+            if [ -f "$f" ]; then
+              cp --parents "$f" output/ci-artifacts/frontend/
+            fi
+          done
+
+      - name: 上传前端质量产物
+        if: always() && steps.activity.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-quality-artifacts
+          path: output/ci-artifacts/frontend/
+          if-no-files-found: ignore
+
+  e2e-and-image-scan:
+    name: e2e-and-image-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 检查近 7 天是否有主干提交
+        id: activity
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -n "$(git log -n 1 --since='7 days ago' --format=%H)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main 分支近 7 天无新提交，跳过周期 Compose E2E 与镜像扫描"
+          fi
+
+      - name: 安装 Node.js 22.x
+        if: steps.activity.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.x'
+
+      - name: 初始化 Playwright 浏览器
+        if: steps.activity.outputs.run == 'true'
+        uses: ./.github/actions/setup-playwright
+
+      - name: 准备 CI 环境变量并启动 Compose 栈
+        if: steps.activity.outputs.run == 'true'
+        run: |
+          cat > .env <<'EOF'
+          YUZHUA_MYSQL_ROOT_PASSWORD=ci-root-password
+          YUZHUA_DB_PASSWORD=ci-db-password
+          YUZHUA_JWT_SECRET=ci-jwt-secret-for-github-actions-0123456789
+          EOF
+          docker compose up -d --build --wait --wait-timeout 360
+
+      - name: 运行独立栈浏览器主流程 E2E
+        if: steps.activity.outputs.run == 'true'
+        run: >-
+          node tools/main_flow_browser.mjs
+          --standalone
+          --base-url http://127.0.0.1:8088
+          --api-url http://127.0.0.1:8088/api
+
+      - name: 运行全站骨架屏与弱网加载检查
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        run: node tools/skeleton_check.mjs --base-url http://127.0.0.1:8088
+
+      - name: 生成后端镜像 Trivy SARIF
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: 'yuzhua-backend:local'
+          format: 'sarif'
+          output: 'trivy-backend-image.sarif'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: 生成前端镜像 Trivy SARIF
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: 'yuzhua-web:local'
+          format: 'sarif'
+          output: 'trivy-web-image.sarif'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: 上传后端镜像 SARIF
+        if: always() && steps.activity.outputs.run == 'true'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: 'trivy-backend-image.sarif'
+          category: 'trivy-image-backend'
+
+      - name: 上传前端镜像 SARIF
+        if: always() && steps.activity.outputs.run == 'true'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: 'trivy-web-image.sarif'
+          category: 'trivy-image-web'
+
+      - name: 阻断后端镜像有补丁 CRITICAL 漏洞
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: 'yuzhua-backend:local'
+          severity: 'CRITICAL'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: 阻断前端镜像有补丁 CRITICAL 漏洞
+        if: steps.activity.outputs.run == 'true' && !cancelled()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: 'yuzhua-web:local'
+          severity: 'CRITICAL'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: 失败时收集容器日志与 Playwright 产物
+        if: failure() && steps.activity.outputs.run == 'true'
+        run: |
+          mkdir -p output/playwright
+          docker compose logs --tail=200 > output/playwright/docker-compose.log || true
+
+      - name: 失败时上传 E2E 调试产物
+        if: failure() && steps.activity.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduled-e2e-artifacts
+          path: output/playwright/
+          if-no-files-found: ignore
+
+      - name: 清理容器栈
+        if: always()
+        run: docker compose down -v
+
+  report-and-verdict:
+    name: report-and-verdict
+    needs: [backend-heavy, frontend-heavy, e2e-and-image-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 安装 Node.js 22.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.x'
+
+      - name: 下载全部采集产物
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: .
+
+      - name: 汇总全端测试可观测指标
+        run: >-
+          node tools/collect-test-metrics.mjs
+          --lang all
+          --out-dir output/test-metrics
+          --summary-out "$GITHUB_STEP_SUMMARY"
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
+
+      - name: 上传周期可观测指标报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduled-quality-metrics
+          path: output/test-metrics/
+          if-no-files-found: ignore
+
+      - name: 判定周期回归总结果
+        env:
+          BE_RESULT: ${{ needs.backend-heavy.result }}
+          FE_RESULT: ${{ needs.frontend-heavy.result }}
+          E2E_RESULT: ${{ needs.e2e-and-image-scan.result }}
+        run: |
+          echo "Results: backend=$BE_RESULT frontend=$FE_RESULT e2e=$E2E_RESULT"
+          for r in "$BE_RESULT" "$FE_RESULT" "$E2E_RESULT"; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "::error::周期质量回归存在未通过作业（backend=$BE_RESULT frontend=$FE_RESULT e2e=$E2E_RESULT）"
+              exit 1
+            fi
+          done

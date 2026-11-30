@@ -42,6 +42,11 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      - name: 安装 Node.js 22.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.x'
+
       - name: 测试并打包
         run: mvn --batch-mode --no-transfer-progress verify
 
@@ -51,7 +56,26 @@ jobs:
 
       - name: 后端 PIT 增量变异测试
         working-directory: .
-        run: node tools/run-incremental-mutation.mjs --lang java --base "$DIFF_BASE" --mode "${{ vars.MUTATION_GATE_MODE || 'advisory' }}" --min 70
+        run: >-
+          node tools/run-incremental-mutation.mjs
+          --lang java
+          --scope pr
+          --base "$DIFF_BASE"
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
+          --mode "${{ vars.MUTATION_GATE_MODE || 'advisory' }}"
+          --report-out output/test-metrics/java-mutation.json
+
+      - name: 汇总后端测试指标
+        if: always()
+        working-directory: .
+        run: >-
+          node tools/collect-test-metrics.mjs
+          --lang java
+          --out-dir output/test-metrics
+          --summary-out "$GITHUB_STEP_SUMMARY"
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
 
   frontend:
     name: frontend
@@ -92,19 +116,58 @@ jobs:
       - name: 死代码检查
         run: npm run deadcode
 
-      - name: 单元测试与覆盖率
-        run: npm run test:coverage
+      - name: 单元测试、覆盖率与 JUnit 报告
+        run: |
+          mkdir -p coverage ../output/test-metrics
+          node --test --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+            --test-reporter=junit --test-reporter-destination=../output/test-metrics/frontend-junit.xml \
+            "--test-coverage-include=tools/style-guard/index.mjs" \
+            "--test-coverage-include=src/utils/**/*.ts" \
+            "--test-coverage-include=src/stores/**/*.ts" \
+            "--test-coverage-include=src/api/**/*.ts" \
+            "tests/*.test.mjs" "tests/meta/*.test.mjs"
+          node -e '
+            const fs = require("fs");
+            const lcov = fs.readFileSync("coverage/lcov.info", "utf8");
+            const targets = ["tools/style-guard/index.mjs", "src/utils/tableDensity.ts"];
+            let cur = "", lf = 0, lh = 0, brf = 0, brh = 0, fnf = 0, fnh = 0;
+            const seen = new Set();
+            for (const line of lcov.split(/\r?\n/)) {
+              if (line.startsWith("SF:")) cur = line.slice(3).replace(/\\/g, "/");
+              else if (line === "end_of_record") cur = "";
+              else if (targets.some((t) => cur.endsWith(t))) {
+                seen.add(targets.find((t) => cur.endsWith(t)));
+                if (line.startsWith("LF:")) lf += Number(line.slice(3));
+                else if (line.startsWith("LH:")) lh += Number(line.slice(3));
+                else if (line.startsWith("BRF:")) brf += Number(line.slice(4));
+                else if (line.startsWith("BRH:")) brh += Number(line.slice(4));
+                else if (line.startsWith("FNF:")) fnf += Number(line.slice(4));
+                else if (line.startsWith("FNH:")) fnh += Number(line.slice(4));
+              }
+            }
+            const pct = (h, f) => (f === 0 ? 100 : (h / f) * 100);
+            const lp = pct(lh, lf), bp = pct(brh, brf), fp = pct(fnh, fnf);
+            console.log(`Core coverage: lines=${lp.toFixed(2)}% branches=${bp.toFixed(2)}% funcs=${fp.toFixed(2)}%`);
+            if (seen.size < targets.length || lp < 95 || bp < 95 || fp < 95) process.exit(1);
+          '
 
       - name: 前端增量覆盖率门禁
-        run: |
-          mkdir -p coverage
-          node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info "--test-coverage-include=src/utils/**/*.ts" "--test-coverage-include=src/stores/**/*.ts" "--test-coverage-include=src/api/**/*.ts" "tests/*.test.mjs"
-          cd ..
-          node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base "$DIFF_BASE" --min 80
+        working-directory: .
+        run: node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base "$DIFF_BASE" --min 80
 
       - name: 前端 Stryker 增量变异测试
         working-directory: .
-        run: node tools/run-incremental-mutation.mjs --lang ts --base "$DIFF_BASE" --mode "${{ vars.MUTATION_GATE_MODE || 'advisory' }}" --min 70
+        run: >-
+          node tools/run-incremental-mutation.mjs
+          --lang ts
+          --scope pr
+          --base "$DIFF_BASE"
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
+          --mode "${{ vars.MUTATION_GATE_MODE || 'advisory' }}"
+          --report-out output/test-metrics/ts-mutation.json
 
       - name: 构建
         run: npm run build
@@ -112,9 +175,54 @@ jobs:
       - name: 包体预算门禁
         run: npm run bundle-budget
 
-      - name: 校验 Dependabot 标题本地化脚本
+      - name: 初始化 Playwright 浏览器
+        uses: ./.github/actions/setup-playwright
+
+      - name: 静态构建浏览器回归（payment-ticket）
         working-directory: .
-        run: node --test .github/scripts/localize-dependabot.test.mjs
+        run: |
+          set -euo pipefail
+          npm --prefix frontend run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/vite-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/vite-preview.log || true
+            exit 1
+          fi
+          node frontend/tests/payment-ticket.browser.mjs --base-url http://127.0.0.1:4173
+
+      - name: 失败时上传 Playwright 产物
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-playwright-artifacts
+          path: output/playwright/
+          if-no-files-found: ignore
+
+      - name: 安装并测试门禁脚本
+        working-directory: .
+        run: |
+          npm ci --prefix .github/scripts --ignore-scripts
+          node --test .github/scripts/*.test.mjs
+
+      - name: 汇总前端测试指标
+        if: always()
+        working-directory: .
+        run: >-
+          node tools/collect-test-metrics.mjs
+          --lang ts
+          --out-dir output/test-metrics
+          --summary-out "$GITHUB_STEP_SUMMARY"
+          --policy .guardrails/mutation-policy.json
+          --baseline .guardrails/mutation-baseline.json
 
   cross-stack-quality:
     name: cross-stack-quality

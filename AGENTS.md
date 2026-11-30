@@ -17,29 +17,36 @@
 - README 实测数字（用例数、覆盖率、QPS、p95、构建包体）必须链向 `docs/test-evidence/**` 原始输出（`mvn verify`、`summary-*.json`、`npm-verify.log`），禁写估算值；配置性数值（阈值、端口、超时、种子量）以代码/脚本为准。
 - `docs/test-evidence/**` 按日期归档，复跑写入新日期目录，严禁改写旧证据。
 
-### 规矩三：不变量与门禁先于功能落地，验证按三层执行
+### 规矩三：不变量与门禁先于功能落地，验证按五级分层执行（L0–L4）
 
 - 先定不变量再写代码：写接口定幂等（`Idempotency-Key` + `(user_id, idem_key)` 唯一索引）、定时任务定互斥（`scheduler_lease` 数据库租约）、部署定探针与指标出口；门禁与代码同次提交（#9/#10 后补曾引发 30–40 文件跨层返工）。
-- 单测与覆盖率：只测基础可用性与复杂不变量（状态机、越权隔离、边界值、写语义、并发兜底），禁写凑数测试。既有全局覆盖率门禁仅卡后端 `SlowSqlInterceptor`（LINE ≥95%，厚 Service 由 `*IT` 覆盖）与前端 `tools/style-guard/index.mjs`、`src/utils/tableDensity.ts`（行/分支/函数 ≥95%）；PR 增量变更另由 `tools/check-diff-coverage.mjs` 在 L2 卡行覆盖 `>= 80%`（Java 侧排除 `vo`/`entity`/`props` 纯载体包与 `package-info.java`），并配合 `tools/run-incremental-mutation.mjs` 执行 PIT / Stryker 增量变异测试（目标 `>= 70%`，受 `MUTATION_GATE_MODE` 控制 `advisory -> enforce`）。
-- 三层验证（按时机执行，不跨层）：
-  - **L1 轻量局部**（小段收尾跑，免 Docker）：后端 `mvn test [-Dtest=<类>]`（自动含 Checkstyle、ErrorProne/NullAway、单测、`ArchUnit` 10 规则、`CommentGuardrailsTest`、`OpenApiContractTest`）；前端 `node --test tests/<文件>.test.mjs` 或 `npm run api:check && npm run typecheck && npm run lint && npm run style-guard && npm test`；单页 UI `node tools/screenshots.mjs --only <图>|--dry-run`；视频 `node tools/demo-video/build.mjs --dry-run|--skip-record --stage=keyframes`；编排 `docker compose config -q`。（仅 `*IT` 覆盖的并发/幂等/支付改动可按需跑 `mvn test-compile failsafe:integration-test failsafe:verify -Dit.test=<IT类>`）。
+- 单测与覆盖率：只测基础可用性与复杂不变量（状态机、越权隔离、边界值、写语义、并发兜底），禁写凑数测试。既有全局覆盖率门禁仅卡后端 `SlowSqlInterceptor`（LINE ≥95%，厚 Service 由 `*IT` 覆盖）与前端 `frontend/tools/style-guard/index.mjs`、`src/utils/tableDensity.ts`（行/分支/函数 ≥95%）；PR 增量变更另由 `tools/check-diff-coverage.mjs` 在 L2 卡行覆盖 `>= 80%`（Java 侧排除 `vo`/`entity`/`props` 纯载体包与 `package-info.java`），并配合 `tools/run-incremental-mutation.mjs` 对 `.guardrails/mutation-policy.json` Tier-1 核心模块执行双条件不退化变异棘轮（受 `MUTATION_GATE_MODE` 控制 `advisory -> enforce`，基线见 `.guardrails/mutation-baseline.json`）。
+- AI 协作红灯先行 TDD 规程：新增业务规则或修复缺陷时，先编写针对不变量与边界的失败单测（含必要的参数化/属性/蜕变断言），运行 `L0` 确认红灯失败输出，再实现生产代码直至 `L0` 转绿，最后按 `L1 -> L2` 收口；禁止先写实现再照实现补写凑数绿灯测试。
+- 定期测试重构触发线：结合 `output/test-metrics/metrics.md`（慢测试 Top 10：单测 `> 2000ms`、集成测试 `> 15000ms` 及 Tier-1 存活变异热点）与 `tools/audit-tests-llm.mjs` 离线多模型交叉审计报告，在阶段迭代后或慢测试持续超阈时，经人类维护者确认处置建议（`KEEP`/`MODIFY`/`REWRITE`/`MERGE`/`DELETE`）后发起重构 PR，并校验 Tier-1 变异棘轮与覆盖率不退化。
+- 五级分层验证（按时机执行，不跨层）：
+  - **L0 本地修改秒级**（高频触发，免 Docker，目标测试期 `<= 10s`）：后端 `cd backend && mvn test -DexcludedGroups=meta`（跳过 `@Tag("meta")` 全仓元测试）；前端 `cd frontend && npm run test:fast`（仅跑 `tests/*.test.mjs`，跳过 `tests/meta/*.test.mjs`）。
+  - **L1 本地轻量局部**（小段收尾跑，免 Docker）：后端 `cd backend && mvn test [-Dtest=<类>]`（自动含 Checkstyle、ErrorProne/NullAway、单测、`ArchUnit` 10 规则、`CommentGuardrailsTest`、`OpenApiContractTest`）；前端 `node --test tests/<文件>.test.mjs` 或 `cd frontend && npm run api:check && npm run typecheck && npm run lint && npm run style-guard && npm run deadcode && npm run test:coverage`；单页 UI `node tools/screenshots.mjs --only <图>|--dry-run`；视频 `node tools/demo-video/build.mjs --dry-run|--skip-record --stage=keyframes`；编排 `docker compose config -q`。（仅 `*IT` 覆盖的并发/幂等/支付/WS 改动可按需跑 `mvn test-compile failsafe:integration-test failsafe:verify -Dit.test=<IT类>`）。
   - **L2 合并前门禁**（大改完成或合并前统一跑）：
     ```bash
     cd backend && mvn --batch-mode --no-transfer-progress verify   # 需 Docker
     cd frontend && npm run verify
     node tools/check-diff-coverage.mjs --lang java --jacoco backend/target/site/jacoco/jacoco.xml --min 80
-    node tools/run-incremental-mutation.mjs --lang java --mode advisory --min 70
+    node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --min 80
+    node tools/run-incremental-mutation.mjs --lang java --scope pr --policy .guardrails/mutation-policy.json --baseline .guardrails/mutation-baseline.json --mode advisory --report-out output/test-metrics/java-mutation.json
+    node tools/run-incremental-mutation.mjs --lang ts --scope pr --policy .guardrails/mutation-policy.json --baseline .guardrails/mutation-baseline.json --mode advisory --report-out output/test-metrics/ts-mutation.json
+    node tools/collect-test-metrics.mjs --lang all --out-dir output/test-metrics --policy .guardrails/mutation-policy.json --baseline .guardrails/mutation-baseline.json
     node tools/comment-audit-baseline.mjs --strict
     npx --yes jscpd
-    node --test .github/scripts/localize-dependabot.test.mjs
+    npm ci --prefix .github/scripts --ignore-scripts && node --test .github/scripts/*.test.mjs
     docker compose config -q
     ```
-    涉及多页/全局 UI 变更另跑全量 `node tools/screenshots.mjs`。
-  - **L3 专项重型**（动到对应链路或发布前显式触发）：`node tools/demo-video/build.mjs` 全量导出；`tools/load/run-load.sh` / `run-steady.sh` k6 压测；`tools/main_flow_browser.mjs` / `frontend/tests/payment-ticket.browser.mjs` / `tools/*_check.mjs` 隔离栈回归；`docker compose up -d --build --wait` 全栈重建 smoke。
+    （PR CI 同步执行 `ci.yml` 静态浏览器回归 `payment-ticket.browser.mjs`、`docker.yml` 条件触发 `main_flow_browser.mjs --standalone` 与 `security.yml` `trivy fs` 扫描；前端单测与 LCOV/JUnit 可用单次多 reporter `node --test` 生成。）涉及多页/全局 UI 变更另跑全量 `node tools/screenshots.mjs`。
+  - **L3 按需手动隔离专项**（动到对应链路、定期重构或发布前显式触发）：`node tools/demo-video/build.mjs` 全量导出；`tools/load/run-load.sh` / `run-steady.sh` k6 压测；`tools/main_flow_browser.mjs` / `tools/main_flow_check.mjs --config` / `tools/skeleton_check.mjs` / `frontend/tests/payment-ticket.browser.mjs` / `tools/*_check.mjs` 隔离栈回归；`docker compose up -d --build --wait` 全栈重建 smoke；`node tools/audit-tests-llm.mjs --files <paths...> [--metrics output/test-metrics/metrics.json] [--out-dir output/test-audit] [--dry-run]` 离线多模型测试工程交叉审计（只读产出报告供人工确认）。
+  - **L4 周期定时重型回归**（`.github/workflows/scheduled-quality.yml` 每周日 `03:00 UTC` + `.github/workflows/security.yml` CodeQL 与每周日 `02:30 UTC`，不阻塞 PR）：并行跑全量 `mvn verify` + PIT `--scope nightly`、前端全量校验 + Stryker `--scope nightly`、Compose 全量 E2E（`main_flow_browser.mjs --standalone` + `skeleton_check.mjs`）+ `trivy image`，汇聚产出 `metrics.json`/`metrics.md`；主干 `push` 与周级执行 CodeQL。
 
 任务派发约束（整段复制进任务说明）：
 
-> 执行时机：小段改动收尾跑一次 L1（免 Docker，不每改两行就跑）；大批量调整完成或合并前统一跑一次 L2；L3 仅在动到对应链路或发布前显式触发。不跨层：L1 不跑 `mvn verify`、全量截图与压测；合并前不跳过 L2。单测只测基础可用性与复杂不变量，禁止为凑覆盖率补逐字段赋值、空查询或简单透传测试；既有全量覆盖率门禁对象仅 `SlowSqlInterceptor`（后端 LINE 95%）与前端两个文件（`tools/style-guard/index.mjs`、`src/utils/tableDensity.ts`，行/分支/函数 95%），PR 增量 diff 覆盖率另按 `check-diff-coverage.mjs` 卡 80%。
+> 执行时机：编辑中按需跑 L0（免 Docker 秒级）；小段改动收尾跑一次 L1（免 Docker，不每改两行就跑）；大批量调整完成或合并前统一跑一次 L2；L3 仅在动到对应链路或发布前显式触发；L4 由周期工作流承担。不跨层：L0/L1 不跑 `mvn verify`、全量截图与压测；合并前不跳过 L2。单测只测基础可用性与复杂不变量，禁止为凑覆盖率补逐字段赋值、空查询或简单透传测试；既有全量覆盖率门禁对象仅 `SlowSqlInterceptor`（后端 LINE 95%）与前端两个文件（`frontend/tools/style-guard/index.mjs`、`src/utils/tableDensity.ts`，行/分支/函数 95%），PR 增量 diff 覆盖率另按 `check-diff-coverage.mjs` 卡 80%。
 
 ### 规矩四：首屏冷启动与跨海弱网交付预算（#21 / #23 踩坑沉淀）
 
