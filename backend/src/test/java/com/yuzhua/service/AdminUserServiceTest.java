@@ -87,6 +87,7 @@ class AdminUserServiceTest {
         assertThat(catchThrowable(() -> service.login(new AuthDto.Login("doc", null))))
                 .isInstanceOf(BizException.class)
                 .hasMessage("账号或密码错误");
+        verify(adminUserMapper, never()).selectForLogin(any());
 
         when(adminUserMapper.selectForLogin("missing")).thenReturn(null);
         assertThat(catchThrowable(() -> service.login(new AuthDto.Login("missing", "123456"))))
@@ -127,15 +128,59 @@ class AdminUserServiceTest {
 
         ArgumentCaptor<LoginUser> luCaptor = ArgumentCaptor.forClass(LoginUser.class);
         verify(jwtUtils).create(luCaptor.capture());
-        assertThat(luCaptor.getValue().getTyp()).isEqualTo(TokenType.ADMIN);
-        assertThat(luCaptor.getValue().getRole()).isEqualTo(UserRole.DOCTOR);
-        assertThat(luCaptor.getValue().getDoctorId()).isEqualTo(9001L);
-        assertThat(luCaptor.getValue().getTokenVersion()).isEqualTo(3);
+        LoginUser issued = luCaptor.getValue();
+        assertThat(issued.getId()).isEqualTo(5L);
+        assertThat(issued.getUsername()).isEqualTo("doc5");
+        assertThat(issued.getName()).isEqualTo("李医生");
+        assertThat(issued.getAvatar()).isEqualTo("/api/uploads/doc.png");
+        assertThat(issued.getTyp()).isEqualTo(TokenType.ADMIN);
+        assertThat(issued.getRole()).isEqualTo(UserRole.DOCTOR);
+        assertThat(issued.getDoctorId()).isEqualTo(9001L);
+        assertThat(issued.getTokenVersion()).isEqualTo(3);
 
         assertThat(vo.token()).isEqualTo("admin-jwt");
         assertThat(vo.avatar()).isEqualTo("/api/uploads/doc.png");
         assertThat(vo.doctorName()).isEqualTo("李医生");
         assertThat(vo.departmentName()).isEqualTo("内科");
+    }
+
+    @Test
+    void loginHandlesUnboundAdminNullRoleNullDepartmentAndOwnAvatarPriority() {
+        AdminUser admin = new AdminUser();
+        admin.setId(9L);
+        admin.setUsername("super9");
+        admin.setPassword("$enc$");
+        admin.setRealName("总管");
+        admin.setAvatar("/api/uploads/admin.png");
+        admin.setRole(null);
+        admin.setDoctorId(null);
+        admin.setStatus(EnableStatus.ENABLED);
+        admin.setTokenVersion(1);
+        when(adminUserMapper.selectForLogin("super9")).thenReturn(admin);
+        when(passwordEncoder.matches("ok", "$enc$")).thenReturn(true);
+        when(jwtUtils.create(any())).thenReturn("super-jwt");
+
+        LoginVo vo = service.login(new AuthDto.Login("super9", "ok"));
+        verify(doctorMapper, never()).selectById(any());
+        assertThat(vo.role()).isNull();
+        assertThat(vo.avatar()).isEqualTo("/api/uploads/admin.png");
+        assertThat(vo.doctorName()).isNull();
+        assertThat(vo.departmentName()).isNull();
+
+        admin.setAvatar(null);
+        admin.setDoctorId(9002L);
+        Doctor docNoDep = new Doctor();
+        docNoDep.setId(9002L);
+        docNoDep.setName("王医生");
+        docNoDep.setAvatar(null);
+        docNoDep.setDepartmentId(99L);
+        when(doctorMapper.selectById(9002L)).thenReturn(docNoDep);
+        when(departmentMapper.selectById(99L)).thenReturn(null);
+
+        LoginVo docVo = service.login(new AuthDto.Login("super9", "ok"));
+        assertThat(docVo.avatar()).isNull();
+        assertThat(docVo.doctorName()).isEqualTo("王医生");
+        assertThat(docVo.departmentName()).isNull();
     }
 
     @Test
@@ -160,6 +205,7 @@ class AdminUserServiceTest {
         assertThat(vo.token()).isNull();
         assertThat(vo.id()).isEqualTo(5L);
         assertThat(vo.name()).isEqualTo("张管理");
+        assertThat(vo.avatar()).isEqualTo("/api/uploads/a.png");
         assertThat(vo.role()).isEqualTo(UserRole.ADMIN);
         assertThat(vo.doctorName()).isNull();
     }

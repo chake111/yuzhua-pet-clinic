@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 
 class FileStorageServiceTest {
 
+    private static final byte[] JPEG_MIN_BYTES = new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff};
     private static final byte[] JPEG_BYTES = new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0, 0x00};
     private static final byte[] PNG_BYTES = "\u0089PNG\r\n\u001a\npayload".getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] GIF87_BYTES = "GIF87a_data".getBytes(StandardCharsets.ISO_8859_1);
@@ -46,11 +48,11 @@ class FileStorageServiceTest {
     }
 
     @Test
-    void storesAllSupportedImageMagicHeadersAndReturnsExpectedUrlFormat() throws IOException {
+    void storesAllSupportedImageMagicHeadersAndExactSizeLimit() throws IOException {
         record Sample(String filename, byte[] bytes, String expectedExt) {
         }
         List<Sample> samples = List.of(
-                new Sample("a.jpg", JPEG_BYTES, "jpg"),
+                new Sample("a.jpg", JPEG_MIN_BYTES, "jpg"),
                 new Sample("b.jpeg", JPEG_BYTES, "jpeg"),
                 new Sample("c.png", PNG_BYTES, "png"),
                 new Sample("d.gif", GIF87_BYTES, "gif"),
@@ -63,17 +65,20 @@ class FileStorageServiceTest {
             MockMultipartFile file = new MockMultipartFile("file", sample.filename(), "application/octet-stream", sample.bytes());
             String url = service.store(file);
             assertThat(url).matches("^/api/uploads/\\d{4}/\\d{2}/\\d{2}/[0-9a-f]{32}\\." + sample.expectedExt() + "$");
-            String relative = url.substring("/api/uploads/".length());
-            Path stored = base.resolve(relative).normalize();
+            Path stored = base.resolve(url.substring("/api/uploads/".length())).normalize();
             assertThat(stored.startsWith(base)).isTrue();
             assertThat(Files.readAllBytes(stored)).isEqualTo(sample.bytes());
         }
+
+        props.getUpload().setMaxSizeBytes(PNG_BYTES.length);
+        String boundaryUrl = service.store(new MockMultipartFile("file", "exact.png", "image/png", PNG_BYTES));
+        assertThat(boundaryUrl).endsWith(".png");
     }
 
     @Test
     void stripsPathPrefixesAndNormalizesExtensionSafelyWithinBaseDir() throws IOException {
         Path base = tempDir.toAbsolutePath().normalize();
-        for (String name : List.of("../../a.png", "C:\\evil\\a.png", "a..b.PNG")) {
+        for (String name : List.of("/a.png", ".png", "../../a.png", "C:\\evil\\a.png", "a..b.PNG")) {
             MockMultipartFile file = new MockMultipartFile("file", name, "image/png", PNG_BYTES);
             String url = service.store(file);
             assertThat(url).matches("^/api/uploads/\\d{4}/\\d{2}/\\d{2}/[0-9a-f]{32}\\.png$");
@@ -84,13 +89,14 @@ class FileStorageServiceTest {
     }
 
     @Test
-    void rejectsEmptyOversizeAndInvalidFilenameOrExtension() {
+    void rejectsEmptyOversizeAndInvalidFilenameOrExtensionWithExactReasons() {
         assertThat(catchThrowable(() -> service.store(null)))
-                .isInstanceOf(BizException.class);
+                .isInstanceOf(BizException.class)
+                .hasMessage("请选择要上传的文件");
         MultipartFile empty = new MockMultipartFile("file", "empty.png", "image/png", new byte[0]);
         assertThat(catchThrowable(() -> service.store(empty)))
                 .isInstanceOf(BizException.class)
-                .hasMessageContaining("请选择");
+                .hasMessage("请选择要上传的文件");
 
         props.getUpload().setMaxSizeBytes(2 * 1024L * 1024L);
         byte[] oversizeBytes = new byte[2 * 1024 * 1024 + 1];
@@ -98,13 +104,29 @@ class FileStorageServiceTest {
         MultipartFile oversize = new MockMultipartFile("file", "big.png", "image/png", oversizeBytes);
         assertThat(catchThrowable(() -> service.store(oversize)))
                 .isInstanceOf(BizException.class)
-                .hasMessageContaining("2MB");
+                .hasMessage("文件不能超过 2MB");
 
         props.getUpload().setMaxSizeBytes(1024L);
-        for (String badName : new String[]{null, "noext", "trailing.", "evil.svg", "evil.html", "evil.png\0"}) {
-            MultipartFile badFile = new MockMultipartFile("file", badName, "image/png", PNG_BYTES);
+        MultipartFile nullNameFile = mock(MultipartFile.class);
+        when(nullNameFile.isEmpty()).thenReturn(false);
+        when(nullNameFile.getSize()).thenReturn((long) PNG_BYTES.length);
+        when(nullNameFile.getOriginalFilename()).thenReturn(null);
+        assertThat(catchThrowable(() -> service.store(nullNameFile)))
+                .isInstanceOf(BizException.class)
+                .hasMessage("无法识别文件类型");
+
+        for (String missingExt : new String[]{"noext", "trailing.", "dir.png/noext"}) {
+            MultipartFile badFile = new MockMultipartFile("file", missingExt, "image/png", PNG_BYTES);
             assertThat(catchThrowable(() -> service.store(badFile)))
-                    .isInstanceOf(BizException.class);
+                    .isInstanceOf(BizException.class)
+                    .hasMessage("文件缺少扩展名");
+        }
+
+        for (String badExt : new String[]{"evil.svg", "evil.html", "evil.png\0"}) {
+            MultipartFile badFile = new MockMultipartFile("file", badExt, "image/png", PNG_BYTES);
+            assertThat(catchThrowable(() -> service.store(badFile)))
+                    .isInstanceOf(BizException.class)
+                    .hasMessageContaining("仅支持");
         }
     }
 
@@ -125,7 +147,7 @@ class FileStorageServiceTest {
             MultipartFile file = new MockMultipartFile("file", payload.name(), "image/png", payload.bytes());
             assertThat(catchThrowable(() -> service.store(file)))
                     .isInstanceOf(BizException.class)
-                    .hasMessageContaining("图片内容与文件格式不符");
+                    .hasMessage("图片内容与文件格式不符，请重新选择图片");
         }
     }
 
@@ -135,7 +157,7 @@ class FileStorageServiceTest {
         when(writeFail.isEmpty()).thenReturn(false);
         when(writeFail.getSize()).thenReturn((long) PNG_BYTES.length);
         when(writeFail.getOriginalFilename()).thenReturn("ok.png");
-        when(writeFail.getInputStream()).thenReturn(new java.io.ByteArrayInputStream(PNG_BYTES));
+        when(writeFail.getInputStream()).thenReturn(new ByteArrayInputStream(PNG_BYTES));
         doThrow(new IOException("disk full")).when(writeFail).transferTo(any(Path.class));
 
         Throwable writeErr = catchThrowable(() -> service.store(writeFail));
@@ -152,6 +174,6 @@ class FileStorageServiceTest {
 
         assertThat(catchThrowable(() -> service.store(readFail)))
                 .isInstanceOf(BizException.class)
-                .hasMessageContaining("无法读取图片");
+                .hasMessage("无法读取图片，请重新选择");
     }
 }
