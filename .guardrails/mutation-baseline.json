@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-30",
+  "evidenceCommit": "d63a9e0d17facc21dd755f5895312427c700dc2d",
+  "modules": {
+    "frontend/src/utils/allergy.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 97.87,
+      "baselineSurvived": 1
+    },
+    "frontend/src/utils/demoPreset.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 79.16,
+      "baselineSurvived": 10
+    },
+    "frontend/src/api/http.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "frontend/src/api/httpError.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 93.1,
+      "baselineSurvived": 2
+    },
+    "frontend/src/utils/idempotencyKey.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 71.42,
+      "baselineSurvived": 2
+    },
+    "frontend/src/utils/loadingPhase.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 94.73,
+      "baselineSurvived": 1
+    },
+    "frontend/src/utils/noticeDraftRules.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 85.71,
+      "baselineSurvived": 3
+    },
+    "frontend/src/utils/paymentDeadline.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 73.13,
+      "baselineSurvived": 18
+    },
+    "frontend/src/utils/routeProgress.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 100,
+      "baselineSurvived": 0
+    },
+    "frontend/src/utils/scheduleFormRules.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70.92,
+      "baselineSurvived": 66
+    },
+    "frontend/src/utils/tableDensity.ts": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 97.75,
+      "baselineSurvived": 2
+    },
+    "backend/src/main/java/com/yuzhua/common/ApiResult.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/BatchLookup.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/BizException.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/EmptyResult.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/GlobalExceptionHandler.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/OptionalResult.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/PageResult.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/Result.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/common/TraceIdFilter.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/config/SlowSqlInterceptor.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/AccountGuard.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/AuthInterceptor.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/Jackson3JwtDeserializer.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/Jackson3JwtSerializer.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/JwtUtils.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/LoginUser.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/PublicEndpoint.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/RequireRole.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/UserContext.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/security/WsHandshakeInterceptor.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/service/AdminUserService.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/service/FileStorageService.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/service/StatsService.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/task/AppointmentSweepTask.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/task/SchedulerLease.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/websocket/ConsultDeliveryGuard.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/websocket/ConsultPush.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/websocket/ConsultSocketRegistry.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    },
+    "backend/src/main/java/com/yuzhua/websocket/ConsultWebSocketHandler.java": {
+      "tier": 1,
+      "floor": 70,
+      "baseline": 70,
+      "baselineSurvived": 0
+    }
+  }
+}
