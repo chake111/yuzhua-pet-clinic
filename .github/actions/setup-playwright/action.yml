@@ -3,9 +3,9 @@ description: Install pinned Playwright package and cache Chromium browser binari
 
 inputs:
   playwright-version:
-    description: Pinned Playwright version matching local tooling
+    description: Pinned Playwright version supporting ubuntu26.04-x64 runners
     required: false
-    default: '1.60.0'
+    default: '1.65.1'
 
 runs:
   using: composite
