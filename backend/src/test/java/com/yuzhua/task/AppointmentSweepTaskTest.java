@@ -1,7 +1,12 @@
 package com.yuzhua.task;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.yuzhua.props.AppProperties;
 import com.yuzhua.service.AppointmentService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,9 +14,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -38,12 +45,23 @@ class AppointmentSweepTaskTest {
     private AppProperties.Scheduler schedulerConfig;
 
     private AppointmentSweepTask task;
+    private Logger taskLogger;
+    private ListAppender<ILoggingEvent> logAppender;
 
     @BeforeEach
     void setUp() {
         task = new AppointmentSweepTask(appointmentService, schedulerLease, props);
         when(props.getScheduler()).thenReturn(schedulerConfig);
         when(schedulerConfig.getLeaseSeconds()).thenReturn(300L);
+        taskLogger = (Logger) LoggerFactory.getLogger(AppointmentSweepTask.class);
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        taskLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void tearDown() {
+        taskLogger.detachAppender(logAppender);
     }
 
     @Test
@@ -105,5 +123,40 @@ class AppointmentSweepTaskTest {
         verify(appointmentService, never()).staleVisitIds();
         verify(appointmentService, never()).markMissedOne(anyLong());
         verify(schedulerLease, never()).release(anyString());
+    }
+
+    @Test
+    void sweepLogsExactProcessedCountAndSkipsInfoLogWhenZeroDoneOrEmpty() {
+        when(schedulerLease.tryAcquire("appointment.expire-unpaid", 300L)).thenReturn(true);
+        when(appointmentService.unpaidOverdueIds()).thenReturn(List.of());
+
+        task.expireUnpaid();
+
+        assertThat(infoMessages()).isEmpty();
+        verify(schedulerLease, times(1)).release("appointment.expire-unpaid");
+
+        logAppender.list.clear();
+        when(appointmentService.unpaidOverdueIds()).thenReturn(List.of(41L, 42L));
+        when(appointmentService.expireOne(41L)).thenReturn(false);
+        when(appointmentService.expireOne(42L)).thenReturn(false);
+
+        task.expireUnpaid();
+
+        assertThat(infoMessages()).isEmpty();
+
+        logAppender.list.clear();
+        when(appointmentService.expireOne(41L)).thenReturn(true);
+        when(appointmentService.expireOne(42L)).thenReturn(false);
+
+        task.expireUnpaid();
+
+        assertThat(infoMessages()).containsExactly("未支付超时：候选 2 单，本次处理 1 单");
+    }
+
+    private List<String> infoMessages() {
+        return logAppender.list.stream()
+                .filter(e -> e.getLevel() == Level.INFO)
+                .map(ILoggingEvent::getFormattedMessage)
+                .toList();
     }
 }
