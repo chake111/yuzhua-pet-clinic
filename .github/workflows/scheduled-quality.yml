@@ -85,7 +85,7 @@ jobs:
 
       - name: 上传后端质量产物
         if: always() && steps.activity.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-quality-artifacts
           path: output/ci-artifacts/backend/
@@ -201,7 +201,7 @@ jobs:
 
       - name: 上传前端质量产物
         if: always() && steps.activity.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-quality-artifacts
           path: output/ci-artifacts/frontend/
@@ -325,7 +325,7 @@ jobs:
 
       - name: 失败时上传 E2E 调试产物
         if: failure() && steps.activity.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scheduled-e2e-artifacts
           path: output/playwright/
@@ -355,7 +355,7 @@ jobs:
           node-version: '22.x'
 
       - name: 下载全部采集产物
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           merge-multiple: true
           path: .
@@ -370,7 +370,7 @@ jobs:
           --baseline .guardrails/mutation-baseline.json
 
       - name: 上传周期可观测指标报告
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scheduled-quality-metrics
           path: output/test-metrics/
