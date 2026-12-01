@@ -11,6 +11,7 @@ import {
   appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PERIOD, tagType, text } from '@/utils/dict'
+import { weekdayLabel } from '@/utils/clinicTime'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import {
@@ -95,9 +96,7 @@ const dateParts = computed(() => {
   const raw = toDate(order.value?.appointmentDate)
   if (!raw) return { year: '', md: '—', week: '' }
   const [y = '', m = '', d = ''] = raw.split('-')
-  const dt = new Date(`${raw.replace(/-/g, '/')} 00:00:00`)
-  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()] ?? ''
-  return { year: y, md: `${m}.${d}`, week }
+  return { year: y, md: `${m}.${d}`, week: weekdayLabel(raw, 'short') }
 })
 
 const leftSeconds = computed(() => remainingPaySeconds(order.value, now.value))

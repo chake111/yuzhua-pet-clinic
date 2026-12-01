@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { canPay, slotEnded } from '../src/utils/format.ts'
+import {
+  addClinicDays,
+  clinicDateToLocalDate,
+  clinicNow,
+  clinicToday,
+  formatClinicDateTime,
+  parseClinicTimestamp,
+  weekdayLabel
+} from '../src/utils/clinicTime.ts'
+import {
+  canPay,
+  dayLabel,
+  maskPhone,
+  money,
+  since,
+  slotEnded,
+  toClock,
+  toDate,
+  toDateTime,
+  today
+} from '../src/utils/format.ts'
 import {
   canSubmitPayment,
   computePayDeadlineMs,
@@ -22,7 +42,7 @@ import { buildNoticePayload, validateNoticeDraft } from '../src/utils/noticeDraf
 
 test('支付倒计时与超时判定边界', () => {
   const pending = { status: 0, payStatus: 0, payDeadline: '2026-10-16 12:00:00' }
-  const deadline = new Date('2026-10-16T12:00:00').getTime()
+  const deadline = new Date('2026-10-16T12:00:00+08:00').getTime()
 
   assert.equal(canPay(pending, deadline - 1), true)
   assert.equal(canPay(pending, deadline), false)
@@ -30,14 +50,101 @@ test('支付倒计时与超时判定边界', () => {
   assert.equal(canPay({ ...pending, payDeadline: null }, deadline - 1), false)
 
   assert.equal(needPayment(pending), true)
+  assert.equal(needPayment(null), false)
+  assert.equal(needPayment({ status: 1, payStatus: 0 }), false)
   assert.equal(canSubmitPayment(pending, deadline - 1), true)
   assert.equal(canSubmitPayment(pending, deadline), false)
+  assert.equal(canSubmitPayment({ ...pending, payDeadline: 'invalid' }, deadline - 1), false)
   assert.equal(isPayExpired(pending, deadline - 1), false)
   assert.equal(isPayExpired(pending, deadline), true)
   assert.equal(isPayExpired({ ...pending, payDeadline: null }, deadline), false)
+  assert.equal(isPayExpired({ status: 1, payStatus: 0, payDeadline: '2026-10-16 12:00:00' }, deadline), false)
   assert.equal(remainingPaySeconds(pending, deadline - 65_000), 65)
-  assert.equal(formatPayCountdown(65_000), '01:05')
+  assert.equal(remainingPaySeconds(pending, deadline - 65_999), 65)
+  assert.equal(remainingPaySeconds(pending, deadline - 500), 0)
+  assert.equal(remainingPaySeconds(pending, deadline + 5_000), 0)
+  assert.equal(remainingPaySeconds({ status: 1, payStatus: 0 }, deadline), 0)
+  assert.equal(remainingPaySeconds({ ...pending, payDeadline: 'invalid' }, deadline), 0)
+  assert.equal(formatPayCountdown(65_999), '01:05')
+  assert.equal(formatPayCountdown(-1_000), '00:00')
   assert.equal(computePayDeadlineMs('2026-10-16 11:30:00', 30), deadline)
+  assert.equal(computePayDeadlineMs(new Date('2026-10-16T11:30:00+08:00'), 30), deadline)
+  assert.equal(Number.isNaN(computePayDeadlineMs('invalid', 30)), true)
+})
+
+test('clinicTime 医院时区解析、午夜时钟与日期计算', () => {
+  const expectedUtc = Date.UTC(2026, 9, 16, 4, 0, 0)
+  assert.equal(parseClinicTimestamp('2026-10-16T04:00:00Z'), expectedUtc)
+  assert.equal(parseClinicTimestamp('2026-10-16T12:00:00+08:00'), expectedUtc)
+  assert.equal(parseClinicTimestamp('2026-10-16T12:00:00+0800'), expectedUtc)
+  assert.equal(parseClinicTimestamp('2026-10-16 12:00:00'), expectedUtc)
+  assert.equal(parseClinicTimestamp('2026-10-16T12:00:00'), expectedUtc)
+  assert.equal(parseClinicTimestamp('2026-10-16'), Date.UTC(2026, 9, 15, 16, 0, 0))
+  assert.equal(parseClinicTimestamp(new Date(expectedUtc)), expectedUtc)
+  assert.equal(parseClinicTimestamp(expectedUtc), expectedUtc)
+  assert.equal(Number.isNaN(parseClinicTimestamp('')), true)
+  assert.equal(Number.isNaN(parseClinicTimestamp('2026-02-30')), true)
+  assert.equal(Number.isNaN(parseClinicTimestamp('not-a-date')), true)
+  assert.equal(Number.isNaN(parseClinicTimestamp(Number.NaN)), true)
+
+  const midnight = Date.UTC(2026, 9, 16, 16, 5, 0)
+  assert.deepEqual(clinicNow(midnight), { date: '2026-10-17', hhmm: '00:05' })
+  assert.equal(clinicToday(midnight), '2026-10-17')
+
+  assert.equal(addClinicDays('2026-10-31', 1), '2026-11-01')
+  assert.equal(addClinicDays('2026-03-01', -1), '2026-02-28')
+  assert.equal(addClinicDays('2024-02-29', 1), '2024-03-01')
+  assert.equal(addClinicDays('invalid', 1), '')
+
+  const localDate = clinicDateToLocalDate('2026-10-16')
+  assert.equal(localDate.getFullYear(), 2026)
+  assert.equal(localDate.getMonth(), 9)
+  assert.equal(localDate.getDate(), 16)
+  assert.equal(Number.isNaN(clinicDateToLocalDate('invalid').getTime()), true)
+
+  assert.equal(formatClinicDateTime('2026-10-16T16:30:00Z', 'date'), '2026-10-17')
+  assert.equal(formatClinicDateTime('2026-10-16T16:30:00Z', 'datetime'), '2026-10-17 00:30')
+  assert.equal(formatClinicDateTime('2026-10-16T16:30:00Z', 'clock'), '00:30')
+  assert.equal(formatClinicDateTime(null, 'datetime'), '')
+  assert.equal(formatClinicDateTime('bad', 'clock'), '')
+
+  assert.equal(weekdayLabel('2026-10-16'), '周五')
+  assert.equal(weekdayLabel('2026-10-16', 'long'), '星期五')
+  assert.equal(weekdayLabel('2026-02-30', 'short'), '')
+  assert.equal(weekdayLabel(null), '')
+})
+
+test('format 全方法在跨时区与空/非法入参下的输出约定', () => {
+  assert.equal(toDate('2026-10-16T16:30:00Z'), '2026-10-17')
+  assert.equal(toDate(null), '')
+  assert.equal(toDate('invalid'), '')
+
+  assert.equal(toDateTime('2026-10-16T16:30:00Z'), '2026-10-17 00:30')
+  assert.equal(toDateTime(null), '—')
+  assert.equal(toDateTime('invalid'), '—')
+
+  assert.equal(toClock('2026-10-16T16:30:00Z'), '00:30')
+  assert.equal(toClock(undefined), '—')
+  assert.equal(toClock('invalid'), '—')
+
+  const curToday = clinicToday()
+  assert.equal(today(), curToday)
+  assert.equal(dayLabel(curToday), '今天')
+  assert.equal(dayLabel(addClinicDays(curToday, 1)), '明天')
+  assert.equal(dayLabel('2026-10-16'), curToday === '2026-10-16' ? '今天' : '10月16日 周五')
+  assert.equal(dayLabel(''), '')
+
+  const nowMs = Date.now()
+  assert.equal(since(null), '')
+  assert.equal(since('invalid'), '')
+  assert.equal(since(nowMs + 60_000), '刚刚')
+  assert.equal(since(nowMs - 5 * 60_000), '5 分钟前')
+  assert.equal(since(nowMs - 3 * 3600_000), '3 小时前')
+  assert.equal(since(nowMs - 2 * 86400_000), toDate(nowMs - 2 * 86400_000))
+
+  assert.equal(money(12.5), '¥ 12.50')
+  assert.equal(maskPhone('13800138000'), '138****8000')
+  assert.equal(maskPhone(null), '—')
 })
 
 function createAdminPanel() {

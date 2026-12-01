@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import type { ScheduleVo, Schema } from '@/api/types'
 import { schedulePage } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, text } from '@/utils/dict'
+import { weekdayLabel } from '@/utils/clinicTime'
 import { slotEnded, toDate } from '@/utils/format'
 import { groupSlotsByDate, localNow } from '@/utils/schedule'
 import { resolveScheduleSlotState } from '@/utils/scheduleFormRules'
@@ -29,7 +30,7 @@ const groups = computed(() =>
   }))
 )
 const slotState = (row: ScheduleVo) => resolveScheduleSlotState(row, now.value, slotEnded)
-const weekday = (date: string): string => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
+const weekday = (date: string): string => weekdayLabel(date, 'long')
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load(): Promise<void> {

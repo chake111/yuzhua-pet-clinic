@@ -1,3 +1,5 @@
+import { clinicNow } from './clinicTime.ts'
+
 export interface DateSlot {
   workDate: string
 }
@@ -27,8 +29,5 @@ export function groupSlotsByDate<T extends DateSlot>(slots: readonly T[]): DateS
 
 // 原因: 提交前兜底校验需读取实时值，不可复用 60 秒轮询时钟缓存以免放行过期时段
 export function localNow(date: Date = new Date()): LocalNowClock {
-  return {
-    date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
-    hhmm: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-  }
+  return clinicNow(date.getTime())
 }

@@ -7,6 +7,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { accept, appointmentPage, cancel, doctorPage, finish } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, options, tagType, text } from '@/utils/dict'
+import { addClinicDays, clinicDateToLocalDate, clinicToday, weekdayLabel } from '@/utils/clinicTime'
 import { dayLabel, money, toDate, today } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
@@ -48,9 +49,9 @@ const range = ref<string[]>(
 )
 const actingId = ref<number | null>(null)
 const shortcuts = [
-  { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
-  { text: '明天', value: (): [Date, Date] => { const d = new Date(); d.setDate(d.getDate() + 1); return [d, d] } },
-  { text: '未来 7 天', value: (): [Date, Date] => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
+  { text: '今天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(clinicToday()); return [d, d] } },
+  { text: '明天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(addClinicDays(clinicToday(), 1)); return [d, d] } },
+  { text: '未来 7 天', value: (): [Date, Date] => { const t = clinicToday(); return [clinicDateToLocalDate(t), clinicDateToLocalDate(addClinicDays(t, 6))] } }
 ]
 
 const q = reactive<FilterState>({
@@ -135,7 +136,7 @@ const groups = computed(() => {
       list: [...list].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || '') || (a.queueNo || 0) - (b.queueNo || 0))
     }))
 })
-const weekday = (date: string): string => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
+const weekday = (date: string): string => weekdayLabel(date, 'long')
 const dayTag = (date: string): string => {
   const label = dayLabel(date)
   return label === '今天' || label === '明天' ? label : ''
@@ -147,11 +148,9 @@ const emptyText = computed(() => store.isDoctor && isTodayOnly()
   ? '今天没有符合条件的预约'
   : '没有符合条件的预约单')
 
-const dateStr = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 function showWeek(): void {
-  const end = new Date()
-  end.setDate(end.getDate() + 6)
-  range.value = [today(), dateStr(end)]
+  const t = clinicToday()
+  range.value = [t, addClinicDays(t, 6)]
   search()
 }
 

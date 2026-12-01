@@ -2,7 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { AppointmentVo } from '@/api/types'
 import { appointmentDetail, payAppointment } from '@/api/user'
-import { canPay, money, toDate } from '@/utils/format'
+import { money, toDate } from '@/utils/format'
+import {
+  canSubmitPayment, formatPayCountdown, needPayment, parsePayDeadlineMs, remainingPaySeconds
+} from '@/utils/paymentDeadline'
 import { PERIOD, text } from '@/utils/dict'
 import logo from '@/assets/logo.svg'
 
@@ -22,10 +25,10 @@ const uncertain = ref(false)
 const now = ref(Date.now())
 const primary = ref<HTMLButtonElement | null>(null)
 let timer: ReturnType<typeof setInterval> | undefined
-const deadline = computed(() => new Date(String(current.value?.payDeadline || '').replace(' ', 'T')).getTime())
-const allowed = computed(() => canPay(current.value, now.value))
-const remaining = computed(() => Math.max(0, Math.ceil((deadline.value - now.value) / 1000)))
-const countdown = computed(() => `${String(Math.floor(remaining.value / 60)).padStart(2, '0')}:${String(remaining.value % 60).padStart(2, '0')}`)
+const deadline = computed(() => parsePayDeadlineMs(current.value?.payDeadline))
+const allowed = computed(() => canSubmitPayment(current.value, now.value))
+const remaining = computed(() => remainingPaySeconds(current.value, now.value))
+const countdown = computed(() => formatPayCountdown(remaining.value * 1000))
 const price = computed<[string, string]>(() => {
   const parts = money(current.value?.amount).replace('¥ ', '').split('.')
   return [parts[0] ?? '0', parts[1] ?? '00']
@@ -33,7 +36,7 @@ const price = computed<[string, string]>(() => {
 const unavailable = computed(() => {
   if (success.value || busy.value || uncertain.value) return ''
   if (!Number.isFinite(deadline.value)) return '未获取到支付截止时间，请查看预约确认状态。'
-  if (current.value?.status !== 0 || current.value?.payStatus !== 0) return '订单状态已变更，请查看预约。'
+  if (!needPayment(current.value)) return '订单状态已变更，请查看预约。'
   return allowed.value ? '' : '支付时间已结束，请查看预约状态。'
 })
 
@@ -99,9 +102,9 @@ async function pay(): Promise<void> {
     :before-close="beforeClose" @update:model-value="emit('update:modelValue', $event)"
     @closed="emit('closed')" @opened="focusPrimary">
     <template #header="{ titleId }">
-      <div class="ticket-brand"><img :src="logo" alt="" />到院预约</div>
+      <div class="ticket-brand"><img :src="logo" alt="" width="25" height="25" decoding="async" />到院预约</div>
       <h2 :id="titleId">{{ success ? '预约已生效' : '确认这次就诊' }}</h2>
-      <button class="ticket-close" aria-label="关闭支付弹窗" :disabled="busy" @click="close">×</button>
+      <button type="button" class="ticket-close" aria-label="关闭支付弹窗" :disabled="busy" @click="close">×</button>
     </template>
     <template v-if="current">
       <section class="ticket-visit" aria-label="就诊信息">
@@ -124,9 +127,9 @@ async function pay(): Promise<void> {
           <p v-else-if="busy" key="busy" class="ticket-feedback" role="status">正在确认支付结果，请稍候…</p>
         </Transition>
         </div>
-        <button v-if="success || unavailable || uncertain" ref="primary" class="ticket-primary" @click="close">查看预约</button>
-        <button v-else ref="primary" class="ticket-primary" :disabled="busy" @click="pay"><span v-if="busy" class="ticket-spinner" aria-hidden="true" />{{ busy ? '正在支付…' : `${error ? '重新支付' : '确认支付'} ${money(current.amount)}` }}</button>
-        <button v-if="!success && !unavailable && !uncertain" class="ticket-later" :disabled="busy" @click="close">稍后支付</button>
+        <button v-if="success || unavailable || uncertain" ref="primary" type="button" class="ticket-primary" @click="close">查看预约</button>
+        <button v-else ref="primary" type="button" class="ticket-primary" :disabled="busy" @click="pay"><span v-if="busy" class="ticket-spinner" aria-hidden="true" />{{ busy ? '正在支付…' : `${error ? '重新支付' : '确认支付'} ${money(current.amount)}` }}</button>
+        <button v-if="!success && !unavailable && !uncertain" type="button" class="ticket-later" :disabled="busy" @click="close">稍后支付</button>
       </section>
     </template>
   </el-dialog>

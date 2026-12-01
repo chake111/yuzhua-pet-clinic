@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/client'
 import { resolveDemoPreset } from '@/utils/demoPreset'
+import { resolveSafeRedirect } from '@/utils/redirect'
 import { toast } from '@/utils/toast'
 import LoginForm from '@/components/LoginForm.vue'
 
@@ -15,7 +16,7 @@ const initialPassword = computed(() => demoPreset.value?.password || '')
 
 function onLoginSuccess(): void {
   toast.success('欢迎回来')
-  const redirect = typeof route.query.redirect === 'string' && route.query.redirect ? route.query.redirect : '/'
+  const redirect = resolveSafeRedirect(route.query.redirect, 'client', '/')
   void router.replace(redirect)
 }
 </script>

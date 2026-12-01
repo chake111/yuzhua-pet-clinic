@@ -8,6 +8,7 @@ import {
   schedulePage, stopSchedule, updateSchedule
 } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, tagType, text } from '@/utils/dict'
+import { addClinicDays, clinicDateToLocalDate, clinicToday } from '@/utils/clinicTime'
 import { dayLabel, toDate, today } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import {
@@ -64,8 +65,8 @@ const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOn
 const doctors = ref<DoctorOption[]>([])
 const range = ref<string[]>([])
 const shortcuts = [
-  { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
-  { text: '未来 7 天', value: (): [Date, Date] => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
+  { text: '今天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(clinicToday()); return [d, d] } },
+  { text: '未来 7 天', value: (): [Date, Date] => { const t = clinicToday(); return [clinicDateToLocalDate(t), clinicDateToLocalDate(addClinicDays(t, 6))] } }
 ]
 
 const q = reactive<ScheduleFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
