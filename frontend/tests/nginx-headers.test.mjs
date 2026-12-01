@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 
-const ROOT = resolve(import.meta.dirname, '..', '..')
+function findRepoRoot(startDir) {
+  let dir = startDir
+  while (!existsSync(join(dir, 'deploy', 'nginx', 'default.conf'))) {
+    const parent = dirname(dir)
+    if (parent === dir) {
+      throw new Error(`无法从 ${startDir} 向上定位仓库根目录`)
+    }
+    dir = parent
+  }
+  return dir
+}
+
+const ROOT = findRepoRoot(import.meta.dirname)
 const SNIPPET_PATH = resolve(ROOT, 'deploy/nginx/snippets/security-headers.conf')
 const NGINX_CONF_PATH = resolve(ROOT, 'deploy/nginx/default.conf')
 

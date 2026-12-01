@@ -74,7 +74,7 @@ watch(() => store.logged, (on) => {
   loop(on)
 }, { immediate: true })
 
-// 原因: 聊天页已读状态变更需立刻同步到底栏未读角标
+// 原因: 进入问诊或个人中心路由时主动拉取未读数，确保底栏角标与服务端状态一致
 watch(() => route.path, (p) => {
   hideMenu()
   if (p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
