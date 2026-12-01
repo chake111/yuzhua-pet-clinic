@@ -20,8 +20,9 @@ const router = useRouter()
 const isConsultRoom = computed(() => route.name === 'consultRoom')
 const viewKey = computed(() => (Object.keys(route.params).length ? route.path : undefined))
 const unread = ref(0)
+const menuId = 'client-user-menu'
 const menuOpen = ref(false)
-const menuWrapEl = ref<HTMLElement | null>(null)
+const menuEl = ref<HTMLElement | null>(null)
 const avatarError = ref(false)
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -57,52 +58,52 @@ async function pollUnread(): Promise<void> {
 
 function loop(on: boolean): void {
   if (timer !== null) clearInterval(timer)
-  timer = on ? setInterval(() => { void pollUnread() }, 30000) : null
+  const visible = typeof document === 'undefined' || !document.hidden
+  timer = on && visible ? setInterval(() => { void pollUnread() }, 30000) : null
+}
+
+function hideMenu(): void {
+  if (menuOpen.value && menuEl.value?.matches(':popover-open')) {
+    menuEl.value.hidePopover()
+  }
 }
 
 watch(() => store.logged, (on) => {
-  if (!on) menuOpen.value = false
+  if (!on) hideMenu()
   void pollUnread()
   loop(on)
 }, { immediate: true })
 
-// 原因: 聊天页已读状态变更需立刻同步到底栏未读角标
+// 原因: 进入问诊或个人中心路由时主动拉取未读数，确保底栏角标与服务端状态一致
 watch(() => route.path, (p) => {
-  menuOpen.value = false
+  hideMenu()
   if (p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
 })
 
-function onDocClick(event: MouseEvent): void {
-  if (!menuOpen.value) return
-  if (menuWrapEl.value && event.target instanceof Node && !menuWrapEl.value.contains(event.target)) {
-    menuOpen.value = false
-  }
+function onMenuToggle(event: Event): void {
+  menuOpen.value = (event as ToggleEvent).newState === 'open'
 }
 
-function onDocKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && menuOpen.value) {
-    menuOpen.value = false
+function onVisibilityChange(): void {
+  if (document.hidden) {
+    loop(false)
+    return
   }
+  loop(store.logged)
+  if (store.logged) void pollUnread()
 }
 
 onMounted(() => {
-  document.addEventListener('click', onDocClick)
-  document.addEventListener('keydown', onDocKeydown)
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer)
-  document.removeEventListener('click', onDocClick)
-  document.removeEventListener('keydown', onDocKeydown)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-function goMenu(path: string): void {
-  menuOpen.value = false
-  void router.push(path)
-}
-
 function logout(): void {
-  menuOpen.value = false
+  hideMenu()
   store.logout()
   void router.push('/')
 }
@@ -110,6 +111,7 @@ function logout(): void {
 
 <template>
   <div class="shell client-shell" :class="{ 'chat-shell': isConsultRoom }">
+    <a class="skip-link sr-only" href="#main-content">跳到主内容</a>
     <header v-if="!isConsultRoom" class="top">
       <router-link to="/" class="brand" :aria-label="BRAND.fullName + '，返回首页'">
         <img class="logo" :src="brandLogo" width="32" height="32" alt="" />
@@ -119,34 +121,33 @@ function logout(): void {
         </span>
       </router-link>
       <div class="who">
-        <div v-if="store.logged" ref="menuWrapEl" class="me-wrap">
+        <div v-if="store.logged" class="me-wrap">
           <button
             type="button"
             class="me"
-            aria-haspopup="menu"
+            :popovertarget="menuId"
             :aria-expanded="menuOpen"
-            @click="menuOpen = !menuOpen"
           >
             <span class="el-avatar el-avatar--circle" style="--el-avatar-size: 26px">
-              <img v-if="store.user?.avatar && !avatarError" :src="store.user.avatar" alt="" @error="avatarError = true" />
+              <img v-if="store.user?.avatar && !avatarError" :src="store.user.avatar" width="26" height="26" decoding="async" alt="" @error="avatarError = true" />
               <template v-else>{{ store.nickname.slice(0, 1) }}</template>
             </span>
             <em>{{ store.nickname }}</em>
           </button>
-          <ul v-if="menuOpen" class="me-menu" role="menu">
-            <li role="none"><button type="button" role="menuitem" @click="goMenu('/me/orders')">我的预约</button></li>
-            <li role="none"><button type="button" role="menuitem" @click="goMenu('/me/pets')">宠物档案</button></li>
-            <li role="none"><button type="button" role="menuitem" @click="goMenu('/me/profile')">账号设置</button></li>
-            <li role="none" class="divided"><button type="button" role="menuitem" @click="logout">退出登录</button></li>
+          <ul :id="menuId" ref="menuEl" class="me-menu" popover="auto" @toggle="onMenuToggle">
+            <li><router-link to="/me/orders" @click="hideMenu">我的预约</router-link></li>
+            <li><router-link to="/me/pets" @click="hideMenu">宠物档案</router-link></li>
+            <li><router-link to="/me/profile" @click="hideMenu">账号设置</router-link></li>
+            <li class="divided"><button type="button" @click="logout">退出登录</button></li>
           </ul>
         </div>
-        <button v-else type="button" class="el-button el-button--primary el-button--small" @click="router.push('/login')">
+        <router-link v-else to="/login" class="el-button el-button--primary el-button--small">
           <span>登录</span>
-        </button>
+        </router-link>
       </div>
     </header>
 
-    <main class="body">
+    <main id="main-content" class="body" tabindex="-1">
       <router-view :key="viewKey" />
     </main>
 
@@ -156,18 +157,17 @@ function logout(): void {
         v-for="(t, index) in tabs"
         :key="t.to"
         :to="t.to"
-        custom
-        v-slot="{ navigate }"
+        class="tab"
+        :class="{ on: activeTab === index }"
+        :aria-current="activeTab === index ? 'page' : undefined"
       >
-        <button class="tab" :class="{ on: activeTab === index }" :aria-current="activeTab === index ? 'page' : undefined" @click="navigate">
-          <span class="ico">
-            <span class="el-badge">
-              <EntryIcon :name="t.icon" :size="24" />
-              <sup v-if="t.badge && unread > 0" class="el-badge__content is-fixed">{{ unread > 99 ? '99+' : unread }}</sup>
-            </span>
+        <span class="ico">
+          <span class="el-badge">
+            <EntryIcon :name="t.icon" :size="24" />
+            <sup v-if="t.badge && unread > 0" class="el-badge__content is-fixed">{{ unread > 99 ? '99+' : unread }}</sup>
           </span>
-          <span>{{ t.label }}</span>
-        </button>
+        </span>
+        <span>{{ t.label }}</span>
       </router-link>
     </nav>
   </div>
@@ -222,6 +222,9 @@ function logout(): void {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand i {
@@ -258,12 +261,7 @@ function logout(): void {
 }
 
 .me-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 40;
   min-width: 128px;
-  margin: 0;
   padding: 6px 0;
   list-style: none;
   background: var(--color-canvas);
@@ -272,13 +270,18 @@ function logout(): void {
   box-shadow: var(--shadow-card);
 }
 
+.me-menu[popover] {
+  inset: 60px max(var(--page-margin), calc((100% - var(--content-width)) / 2 + var(--page-margin))) auto auto;
+  margin: 0;
+}
+
 .me-menu li.divided {
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid var(--color-hairline-soft);
 }
 
-.me-menu button {
+.me-menu :is(a, button) {
   display: block;
   width: 100%;
   padding: 8px 16px;
@@ -291,7 +294,7 @@ function logout(): void {
   cursor: pointer;
 }
 
-.me-menu button:hover {
+.me-menu :is(a, button):hover {
   background: var(--color-surface-soft);
   color: var(--color-ink);
 }

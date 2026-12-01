@@ -26,6 +26,8 @@ const viewer = reactive<ImageViewerState>({
   index: 0
 })
 
+let triggerEl: HTMLElement | null = null
+
 const toList = (v: string | readonly string[] | null | undefined): string[] =>
   (Array.isArray(v) ? v : String(v || '').split(','))
     .map((s) => String(s || '').trim())
@@ -38,6 +40,9 @@ export function openImageViewer(
 ): void {
   const list = toList(urls)
   if (!list.length) return
+  triggerEl = typeof document !== 'undefined' && typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement
+    ? document.activeElement
+    : null
   viewer.urls = list
   viewer.captions = captions.length === list.length ? captions.map((c) => c || '') : list.map(() => '')
   viewer.title = title
@@ -53,6 +58,9 @@ export function closeImageViewer(): void {
   viewer.title = ''
   viewer.owner = null
   viewer.index = 0
+  const el = triggerEl
+  triggerEl = null
+  if (el && el.isConnected) el.focus({ preventScroll: true })
 }
 
 export function closeImageViewerFor(owner: ImageViewerOwner): void {

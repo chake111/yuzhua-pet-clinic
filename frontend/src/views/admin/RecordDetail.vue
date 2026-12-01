@@ -30,8 +30,11 @@ onMounted(() => { void load() })
   <div class="page">
     <div class="bar">
       <el-page-header title="返回" :content="row ? undefined : '电子病历'" @back="router.back()" />
+      <h1 v-if="!row" class="sr-only">电子病历</h1>
       <div class="actions" v-if="row && phase !== 'failed'">
-        <el-button @click="router.push(`/admin/appointment/${row.appointmentId}`)">关联预约单</el-button>
+        <router-link :to="`/admin/appointment/${row.appointmentId}`" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" @click="navigate">关联预约单</el-button>
+        </router-link>
         <el-button type="primary" @click="print">打印病历</el-button>
       </div>
     </div>

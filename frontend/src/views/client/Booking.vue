@@ -341,7 +341,9 @@ async function load(): Promise<void> {
         </Transition>
       </div>
       <el-empty v-else :image-size="60" description="该医生近 7 天暂无排班">
-        <el-button @click="router.push('/doctors')">换一位医生</el-button>
+        <router-link to="/doctors" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" @click="navigate">换一位医生</el-button>
+        </router-link>
       </el-empty>
       <p v-if="errors.scheduleId" id="booking-slot-error" class="field-error" role="alert">{{ errors.scheduleId }}</p>
     </section>
@@ -436,7 +438,7 @@ async function load(): Promise<void> {
 .day-switch-enter-from, .day-switch-leave-to { opacity: 0; transform: translateY(3px); }
 .row {
   display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
-  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory;
 }
 /* 三个时段在手机宽度内铺满；更长的时段表才横向滚动 */
 .slot {

@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
     <title>%BRAND_TITLE%</title>
     <meta name="description" content="%BRAND_DESCRIPTION%" />
@@ -22,7 +23,7 @@
         @keyframes boot-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
         @media (prefers-reduced-motion:reduce){.boot-bar-fill{animation:none;width:50%;left:25%}}
       </style>
-      <div class="boot-shell" role="status" aria-live="polite" aria-label="页面加载中">
+      <div class="boot-shell">
         <svg class="boot-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
           <circle cx="64" cy="64" r="56" fill="#FF385C" />
           <g fill="#FFFFFF">

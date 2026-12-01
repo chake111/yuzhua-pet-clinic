@@ -81,16 +81,36 @@ async function poll(): Promise<void> {
   }
 }
 
+function syncPoll(): void {
+  clearInterval(timer)
+  timer = undefined
+  if (store.logged && store.isDoctor && !document.hidden) {
+    timer = setInterval(() => { void poll() }, 30000)
+  }
+}
+
+function onVisibilityChange(): void {
+  syncPoll()
+  if (!document.hidden && store.logged && store.isDoctor) {
+    void poll()
+  }
+}
+
 watch(() => store.role, () => {
   void poll()
-  clearInterval(timer)
-  if (store.isDoctor) timer = setInterval(() => { void poll() }, 30000)
+  syncPoll()
 }, { immediate: true })
 
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
 
 // 原因: localStorage 缓存可能滞后于资料修改，挂载后以服务端最新数据为准
-onMounted(() => { void store.refresh().catch(() => {}) })
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  void store.refresh().catch(() => {})
+})
 
 async function logout(): Promise<void> {
   await ElMessageBox.confirm('退出后需要重新登录，确定吗？', '退出登录', {
@@ -110,23 +130,26 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
 <template>
   <div class="shell admin-shell" :class="{ 'consult-shell': route.name === 'admin-consult-room' }">
+    <a class="skip-link sr-only" href="#main-content">跳到主内容</a>
     <aside class="side" :class="{ tight: collapsed }">
       <div class="brand">
         <img class="brand-logo" :src="brandLogo" width="32" height="32" :alt="collapsed ? BRAND.name : ''" />
         <span v-if="!collapsed">{{ BRAND.name }}<small>院务工作台</small></span>
       </div>
-      <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" router>
-        <template v-for="group in groups" :key="group.label">
-        <div v-if="!collapsed" class="nav-group">{{ group.label }}</div>
-        <el-menu-item v-for="m in group.items" :key="m.to" :index="m.to">
-          <el-icon><component :is="m.icon" /></el-icon>
-          <template #title>
-            <span>{{ m.label }}</span>
-            <em v-if="m.badge && unread" class="dot">{{ unread > 99 ? '99+' : unread }}</em>
+      <nav aria-label="后台导航">
+        <el-menu :default-active="active" :collapse="collapsed" :collapse-transition="false" router>
+          <template v-for="group in groups" :key="group.label">
+          <div v-if="!collapsed" class="nav-group">{{ group.label }}</div>
+          <el-menu-item v-for="m in group.items" :key="m.to" :index="m.to">
+            <el-icon><component :is="m.icon" /></el-icon>
+            <template #title>
+              <span>{{ m.label }}</span>
+              <em v-if="m.badge && unread" class="dot">{{ unread > 99 ? '99+' : unread }}</em>
+            </template>
+          </el-menu-item>
           </template>
-        </el-menu-item>
-        </template>
-      </el-menu>
+        </el-menu>
+      </nav>
     </aside>
 
     <div class="main">
@@ -134,13 +157,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         <el-button text class="fold" :aria-label="collapsed ? '展开导航' : '收起导航'" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
           <el-icon :size="18"><Expand v-if="collapsed" /><Fold v-else /></el-icon>
         </el-button>
-        <div class="crumb">
-          <router-link v-if="detail?.parent" :to="detail.parent">{{ parentLabel }}</router-link>
-          <span v-if="detail?.parent" aria-hidden="true"> / </span>
-          <b>{{ crumb }}</b>
-        </div>
+        <nav class="crumb" aria-label="面包屑">
+          <ol>
+            <li v-if="detail?.parent"><router-link :to="detail.parent">{{ parentLabel }}</router-link></li>
+            <li v-if="detail?.parent" aria-hidden="true">/</li>
+            <li aria-current="page"><b>{{ crumb }}</b></li>
+          </ol>
+        </nav>
         <el-dropdown trigger="click">
-          <span class="me">
+          <button type="button" class="me">
             <el-avatar :size="28" :src="store.user?.avatar">{{ store.name.slice(0, 1) }}</el-avatar>
             <span>
               <b>{{ store.name }}</b>
@@ -148,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
                 <StatusChip tone="plain">{{ store.isAdmin ? '管理员' : '医生' }}</StatusChip>
               </i>
             </span>
-          </span>
+          </button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item @click="router.push('/admin/profile')">账号与密码</el-dropdown-item>
@@ -159,10 +184,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         </el-dropdown>
       </header>
 
-      <section class="body">
+      <main id="main-content" class="body" tabindex="-1">
         <div v-if="!detail" class="admin-page-heading"><h1>{{ crumb }}</h1></div>
         <router-view :key="viewKey" />
-      </section>
+      </main>
     </div>
   </div>
 </template>
@@ -268,8 +293,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
-  outline: none;
 }
 
 .me span {
@@ -303,7 +332,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 .nav-group { padding: 20px 20px 8px; color: var(--color-muted); font-size: 12px; }
 .side :deep(.el-menu-item) { height: 42px; line-height: 42px; margin: 3px 10px; border-radius: 8px; }
 .side.tight :deep(.el-menu-item) { margin: 3px 0; }
-.crumb { display: flex; align-items: center; gap: 10px; }
+.crumb ol { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .crumb a { color: var(--color-muted); font-size: 13px; }
 @media (max-width: 700px) {
   .consult-shell .side, .consult-shell .fold { display: none; }

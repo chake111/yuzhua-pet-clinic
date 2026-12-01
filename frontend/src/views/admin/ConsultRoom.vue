@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Document } from '@element-plus/icons-vue'
 import type { ConsultSessionVo } from '@/api/types'
@@ -14,7 +14,6 @@ import ImageGallery from '@/components/ImageGallery.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
-const router = useRouter()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('admin', id)
 const session = ref<ConsultSessionVo | null>(null)
@@ -88,9 +87,11 @@ onMounted(() => {
 <template>
   <div class="consult-page" :style="{ '--chat-viewport': viewportHeight }">
     <header class="head">
-      <el-button text class="back" aria-label="返回问诊列表" @click="router.push('/admin/consult')">
-        <el-icon :size="20"><ArrowLeft /></el-icon>
-      </el-button>
+      <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
+        <el-button tag="a" :href="href" text class="back" aria-label="返回问诊列表" @click="navigate">
+          <el-icon :size="20"><ArrowLeft /></el-icon>
+        </el-button>
+      </router-link>
       <div class="identity">
         <h1>{{ session ? (session.petName || '未命名宠物') : '在线问诊' }}</h1>
         <template v-if="session">
@@ -114,26 +115,28 @@ onMounted(() => {
         <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
                       :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
         <el-empty v-else description="找不到这个会话，或它不属于你">
-          <el-button type="primary" @click="router.push('/admin/consult')">返回列表</el-button>
+          <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" type="primary" @click="navigate">返回列表</el-button>
+          </router-link>
         </el-empty>
       </section>
       <el-drawer v-if="session" v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"
                  :size="phone ? 'auto' : '400px'" :style="phone ? { maxHeight: '80dvh', borderRadius: '16px 16px 0 0' } : {}">
         <div id="consult-details" class="details-body">
           <section v-if="session.summary" class="detail-section summary">
-            <h3>问诊小结</h3>
+            <h2>问诊小结</h2>
             <p>{{ session.summary }}</p>
           </section>
           <section class="detail-section">
-            <h3>症状描述</h3>
+            <h2>症状描述</h2>
             <p>{{ session.symptom || '未填写症状描述' }}</p>
           </section>
           <section v-if="session.images" class="detail-section">
-            <h3>症状照片</h3>
+            <h2>症状照片</h2>
             <ImageGallery :urls="session.images" :size="72" :gap="8" label="宠物主人上传的症状照片" :preview-owner="previewOwner" />
           </section>
           <section class="detail-section contact">
-            <h3>联系方式</h3>
+            <h2>联系方式</h2>
             <p>{{ maskPhone(session.userPhone) || '未填写' }}</p>
           </section>
         </div>
@@ -168,11 +171,11 @@ onMounted(() => {
 .workspace { flex: 1; min-height: 0; display: flex; }
 .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; flex: 1; background: var(--color-canvas); }
 .detail-section + .detail-section { margin-top: 24px; }
-.detail-section h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
+.detail-section h2 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
 .detail-section p { margin: 0; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .contact p { font-variant-numeric: tabular-nums; }
 .summary { padding-bottom: 20px; border-bottom: 1px solid var(--color-hairline-soft); }
-.summary h3 { color: var(--color-ink); font-weight: 600; }
+.summary h2 { color: var(--color-ink); font-weight: 600; }
 .dlg-tip { margin: 0 0 10px; font-size: 13px; line-height: 1.7; }
 @media (max-width: 700px) {
   .consult-page { height: calc(var(--chat-viewport, 100dvh) - 76px); gap: 10px; }

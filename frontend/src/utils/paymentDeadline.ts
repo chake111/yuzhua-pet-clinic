@@ -1,3 +1,5 @@
+import { parseClinicTimestamp } from './clinicTime.ts'
+
 export interface OrderPaymentSnapshot {
   status?: number
   payStatus?: number
@@ -5,9 +7,7 @@ export interface OrderPaymentSnapshot {
 }
 
 export function parsePayDeadlineMs(payDeadline: string | null | undefined): number {
-  if (!payDeadline) return Number.NaN
-  const normalized = String(payDeadline).trim().replace(' ', 'T')
-  return new Date(normalized).getTime()
+  return parseClinicTimestamp(payDeadline)
 }
 
 export function computePayDeadlineMs(createdAt: string | number | Date, timeoutMinutes: number): number {

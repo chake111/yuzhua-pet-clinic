@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -15,7 +15,6 @@ import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
 const route = useRoute()
-const router = useRouter()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('client', id)
 const session = ref<ConsultSessionVo | null>(null)
@@ -77,9 +76,11 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
 <template>
   <div class="pc-narrow page" :style="viewportHeight ? { height: `${viewportHeight}px` } : undefined">
     <header class="head">
-      <el-button text class="back" aria-label="返回问诊列表" @click="router.push('/consult')">
-        <el-icon :size="22"><ArrowLeft /></el-icon>
-      </el-button>
+      <router-link to="/consult" custom v-slot="{ href, navigate }">
+        <el-button tag="a" :href="href" text class="back" aria-label="返回问诊列表" @click="navigate">
+          <el-icon :size="22"><ArrowLeft /></el-icon>
+        </el-button>
+      </router-link>
       <el-avatar v-if="session" :size="36" :src="session.doctorAvatar" class="ava" alt="">{{ session.doctorName?.[0] }}</el-avatar>
       <div class="identity">
         <h1>{{ session?.doctorName || '图文问诊' }}</h1>
@@ -99,7 +100,9 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
                     :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
                     @status-changed="load" @presence-changed="onPresenceChanged" />
       <el-empty v-else description="找不到这个问诊会话">
-        <el-button type="primary" @click="router.push('/consult')">返回列表</el-button>
+        <router-link to="/consult" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" type="primary" @click="navigate">返回列表</el-button>
+        </router-link>
       </el-empty>
     </div>
     <el-drawer v-if="session" v-model="detailsOpen" title="问诊资料" direction="btt" size="auto"

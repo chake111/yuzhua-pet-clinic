@@ -34,7 +34,7 @@ function open(): void {
   <article class="doctor pc-card" @click="open">
     <div class="head">
       <span class="el-avatar el-avatar--circle ava" style="--el-avatar-size: 52px">
-        <img v-if="doctor.avatar && !avatarError" :src="doctor.avatar" alt="" @error="avatarError = true" />
+        <img v-if="doctor.avatar && !avatarError" :src="doctor.avatar" width="52" height="52" decoding="async" alt="" @error="avatarError = true" />
         <template v-else>{{ doctor.name?.[0] }}</template>
       </span>
       <div class="id">
@@ -73,10 +73,10 @@ function open(): void {
       <span class="pc-muted">已接诊 {{ doctor.appointmentCount || 0 }} 次</span>
     </footer>
     <div class="action">
-      <button type="button" class="el-button is-plain" @click.stop="open">
+      <router-link :to="to || `/doctor/${doctor.id}`" class="el-button is-plain" @click.stop>
         <span>查看医生</span>
         <EntryIcon name="ArrowRight" />
-      </button>
+      </router-link>
     </div>
   </article>
 </template>

@@ -74,6 +74,9 @@ function openSocket() {
   socket.connect(9)
   const ws = sockets.at(-1)
   ws.onopen()
+  assert.deepEqual(ws.sent[0], { type: 'AUTH', token: 'token', sessionId: 9 })
+  ws.sent.length = 0
+  ws.onmessage({ data: JSON.stringify({ type: 'READY', name: 'u1' }) })
   return { socket, ws }
 }
 

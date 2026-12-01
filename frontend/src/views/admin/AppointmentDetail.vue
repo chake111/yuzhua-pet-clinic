@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -14,7 +14,6 @@ import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
-const router = useRouter()
 const store = useAdminStore()
 const id = Number(route.params.id)
 const row = ref<AppointmentVo | null>(null)
@@ -66,7 +65,9 @@ onMounted(() => { void load() })
 <template>
   <div class="page">
     <article class="appointment-sheet" :aria-busy="loader.loading.value">
-      <el-button text class="back-link" @click="router.push(returnTo)">← {{ backLabel }}</el-button>
+      <router-link :to="returnTo" custom v-slot="{ href, navigate }">
+        <el-button tag="a" :href="href" text class="back-link" @click="navigate">← {{ backLabel }}</el-button>
+      </router-link>
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-appt" aria-hidden="true">
         <div class="detail-heading">
@@ -115,7 +116,7 @@ onMounted(() => { void load() })
 
         <div class="cols" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <section class="pc-card">
-            <h3>预约记录</h3>
+            <h2>预约记录</h2>
             <div class="pc-kv"><span>预约创建时间</span><b>{{ toDateTime(row.createTime) }}</b></div>
             <div v-if="row.payTime" class="pc-kv"><span>支付时间</span><b>{{ toDateTime(row.payTime) }}</b></div>
             <div v-if="row.acceptTime" class="pc-kv"><span>接诊时间</span><b>{{ toDateTime(row.acceptTime) }}</b></div>
@@ -125,7 +126,7 @@ onMounted(() => { void load() })
           </section>
 
           <section class="pc-card">
-            <h3>宠物与主人</h3>
+            <h2>宠物与主人</h2>
             <div class="pc-kv"><span>主人</span><b>{{ row.userNickname || '—' }}</b></div>
             <div class="pc-kv"><span>联系电话</span><b>{{ row.userPhone || '—' }}</b></div>
             <div class="pc-kv"><span>就诊宠物</span><b><el-avatar :size="28" shape="square" :src="row.petAvatar" class="pa">{{ row.petName?.[0] }}</el-avatar>{{ row.petName }}（{{ row.petSpecies }}   {{ row.petBreed || '品种未填' }}）</b></div>
@@ -133,24 +134,27 @@ onMounted(() => { void load() })
         </div>
 
         <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
-          <h3>病情描述</h3>
+          <h2>病情描述</h2>
           <p class="sym">{{ row.symptom || '未填写病情描述' }}</p>
           <ImageGallery v-if="images.length" class="pics" :urls="images" :size="88" label="病情描述附图" />
         </section>
 
         <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <div class="rec-h">
-            <h3>病历 / 处方</h3>
-            <el-button v-if="store.isDoctor && row.status !== 3" link type="primary"
-                       @click="router.push(`/admin/workbench/${id}`)">
-              {{ record ? '修订病历' : '进入接诊工作台' }} →
-            </el-button>
+            <h2>病历 / 处方</h2>
+            <router-link v-if="store.isDoctor && row.status !== 3" :to="`/admin/workbench/${id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" @click="navigate">
+                {{ record ? '修订病历' : '进入接诊工作台' }} →
+              </el-button>
+            </router-link>
           </div>
           <template v-if="record">
             <div class="pc-kv"><span>病历号</span><b>{{ record.recordNo }}</b></div>
             <div class="pc-kv"><span>诊断结论</span><b>{{ record.diagnosis || '—' }}</b></div>
             <div v-if="record.prescription" class="pc-kv"><span>处方</span><b>{{ record.prescription }}</b></div>
-            <el-button link type="primary" @click="router.push(`/admin/record/${record.id}`)">查看完整病历</el-button>
+            <router-link :to="`/admin/record/${record.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" @click="navigate">查看完整病历</el-button>
+            </router-link>
           </template>
           <p v-else class="pc-muted empty">暂无病历。</p>
         </section>
@@ -185,7 +189,7 @@ onMounted(() => { void load() })
 .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; border-bottom: 1px solid var(--color-hairline-soft); }
 .appointment-sheet .pc-card { min-width: 0; padding: 24px 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .appointment-sheet > .pc-card { border-bottom: 1px solid var(--color-hairline-soft); }
-h3 { margin: 0 0 16px; font-size: 16px; }
+h2 { margin: 0 0 16px; font-size: 16px; }
 .pc-kv { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; align-items: start; }
 .pc-kv b { overflow-wrap: anywhere; white-space: pre-wrap; font-weight: 400; line-height: 1.8; font-size: 14px; text-align: left; }
 .pc-kv > span { font-size: 13px; }
@@ -193,7 +197,7 @@ h3 { margin: 0 0 16px; font-size: 16px; }
 .sym { margin: 0; font-size: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pics { margin-top: 16px; }
 .rec-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
-.rec-h h3 { margin: 0; }
+.rec-h h2 { margin: 0; }
 .empty { margin: 0; font-size: 14px; line-height: 1.7; }
 .foot { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); background: var(--color-canvas); border-top: 1px solid var(--color-hairline); z-index: 2; }
 .foot .sp { flex: 1; }

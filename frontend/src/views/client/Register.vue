@@ -44,7 +44,12 @@ const rules: FormRules<RegisterFormState> = {
   ]
 }
 
+function guardComposing(event: Event | KeyboardEvent): void {
+  if (event instanceof KeyboardEvent && event.isComposing) event.preventDefault()
+}
+
 async function submit(): Promise<void> {
+  if (busy.value) return
   const valid = await el.value?.validate().catch(() => false)
   if (!valid) return
   busy.value = true
@@ -67,18 +72,18 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <main class="pc-narrow auth client-shell">
+  <main id="main-content" class="pc-narrow auth client-shell" tabindex="-1">
     <div class="pc-card">
       <h1>注册宠物主人账号</h1>
-      <el-form ref="el" :model="form" :rules="rules" label-position="top" size="large" @keyup.enter="submit">
+      <el-form ref="el" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="submit">
         <el-form-item label="账号" prop="username">
-          <el-input v-model.trim="form.username" placeholder="字母开头，4-20 位" clearable />
+          <el-input v-model.trim="form.username" name="username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="字母开头，4-20 位" clearable @keydown.enter="guardComposing" />
         </el-form-item>
         <el-form-item label="昵称" prop="nickname">
-          <el-input v-model.trim="form.nickname" placeholder="医生看到的名字" clearable />
+          <el-input v-model.trim="form.nickname" name="nickname" autocomplete="nickname" placeholder="医生看到的名字" clearable @keydown.enter="guardComposing" />
         </el-form-item>
         <el-form-item label="手机号" prop="phone">
-          <el-input v-model.trim="form.phone" placeholder="请输入手机号" maxlength="11" clearable />
+          <el-input v-model.trim="form.phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="请输入手机号" maxlength="11" clearable @keydown.enter="guardComposing" />
         </el-form-item>
         <el-form-item label="性别">
           <el-radio-group v-model="form.gender">
@@ -86,12 +91,12 @@ async function submit(): Promise<void> {
           </el-radio-group>
         </el-form-item>
         <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="6-20 位" />
+          <el-input v-model="form.password" name="password" type="password" show-password autocomplete="new-password" placeholder="6-20 位" @keydown.enter="guardComposing" />
         </el-form-item>
         <el-form-item label="确认密码" prop="confirm">
-          <el-input v-model="form.confirm" type="password" show-password placeholder="再输一次" />
+          <el-input v-model="form.confirm" name="confirm" type="password" show-password autocomplete="new-password" placeholder="再输一次" @keydown.enter="guardComposing" />
         </el-form-item>
-        <el-button type="primary" class="go" :loading="busy" @click="submit">注册并登录</el-button>
+        <el-button type="primary" native-type="submit" class="go" :loading="busy">注册并登录</el-button>
       </el-form>
       <div class="foot">
         已有账号？<router-link to="/login" class="lnk">直接登录</router-link>

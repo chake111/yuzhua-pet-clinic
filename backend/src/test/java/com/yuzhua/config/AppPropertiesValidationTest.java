@@ -4,6 +4,12 @@ import com.yuzhua.props.AppProperties;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -52,5 +58,37 @@ class AppPropertiesValidationTest {
 
         props.getObservability().setSlowSqlThresholdMs(200);
         assertThat(validator.validate(props)).isEmpty();
+    }
+
+    @Test
+    void allowedOriginsDefaultsToEmptyAndRejectsUnsafeEntries() {
+        AppProperties props = new AppProperties();
+        assertThat(props.getSecurity().getAllowedOrigins()).isEmpty();
+        assertThat(validator.validate(props)).isEmpty();
+
+        Binder binder = new Binder(new MapConfigurationPropertySource(Map.of("yuzhua.security.allowed-origins", "")));
+        AppProperties boundEmpty = binder.bind("yuzhua", Bindable.of(AppProperties.class)).get();
+        assertThat(boundEmpty.getSecurity().getAllowedOrigins()).isEmpty();
+        assertThat(validator.validate(boundEmpty)).isEmpty();
+
+        props.getSecurity().setAllowedOrigins(List.of(
+                "http://127.0.0.1:5173",
+                "https://yuzhua-petclinic.top"));
+        assertThat(validator.validate(props)).isEmpty();
+
+        for (String invalid : List.of(
+                "*",
+                "https://*.yuzhua-petclinic.top",
+                " ",
+                "",
+                "yuzhua-petclinic.top",
+                "ftp://yuzhua-petclinic.top",
+                "https://yuzhua-petclinic.top/")) {
+            props.getSecurity().setAllowedOrigins(List.of(invalid));
+            var violations = validator.validate(props);
+            assertThat(violations).as("origin=%s should fail", invalid).isNotEmpty();
+            assertThat(violations).extracting(v -> v.getMessage())
+                    .contains("yuzhua.security.allowed-origins 不能包含通配符、空白、非 http(s) 前缀或尾斜杠");
+        }
     }
 }

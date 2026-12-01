@@ -62,7 +62,7 @@ onMounted(() => { void load() })
       <el-button :loading="loader.loading.value" @click="load">刷新</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-label="问诊会话列表" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有患者发起问诊' : ''">
@@ -114,8 +114,8 @@ onMounted(() => { void load() })
           <template #default="{ row }">
             <el-button v-if="row.status === 0" link type="primary" size="small"
                        :loading="busyId === row.id" @click="accept(row)">接诊</el-button>
-            <router-link :to="`/admin/consult/${row.id}`">
-              <el-button link type="primary" size="small">进入会话</el-button>
+            <router-link :to="`/admin/consult/${row.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">进入会话</el-button>
             </router-link>
           </template>
         </el-table-column>

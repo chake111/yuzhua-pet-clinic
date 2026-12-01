@@ -65,7 +65,13 @@ export default defineConfig({
   plugins: [
     brandHtml(),
     elementPlusLayer(),
-    vue(),
+    vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => tag === 'search'
+        }
+      }
+    }),
     Components({
       dts: false,
       resolvers: [ElementPlusResolver({ importStyle: 'css', directives: true })]
@@ -96,7 +102,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: BACKEND,
-        changeOrigin: true,
+        changeOrigin: false,
         // 图文问诊走 WebSocket，握手路径同样在 /api 下，交给 http-proxy 升协议
         ws: true,
         configure(proxy) {

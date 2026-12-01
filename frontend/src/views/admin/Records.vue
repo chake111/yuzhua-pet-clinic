@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import type { DoctorVo, MedicalRecordVo } from '@/api/types'
 import { doctorPage, recordPage } from '@/api/admin'
@@ -19,7 +18,6 @@ interface RecordFilterState {
 }
 
 const store = useAdminStore()
-const router = useRouter()
 const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
 const loader = createViewLoader(true)
@@ -72,8 +70,8 @@ onMounted(() => {
 
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
-    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
-      <div class="admin-list-summary"><b>病历列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-records-summary" :aria-busy="loading">
+      <div id="admin-records-summary" class="admin-list-summary"><b>病历列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
@@ -104,7 +102,9 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="88" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="router.push(`/admin/record/${row.id}`)">查看</el-button>
+            <router-link :to="`/admin/record/${row.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">查看</el-button>
+            </router-link>
           </template>
         </el-table-column>
       </el-table>

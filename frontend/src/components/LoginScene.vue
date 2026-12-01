@@ -9,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <main class="login-scene">
+  <main id="main-content" class="login-scene" tabindex="-1">
     <header class="brand">
       <router-link to="/" :aria-label="BRAND.fullName + '首页'">
         <img class="brand-mark" :src="brandLogo" width="38" height="38" alt="" />

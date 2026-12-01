@@ -8,6 +8,7 @@ import {
   schedulePage, stopSchedule, updateSchedule
 } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, tagType, text } from '@/utils/dict'
+import { addClinicDays, clinicDateToLocalDate, clinicToday } from '@/utils/clinicTime'
 import { dayLabel, toDate, today } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import {
@@ -64,8 +65,8 @@ const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOn
 const doctors = ref<DoctorOption[]>([])
 const range = ref<string[]>([])
 const shortcuts = [
-  { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
-  { text: '未来 7 天', value: (): [Date, Date] => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
+  { text: '今天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(clinicToday()); return [d, d] } },
+  { text: '未来 7 天', value: (): [Date, Date] => { const t = clinicToday(); return [clinicDateToLocalDate(t), clinicDateToLocalDate(addClinicDays(t, 6))] } }
 ]
 
 const q = reactive<ScheduleFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
@@ -269,8 +270,8 @@ onMounted(() => {
 
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
-    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
-      <div class="admin-list-summary"><b>排班时段</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 个</span></div>
+    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-schedules-summary" :aria-busy="loading">
+      <div id="admin-schedules-summary" class="admin-list-summary"><b>排班时段</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 个</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
@@ -317,7 +318,7 @@ onMounted(() => {
 
     <el-dialog v-model="editOpen" :title="editing ? '调整排班' : '新建时段'" width="480px">
       <el-form :model="form" label-width="86px">
-        <h3 class="form-section">医生与就诊安排</h3>
+        <h2 class="form-section">医生与就诊安排</h2>
         <el-form-item label="医生" required>
           <el-select v-model="form.doctorId" filterable :disabled="frozen" class="full">
             <el-option v-for="d in doctors" :key="d.id" :label="`${d.name}（${d.departmentName}）`" :value="d.id" />
@@ -344,7 +345,7 @@ onMounted(() => {
             已有 {{ editing?.refNum }} 条预约记录（含已取消），仅可调整号源总数。更换时间请新建时段。
           </span>
         </el-form-item>
-        <h3 class="form-section">号源设置</h3>
+        <h2 class="form-section">号源设置</h2>
         <el-form-item label="号源总数" required>
           <el-input-number v-model="form.totalNum" :min="computeMinTotalNum(editing)" :max="200" />
         </el-form-item>

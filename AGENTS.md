@@ -55,11 +55,12 @@
 - **原生控件 DOM 契约对齐**：首屏原生标签保持 Element Plus 同名 `.el-*` 类名与层级，`unplugin-vue-components` 仅扫描 `<el-*>` 组件标签故不触发组件打包，同时零像素偏差复用既有 `:deep(.el-*)` 样式与 32 张截图尺寸基线（如 `/admin/login` `440×572 @2x` 整页高度严格 `1510px`）。
 - **消除串行瀑布与 `/demo` 两阶段带宽隔离预热**：`index.html`（≤14 KB gz）内置非交互加载壳并在 `<head>` 并发预拉 `/api/client/catalog/home`；`ClientLayout`、`Home`、`client/Login`、`admin/Login` 静态并入首包（入口 JS+CSS 门禁 `ENTRY_GZIP_MAX ≤ 85 KB` gz、实测 `75.5 KB` gz，单图 `≤ 50 KB`）。`/demo` 第二屏截图必须用 `data-src` 延后（防 Chromium 弱网下将 `loading="lazy"` 阈值扩至 `2500px` 抢跑 45 KB 配图），预热队列第一阶段仅由阻塞型 `.js/.css`（显式 `mode: 'cors', credentials: 'same-origin'` 对齐 `<script type="module" crossorigin>` 缓存键）独占带宽落盘，第二阶段再加载图片。
 - **传输层与本地弱网仿真**：`postbuild-assets.mjs` 构建期生成 `.gz` + 容器 `gzip_static on`；`/assets/` 与 `/uploads/<uuid>` 设 `max-age=31536000, immutable`（`/uploads/seed/**` 设 `86400`）；跨海源站宿主机开启 `tcp_congestion_control=bbr` + `default_qdisc=fq`；弱网相关改动上线前用生产构建产物 + CDP 限速（`250–300ms` RTT、`10/22/38.7 KB/s`）核验请求时间线。
+- **浏览器兼容基线**：以 Baseline 2025（含 iOS Safari 18.3+）为统一浏览器支持基线，优先采用原生 Web 平台特性（如 `popover="auto"`、`scrollbar-color` 与 `:user-invalid`），不引入外部 polyfill。
 
 ### 规矩五：注释规范、类型契约、复杂度与防绕过门禁
 
 - **默认不写注释 + 高风险白名单 + 语义门禁**：默认零注释；仅白名单高风险边界（事务/锁/安全/WS/公共基础入口等）允许并强制写 `<= 16` 行文档注释；非文档行注释必须以 `// 原因:` 或 `// TODO(#n):` 开头（禁用行尾注释、`/* */` 块注释、死代码、变更叙述与无编号 TODO），注释密度 `<= 35%`；L2 另有 `.github/workflows/comment-quality-gate.yml` 异构三评审语义审查。
-- **前后端强类型与契约同源**：后端全包 `@NullMarked` + NullAway `JSpecifyMode=true` + ErrorProne `:ERROR` + `ArchUnit` 10 规则（`ApiResult` 三态密封信封、`ConsultWsClientFrame`/`ConsultWsServerFrame` 15 帧、零 Entity/Map 暴露）；前端严格 TS（`erasableSyntaxOnly`、`verbatimModuleSyntax`、`noUncheckedIndexedAccess`）+ `paths[P][M]` 零运行时推导 + ESLint 10 分层禁导并集 + `knip` 死代码清理。
+- **前后端强类型与契约同源**：后端全包 `@NullMarked` + NullAway `JSpecifyMode=true` + ErrorProne `:ERROR` + `ArchUnit` 10 规则（`ApiResult` 三态密封信封、`ConsultWsClientFrame`/`ConsultWsServerFrame` 16 帧、零 Entity/Map 暴露）；前端严格 TS（`erasableSyntaxOnly`、`verbatimModuleSyntax`、`noUncheckedIndexedAccess`）+ `paths[P][M]` 零运行时推导 + ESLint 10 分层禁导并集 + `knip` 死代码清理。
 - **复杂度上限与跨端查重**：圈复杂度 `<= 15`、函数/方法有效行数 `<= 60`、嵌套深度后端 `<= 2` / 前端 `<= 3`、参数个数后端 `<= 6`（排除 `record`）/ 前端 `<= 5`；`jscpd` 跨端重复率 `<= 3%`。
 - **受控标签与抑制棘轮**：`.guardrails/suppression-budget.json` 只减不增；受保护配置文件与门禁脚本受 `.github/CODEOWNERS` 保护；`comment-gate:override`、`guardrail:tracked`、`guardrail:budget-approved` 由 `.github/scripts/verify-label-actor.mjs` 校验人类维护者身份。细则见 [`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md)。
 

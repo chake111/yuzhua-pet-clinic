@@ -10,18 +10,22 @@ export interface ToastHandle {
   close: () => void
 }
 
-const activeToasts: HTMLElement[] = []
-const BASE_TOP = 20
-const GAP = 16
 const DEFAULT_DURATION = 3000
 const VALID_TYPES: ReadonlySet<string> = new Set(['success', 'warning', 'error', 'info'])
 
-function layoutToasts(): void {
-  let top = BASE_TOP
-  for (const el of activeToasts) {
-    el.style.top = `${top}px`
-    top += (el.offsetHeight || 42) + GAP
+let hostEl: HTMLElement | null = null
+let hostDoc: Document | null = null
+
+function ensureHost(): HTMLElement {
+  if (hostEl && hostDoc === document && hostEl.isConnected !== false) {
+    return hostEl
   }
+  const host = document.createElement('div')
+  host.className = 'pc-toast-host'
+  document.body.appendChild(host)
+  hostEl = host
+  hostDoc = document
+  return host
 }
 
 function showToast(options: string | ToastOptions, fallbackType: ToastType = 'info'): ToastHandle | undefined {
@@ -37,29 +41,26 @@ function showToast(options: string | ToastOptions, fallbackType: ToastType = 'in
   // 原因: 首屏关键路径复用原生 DOM 与 .el-message 样式，避免静态捆绑 Element Plus
   const el = document.createElement('div')
   el.className = `el-message el-message--${type} is-center`
-  el.setAttribute('role', 'alert')
-  el.style.zIndex = '3000'
+  el.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status')
 
   const content = document.createElement('p')
   content.className = 'el-message__content'
   content.textContent = text
   el.appendChild(content)
 
-  document.body.appendChild(el)
-  activeToasts.push(el)
-  layoutToasts()
+  ensureHost().appendChild(el)
 
+  let closed = false
+  let timerId: ReturnType<typeof setTimeout> | undefined
   const close = () => {
-    const idx = activeToasts.indexOf(el)
-    if (idx >= 0) {
-      activeToasts.splice(idx, 1)
-      layoutToasts()
-    }
+    if (closed) return
+    closed = true
+    if (timerId !== undefined) clearTimeout(timerId)
     el.remove()
   }
 
   if (duration > 0) {
-    setTimeout(close, duration)
+    timerId = setTimeout(close, duration)
   }
   return { close }
 }

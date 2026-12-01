@@ -68,7 +68,7 @@
     text-align: center;
     box-sizing: border-box;
     outline: none;
-    transition: .1s;
+    transition: color .1s, background-color .1s, border-color .1s;
     font-weight: var(--el-button-font-weight);
     user-select: none;
     vertical-align: middle;
@@ -120,7 +120,7 @@
   }
 
   .el-button.is-link:hover {
-    color: var(--el-button-hover-text-color);
+    color: var(--el-button-hover-link-text-color);
     border-color: transparent;
     background-color: transparent;
   }
@@ -228,7 +228,8 @@
     box-shadow: 0 0 0 1px var(--el-input-hover-border-color) inset;
   }
 
-  .el-input__wrapper.is-focus {
+  .el-input__wrapper.is-focus,
+  .el-input__wrapper:focus-within {
     box-shadow: 0 0 0 1px var(--el-input-focus-border-color) inset;
   }
 
@@ -253,6 +254,10 @@
     color: var(--el-input-placeholder-color, var(--el-text-color-placeholder));
   }
 
+  .el-input__inner::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
   .el-input__prefix,
   .el-input__suffix {
     display: inline-flex;
@@ -263,7 +268,7 @@
     line-height: var(--el-input-inner-height, 30px);
     text-align: center;
     color: var(--el-input-icon-color, var(--el-text-color-placeholder));
-    transition: all var(--el-transition-duration);
+    transition: color var(--el-transition-duration);
     pointer-events: none;
   }
 
@@ -285,7 +290,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    transition: all var(--el-transition-duration);
+    transition: color var(--el-transition-duration);
     margin-left: 8px;
   }
 
@@ -429,6 +434,7 @@
 
   .el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label::before {
     content: "*";
+    content: "*" / "";
     color: var(--el-color-danger);
     margin-right: 4px;
   }
@@ -436,7 +442,9 @@
   .el-form-item.is-error .el-form-item__content .el-input__wrapper,
   .el-form-item.is-error .el-form-item__content .el-input__wrapper:hover,
   .el-form-item.is-error .el-form-item__content .el-input__wrapper:focus,
-  .el-form-item.is-error .el-form-item__content .el-input__wrapper.is-focus {
+  .el-form-item.is-error .el-form-item__content .el-input__wrapper.is-focus,
+  .el-form-item.is-error .el-form-item__content .el-input__wrapper:focus-within,
+  .el-input__wrapper:has(:is(input:user-invalid, input[aria-invalid="true"])) {
     box-shadow: 0 0 0 1px var(--el-color-danger) inset;
   }
 
@@ -585,6 +593,17 @@
     color: var(--el-link-hover-text-color);
   }
 
+  .pc-toast-host {
+    position: fixed;
+    inset: 20px 16px auto;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    pointer-events: none;
+  }
+
   .el-message {
     --el-message-bg-color: var(--el-color-info-light-9);
     --el-message-border-color: var(--el-border-color-lighter);
@@ -605,6 +624,12 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  .pc-toast-host > .el-message {
+    position: static;
+    transform: none;
+    pointer-events: auto;
   }
 
   .el-message p {

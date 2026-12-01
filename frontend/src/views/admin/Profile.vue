@@ -32,6 +32,7 @@ onMounted(() => { void load() })
 
 <template>
   <div class="page">
+    <div class="admin-page-heading"><h1>账号设置</h1></div>
     <section class="pc-card" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-card" aria-hidden="true">
@@ -71,7 +72,7 @@ onMounted(() => { void load() })
     </section>
 
     <section class="pc-card">
-      <h3>修改密码</h3>
+      <h2>修改密码</h2>
       <ChangePasswordForm class="pw" label-position="top" autocomplete :submit-request="changePassword">
         <template #extra>
           <el-button @click="logout">退出登录</el-button>
@@ -91,7 +92,7 @@ onMounted(() => { void load() })
 .ava { background: var(--color-primary); color: #fff; font-size: 20px; }
 .nm { font-size: 17px; }
 .id p { margin: 2px 0 0; font-size: 12px; }
-h3 { margin: 0 0 14px; font-size: 15px; }
+h2 { margin: 0 0 14px; font-size: 15px; }
 .pw :deep(.el-form-item) { margin-bottom: 14px; }
 .pw { max-width: 340px; }
 </style>

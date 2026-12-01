@@ -1505,6 +1505,16 @@ export interface components {
             userNickname?: string;
             userPhone?: string;
         };
+        AuthFrame: {
+            /** Format: int64 */
+            sessionId?: number;
+            token: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUTH";
+        };
         CancelForm: {
             reason?: string;
         };
@@ -1638,7 +1648,7 @@ export interface components {
          * @enum {integer}
          */
         ConsultType: 1 | 2;
-        ConsultWsClientFrame: components["schemas"]["SubscribeFrame"] | components["schemas"]["ChatFrame"] | components["schemas"]["ReadFrame"] | components["schemas"]["PingFrame"];
+        ConsultWsClientFrame: components["schemas"]["AuthFrame"] | components["schemas"]["SubscribeFrame"] | components["schemas"]["ChatFrame"] | components["schemas"]["ReadFrame"] | components["schemas"]["PingFrame"];
         ConsultWsServerFrame: components["schemas"]["ReadyFrame"] | components["schemas"]["HistoryFrame"] | components["schemas"]["MsgFrame"] | components["schemas"]["AckFrame"] | components["schemas"]["ReadReceiptFrame"] | components["schemas"]["PresenceFrame"] | components["schemas"]["SessionFrame"] | components["schemas"]["MessageVisibilityFrame"] | components["schemas"]["ModerationFrame"] | components["schemas"]["ErrorFrame"] | components["schemas"]["PongFrame"];
         DailyTrendItemVo: {
             /** Format: int64 */

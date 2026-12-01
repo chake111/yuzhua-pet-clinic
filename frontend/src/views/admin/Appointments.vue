@@ -7,6 +7,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { accept, appointmentPage, cancel, doctorPage, finish } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, options, tagType, text } from '@/utils/dict'
+import { addClinicDays, clinicDateToLocalDate, clinicToday, weekdayLabel } from '@/utils/clinicTime'
 import { dayLabel, money, toDate, today } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
@@ -48,9 +49,9 @@ const range = ref<string[]>(
 )
 const actingId = ref<number | null>(null)
 const shortcuts = [
-  { text: '今天', value: (): [Date, Date] => [new Date(), new Date()] },
-  { text: '明天', value: (): [Date, Date] => { const d = new Date(); d.setDate(d.getDate() + 1); return [d, d] } },
-  { text: '未来 7 天', value: (): [Date, Date] => { const end = new Date(); end.setDate(end.getDate() + 6); return [new Date(), end] } }
+  { text: '今天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(clinicToday()); return [d, d] } },
+  { text: '明天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(addClinicDays(clinicToday(), 1)); return [d, d] } },
+  { text: '未来 7 天', value: (): [Date, Date] => { const t = clinicToday(); return [clinicDateToLocalDate(t), clinicDateToLocalDate(addClinicDays(t, 6))] } }
 ]
 
 const q = reactive<FilterState>({
@@ -135,7 +136,7 @@ const groups = computed(() => {
       list: [...list].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || '') || (a.queueNo || 0) - (b.queueNo || 0))
     }))
 })
-const weekday = (date: string): string => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
+const weekday = (date: string): string => weekdayLabel(date, 'long')
 const dayTag = (date: string): string => {
   const label = dayLabel(date)
   return label === '今天' || label === '明天' ? label : ''
@@ -147,11 +148,9 @@ const emptyText = computed(() => store.isDoctor && isTodayOnly()
   ? '今天没有符合条件的预约'
   : '没有符合条件的预约单')
 
-const dateStr = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 function showWeek(): void {
-  const end = new Date()
-  end.setDate(end.getDate() + 6)
-  range.value = [today(), dateStr(end)]
+  const t = clinicToday()
+  range.value = [t, addClinicDays(t, 6)]
   search()
 }
 
@@ -281,14 +280,19 @@ onMounted(() => {
             <div class="ops">
               <el-button v-if="canAccept(row)" type="primary" class="act" :loading="actingId === row.id" @click="doAccept(row)">接诊</el-button>
               <template v-else-if="row.status === 1">
-                <el-button type="primary" class="act" @click="router.push(`/admin/workbench/${row.id}`)">继续接诊</el-button>
+                <router-link :to="`/admin/workbench/${row.id}`" custom v-slot="{ href, navigate }">
+                  <el-button tag="a" :href="href" type="primary" class="act" @click="navigate">继续接诊</el-button>
+                </router-link>
                 <el-button class="act" :loading="actingId === row.id" @click="doFinish(row)">完成</el-button>
               </template>
-              <el-button v-else-if="row.status === 2" :type="row.recordId ? '' : 'primary'" class="act"
-                         @click="router.push(`/admin/workbench/${row.id}`)">
-                {{ row.recordId ? '查看病历' : '写病历' }}
-              </el-button>
-              <el-button link @click="router.push(detailLocation(row))">详情</el-button>
+              <router-link v-else-if="row.status === 2" :to="`/admin/workbench/${row.id}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" :type="row.recordId ? '' : 'primary'" class="act" @click="navigate">
+                  {{ row.recordId ? '查看病历' : '写病历' }}
+                </el-button>
+              </router-link>
+              <router-link :to="detailLocation(row)" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" link @click="navigate">详情</el-button>
+              </router-link>
               <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row)">取消</el-button>
             </div>
           </article>
@@ -303,8 +307,8 @@ onMounted(() => {
                      @current-change="navigate" />
     </div>
 
-    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
-      <div class="admin-list-summary"><b>预约列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-appointments-summary" :aria-busy="loading">
+      <div id="admin-appointments-summary" class="admin-list-summary"><b>预约列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" row-key="id" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
@@ -333,7 +337,9 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="router.push(detailLocation(row))">详情</el-button>
+            <router-link :to="detailLocation(row)" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
+            </router-link>
             <el-button v-if="row.status === 0" link type="danger" size="small" @click="doCancel(row)">取消</el-button>
           </template>
         </el-table-column>
@@ -358,7 +364,7 @@ onMounted(() => {
 :deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 
 /* —— 医生接诊清单 —— */
-.appt-card { padding: 20px 24px; container-type: inline-size; }
+.appt-card { padding: 20px 24px; container-type: inline-size; container-name: appt-card; }
 .list-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
 .list-head h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
 .list-head span { color: var(--color-muted); font-size: 13px; }
@@ -400,11 +406,11 @@ onMounted(() => {
 .ops .el-button.is-link { min-height: 32px; padding: 0 8px; }
 
 /* 卡片实际宽度受后台侧栏影响，用容器查询而不是视口宽度决定行内排布 */
-@container (max-width: 820px) {
+@container appt-card (max-width: 820px) {
   .appt-row { grid-template-columns: 80px minmax(0, 1fr); }
   .ops { grid-column: 1 / -1; justify-content: flex-start; padding-left: 100px; }
 }
-@container (max-width: 600px) {
+@container appt-card (max-width: 600px) {
   .appt-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 0; }
   .slot { flex-direction: row; align-items: baseline; gap: 8px; }
   .slot b { font-size: 17px; }

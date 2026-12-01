@@ -128,8 +128,8 @@ onMounted(() => {
           <footer class="footer">
             <span class="pc-muted born">建档于 {{ toDate(p.createTime) }}</span>
             <div class="ops">
-              <el-button class="delete" text type="danger" :aria-label="`删除${p.name}的档案`" @click="del(p)">删除</el-button>
-              <el-button plain :aria-label="`编辑${p.name}的档案`" @click="edit(p)">编辑档案</el-button>
+              <el-button class="delete" text type="danger" :aria-label="`删除：${p.name}`" @click="del(p)">删除</el-button>
+              <el-button plain :aria-label="`编辑档案：${p.name}`" @click="edit(p)">编辑档案</el-button>
             </div>
           </footer>
         </article>

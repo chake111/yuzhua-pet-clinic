@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class OpenApiContractTest {
 
     private static final List<String> WS_CLIENT_FRAMES = List.of(
-            "SubscribeFrame", "ChatFrame", "ReadFrame", "PingFrame");
+            "AuthFrame", "SubscribeFrame", "ChatFrame", "ReadFrame", "PingFrame");
     private static final List<String> WS_SERVER_FRAMES = List.of(
             "ReadyFrame", "HistoryFrame", "MsgFrame", "AckFrame", "ReadReceiptFrame",
             "PresenceFrame", "SessionFrame", "MessageVisibilityFrame", "ModerationFrame",

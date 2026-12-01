@@ -3,7 +3,7 @@ import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
@@ -11,6 +11,7 @@ import {
   appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PERIOD, tagType, text } from '@/utils/dict'
+import { weekdayLabel } from '@/utils/clinicTime'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import {
@@ -24,22 +25,25 @@ interface RailStep {
   state: RailStepState
 }
 
+type OrderNoticeAction =
+  | { kind: 'link'; to: string; label: string }
+  | { kind: 'action'; onClick: () => void; label: string }
+
 interface OrderNotice {
   tone: string
   lead?: string
   body: string
   cd?: boolean
-  action?: { label: string; run: () => void } | null
+  action?: OrderNoticeAction | null
 }
 
 interface OrderOp {
   label: string
   kind: 'primary' | 'secondary'
-  run: () => void
+  to: string
 }
 
 const route = useRoute()
-const router = useRouter()
 const id = Number(route.params.id)
 const order = ref<AppointmentVo | null>(null)
 const record = ref<MedicalRecordVo | null>(null)
@@ -95,9 +99,7 @@ const dateParts = computed(() => {
   const raw = toDate(order.value?.appointmentDate)
   if (!raw) return { year: '', md: '—', week: '' }
   const [y = '', m = '', d = ''] = raw.split('-')
-  const dt = new Date(`${raw.replace(/-/g, '/')} 00:00:00`)
-  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()] ?? ''
-  return { year: y, md: `${m}.${d}`, week }
+  return { year: y, md: `${m}.${d}`, week: weekdayLabel(raw, 'short') }
 })
 
 const leftSeconds = computed(() => remainingPaySeconds(order.value, now.value))
@@ -195,13 +197,13 @@ const notice = computed<OrderNotice | null>(() => {
   if (!o) return null
   if (needPay.value) return paymentNotice(o)
   if (o.status === 0) {
-    return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { label: '改期或取消', run: () => { void cancel() } } }
+    return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { kind: 'action', label: '改期或取消', onClick: () => { void cancel() } } }
   }
   if (o.status === 1) {
     return {
       tone: 'quiet',
       body: o.sessionId ? '医生已接诊，可以在就诊室查看进展。' : '医生已接诊，请配合完成本次诊疗。',
-      action: o.sessionId ? { label: '进入就诊室', run: () => { void router.push(`/consult/${o.sessionId}`) } } : null
+      action: o.sessionId ? { kind: 'link', label: '进入就诊室', to: `/consult/${o.sessionId}` } : null
     }
   }
   if (o.status === 2 && o.isReviewed !== 1) {
@@ -227,27 +229,26 @@ const ops = computed<OrderOp[]>(() => {
   const o = order.value
   if (!o) return []
   const list: OrderOp[] = []
-  const go = (path: string): void => { void router.push(path) }
   if (o.status === 0) {
     if (o.sessionId) {
       list.push({
         label: '进入图文问诊',
         kind: needPay.value ? 'secondary' : 'primary',
-        run: () => go(`/consult/${o.sessionId}`)
+        to: `/consult/${o.sessionId}`
       })
     }
   } else if (o.status === 1) {
     // 原因: 就诊中的进入就诊室动作已放在上方 notice 说明条内，页尾不重复展示
-    if (o.recordId) list.push({ label: '查看病历', kind: 'secondary', run: () => go(`/record/${o.recordId}`) })
+    if (o.recordId) list.push({ label: '查看病历', kind: 'secondary', to: `/record/${o.recordId}` })
   } else if (o.status === 2) {
     // 原因: 病历卡片已提供查看病历入口，页尾动作区仅保留主操作评价/再次预约
     if (o.isReviewed !== 1) {
-      list.push({ label: '评价本次就诊', kind: 'primary', run: () => go(`/review/${o.id}`) })
+      list.push({ label: '评价本次就诊', kind: 'primary', to: `/review/${o.id}` })
     } else {
-      list.push({ label: '再次预约', kind: 'primary', run: () => go(`/book/${o.doctorId}`) })
+      list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}` })
     }
   } else if (o.status === 3 || o.status === 4) {
-    list.push({ label: '再次预约', kind: 'primary', run: () => go(`/book/${o.doctorId}`) })
+    list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}` })
   }
   return list
 })
@@ -397,7 +398,8 @@ onBeforeUnmount(() => {
       <p v-if="notice" class="notice" :class="`t-${notice.tone}`">
         <b v-if="notice.lead">{{ notice.lead }}</b>
         <span>{{ notice.body }}<template v-if="notice.cd"> 剩余 <span class="cd">{{ countdown }}</span>。</template></span>
-        <button v-if="notice.action" type="button" class="notice-link" @click="notice.action.run()">{{ notice.action.label }}</button>
+        <router-link v-if="notice.action?.kind === 'link'" :to="notice.action.to" class="notice-link">{{ notice.action.label }}</router-link>
+        <button v-else-if="notice.action?.kind === 'action'" type="button" class="notice-link" @click="notice.action.onClick()">{{ notice.action.label }}</button>
       </p>
 
       <h2 class="sec">就诊信息</h2>
@@ -410,7 +412,7 @@ onBeforeUnmount(() => {
               <b>{{ order.doctorName }}</b>
               <em v-if="doctorMeta">{{ doctorMeta }}</em>
             </span>
-            <button type="button" class="go" @click="router.push(`/doctor/${order.doctorId}`)">医生主页</button>
+            <router-link :to="`/doctor/${order.doctorId}`" class="go">医生主页</router-link>
           </dd>
         </div>
         <div class="row">
@@ -455,19 +457,27 @@ onBeforeUnmount(() => {
         <div class="rec">
           <div class="rec-row"><span>诊断</span><b>{{ record.diagnosis || '—' }}</b></div>
           <div class="rec-row"><span>就诊日期</span><b>{{ toDate(record.visitDate) }}</b></div>
-          <button type="button" class="rec-link" @click="router.push(`/record/${record.id}`)">查看完整病历与处方 →</button>
+          <router-link :to="`/record/${record.id}`" class="rec-link">查看完整病历与处方 →</router-link>
         </div>
       </template>
 
       <div v-if="ops.length" class="ops">
-        <el-button
+        <router-link
           v-for="op in ops"
           :key="op.label"
-          :type="op.kind === 'primary' ? 'primary' : 'default'"
-          size="large"
-          :class="{ 'op-main': op.kind === 'primary' }"
-          @click="op.run()"
-        >{{ op.label }}</el-button>
+          :to="op.to"
+          custom
+          v-slot="{ href, navigate }"
+        >
+          <el-button
+            tag="a"
+            :href="href"
+            :type="op.kind === 'primary' ? 'primary' : 'default'"
+            size="large"
+            :class="{ 'op-main': op.kind === 'primary' }"
+            @click="navigate"
+          >{{ op.label }}</el-button>
+        </router-link>
       </div>
       </div>
 
@@ -657,6 +667,7 @@ onBeforeUnmount(() => {
 .rec-row span { flex: none; padding-top: 2px; font-size: 12.5px; color: var(--color-muted); }
 .rec-row b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .rec-link {
+  display: inline-block;
   appearance: none; border: 0; background: none; padding: 12px 0; cursor: pointer;
   font-family: inherit; font-size: 14px; font-weight: 500; color: var(--color-ink);
   text-decoration: underline; text-underline-offset: 3px;

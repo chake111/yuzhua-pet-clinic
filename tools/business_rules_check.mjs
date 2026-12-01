@@ -91,9 +91,12 @@ const get = (who, path) => request(who, 'GET', path)
 const ok = label => console.log('PASS', label)
 const sockets = []
 async function room(who, id) {
-  const ws = new WebSocket(`ws://127.0.0.1:8082/api/ws/consult?token=${token(who)}&sessionId=${id}`)
+  const ws = new WebSocket('ws://127.0.0.1:8082/api/ws/consult')
   sockets.push(ws)
   const frames = [], waiters = []
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'AUTH', token: token(who), sessionId: id }))
+  }
   ws.onmessage = e => {
     const frame = JSON.parse(e.data)
     frames.push(frame)

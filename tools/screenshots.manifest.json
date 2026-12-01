@@ -370,7 +370,7 @@
         },
         {
           "type": "click",
-          "selector": "article.order button:has-text(\"评价\")"
+          "selector": "article.order a:has-text(\"评价\")"
         },
         {
           "type": "waitFor",
@@ -670,7 +670,7 @@
       "actions": [
         {
           "type": "click",
-          "selector": ".appt-row:has-text(\"布丁\") button:has-text(\"继续接诊\")"
+          "selector": ".appt-row:has-text(\"布丁\") a:has-text(\"继续接诊\")"
         },
         {
           "type": "waitFor",
@@ -706,7 +706,7 @@
       "actions": [
         {
           "type": "click",
-          "selector": "tr.el-table__row:has-text(\"布丁\") button:has-text(\"进入会话\")"
+          "selector": "tr.el-table__row:has-text(\"布丁\") a:has-text(\"进入会话\")"
         },
         {
           "type": "waitFor",
@@ -787,7 +787,7 @@
       "actions": [
         {
           "type": "click",
-          "selector": "tr.el-table__row:has-text(\"布丁\") button:has-text(\"进入会话\")"
+          "selector": "tr.el-table__row:has-text(\"布丁\") a:has-text(\"进入会话\")"
         },
         {
           "type": "waitFor",

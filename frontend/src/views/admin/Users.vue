@@ -91,8 +91,8 @@ onMounted(() => { void load() })
       <div class="sp" />
     </div>
 
-    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
-      <div class="admin-list-summary">
+    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-users-summary" :aria-busy="loader.loading.value">
+      <div id="admin-users-summary" class="admin-list-summary">
         <b>宠物主人</b>
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
@@ -159,7 +159,7 @@ onMounted(() => { void load() })
           <el-descriptions-item label="注册时间">{{ toDateTime(det.user.createTime) }}</el-descriptions-item>
         </el-descriptions>
 
-        <h4 class="blk">宠物档案（{{ det.pets.length }}）</h4>
+        <h2 class="blk">宠物档案（{{ det.pets.length }}）</h2>
         <el-table :data="det.pets" size="small" empty-text="还没有宠物档案">
           <el-table-column label="名称" min-width="90" prop="name" />
           <el-table-column label="物种 / 品种" min-width="120">
@@ -175,7 +175,7 @@ onMounted(() => { void load() })
           </el-table-column>
         </el-table>
 
-        <h4 class="blk">预约记录（最近 {{ det.appointments.length }} 条）</h4>
+        <h2 class="blk">预约记录（最近 {{ det.appointments.length }} 条）</h2>
         <el-table :data="det.appointments" size="small" empty-text="还没有预约记录">
           <el-table-column label="就诊日期" width="100">
             <template #default="{ row }">{{ toDate(row.appointmentDate) }}</template>
@@ -206,6 +206,6 @@ onMounted(() => { void load() })
 .who b { font-size: 14px; }
 .who .pc-muted { font-size: 12px; }
 .blk { margin: 0 0 8px; }
-h4.blk { margin-top: 18px; font-size: 14px; }
+h2.blk { margin-top: 18px; font-size: 14px; }
 :deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 </style>

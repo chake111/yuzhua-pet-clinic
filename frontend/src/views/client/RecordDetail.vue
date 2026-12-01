@@ -28,6 +28,7 @@ onMounted(() => {
 <template>
   <div class="pc-narrow">
     <el-page-header class="back" title="返回" :content="row ? undefined : '电子病历'" @back="router.back()" />
+    <h1 v-if="!row" class="sr-only">电子病历</h1>
     <div class="content" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="pc-card sk-card sk-sheet" aria-hidden="true">
@@ -56,12 +57,18 @@ onMounted(() => {
       <template v-else-if="row">
         <MedicalRecordSheet :record="row">
           <template #followup-action>
-            <el-button @click="router.push('/doctors')">去预约</el-button>
+            <router-link to="/doctors" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" @click="navigate">去预约</el-button>
+            </router-link>
           </template>
         </MedicalRecordSheet>
         <div class="ops">
-          <el-button @click="router.push('/me/records')">全部病历</el-button>
-          <el-button type="primary" @click="router.push(`/order/${row.appointmentId}`)">查看这次预约</el-button>
+          <router-link to="/me/records" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" @click="navigate">全部病历</el-button>
+          </router-link>
+          <router-link :to="`/order/${row.appointmentId}`" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" type="primary" @click="navigate">查看这次预约</el-button>
+          </router-link>
         </div>
       </template>
       <el-empty v-else description="暂无病历内容" />

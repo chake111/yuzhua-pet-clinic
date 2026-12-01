@@ -7,7 +7,7 @@ const props = withDefaults(defineProps<{
   submitRequest: (payload: RequestBody<'/client/auth/password', 'put'>) => Promise<unknown>
   autocomplete?: boolean
 }>(), {
-  autocomplete: false
+  autocomplete: true
 })
 defineOptions({ inheritAttrs: false })
 
@@ -31,7 +31,12 @@ const pwRules: FormRules = {
   }]
 }
 
+function guardComposing(event: Event | KeyboardEvent): void {
+  if (event instanceof KeyboardEvent && event.isComposing) event.preventDefault()
+}
+
 async function savePw(): Promise<void> {
+  if (pwSaving.value) return
   if (!(await pwRef.value?.validate().catch(() => false))) return
   pwSaving.value = true
   try {
@@ -46,21 +51,21 @@ async function savePw(): Promise<void> {
 </script>
 
 <template>
-  <el-form ref="pwRef" :model="pw" :rules="pwRules" v-bind="$attrs">
+  <el-form ref="pwRef" :model="pw" :rules="pwRules" v-bind="$attrs" @submit.prevent="savePw">
     <el-form-item label="原密码" prop="oldPassword">
-      <el-input v-model="pw.oldPassword" type="password" show-password :autocomplete="autocomplete ? 'current-password' : undefined" />
+      <el-input v-model="pw.oldPassword" name="oldPassword" type="password" show-password :autocomplete="autocomplete ? 'current-password' : undefined" @keydown.enter="guardComposing" />
     </el-form-item>
     <el-form-item label="新密码" prop="newPassword">
-      <el-input v-model="pw.newPassword" type="password" show-password placeholder="6-20 位" :autocomplete="autocomplete ? 'new-password' : undefined" />
+      <el-input v-model="pw.newPassword" name="newPassword" type="password" show-password placeholder="6-20 位" :autocomplete="autocomplete ? 'new-password' : undefined" @keydown.enter="guardComposing" />
     </el-form-item>
     <el-form-item label="确认新密码" prop="confirm">
-      <el-input v-model="pw.confirm" type="password" show-password :autocomplete="autocomplete ? 'new-password' : undefined" />
+      <el-input v-model="pw.confirm" name="confirm" type="password" show-password :autocomplete="autocomplete ? 'new-password' : undefined" @keydown.enter="guardComposing" />
     </el-form-item>
+    <div class="ops">
+      <el-button type="primary" native-type="submit" size="default" :loading="pwSaving">更新密码</el-button>
+      <slot name="extra" />
+    </div>
   </el-form>
-  <div class="ops">
-    <el-button type="primary" :loading="pwSaving" @click="savePw">更新密码</el-button>
-    <slot name="extra" />
-  </div>
 </template>
 
 <style scoped>

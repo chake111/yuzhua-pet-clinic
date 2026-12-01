@@ -170,8 +170,8 @@ onMounted(() => { void load() })
       <el-button type="primary" @click="openCreate">新建内容</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
-      <div class="admin-list-summary">
+    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-notices-summary" :aria-busy="loader.loading.value">
+      <div id="admin-notices-summary" class="admin-list-summary">
         <b>公告科普</b>
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>

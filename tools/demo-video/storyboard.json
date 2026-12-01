@@ -208,7 +208,7 @@
       "routes": { "owner": "/doctors?keyword=%E8%80%B3 -> /doctor/13 -> /consult/new/13" },
       "actions": [
         { "id": "s02-pick-doctor", "actor": "owner", "type": "click", "selector": "article.doctor:has-text('苏晚晴')", "note": "列表返回孙浩然(第1)与苏晚晴(第2)，点击苏晚晴卡片" },
-        { "id": "s02-open-consult", "actor": "owner", "type": "click", "selector": ".cta-bar button:has-text('图文问诊 免费')", "note": "医生详情页核验专长后点免费图文问诊" },
+        { "id": "s02-open-consult", "actor": "owner", "type": "click", "selector": ".cta-bar a:has-text('图文问诊 免费')", "note": "医生详情页核验专长后点免费图文问诊" },
         { "id": "s02-pick-pet", "actor": "owner", "type": "click", "selector": "label.pet:has-text('团团')", "note": "发起问诊页选择宠物团团" },
         { "id": "s02-fill-symptom", "actor": "owner", "type": "input", "selector": "textarea[aria-label='症状描述']", "value": "团团这两天总挠左耳、频繁甩头，耳道有点发红，需要先到院吗？", "note": "填写症状描述" },
         { "id": "s02-submit-consult", "actor": "owner", "type": "click", "selector": ".cta-bar button:has-text('发起问诊')", "note": "提交新建问诊会话并进入聊天室 /consult/:id" }
@@ -284,7 +284,7 @@
         { "id": "s04-doc-suggest-open", "actor": "doctor", "type": "click", "selector": ".reply-tools button:has-text('建议到院')", "note": "医生打开建议到院预约弹窗" },
         { "id": "s04-doc-suggest-note", "actor": "doctor", "type": "input", "selector": ".el-dialog textarea", "value": "建议今天到院做耳道镜检与分泌物检查，先别自行滴药。", "note": "填写到院建议附言" },
         { "id": "s04-doc-suggest-send", "actor": "doctor", "type": "click", "selector": ".el-dialog button:has-text('发送建议')", "note": "发送 SUGGEST 卡片" },
-        { "id": "s04-owner-go-book", "actor": "owner", "type": "click", "selector": ".bubble button:has-text('去预约挂号')", "note": "宠主点击到院建议卡片内的「去预约挂号」，直达 /book/13" }
+        { "id": "s04-owner-go-book", "actor": "owner", "type": "click", "selector": ".bubble a:has-text('去预约挂号')", "note": "宠主点击到院建议卡片内的「去预约挂号」，直达 /book/13" }
       ],
       "assertText": {
         "doctor": ["建议到院预约", "已建议患者到院就诊"],
@@ -347,7 +347,7 @@
       "actions": [
         { "id": "s06-open-list", "actor": "doctor", "type": "navigate", "target": "/admin/appointments", "note": "医生默认进入今天接诊清单，可见团团待接诊单" },
         { "id": "s06-accept-row", "actor": "doctor", "type": "click", "selector": "article.appt-row:has-text('团团') button:has-text('接诊')", "note": "列表页点击接诊，状态变就诊中" },
-        { "id": "s06-enter-workbench", "actor": "doctor", "type": "click", "selector": "article.appt-row:has-text('团团') button:has-text('继续接诊')", "note": "进入 /admin/workbench/:orderId 门诊病历工作台" },
+        { "id": "s06-enter-workbench", "actor": "doctor", "type": "click", "selector": "article.appt-row:has-text('团团') a:has-text('继续接诊')", "note": "进入 /admin/workbench/:orderId 门诊病历工作台" },
         { "id": "s06-fill-chief", "actor": "doctor", "type": "input", "selector": ".el-form-item:has-text('主诉') textarea", "value": "左耳频繁抓挠、甩头两天，耳道轻微发红。", "note": "填写主诉" },
         { "id": "s06-fill-exam", "actor": "doctor", "type": "input", "selector": ".el-form-item:has-text('体格检查') textarea", "value": "体温 38.5℃，左耳外耳道轻度充血伴少量褐色分泌物，耳镜见鼓膜完整。", "note": "填写体格检查" },
         { "id": "s06-fill-diagnosis", "actor": "doctor", "type": "input", "selector": ".el-form-item:has-text('诊断结论') textarea", "value": "犬轻度细菌性外耳炎", "note": "填写必填诊断结论" },

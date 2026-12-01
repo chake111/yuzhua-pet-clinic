@@ -1,6 +1,7 @@
 server:
   # 本机 8080 已被其他 Java 服务占用，固定用 8081；前端 vite.config.ts 的 proxy 需同步
   port: 8081
+  forward-headers-strategy: native
   # 后端自带 /api 前缀，Vite 代理只做转发、不做 rewrite，
   # 保证浏览器 Network 里的路径和 curl / Swagger UI 看到的一致
   servlet:
@@ -107,6 +108,9 @@ yuzhua:
   observability:
     # 耗时达到或超过该毫秒数的 MyBatis 语句打 WARN；0 表示关闭。计时包住整个 Executor 调用，含行锁等待和结果映射
     slow-sql-threshold-ms: 200
+  security:
+    # 默认空列表（Fail-Closed 仅放行同源）；需额外放行跨源时显式配置完整源（如 https://app.example.com）
+    allowed-origins: ${YUZHUA_ALLOWED_ORIGINS:}
 
 logging:
   level:

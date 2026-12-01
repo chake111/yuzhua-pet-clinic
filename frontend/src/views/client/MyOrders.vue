@@ -168,14 +168,22 @@ onBeforeUnmount(() => {
               <span v-if="needPay(o) && left(o)" class="cd">剩 {{ Math.floor(left(o) / 60) }}:{{ String(left(o) % 60).padStart(2, '0') }} 关闭</span>
             </div>
             <div class="ops">
-              <el-button size="small" @click="router.push(`/order/${o.id}`)">详情</el-button>
+              <router-link :to="`/order/${o.id}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" size="small" @click="navigate">详情</el-button>
+              </router-link>
               <template v-if="needPay(o)">
                 <el-button size="small" @click="cancel(o)">取消</el-button>
                 <el-button size="small" type="primary" :loading="payingId === o.id" :disabled="!canPay(o, now) || (payingId !== null && payingId !== o.id)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
               </template>
-              <el-button v-if="o.sessionId && o.status !== 3" size="small" @click="router.push(`/consult/${o.sessionId}`)">去问诊</el-button>
-              <el-button v-if="o.recordId" size="small" @click="router.push(`/record/${o.recordId}`)">病历</el-button>
-              <el-button v-if="o.status === 2 && o.isReviewed !== 1" size="small" @click="router.push(`/review/${o.id}`)">评价</el-button>
+              <router-link v-if="o.sessionId && o.status !== 3" :to="`/consult/${o.sessionId}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" size="small" @click="navigate">去问诊</el-button>
+              </router-link>
+              <router-link v-if="o.recordId" :to="`/record/${o.recordId}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" size="small" @click="navigate">病历</el-button>
+              </router-link>
+              <router-link v-if="o.status === 2 && o.isReviewed !== 1" :to="`/review/${o.id}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" size="small" @click="navigate">评价</el-button>
+              </router-link>
               <StatusChip v-if="o.isReviewed === 1" tone="plain">已评价</StatusChip>
             </div>
           </footer>
@@ -183,7 +191,9 @@ onBeforeUnmount(() => {
         </article>
 
         <el-empty v-if="phase === 'empty'" description="还没有预约记录">
-          <el-button type="primary" @click="router.push('/doctors')">去找医生</el-button>
+          <router-link to="/doctors" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" type="primary" @click="navigate">去找医生</el-button>
+          </router-link>
         </el-empty>
       </template>
     </div>

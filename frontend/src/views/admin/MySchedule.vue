@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import type { ScheduleVo, Schema } from '@/api/types'
 import { schedulePage } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, text } from '@/utils/dict'
+import { weekdayLabel } from '@/utils/clinicTime'
 import { slotEnded, toDate } from '@/utils/format'
 import { groupSlotsByDate, localNow } from '@/utils/schedule'
 import { resolveScheduleSlotState } from '@/utils/scheduleFormRules'
@@ -29,7 +30,7 @@ const groups = computed(() =>
   }))
 )
 const slotState = (row: ScheduleVo) => resolveScheduleSlotState(row, now.value, slotEnded)
-const weekday = (date: string): string => new Date(`${date}T00:00:00`).toLocaleDateString('zh-CN', { weekday: 'long' })
+const weekday = (date: string): string => weekdayLabel(date, 'long')
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load(): Promise<void> {
@@ -131,7 +132,7 @@ onBeforeUnmount(() => {
 .dates { width: 320px; max-width: 100%; }
 .dates :deep(.el-date-editor) { width: 100%; min-width: 0; }
 .status-filter { width: 180px; }
-.schedule-list { container-type: inline-size; padding: 24px; min-height: 200px; }
+.schedule-list { container-type: inline-size; container-name: schedule-list; padding: 24px; min-height: 200px; }
 .sk-day { display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-top: 1px solid var(--color-hairline-soft); align-items: center; }
 .sk-day-head { gap: 8px; }
 .sk-day-date { width: 108px; }
@@ -155,22 +156,15 @@ onBeforeUnmount(() => {
 .capacity { font-size: 14px; line-height: 1.6; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .capacity b { font-size: 18px; font-weight: 600; color: var(--color-ink); }
 .slot-status { justify-self: end; }
-@container (max-width: 750px) {
+@container schedule-list (max-width: 750px) {
   .day-group { grid-template-columns: 140px minmax(0, 1fr); }
   .slot-row { grid-template-columns: 1fr auto; gap: 8px 12px; }
   .slot-time, .capacity { grid-column: 1; }
   .slot-status { grid-column: 2; grid-row: 1 / 3; }
 }
-@container (max-width: 450px) {
+@container schedule-list (max-width: 450px) {
   .day-group { display: block; }
   .day-heading { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; padding: 16px 0 4px; }
-}
-@media (max-width: 1100px) {
-  .day-group { grid-template-columns: 140px minmax(0, 1fr); }
-  .slot-row { grid-template-columns: 1fr auto; gap: 8px 12px; }
-  .slot-time { grid-column: 1; }
-  .capacity { grid-column: 1; }
-  .slot-status { grid-column: 2; grid-row: 1 / 3; }
 }
 @media (max-width: 600px) {
   .schedule-filters, .schedule-list { padding: 16px; }

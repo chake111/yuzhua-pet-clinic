@@ -30,7 +30,6 @@ function loadEcharts(): Promise<EChartsModule> {
 <script setup lang="ts">
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import type { DashboardVo, Schema } from '@/api/types'
 import { consultUnread, dashboard } from '@/api/admin'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -40,7 +39,6 @@ import { money, today } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 
 const store = useAdminStore()
-const router = useRouter()
 const days = ref(14)
 const vo = ref<DashboardVo | null>(null)
 const loader = createViewLoader(true)
@@ -227,14 +225,14 @@ onBeforeUnmount(() => {
       </template>
       <template v-else-if="vo">
         <div v-if="store.isDoctor" class="kpis doctor-tasks" :class="{ 'pc-refreshing': phase === 'refreshing' }">
-          <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today(), status: 0 } })">
+          <router-link class="kpi" :to="{ path: '/admin/appointments', query: { day: today(), status: 0 } }">
             <span class="lb">今日待接诊</span><b>{{ vo.todayPending }}</b>
             <i class="pc-muted">含待支付预约 · 查看预约 →</i>
-          </button>
-          <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today(), status: 1 } })">
+          </router-link>
+          <router-link class="kpi" :to="{ path: '/admin/appointments', query: { day: today(), status: 1 } }">
             <span class="lb">今日接诊中</span><b>{{ vo.todayAccepted }}</b>
             <i class="pc-muted">继续接诊 →</i>
-          </button>
+          </router-link>
           <div class="kpi">
             <span class="lb">未读问诊</span>
             <b :class="{ unknown: unreadLoading || unreadFailed }" aria-live="polite">
@@ -242,16 +240,18 @@ onBeforeUnmount(() => {
             </b>
             <i v-if="!unreadLoading && !unreadFailed" class="pc-muted">{{ unreadCount ? '个问诊有新消息' : '暂无新消息' }}</i>
             <div class="task-actions">
-              <el-button link type="primary" @click="router.push('/admin/consult')">查看问诊 →</el-button>
+              <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" link type="primary" @click="navigate">查看问诊 →</el-button>
+              </router-link>
               <el-button v-if="unreadFailed" link @click="loadUnread">重试</el-button>
             </div>
           </div>
         </div>
         <div v-else class="kpis" :class="{ 'pc-refreshing': phase === 'refreshing' }">
-          <button class="kpi" @click="router.push({ path: '/admin/appointments', query: { day: today() } })">
+          <router-link class="kpi" :to="{ path: '/admin/appointments', query: { day: today() } }">
             <span class="lb">今日预约</span><b>{{ vo.todayOrders }}</b>
             <i class="pc-muted">{{ text(APPT_STATUS, 0) }} {{ vo.todayPending }}   {{ text(APPT_STATUS, 1) }} {{ vo.todayAccepted }}   {{ text(APPT_STATUS, 2) }} {{ vo.todayFinished }}</i>
-          </button>
+          </router-link>
           <div class="kpi">
             <span class="lb">今日营收</span><b class="money">{{ money(vo.todayIncome) }}</b>
             <i class="pc-muted">模拟支付口径</i>
@@ -263,8 +263,18 @@ onBeforeUnmount(() => {
 
         <section class="pc-card pending" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <h2>待关注事项</h2>
-          <div class="pending-item"><span>待回复评价</span><b>{{ vo.reviewPendingReply }}</b><el-button @click="router.push('/admin/reviews')">查看评价</el-button></div>
-          <div class="pending-item"><span>待支付预约</span><b>{{ vo.unpaidTimeoutRisk }}</b><el-button @click="router.push({ path: '/admin/appointments', query: { status: 0, payStatus: 0 } })">查看预约</el-button></div>
+          <div class="pending-item">
+            <span>待回复评价</span><b>{{ vo.reviewPendingReply }}</b>
+            <router-link to="/admin/reviews" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" @click="navigate">查看评价</el-button>
+            </router-link>
+          </div>
+          <div class="pending-item">
+            <span>待支付预约</span><b>{{ vo.unpaidTimeoutRisk }}</b>
+            <router-link :to="{ path: '/admin/appointments', query: { status: 0, payStatus: 0 } }" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" @click="navigate">查看预约</el-button>
+            </router-link>
+          </div>
         </section>
         <p class="archive-summary pc-muted" :class="{ 'pc-refreshing': phase === 'refreshing' }">{{ store.isDoctor ? '已服务宠物主人' : '宠物主人' }} {{ vo.totalUsers }} 位 · 宠物档案 {{ vo.totalPets }} 份</p>
       </template>
@@ -284,7 +294,9 @@ onBeforeUnmount(() => {
       </template>
       <template v-else-if="vo">
         <div v-if="store.isDoctor" class="doctor-summary pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
-          <el-button link @click="router.push({ path: '/admin/appointments', query: { day: today() } })">今日预约 {{ vo.todayOrders }} 单 →</el-button>
+          <router-link :to="{ path: '/admin/appointments', query: { day: today() } }" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" link @click="navigate">今日预约 {{ vo.todayOrders }} 单 →</el-button>
+          </router-link>
           <span>已完成 {{ vo.todayFinished }} 单</span>
           <span>今日营收 {{ money(vo.todayIncome) }}（模拟支付）</span>
           <span>医生在线 {{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</span>
@@ -341,8 +353,8 @@ onBeforeUnmount(() => {
   padding: 22px; text-align: left; display: flex; flex-direction: column; gap: 10px;
   font-family: inherit; cursor: default;
 }
-button.kpi { cursor: pointer; }
-button.kpi:hover { border-color: var(--color-primary); }
+a.kpi { cursor: pointer; }
+a.kpi:hover { border-color: var(--color-primary); }
 .kpi .lb { font-size: 13px; color: var(--color-muted); }
 .kpi b { font-size: 30px; line-height: 1.2; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 /* 金额用 ink：warning 橙在别处表示"待处理"，借给营收会读成告警（design.md 色彩约定） */

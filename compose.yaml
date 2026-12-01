@@ -45,6 +45,7 @@ services:
       DB_USERNAME: petapp
       DB_PASSWORD: ${YUZHUA_DB_PASSWORD:?set YUZHUA_DB_PASSWORD in .env}
       JWT_SECRET: ${YUZHUA_JWT_SECRET:?set YUZHUA_JWT_SECRET in .env}
+      YUZHUA_ALLOWED_ORIGINS: ${YUZHUA_ALLOWED_ORIGINS:-}
       YUZHUA_UPLOAD_DIR: /app/uploads
       TZ: Asia/Shanghai
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Shanghai"

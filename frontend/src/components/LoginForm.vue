@@ -27,7 +27,8 @@ const form = ref<LoginCredentials>({
 })
 const edited = { username: false, password: false }
 const errors = reactive({ username: '', password: '' })
-const focused = ref('')
+const usernameEl = ref<HTMLInputElement | null>(null)
+const passwordEl = ref<HTMLInputElement | null>(null)
 const showPwd = ref(false)
 const busy = ref(false)
 
@@ -56,17 +57,21 @@ function validateField(field: 'username' | 'password'): boolean {
 function validate(): boolean {
   const okUser = validateField('username')
   const okPass = validateField('password')
+  if (!okUser) {
+    usernameEl.value?.focus()
+  } else if (!okPass) {
+    passwordEl.value?.focus()
+  }
   return okUser && okPass
-}
-
-function onBlur(field: 'username' | 'password'): void {
-  if (focused.value === field) focused.value = ''
-  validateField(field)
 }
 
 function clearUsername(): void {
   edited.username = true
   form.value.username = ''
+}
+
+function guardComposing(event: KeyboardEvent): void {
+  if (event.isComposing) event.preventDefault()
 }
 
 async function submit(): Promise<void> {
@@ -82,23 +87,17 @@ async function submit(): Promise<void> {
     busy.value = false
   }
 }
-
-function onEnter(event: KeyboardEvent): void {
-  if (event.isComposing || event.keyCode === 229) return
-  event.preventDefault()
-  void submit()
-}
 </script>
 
 <template>
   <LoginScene :staff="staff">
     <!-- 原因: 使用原生表单控件配合 Element Plus 同名类名，避免将 el-form 依赖打入首屏入口包 -->
-    <form class="el-form el-form--large el-form--label-top" novalidate @submit.prevent="submit" @keydown.enter="onEnter">
+    <form class="el-form el-form--large el-form--label-top" novalidate @submit.prevent="submit">
       <div class="el-form-item el-form-item--large el-form-item--label-top is-required" :class="{ 'is-error': errors.username }">
         <label class="el-form-item__label" for="login-username">账号</label>
         <div class="el-form-item__content">
           <div class="el-input el-input--large el-input--prefix el-input--suffix">
-            <div class="el-input__wrapper" :class="{ 'is-focus': focused === 'username' }">
+            <div class="el-input__wrapper">
               <span class="el-input__prefix">
                 <span class="el-input__prefix-inner">
                   <EntryIcon name="User" />
@@ -106,14 +105,23 @@ function onEnter(event: KeyboardEvent): void {
               </span>
               <input
                 id="login-username"
+                ref="usernameEl"
                 v-model.trim="form.username"
                 class="el-input__inner"
                 type="text"
+                name="username"
+                required
                 autocomplete="username"
+                enterkeyhint="next"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
                 placeholder="请输入登录账号"
-                @focus="focused = 'username'"
-                @blur="onBlur('username')"
+                :aria-invalid="errors.username ? 'true' : undefined"
+                :aria-describedby="errors.username ? 'login-username-error' : undefined"
+                @blur="validateField('username')"
                 @input="edited.username = true; if (errors.username) validateField('username')"
+                @keydown.enter="guardComposing"
               />
               <span v-if="form.username" class="el-input__suffix">
                 <span class="el-input__suffix-inner">
@@ -121,7 +129,6 @@ function onEnter(event: KeyboardEvent): void {
                     type="button"
                     class="el-input__icon el-input__clear"
                     aria-label="清空账号"
-                    tabindex="-1"
                     @mousedown.prevent
                     @click="clearUsername"
                   >
@@ -131,7 +138,7 @@ function onEnter(event: KeyboardEvent): void {
               </span>
             </div>
           </div>
-          <div v-if="errors.username" class="el-form-item__error">{{ errors.username }}</div>
+          <div v-if="errors.username" id="login-username-error" class="el-form-item__error">{{ errors.username }}</div>
         </div>
       </div>
 
@@ -139,7 +146,7 @@ function onEnter(event: KeyboardEvent): void {
         <label class="el-form-item__label" for="login-password">密码</label>
         <div class="el-form-item__content">
           <div class="el-input el-input--large el-input--prefix el-input--suffix">
-            <div class="el-input__wrapper" :class="{ 'is-focus': focused === 'password' }">
+            <div class="el-input__wrapper">
               <span class="el-input__prefix">
                 <span class="el-input__prefix-inner">
                   <EntryIcon name="Lock" />
@@ -147,14 +154,24 @@ function onEnter(event: KeyboardEvent): void {
               </span>
               <input
                 id="login-password"
+                ref="passwordEl"
                 v-model="form.password"
                 class="el-input__inner"
                 :type="showPwd ? 'text' : 'password'"
+                name="password"
+                required
+                minlength="6"
                 autocomplete="current-password"
+                enterkeyhint="done"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
                 placeholder="请输入密码"
-                @focus="focused = 'password'"
-                @blur="onBlur('password')"
+                :aria-invalid="errors.password ? 'true' : undefined"
+                :aria-describedby="errors.password ? 'login-password-error' : undefined"
+                @blur="validateField('password')"
                 @input="edited.password = true; if (errors.password) validateField('password')"
+                @keydown.enter="guardComposing"
               />
               <span v-if="form.password" class="el-input__suffix">
                 <span class="el-input__suffix-inner">
@@ -162,7 +179,7 @@ function onEnter(event: KeyboardEvent): void {
                     type="button"
                     class="el-input__icon el-input__password"
                     :aria-label="showPwd ? '隐藏密码' : '显示密码'"
-                    tabindex="-1"
+                    :aria-pressed="showPwd"
                     @mousedown.prevent
                     @click="showPwd = !showPwd"
                   >
@@ -172,7 +189,7 @@ function onEnter(event: KeyboardEvent): void {
               </span>
             </div>
           </div>
-          <div v-if="errors.password" class="el-form-item__error">{{ errors.password }}</div>
+          <div v-if="errors.password" id="login-password-error" class="el-form-item__error">{{ errors.password }}</div>
         </div>
       </div>
 

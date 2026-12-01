@@ -51,11 +51,13 @@ const call = async (token, method, path, body) => {
   return json.data
 }
 
-/** 建连并收集帧；只等 HISTORY，不发任何上行帧 */
+/** 建连并发首帧 AUTH 进房收集帧；只等 HISTORY，不发其余业务上行帧 */
 async function connectOnly(token, sessionId) {
-  const ws = new WebSocket(
-    `ws://127.0.0.1:8082/api/ws/consult?token=${encodeURIComponent(token)}&sessionId=${sessionId}`)
+  const ws = new WebSocket('ws://127.0.0.1:8082/api/ws/consult')
   const frames = []
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'AUTH', token, sessionId }))
+  }
   ws.onmessage = e => {
     try { frames.push(JSON.parse(e.data)) } catch { /* 非 JSON 帧忽略 */ }
   }

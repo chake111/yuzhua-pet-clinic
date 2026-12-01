@@ -161,7 +161,7 @@ const STATIC_CLIENT_SPECS = [
     apiPattern: /\/api\/client\/catalog\/doctors\/1(?:\?|$)/, containerSelector: '.doctor-detail', steadySelector: '.doctor-detail .profile h1',
     chromeChecks: [
       { label: '顶栏返回首页', selector: 'header.top a.brand', interactive: true },
-      { label: '底栏主导航', selector: 'nav.tabs button.tab', interactive: true },
+      { label: '底栏主导航', selector: 'nav.tabs a.tab', interactive: true },
       { label: '页内返回键', selector: '.doctor-detail button.back', interactive: true, optional: true },
       { label: '页内静态标题', selector: '.doctor-detail .page-head h1', interactive: false, optional: true }
     ]
@@ -179,7 +179,7 @@ const STATIC_CLIENT_SPECS = [
     apiPattern: /\/api\/client\/consult\/sessions(?:\?|$)/, containerSelector: '.pc-narrow', steadySelector: 'a.row',
     chromeChecks: [
       { label: '页标题', selector: '.list-heading h1', interactive: false },
-      { label: '发起问诊 CTA', selector: '.list-heading button:has-text("发起问诊")', interactive: true }
+      { label: '发起问诊 CTA', selector: '.list-heading a:has-text("发起问诊")', interactive: true }
     ]
   },
   {
@@ -201,7 +201,7 @@ function buildClientSpecs(clientSessionId) {
       isConsultRoom: true,
       chromeChecks: [
         { label: '页标题', selector: 'header.head h1', interactive: false },
-        { label: '返回键', selector: 'header.head button.back', interactive: true }
+        { label: '返回键', selector: 'header.head a.back', interactive: true }
       ]
     }
   ]
@@ -253,7 +253,7 @@ function buildAdminSpecs(doctorSessionId) {
       isConsultRoom: true,
       chromeChecks: [
         { label: '页标题', selector: '.consult-page header.head h1', interactive: false },
-        { label: '返回键', selector: '.consult-page header.head button.back', interactive: true }
+        { label: '返回键', selector: '.consult-page header.head a.back', interactive: true }
       ]
     }
   ]
@@ -731,7 +731,7 @@ async function runRouteProgressThrottleCheck(browser, baseUrl, shotsDir) {
 
       let shotTaken = false
       const navDone = page.waitForURL('**/doctors', { timeout: 45000 })
-      await page.locator('nav.tabs button:has-text("找医生")').first().click()
+      await page.locator('nav.tabs a:has-text("找医生")').first().click()
       const pollEnd = Date.now() + 12000
       while (Date.now() < pollEnd) {
         const state = await readRouteProgressProbe(page)
@@ -870,7 +870,7 @@ async function runRouteProgressOverlapCheck(browser, baseUrl) {
       await page.evaluate(() => { if (window.__rpProbe) window.__rpProbe.watchingOverlap = true })
 
       gate.setPhase('navB')
-      await page.locator('nav.tabs button:has-text("找医生")').first().click()
+      await page.locator('nav.tabs a:has-text("找医生")').first().click()
       await waitWithTimeout(gate.navBHit.promise, 8000)
       gate.releaseA()
       await waitWithTimeout(gate.allADone.promise, 8000)
