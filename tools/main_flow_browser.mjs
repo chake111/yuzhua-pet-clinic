@@ -127,7 +127,7 @@ async function verifyClientMenuPopover(page, base) {
   await page.waitForFunction(() => document.querySelector('header.top button.me')?.getAttribute('aria-expanded') === 'false')
   await trigger.click()
   await menu.waitFor({ state: 'visible' })
-  await menu.getByRole('button', { name: '我的预约', exact: true }).click()
+  await menu.getByRole('link', { name: '我的预约', exact: true }).click()
   await page.waitForURL('**/me/orders')
   await menu.waitFor({ state: 'hidden' })
 }
@@ -196,7 +196,7 @@ async function runConsultFlow({ u, d, base, api, petName }) {
   await u.getByText('医生回复验证', { exact: true }).waitFor()
   await d.getByRole('button', { name: '建议到院', exact: true }).click()
   await d.getByRole('button', { name: '发送建议', exact: true }).click()
-  await u.getByRole('button', { name: /挂号|预约/ }).last().waitFor()
+  await u.getByRole('link', { name: /挂号|预约/ }).last().waitFor()
   await u.reload()
   await u.getByText('医生回复验证', { exact: true }).waitFor()
   await d.setViewportSize({ width: 390, height: 844 })

@@ -54,9 +54,9 @@ onMounted(() => {
         </div>
       </template>
       <template v-else>
-        <div class="pc-card row" v-for="r in rows" :key="r.id" @click="router.push(`/record/${r.id}`)">
+        <div class="pc-card row" v-for="r in rows" :key="r.id">
           <div class="top">
-            <b>{{ r.petName || '已删除的宠物' }}</b>
+            <router-link :to="`/record/${r.id}`" class="rec-title"><b>{{ r.petName || '已删除的宠物' }}</b></router-link>
             <span class="pc-muted">{{ r.doctorName }} {{ r.departmentName }}</span>
             <span class="pc-muted when">{{ toDate(r.visitDate) }}</span>
           </div>
@@ -64,12 +64,16 @@ onMounted(() => {
           <p v-if="r.prescription" class="rx"><i>处方</i>{{ r.prescription }}</p>
           <div class="bt">
             <span class="pc-muted no">{{ r.recordNo }}</span>
-            <el-button link @click.stop="router.push(`/record/${r.id}`)">查看病历 →</el-button>
+            <router-link :to="`/record/${r.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link @click="navigate">查看病历 →</el-button>
+            </router-link>
           </div>
         </div>
 
         <el-empty v-if="phase === 'empty'" description="还没有病历记录">
-          <el-button type="primary" @click="router.push('/doctors')">去预约</el-button>
+          <router-link to="/doctors" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" type="primary" @click="navigate">去预约</el-button>
+          </router-link>
         </el-empty>
       </template>
     </div>
@@ -85,10 +89,7 @@ onMounted(() => {
 .sk-rec { min-height: 148px; }
 .sk-between { justify-content: space-between; }
 .sk-rec-bt { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--color-hairline-soft); }
-.row { cursor: pointer; }
-@media (hover: hover) and (pointer: fine) {
-  .row:hover { border-color: var(--color-border-strong); }
-}
+.rec-title:hover { text-decoration: underline; text-underline-offset: 4px; }
 .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .top b { font-size: var(--font-reading); font-weight: 600; color: var(--color-ink); }
 .when { margin-left: auto; }

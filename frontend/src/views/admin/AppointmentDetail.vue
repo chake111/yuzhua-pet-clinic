@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -14,7 +14,6 @@ import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
-const router = useRouter()
 const store = useAdminStore()
 const id = Number(route.params.id)
 const row = ref<AppointmentVo | null>(null)
@@ -66,7 +65,9 @@ onMounted(() => { void load() })
 <template>
   <div class="page">
     <article class="appointment-sheet" :aria-busy="loader.loading.value">
-      <el-button text class="back-link" @click="router.push(returnTo)">← {{ backLabel }}</el-button>
+      <router-link :to="returnTo" custom v-slot="{ href, navigate }">
+        <el-button tag="a" :href="href" text class="back-link" @click="navigate">← {{ backLabel }}</el-button>
+      </router-link>
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-appt" aria-hidden="true">
         <div class="detail-heading">
@@ -141,16 +142,19 @@ onMounted(() => { void load() })
         <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <div class="rec-h">
             <h2>病历 / 处方</h2>
-            <el-button v-if="store.isDoctor && row.status !== 3" link type="primary"
-                       @click="router.push(`/admin/workbench/${id}`)">
-              {{ record ? '修订病历' : '进入接诊工作台' }} →
-            </el-button>
+            <router-link v-if="store.isDoctor && row.status !== 3" :to="`/admin/workbench/${id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" @click="navigate">
+                {{ record ? '修订病历' : '进入接诊工作台' }} →
+              </el-button>
+            </router-link>
           </div>
           <template v-if="record">
             <div class="pc-kv"><span>病历号</span><b>{{ record.recordNo }}</b></div>
             <div class="pc-kv"><span>诊断结论</span><b>{{ record.diagnosis || '—' }}</b></div>
             <div v-if="record.prescription" class="pc-kv"><span>处方</span><b>{{ record.prescription }}</b></div>
-            <el-button link type="primary" @click="router.push(`/admin/record/${record.id}`)">查看完整病历</el-button>
+            <router-link :to="`/admin/record/${record.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" @click="navigate">查看完整病历</el-button>
+            </router-link>
           </template>
           <p v-else class="pc-muted empty">暂无病历。</p>
         </section>

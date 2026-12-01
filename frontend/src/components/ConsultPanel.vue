@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
 import { uploadFile } from '@/api/common'
@@ -46,7 +45,6 @@ const props = withDefaults(defineProps<{
 const box = ref<HTMLElement | null>(null)
 const file = ref<HTMLInputElement | null>(null)
 const previewOwner: ConsultPreviewOwner = props.previewOwner ?? Symbol('consult-preview')
-const router = useRouter()
 
 async function scrollBottom(): Promise<void> {
   await nextTick()
@@ -196,10 +194,6 @@ async function sendImage(e: Event): Promise<void> {
   await ctrl.sendImageFile(picked)
 }
 
-function goBook(): void {
-  if (props.doctorId) void router.push(`/book/${props.doctorId}`)
-}
-
 watch(() => [props.sessionId, props.kind], () => ctrl.openConsult())
 watch(roomClosed, (closed) => { if (closed) suggestOpen.value = false })
 onMounted(() => ctrl.mount())
@@ -245,9 +239,11 @@ onBeforeUnmount(() => ctrl.unmount())
                 {{ isMine(m) ? '已建议患者到院就诊' : '医生建议到院就诊' }}
               </p>
               <p v-if="m.content" class="sg-n">{{ m.content }}</p>
-              <el-button v-if="kind === 'client' && doctorId" type="primary" size="small" @click="goBook">
-                去预约挂号
-              </el-button>
+              <router-link v-if="kind === 'client' && doctorId" :to="`/book/${doctorId}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" type="primary" size="small" @click="navigate">
+                  去预约挂号
+                </el-button>
+              </router-link>
             </template>
             <p v-else>{{ m.content }}</p>
           </div>

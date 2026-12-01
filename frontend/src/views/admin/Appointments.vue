@@ -280,14 +280,19 @@ onMounted(() => {
             <div class="ops">
               <el-button v-if="canAccept(row)" type="primary" class="act" :loading="actingId === row.id" @click="doAccept(row)">接诊</el-button>
               <template v-else-if="row.status === 1">
-                <el-button type="primary" class="act" @click="router.push(`/admin/workbench/${row.id}`)">继续接诊</el-button>
+                <router-link :to="`/admin/workbench/${row.id}`" custom v-slot="{ href, navigate }">
+                  <el-button tag="a" :href="href" type="primary" class="act" @click="navigate">继续接诊</el-button>
+                </router-link>
                 <el-button class="act" :loading="actingId === row.id" @click="doFinish(row)">完成</el-button>
               </template>
-              <el-button v-else-if="row.status === 2" :type="row.recordId ? '' : 'primary'" class="act"
-                         @click="router.push(`/admin/workbench/${row.id}`)">
-                {{ row.recordId ? '查看病历' : '写病历' }}
-              </el-button>
-              <el-button link @click="router.push(detailLocation(row))">详情</el-button>
+              <router-link v-else-if="row.status === 2" :to="`/admin/workbench/${row.id}`" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" :type="row.recordId ? '' : 'primary'" class="act" @click="navigate">
+                  {{ row.recordId ? '查看病历' : '写病历' }}
+                </el-button>
+              </router-link>
+              <router-link :to="detailLocation(row)" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" link @click="navigate">详情</el-button>
+              </router-link>
               <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row)">取消</el-button>
             </div>
           </article>
@@ -332,7 +337,9 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="router.push(detailLocation(row))">详情</el-button>
+            <router-link :to="detailLocation(row)" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
+            </router-link>
             <el-button v-if="row.status === 0" link type="danger" size="small" @click="doCancel(row)">取消</el-button>
           </template>
         </el-table-column>

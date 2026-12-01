@@ -341,7 +341,9 @@ async function load(): Promise<void> {
         </Transition>
       </div>
       <el-empty v-else :image-size="60" description="该医生近 7 天暂无排班">
-        <el-button @click="router.push('/doctors')">换一位医生</el-button>
+        <router-link to="/doctors" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" @click="navigate">换一位医生</el-button>
+        </router-link>
       </el-empty>
       <p v-if="errors.scheduleId" id="booking-slot-error" class="field-error" role="alert">{{ errors.scheduleId }}</p>
     </section>

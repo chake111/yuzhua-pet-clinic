@@ -65,8 +65,12 @@ onMounted(() => {
           <p class="pc-muted foot">内容仅作养宠参考，不能替代面诊。宠物出现急重症状请立即到院。</p>
         </article>
         <div class="ops">
-          <el-button @click="router.push('/notices')">返回列表</el-button>
-          <el-button type="primary" @click="router.push('/doctors')">预约医生</el-button>
+          <router-link to="/notices" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" @click="navigate">返回列表</el-button>
+          </router-link>
+          <router-link to="/doctors" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" type="primary" @click="navigate">预约医生</el-button>
+          </router-link>
         </div>
       </template>
       <el-empty v-else description="暂无公告内容" />

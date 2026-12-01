@@ -144,6 +144,34 @@ a {
   text-decoration: none;
 }
 
+a.el-button:not(.is-link) {
+  color: var(--el-button-text-color);
+  text-decoration: none;
+}
+
+a.el-button:not(.is-link):hover,
+a.el-button:not(.is-link):focus-visible {
+  color: var(--el-button-hover-text-color);
+}
+
+a.el-button:not(.is-link):active {
+  color: var(--el-button-active-text-color);
+}
+
+a.el-button.is-link {
+  color: var(--el-button-text-color);
+  text-decoration: none;
+}
+
+a.el-button.is-link:hover,
+a.el-button.is-link:focus-visible {
+  color: var(--el-button-hover-link-text-color);
+}
+
+a.el-button.is-link:active {
+  color: var(--el-button-active-color);
+}
+
 /* 无头像时的首字占位：Element 默认灰底白字在浅色卡片上几乎看不清，
    改用浅灰底承深字——头像不是动作，不占品牌色 */
 .el-avatar {

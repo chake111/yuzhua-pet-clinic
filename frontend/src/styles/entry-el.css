@@ -120,7 +120,7 @@
   }
 
   .el-button.is-link:hover {
-    color: var(--el-button-hover-text-color);
+    color: var(--el-button-hover-link-text-color);
     border-color: transparent;
     background-color: transparent;
   }

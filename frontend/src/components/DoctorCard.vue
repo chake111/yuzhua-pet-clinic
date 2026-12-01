@@ -73,10 +73,10 @@ function open(): void {
       <span class="pc-muted">已接诊 {{ doctor.appointmentCount || 0 }} 次</span>
     </footer>
     <div class="action">
-      <button type="button" class="el-button is-plain" @click.stop="open">
+      <router-link :to="to || `/doctor/${doctor.id}`" class="el-button is-plain" @click.stop>
         <span>查看医生</span>
         <EntryIcon name="ArrowRight" />
-      </button>
+      </router-link>
     </div>
   </article>
 </template>

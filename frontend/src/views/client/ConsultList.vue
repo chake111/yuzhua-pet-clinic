@@ -2,7 +2,6 @@
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ArrowRight } from '@element-plus/icons-vue'
 import type { ConsultSessionVo, Schema } from '@/api/types'
 import { consultSessions } from '@/api/user'
@@ -11,7 +10,6 @@ import { since } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
 
-const router = useRouter()
 const rows = ref<ConsultSessionVo[]>([])
 const loader = createViewLoader(true)
 const phase = computed(() =>
@@ -45,7 +43,9 @@ onMounted(() => {
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div class="list-heading">
       <h1 class="pc-title">在线问诊</h1>
-      <el-button type="primary" @click="router.push('/doctors')">发起问诊</el-button>
+      <router-link to="/doctors" custom v-slot="{ href, navigate }">
+        <el-button tag="a" :href="href" type="primary" @click="navigate">发起问诊</el-button>
+      </router-link>
     </div>
 
     <el-select v-model="status" class="status-filter" placeholder="全部状态" clearable @change="pageNum = 1; load()">

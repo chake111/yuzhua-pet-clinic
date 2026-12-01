@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
 </script>
 
 <template>
   <main id="main-content" class="pc-narrow lost" tabindex="-1">
     <h1 class="big">404</h1>
     <p>页面不存在或已失效</p>
-    <el-button type="primary" @click="router.push('/')">回到首页</el-button>
+    <router-link to="/" custom v-slot="{ href, navigate }">
+      <el-button tag="a" :href="href" type="primary" @click="navigate">回到首页</el-button>
+    </router-link>
     <p class="pc-muted">
       后台入口：<router-link to="/admin" class="lnk">/admin</router-link>
     </p>

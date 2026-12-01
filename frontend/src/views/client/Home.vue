@@ -4,7 +4,7 @@ import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EntryIcon from '@/components/EntryIcon.vue'
-import type { DepartmentVo, HomeVo } from '@/api/types'
+import type { HomeVo } from '@/api/types'
 import { homeData } from '@/api/user'
 import { NOTICE_TYPE, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
@@ -54,10 +54,6 @@ function submitSearch(): void {
 function clearKeyword(): void {
   keyword.value = ''
   submitSearch()
-}
-
-const byDept = (d: DepartmentVo): void => {
-  void router.push({ path: '/doctors', query: { departmentId: d.id, name: d.name } })
 }
 
 onMounted(() => {
@@ -128,10 +124,15 @@ onMounted(() => {
           <span class="sk sk-nm" />
         </div>
       </template>
-      <button v-for="d in visibleDepartments" :key="d.id" class="dept" @click="byDept(d)">
+      <router-link
+        v-for="d in visibleDepartments"
+        :key="d.id"
+        :to="{ path: '/doctors', query: { departmentId: d.id, name: d.name } }"
+        class="dept"
+      >
         <span class="ico"><DeptIcon :name="d.icon" :size="26" /></span>
         <span class="nm">{{ d.name }}</span>
-      </button>
+      </router-link>
     </div>
     <div v-if="!failed && !loading && !data.departments.length" class="pc-empty">暂无就诊科室</div>
 

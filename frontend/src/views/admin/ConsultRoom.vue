@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Document } from '@element-plus/icons-vue'
 import type { ConsultSessionVo } from '@/api/types'
@@ -14,7 +14,6 @@ import ImageGallery from '@/components/ImageGallery.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
-const router = useRouter()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('admin', id)
 const session = ref<ConsultSessionVo | null>(null)
@@ -88,9 +87,11 @@ onMounted(() => {
 <template>
   <div class="consult-page" :style="{ '--chat-viewport': viewportHeight }">
     <header class="head">
-      <el-button text class="back" aria-label="返回问诊列表" @click="router.push('/admin/consult')">
-        <el-icon :size="20"><ArrowLeft /></el-icon>
-      </el-button>
+      <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
+        <el-button tag="a" :href="href" text class="back" aria-label="返回问诊列表" @click="navigate">
+          <el-icon :size="20"><ArrowLeft /></el-icon>
+        </el-button>
+      </router-link>
       <div class="identity">
         <h1>{{ session ? (session.petName || '未命名宠物') : '在线问诊' }}</h1>
         <template v-if="session">
@@ -114,7 +115,9 @@ onMounted(() => {
         <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
                       :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
         <el-empty v-else description="找不到这个会话，或它不属于你">
-          <el-button type="primary" @click="router.push('/admin/consult')">返回列表</el-button>
+          <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" type="primary" @click="navigate">返回列表</el-button>
+          </router-link>
         </el-empty>
       </section>
       <el-drawer v-if="session" v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"

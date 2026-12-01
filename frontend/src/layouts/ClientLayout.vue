@@ -102,11 +102,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-function goMenu(path: string): void {
-  hideMenu()
-  void router.push(path)
-}
-
 function logout(): void {
   hideMenu()
   store.logout()
@@ -140,15 +135,15 @@ function logout(): void {
             <em>{{ store.nickname }}</em>
           </button>
           <ul :id="menuId" ref="menuEl" class="me-menu" popover="auto" @toggle="onMenuToggle">
-            <li><button type="button" @click="goMenu('/me/orders')">我的预约</button></li>
-            <li><button type="button" @click="goMenu('/me/pets')">宠物档案</button></li>
-            <li><button type="button" @click="goMenu('/me/profile')">账号设置</button></li>
+            <li><router-link to="/me/orders" @click="hideMenu">我的预约</router-link></li>
+            <li><router-link to="/me/pets" @click="hideMenu">宠物档案</router-link></li>
+            <li><router-link to="/me/profile" @click="hideMenu">账号设置</router-link></li>
             <li class="divided"><button type="button" @click="logout">退出登录</button></li>
           </ul>
         </div>
-        <button v-else type="button" class="el-button el-button--primary el-button--small" @click="router.push('/login')">
+        <router-link v-else to="/login" class="el-button el-button--primary el-button--small">
           <span>登录</span>
-        </button>
+        </router-link>
       </div>
     </header>
 
@@ -162,18 +157,17 @@ function logout(): void {
         v-for="(t, index) in tabs"
         :key="t.to"
         :to="t.to"
-        custom
-        v-slot="{ navigate }"
+        class="tab"
+        :class="{ on: activeTab === index }"
+        :aria-current="activeTab === index ? 'page' : undefined"
       >
-        <button class="tab" :class="{ on: activeTab === index }" :aria-current="activeTab === index ? 'page' : undefined" @click="navigate">
-          <span class="ico">
-            <span class="el-badge">
-              <EntryIcon :name="t.icon" :size="24" />
-              <sup v-if="t.badge && unread > 0" class="el-badge__content is-fixed">{{ unread > 99 ? '99+' : unread }}</sup>
-            </span>
+        <span class="ico">
+          <span class="el-badge">
+            <EntryIcon :name="t.icon" :size="24" />
+            <sup v-if="t.badge && unread > 0" class="el-badge__content is-fixed">{{ unread > 99 ? '99+' : unread }}</sup>
           </span>
-          <span>{{ t.label }}</span>
-        </button>
+        </span>
+        <span>{{ t.label }}</span>
       </router-link>
     </nav>
   </div>
@@ -287,7 +281,7 @@ function logout(): void {
   border-top: 1px solid var(--color-hairline-soft);
 }
 
-.me-menu button {
+.me-menu :is(a, button) {
   display: block;
   width: 100%;
   padding: 8px 16px;
@@ -300,7 +294,7 @@ function logout(): void {
   cursor: pointer;
 }
 
-.me-menu button:hover {
+.me-menu :is(a, button):hover {
   background: var(--color-surface-soft);
   color: var(--color-ink);
 }

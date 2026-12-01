@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import type { DoctorVo, MedicalRecordVo } from '@/api/types'
 import { doctorPage, recordPage } from '@/api/admin'
@@ -19,7 +18,6 @@ interface RecordFilterState {
 }
 
 const store = useAdminStore()
-const router = useRouter()
 const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
 const loader = createViewLoader(true)
@@ -104,7 +102,9 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="88" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="router.push(`/admin/record/${row.id}`)">查看</el-button>
+            <router-link :to="`/admin/record/${row.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">查看</el-button>
+            </router-link>
           </template>
         </el-table-column>
       </el-table>

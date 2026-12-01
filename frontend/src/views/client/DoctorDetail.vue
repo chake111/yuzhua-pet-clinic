@@ -97,21 +97,25 @@ function goBook(s: ScheduleVo): void {
   void router.push(`/book/${id}?scheduleId=${s.id}`)
 }
 
-function goBookNext(): void {
-  if (nextSlot.value) {
-    goBook(nextSlot.value)
-    return
-  }
-  void router.push(`/book/${id}`)
-}
+const consultPath = computed(() => `/consult/new/${id}`)
+const bookNextPath = computed(() =>
+  nextSlot.value ? `/book/${id}?scheduleId=${nextSlot.value.id}` : `/book/${id}`
+)
 
-function goConsult(): void {
+function onCtaClick(
+  event: MouseEvent,
+  navigate: (e?: MouseEvent) => Promise<unknown>,
+  redirectPath: string,
+  tip: string
+): void {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
   if (!store.logged) {
-    ElMessage.info('请先登录后发起图文问诊')
-    void router.push({ path: '/login', query: { redirect: `/consult/new/${id}` } })
+    event.preventDefault()
+    ElMessage.info(tip)
+    void router.push({ path: '/login', query: { redirect: redirectPath } })
     return
   }
-  void router.push(`/consult/new/${id}`)
+  void navigate(event)
 }
 
 async function loadReviews(): Promise<void> {
@@ -296,8 +300,12 @@ async function load(): Promise<void> {
           <span>到院问诊费</span>
           <b>{{ money(doctor.consultationFee) }}</b>
         </p>
-        <el-button size="large" class="consult" @click="goConsult">图文问诊 免费</el-button>
-        <el-button size="large" type="primary" class="go" @click="goBookNext">立即挂号</el-button>
+        <router-link :to="consultPath" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" size="large" class="consult" @click="onCtaClick($event, navigate, consultPath, '请先登录后发起图文问诊')">图文问诊 免费</el-button>
+        </router-link>
+        <router-link :to="bookNextPath" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" size="large" type="primary" class="go" @click="onCtaClick($event, navigate, bookNextPath, '请先登录后挂号')">立即挂号</el-button>
+        </router-link>
       </div>
     </template>
     <el-empty v-else-if="phase === 'empty'" description="暂无医生信息" />

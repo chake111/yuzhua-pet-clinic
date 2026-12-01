@@ -114,8 +114,8 @@ onMounted(() => { void load() })
           <template #default="{ row }">
             <el-button v-if="row.status === 0" link type="primary" size="small"
                        :loading="busyId === row.id" @click="accept(row)">接诊</el-button>
-            <router-link :to="`/admin/consult/${row.id}`">
-              <el-button link type="primary" size="small">进入会话</el-button>
+            <router-link :to="`/admin/consult/${row.id}`" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">进入会话</el-button>
             </router-link>
           </template>
         </el-table-column>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import type { AppointmentVo, MedicalRecordForm, MedicalRecordVo } from '@/api/types'
@@ -31,7 +31,6 @@ const FORM_KEYS: readonly (keyof WorkbenchFormState)[] = [
 ]
 
 const route = useRoute()
-const router = useRouter()
 const id = computed(() => Number(route.params.orderId))
 const order = ref<AppointmentVo | null>(null)
 const loader = createViewLoader(true)
@@ -288,7 +287,9 @@ onBeforeUnmount(() => {
       </fieldset>
       <div class="record-meta">
         <span>预约于 {{ toDateTime(order.createTime) }} · 诊费 {{ money(order.amount) }}</span>
-        <el-button link @click="router.push(`/admin/appointment/${id}`)">预约详情</el-button>
+        <router-link :to="`/admin/appointment/${id}`" custom v-slot="{ href, navigate }">
+          <el-button tag="a" :href="href" link @click="navigate">预约详情</el-button>
+        </router-link>
       </div>
       <footer class="record-toolbar">
         <span class="save-state" :class="{ unsaved: dirty, saved: saved && !dirty && !busy }" role="status">{{ canRecord ? saveState : '接诊后可填写病历' }}</span>
