@@ -29,14 +29,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: 检出受信任基线代码与脚本（固定 main）
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: trusted-base
           persist-credentials: false
 
       - name: 检出待审 PR 代码至只读数据目录（不执行其中任何代码或安装其依赖）
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
@@ -53,7 +53,7 @@ jobs:
           fetch --no-tags --depth=1 origin "$BASE_SHA"
 
       - name: 安装 Node 22.18+
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.18.0'
 
@@ -151,10 +151,10 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22.18.0'
       - name: 全仓扫描已关闭 Issue 的僵尸 TODO 与抑制项
