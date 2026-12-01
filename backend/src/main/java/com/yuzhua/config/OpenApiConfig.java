@@ -163,6 +163,7 @@ public class OpenApiConfig {
         converters.addConverter(new CodedEnumModelConverter());
 
         Map<String, Class<?>> clientFrames = new LinkedHashMap<>();
+        clientFrames.put("AUTH", ConsultWsClientFrame.AuthFrame.class);
         clientFrames.put("SUBSCRIBE", ConsultWsClientFrame.SubscribeFrame.class);
         clientFrames.put("CHAT", ConsultWsClientFrame.ChatFrame.class);
         clientFrames.put("READ", ConsultWsClientFrame.ReadFrame.class);

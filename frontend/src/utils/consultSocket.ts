@@ -5,8 +5,8 @@ import type { AuthKind, ConsultWsClientFrame, ConsultWsServerFrame, Schema } fro
  * 问诊 WebSocket 连接与会话同步状态联合类型。
  *
  * `connect`、`open`、`close`、`error` 为可恢复阶段（退避重连在 `close` 与 `connect` 间流转）；
- * `replaced`（同账号异页顶替）、`failed`（缺 token 或重连 4 次耗尽）与 `sync-failed`（首包 HISTORY 同步失败）
- * 为不可恢复终态，上层须停止自动重连并提示刷新。
+ * `replaced`（同账号异页顶替）、`failed`（缺 token、鉴权/权限终态拒收或重连 4 次耗尽）与
+ * `sync-failed`（首包 HISTORY 同步失败）为不可恢复终态，上层须停止自动重连并提示刷新。
  */
 export type ConsultConnState =
   | 'connect'
@@ -67,11 +67,13 @@ export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
   return FRAME_VALIDATORS[raw.type as ConsultWsServerFrame['type']](raw)
 }
 
+const TERMINAL_CLOSE_REASONS = new Set(['unauthorized', 'forbidden', 'account disabled', 'unauthenticated'])
+
 /**
  * 图文问诊 WebSocket 客户端（用户端与医生工作台共用）。
  *
- * 浏览器无法在 WebSocket 握手请求头中附带 Bearer token，鉴权凭据通过 query 传参；
- * 封装带 ACK 确认的消息发送、断线退避重连与心跳保活，具体连接状态与帧通过回调通知上层。
+ * 握手 URL 不附带凭据，建连后立即发送首帧 {@code AUTH} 完成鉴权与可选进房；
+ * 仅在收到 {@code READY} 后开放业务发送与心跳，遇鉴权/权限终态或顶替时停止退避重连。
  */
 export class ConsultSocket {
   private readonly kind: AuthKind
@@ -79,6 +81,7 @@ export class ConsultSocket {
   private readonly onState: (state: ConsultConnState) => void
   private room: number | null = null
   private ws: WebSocket | null = null
+  private authenticated = false
   private pingTimer: ReturnType<typeof setInterval> | null = null
   private retry = 0
   private dead = false
@@ -92,11 +95,9 @@ export class ConsultSocket {
     this.onState = onState ?? (() => {})
   }
 
-  buildUrl(sessionId: number | null): string {
+  buildUrl(): string {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    let url = `${proto}://${location.host}/api/ws/consult?token=${encodeURIComponent(getToken(this.kind))}`
-    if (sessionId) url += `&sessionId=${sessionId}`
-    return url
+    return `${proto}://${location.host}/api/ws/consult`
   }
 
   connect(sessionId?: number | null): void {
@@ -109,14 +110,18 @@ export class ConsultSocket {
     }
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
+    this.authenticated = false
     this.onState('connect')
-    const ws = new WebSocket(this.buildUrl(this.room))
+    const ws = new WebSocket(this.buildUrl())
     this.ws = ws
     const current = () => !this.dead && this.ws === ws
     ws.onopen = () => {
       if (!current()) return
-      this.onState('open')
-      this.startPing()
+      ws.send(JSON.stringify({
+        type: 'AUTH',
+        token: getToken(this.kind),
+        sessionId: this.room ?? undefined
+      }))
     }
     ws.onmessage = (e: MessageEvent) => {
       if (!current()) return
@@ -149,20 +154,31 @@ export class ConsultSocket {
         return
       }
     }
+    if (parsed.type === 'READY') {
+      this.authenticated = true
+      this.retry = 0
+      this.onState('open')
+      this.startPing()
+    }
     if (parsed.type === 'HISTORY') {
       if (parsed.sessionId !== this.room) return
-      this.retry = 0
     }
     this.onFrame(parsed)
   }
 
   private handleClose(reason: string): void {
     this.ws = null
+    this.authenticated = false
     this.rejectPending()
     this.stopPing()
     if (reason === 'replaced') {
       this.dead = true
       this.onState('replaced')
+      return
+    }
+    if (TERMINAL_CLOSE_REASONS.has(reason)) {
+      this.dead = true
+      this.onState('failed')
       return
     }
     // 原因: 连续重连 4 次仍失败后转入 failed 终态，避免服务不可用时无限指数退避重试
@@ -188,7 +204,7 @@ export class ConsultSocket {
   }
 
   send(payload: ConsultWsClientFrame): boolean {
-    if (this.ws?.readyState === WebSocket.OPEN) {
+    if (this.authenticated && this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(payload))
       return true
     }
@@ -196,6 +212,9 @@ export class ConsultSocket {
   }
 
   chatConfirmed(content: string, msgType: Schema<'ConsultMsgType'> = 'TEXT'): Promise<Schema<'ConsultMessageVo'>> {
+    if (!this.authenticated) {
+      return Promise.reject(new Error('连接尚未完成鉴权'))
+    }
     if (this.ws?.readyState !== WebSocket.OPEN || this.room === null) {
       return Promise.reject(new Error('连接已断开，消息未发送'))
     }
@@ -227,6 +246,7 @@ export class ConsultSocket {
   close(): void {
     this.rejectPending()
     this.dead = true
+    this.authenticated = false
     this.stopPing()
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null

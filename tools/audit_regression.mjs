@@ -123,13 +123,13 @@ async function request(who, method, path, body, expected = 200) {
 }
 const ok = (who, method, path, body) => request(who, method, path, body, 200)
 
-/** 原始 HTTP 握手，用状态码验证失效账号重连被拒（Node WebSocket 不暴露 401） */
-function handshakeStatus(who, sessionId, seconds = 1800) {
-  const query = `token=${encodeURIComponent(token(who, seconds))}&sessionId=${sessionId}`
+/** 原始 HTTP 握手探针（携带合法 Origin），用于验证禁止 ?token= 时返回 400 */
+function handshakeStatus(query = '') {
   return new Promise((resolvePromise, reject) => {
     const req = http.request({
-      host: '127.0.0.1', port: 8082, path: `/api/ws/consult?${query}`,
+      host: '127.0.0.1', port: 8082, path: `/api/ws/consult${query}`,
       headers: {
+        Origin: 'http://127.0.0.1:8082',
         Connection: 'Upgrade', Upgrade: 'websocket',
         'Sec-WebSocket-Version': '13',
         'Sec-WebSocket-Key': randomBytes(16).toString('base64')
@@ -142,20 +142,39 @@ function handshakeStatus(who, sessionId, seconds = 1800) {
   })
 }
 
+/** 建连并发送首帧 AUTH 探测服务端关闭码与原因 */
+function authCloseProbe(who, sessionId, seconds = 1800) {
+  return new Promise((resolvePromise, reject) => {
+    const ws = new WebSocket('ws://127.0.0.1:8082/api/ws/consult')
+    const timer = setTimeout(() => { try { ws.close() } catch {} ; reject(new Error('authCloseProbe 超时')) }, 5000)
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'AUTH', token: token(who, seconds), sessionId }))
+    }
+    ws.onclose = e => {
+      clearTimeout(timer)
+      resolvePromise({ code: e.code, reason: e.reason })
+    }
+    ws.onerror = () => {}
+  })
+}
+
 const BUSINESS_TYPES = new Set(['HISTORY', 'MSG', 'ACK', 'READ', 'PRESENCE', 'SESSION', 'MESSAGE_VISIBILITY', 'MODERATION'])
 const sockets = []
 
-/** 建一条真实 WebSocket 连接，等待 READY/HISTORY，并保留带序号的帧用于"零业务帧"断言 */
+/** 建一条真实 WebSocket 连接（首帧 AUTH），等待 READY/HISTORY，并保留带序号的帧用于"零业务帧"断言 */
 async function room(who, sessionId, { seconds = 1800, expectHistory = true } = {}) {
   guard()
   assert.ok(sessionId, 'room 缺少 sessionId')
-  const url = `ws://127.0.0.1:8082/api/ws/consult?token=${encodeURIComponent(token(who, seconds))}&sessionId=${sessionId}`
-  const ws = new WebSocket(url)
+  const ws = new WebSocket('ws://127.0.0.1:8082/api/ws/consult')
   const conn = { who, sessionId, ws, frames: [], closed: false, closeCode: null, closeReason: '', history: null }
   sockets.push(conn)
   const waiters = []
   let seq = 0
   const wake = () => { for (const w of [...waiters]) w() }
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'AUTH', token: token(who, seconds), sessionId }))
+    wake()
+  }
   ws.onmessage = e => {
     let frame
     try {
@@ -293,7 +312,10 @@ async function f1DisabledChat() {
   await expectNoBusiness(user, mark, 'F1 停用账号仍静默：CHAT 广播')
   await user.until(() => user.closed, 3000, 'F1 CHAT 后连接关闭')
   assert.equal(user.closeCode, 1008, '失效账号连接应以 POLICY_VIOLATION 关闭')
-  assert.equal(await handshakeStatus('zhangsan', session.id), 401, '停用账号重连应被拒绝')
+  assert.equal(await handshakeStatus(`?token=${encodeURIComponent(token('zhangsan'))}`), 400, '携带 ?token= 握手应返回 400')
+  const disabledReconnect = await authCloseProbe('zhangsan', session.id)
+  assert.equal(disabledReconnect.code, 1008, '停用账号首帧 AUTH 应返回 1008')
+  assert.equal(disabledReconnect.reason, 'unauthorized', '停用账号首帧 AUTH 关闭原因应为 unauthorized')
   await ok('admin', 'PUT', `/admin/user/${actors.zhangsan.id}/status?status=1`)
   log('F1_CHAT_PASS', { sessionId: session.id, closeCode: user.closeCode })
 }

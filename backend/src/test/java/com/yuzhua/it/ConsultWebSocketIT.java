@@ -6,10 +6,12 @@ import com.yuzhua.websocket.ConsultPush;
 import com.yuzhua.websocket.ConsultSocketRegistry;
 import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
 import jakarta.websocket.DeploymentException;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -35,6 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@TestPropertySource(properties = "yuzhua.security.allowed-origins=https://partner.example.com")
 class ConsultWebSocketIT extends MySqlITSupport {
 
     private static final long SESSION_ID = 9001L;
@@ -61,25 +64,79 @@ class ConsultWebSocketIT extends MySqlITSupport {
     }
 
     @Test
-    void rejectsMissingTokenWith401AndAdminTokenWith403() throws Exception {
+    void enforcesOriginPolicyQueryToken400AndFirstFrameAuthContract() throws Exception {
         StandardWebSocketClient client = new StandardWebSocketClient();
+        String ownerToken = loginToken(mockMvc, "ituser");
         String adminToken = loginAdminToken(mockMvc, "itadmin");
 
-        CompletableFuture<WebSocketSession> noTokenFuture = client.execute(
-                new RecordingWsHandler(objectMapper), new WebSocketHttpHeaders(), wsUri(""));
-        Throwable noTokenErr = catchThrowable(() -> noTokenFuture.get(5, TimeUnit.SECONDS));
-        assertThat(noTokenErr)
+        WebSocketHttpHeaders badOriginHeaders = new WebSocketHttpHeaders();
+        badOriginHeaders.setOrigin("https://evil.example.com");
+        CompletableFuture<WebSocketSession> badOriginFuture = client.execute(
+                new RecordingWsHandler(objectMapper, null), badOriginHeaders, wsUri(""));
+        Throwable badOriginErr = catchThrowable(() -> badOriginFuture.get(5, TimeUnit.SECONDS));
+        assertThat(badOriginErr)
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(DeploymentException.class);
-        assertThat(noTokenErr.getCause().getMessage()).contains("401");
+        assertThat(badOriginErr.getCause().getMessage()).contains("403");
 
-        CompletableFuture<WebSocketSession> adminFuture = client.execute(
-                new RecordingWsHandler(objectMapper), new WebSocketHttpHeaders(), wsUri("?token=" + adminToken));
-        Throwable adminErr = catchThrowable(() -> adminFuture.get(5, TimeUnit.SECONDS));
-        assertThat(adminErr)
+        WebSocketHttpHeaders queryTokenHeaders = new WebSocketHttpHeaders();
+        queryTokenHeaders.setOrigin(sameOrigin());
+        CompletableFuture<WebSocketSession> queryTokenFuture = client.execute(
+                new RecordingWsHandler(objectMapper, null), queryTokenHeaders, wsUri("?token=" + ownerToken));
+        Throwable queryTokenErr = catchThrowable(() -> queryTokenFuture.get(5, TimeUnit.SECONDS));
+        assertThat(queryTokenErr)
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(DeploymentException.class);
-        assertThat(adminErr.getCause().getMessage()).contains("403");
+        assertThat(queryTokenErr.getCause().getMessage()).contains("400");
+
+        WebSocketHttpHeaders partnerHeaders = new WebSocketHttpHeaders();
+        partnerHeaders.setOrigin("https://partner.example.com");
+        RecordingWsHandler adminHandler = new RecordingWsHandler(
+                objectMapper, "{\"type\":\"AUTH\",\"token\":\"" + adminToken + "\"}");
+        WebSocketSession adminSession = client.execute(adminHandler, partnerHeaders, wsUri(""))
+                .get(5, TimeUnit.SECONDS);
+        openedSessions.add(adminSession);
+        CloseStatus adminClosed = adminHandler.closedFuture.get(5, TimeUnit.SECONDS);
+        assertThat(adminClosed.getCode()).isEqualTo(CloseStatus.POLICY_VIOLATION.getCode());
+        assertThat(adminClosed.getReason()).isEqualTo("forbidden");
+
+        WebSocketHttpHeaders forwardedHeaders = new WebSocketHttpHeaders();
+        forwardedHeaders.setOrigin("https://yuzhua-petclinic.top");
+        forwardedHeaders.add("X-Forwarded-Proto", "https");
+        forwardedHeaders.add("X-Forwarded-Host", "yuzhua-petclinic.top");
+        forwardedHeaders.add("X-Forwarded-Port", "443");
+        RecordingWsHandler noAuthHandler = new RecordingWsHandler(objectMapper, null);
+        WebSocketSession noAuthSession = client.execute(noAuthHandler, forwardedHeaders, wsUri(""))
+                .get(5, TimeUnit.SECONDS);
+        openedSessions.add(noAuthSession);
+        CloseStatus timeoutClosed = noAuthHandler.closedFuture.get(15, TimeUnit.SECONDS);
+        assertThat(timeoutClosed.getCode()).isEqualTo(CloseStatus.POLICY_VIOLATION.getCode());
+        assertThat(timeoutClosed.getReason()).isEqualTo("auth timeout");
+
+        WebSocketHttpHeaders composePortHeaders = new WebSocketHttpHeaders();
+        composePortHeaders.setOrigin("http://127.0.0.1:8088");
+        composePortHeaders.add("X-Forwarded-Proto", "http");
+        composePortHeaders.add("X-Forwarded-Host", "127.0.0.1");
+        composePortHeaders.add("X-Forwarded-Port", "8088");
+        RecordingWsHandler composeHandler = new RecordingWsHandler(
+                objectMapper, "{\"type\":\"AUTH\",\"token\":\"" + ownerToken + "\"}");
+        WebSocketSession composeSession = client.execute(composeHandler, composePortHeaders, wsUri(""))
+                .get(5, TimeUnit.SECONDS);
+        openedSessions.add(composeSession);
+        assertThat(composeHandler.awaitFrame(f -> "READY".equals(typeOf(f))).get("type").asString()).isEqualTo("READY");
+
+        WebSocketHttpHeaders mismatchPortHeaders = new WebSocketHttpHeaders();
+        mismatchPortHeaders.setOrigin("http://127.0.0.1:9999");
+        mismatchPortHeaders.add("X-Forwarded-Proto", "http");
+        mismatchPortHeaders.add("X-Forwarded-Host", "127.0.0.1");
+        mismatchPortHeaders.add("X-Forwarded-Port", "8088");
+        CompletableFuture<WebSocketSession> mismatchFuture = client.execute(
+                new RecordingWsHandler(objectMapper, null), mismatchPortHeaders, wsUri(""));
+        Throwable mismatchErr = catchThrowable(() -> mismatchFuture.get(5, TimeUnit.SECONDS));
+        assertThat(mismatchErr)
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(DeploymentException.class);
+        assertThat(mismatchErr.getCause().getMessage()).contains("403");
     }
 
     @Test
@@ -88,8 +145,8 @@ class ConsultWebSocketIT extends MySqlITSupport {
         String ownerToken = loginToken(mockMvc, "ituser");
         String docToken = loginAdminToken(mockMvc, "itdoc");
 
-        WsPeer owner = connect("?token=" + ownerToken + "&sessionId=" + SESSION_ID);
-        WsPeer doctor = connect("?token=" + docToken + "&sessionId=" + SESSION_ID);
+        WsPeer owner = connect(ownerToken, SESSION_ID);
+        WsPeer doctor = connect(docToken, SESSION_ID);
 
         assertThat(owner.handler.awaitFrame(f -> "READY".equals(typeOf(f))).get("type").asString()).isEqualTo("READY");
         assertThat(owner.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
@@ -113,7 +170,7 @@ class ConsultWebSocketIT extends MySqlITSupport {
     void deactivatingAccountClosesWebSocketWithPolicyViolation1008() throws Exception {
         seedDoctorAndActiveSession();
         String ownerToken = loginToken(mockMvc, "ituser");
-        WsPeer owner = connect("?token=" + ownerToken);
+        WsPeer owner = connect(ownerToken, null);
         assertThat(owner.handler.awaitFrame(f -> "READY".equals(typeOf(f))).get("type").asString()).isEqualTo("READY");
 
         jdbc.update("UPDATE sys_user SET status = 0 WHERE id = ?", IT_USER_ID);
@@ -130,8 +187,8 @@ class ConsultWebSocketIT extends MySqlITSupport {
         String docToken = loginAdminToken(mockMvc, "itdoc");
         String adminToken = loginAdminToken(mockMvc, "itadmin");
 
-        WsPeer owner = connect("?token=" + ownerToken + "&sessionId=" + SESSION_ID);
-        WsPeer doctor = connect("?token=" + docToken + "&sessionId=" + SESSION_ID);
+        WsPeer owner = connect(ownerToken, SESSION_ID);
+        WsPeer doctor = connect(docToken, SESSION_ID);
         assertThat(owner.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
         assertThat(doctor.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
         assertThat(registry.inRoom(SESSION_ID)).hasSize(2);
@@ -175,13 +232,22 @@ class ConsultWebSocketIT extends MySqlITSupport {
                 SESSION_ID, IT_USER_ID, IT_DOCTOR_ID, FIRST_PET_ID, "发烧精神差");
     }
 
-    private WsPeer connect(String query) throws Exception {
+    private WsPeer connect(String token, @Nullable Long sessionId) throws Exception {
         StandardWebSocketClient client = new StandardWebSocketClient();
-        RecordingWsHandler handler = new RecordingWsHandler(objectMapper);
-        WebSocketSession session = client.execute(handler, new WebSocketHttpHeaders(), wsUri(query))
+        String authPayload = sessionId == null
+                ? "{\"type\":\"AUTH\",\"token\":\"" + token + "\"}"
+                : "{\"type\":\"AUTH\",\"token\":\"" + token + "\",\"sessionId\":" + sessionId + "}";
+        RecordingWsHandler handler = new RecordingWsHandler(objectMapper, authPayload);
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        headers.setOrigin(sameOrigin());
+        WebSocketSession session = client.execute(handler, headers, wsUri(""))
                 .get(5, TimeUnit.SECONDS);
         openedSessions.add(session);
         return new WsPeer(session, handler);
+    }
+
+    private String sameOrigin() {
+        return "http://127.0.0.1:" + port;
     }
 
     private URI wsUri(String query) {
@@ -198,11 +264,20 @@ class ConsultWebSocketIT extends MySqlITSupport {
     private static final class RecordingWsHandler extends TextWebSocketHandler {
 
         private final ObjectMapper mapper;
+        private final @Nullable String authPayload;
         private final BlockingQueue<JsonNode> frames = new LinkedBlockingQueue<>();
         private final CompletableFuture<CloseStatus> closedFuture = new CompletableFuture<>();
 
-        private RecordingWsHandler(ObjectMapper mapper) {
+        private RecordingWsHandler(ObjectMapper mapper, @Nullable String authPayload) {
             this.mapper = mapper;
+            this.authPayload = authPayload;
+        }
+
+        @Override
+        public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+            if (authPayload != null) {
+                session.sendMessage(new TextMessage(authPayload));
+            }
         }
 
         @Override

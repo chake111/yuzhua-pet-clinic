@@ -59,7 +59,7 @@
 ### 规矩五：注释规范、类型契约、复杂度与防绕过门禁
 
 - **默认不写注释 + 高风险白名单 + 语义门禁**：默认零注释；仅白名单高风险边界（事务/锁/安全/WS/公共基础入口等）允许并强制写 `<= 16` 行文档注释；非文档行注释必须以 `// 原因:` 或 `// TODO(#n):` 开头（禁用行尾注释、`/* */` 块注释、死代码、变更叙述与无编号 TODO），注释密度 `<= 35%`；L2 另有 `.github/workflows/comment-quality-gate.yml` 异构三评审语义审查。
-- **前后端强类型与契约同源**：后端全包 `@NullMarked` + NullAway `JSpecifyMode=true` + ErrorProne `:ERROR` + `ArchUnit` 10 规则（`ApiResult` 三态密封信封、`ConsultWsClientFrame`/`ConsultWsServerFrame` 15 帧、零 Entity/Map 暴露）；前端严格 TS（`erasableSyntaxOnly`、`verbatimModuleSyntax`、`noUncheckedIndexedAccess`）+ `paths[P][M]` 零运行时推导 + ESLint 10 分层禁导并集 + `knip` 死代码清理。
+- **前后端强类型与契约同源**：后端全包 `@NullMarked` + NullAway `JSpecifyMode=true` + ErrorProne `:ERROR` + `ArchUnit` 10 规则（`ApiResult` 三态密封信封、`ConsultWsClientFrame`/`ConsultWsServerFrame` 16 帧、零 Entity/Map 暴露）；前端严格 TS（`erasableSyntaxOnly`、`verbatimModuleSyntax`、`noUncheckedIndexedAccess`）+ `paths[P][M]` 零运行时推导 + ESLint 10 分层禁导并集 + `knip` 死代码清理。
 - **复杂度上限与跨端查重**：圈复杂度 `<= 15`、函数/方法有效行数 `<= 60`、嵌套深度后端 `<= 2` / 前端 `<= 3`、参数个数后端 `<= 6`（排除 `record`）/ 前端 `<= 5`；`jscpd` 跨端重复率 `<= 3%`。
 - **受控标签与抑制棘轮**：`.guardrails/suppression-budget.json` 只减不增；受保护配置文件与门禁脚本受 `.github/CODEOWNERS` 保护；`comment-gate:override`、`guardrail:tracked`、`guardrail:budget-approved` 由 `.github/scripts/verify-label-actor.mjs` 校验人类维护者身份。细则见 [`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md)。
 

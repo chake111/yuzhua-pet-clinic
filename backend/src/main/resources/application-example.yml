@@ -24,6 +24,7 @@
 
 server:
   port: 8081
+  forward-headers-strategy: native
   servlet:
     context-path: /api
   tomcat:
@@ -93,6 +94,9 @@ yuzhua:
   observability:
     # 耗时达到或超过该毫秒数的 MyBatis 语句打 WARN；0 表示关闭
     slow-sql-threshold-ms: 200
+  security:
+    # 默认空列表（Fail-Closed 仅放行同源）；需额外放行跨源时填完整源，禁填 *
+    allowed-origins: ${YUZHUA_ALLOWED_ORIGINS:}
 
 logging:
   level:

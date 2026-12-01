@@ -96,7 +96,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: BACKEND,
-        changeOrigin: true,
+        changeOrigin: false,
         // 图文问诊走 WebSocket，握手路径同样在 /api 下，交给 http-proxy 升协议
         ws: true,
         configure(proxy) {

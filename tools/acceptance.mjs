@@ -100,13 +100,15 @@ function payloadOf(token) {
   return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'))
 }
 
-/** 打开问诊房间，等到 HISTORY 视为成功；握手被拒或提前关闭则失败 */
+/** 打开问诊房间，建连后发首帧 AUTH，等到 HISTORY 视为成功；握手被拒或提前关闭则失败 */
 function openRoom(token, sessionId, timeout = 8000) {
   return new Promise((resolvePromise, reject) => {
-    const ws = new WebSocket(
-      `ws://127.0.0.1:8082/api/ws/consult?token=${encodeURIComponent(token)}&sessionId=${sessionId}`)
+    const ws = new WebSocket('ws://127.0.0.1:8082/api/ws/consult')
     const frames = []
     const timer = setTimeout(() => { try { ws.close() } catch {} ; reject(new Error('等待 HISTORY 超时')) }, timeout)
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'AUTH', token, sessionId }))
+    }
     ws.onmessage = event => {
       const frame = JSON.parse(event.data)
       frames.push(frame)

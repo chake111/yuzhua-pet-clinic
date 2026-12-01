@@ -313,6 +313,23 @@
         },
         "type" : "object"
       },
+      "AuthFrame" : {
+        "properties" : {
+          "sessionId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "AUTH" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "token", "type" ],
+        "type" : "object"
+      },
       "CancelForm" : {
         "properties" : {
           "reason" : {
@@ -612,6 +629,7 @@
       "ConsultWsClientFrame" : {
         "discriminator" : {
           "mapping" : {
+            "AUTH" : "#/components/schemas/AuthFrame",
             "CHAT" : "#/components/schemas/ChatFrame",
             "PING" : "#/components/schemas/PingFrame",
             "READ" : "#/components/schemas/ReadFrame",
@@ -620,6 +638,8 @@
           "propertyName" : "type"
         },
         "oneOf" : [ {
+          "$ref" : "#/components/schemas/AuthFrame"
+        }, {
           "$ref" : "#/components/schemas/SubscribeFrame"
         }, {
           "$ref" : "#/components/schemas/ChatFrame"

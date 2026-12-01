@@ -13,5 +13,7 @@ RUN node tools/postbuild-assets.mjs --gzip-only /src/demo-stage
 
 FROM nginx:1.28-alpine
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx/snippets/ /etc/nginx/snippets/
 COPY --from=build /src/dist /usr/share/nginx/html
 COPY --from=build /src/demo-stage/ /usr/share/nginx/html/demo/
+RUN nginx -t

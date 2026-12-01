@@ -6,15 +6,17 @@ import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.domain.enums.ConsultMsgType;
 import com.yuzhua.domain.enums.ConsultSenderRole;
 import com.yuzhua.security.AccountGuard;
+import com.yuzhua.security.JwtUtils;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.security.WsHandshakeInterceptor;
 import com.yuzhua.service.ConsultService;
 import com.yuzhua.vo.ConsultMessageVo;
 import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -28,44 +30,217 @@ import tools.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 图文问诊的 WebSocket 端点。
  *
- * 协议统一使用 {@code {type: ...}} JSON 密封帧信封（四类上行 / 十一类下行）：
- *   上行（本端点处理）：SUBSCRIBE / CHAT / READ / PING；
+ * 协议统一使用 {@code {type: ...}} JSON 密封帧信封（五类上行 / 十一类下行）：
+ *   上行（本端点处理）：AUTH / SUBSCRIBE / CHAT / READ / PING；
  *   本端点下发下行：READY / HISTORY / MSG / ACK / READ / PRESENCE / ERROR / PONG；
  *   经 {@link ConsultPush} 下发下行：SESSION / MESSAGE_VISIBILITY / MODERATION。
- * 消息先落库再推送：连接仅作实时通道，重连后靠 SUBSCRIBE 拉取 DB 历史补齐，
- * 且 SUBSCRIBE 只补历史不标已读，已读仅由显式 READ 帧触发。
- * 握手与消息线程不受 MVC {@code HandlerInterceptor} 管辖，入口经 {@code runAs} 注入并在 finally 清理 {@link UserContext}。
+ * 建连后须在超时窗口内通过首帧 {@code AUTH} 完成鉴权，鉴权通过前不登记连接表亦不标医生在线。
+ * 消息先落库再推送，且 SUBSCRIBE 只补历史不标已读，已读仅由显式 READ 帧触发。
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
-public class ConsultWebSocketHandler extends TextWebSocketHandler {
+public class ConsultWebSocketHandler extends TextWebSocketHandler implements DisposableBean {
 
     public static final String ATTR_CONN = "wsConn";
 
     private static final int WS_SEND_TIME_LIMIT_MS = 5000;
     private static final int WS_BUFFER_SIZE_BYTES = 256 * 1024;
     private static final int RECENT_HISTORY_LIMIT = 20;
+    private static final int READ_RECEIPT_BATCH_SIZE = 200;
+    private static final int MAX_UNAUTHENTICATED_SESSIONS = 256;
+    private static final long DEFAULT_AUTH_TIMEOUT_MS = 10_000L;
 
     private final ConsultService consultService;
     private final ConsultSocketRegistry registry;
     private final ConsultPush consultPush;
     private final ObjectMapper objectMapper;
     private final AccountGuard accountGuard;
+    private final JwtUtils jwtUtils;
+    private final long authTimeoutMs;
+    private final ConcurrentHashMap<String, PendingAuth> pendingAuths = new ConcurrentHashMap<>();
+    private final AtomicInteger pendingCount = new AtomicInteger();
+    private final ScheduledExecutorService authTimeoutExecutor;
+
+    @Autowired
+    public ConsultWebSocketHandler(ConsultService consultService,
+                                   ConsultSocketRegistry registry,
+                                   ConsultPush consultPush,
+                                   ObjectMapper objectMapper,
+                                   AccountGuard accountGuard,
+                                   JwtUtils jwtUtils) {
+        this(consultService, registry, consultPush, objectMapper, accountGuard, jwtUtils, DEFAULT_AUTH_TIMEOUT_MS);
+    }
+
+    ConsultWebSocketHandler(ConsultService consultService,
+                            ConsultSocketRegistry registry,
+                            ConsultPush consultPush,
+                            ObjectMapper objectMapper,
+                            AccountGuard accountGuard,
+                            JwtUtils jwtUtils,
+                            long authTimeoutMs) {
+        this.consultService = consultService;
+        this.registry = registry;
+        this.consultPush = consultPush;
+        this.objectMapper = objectMapper;
+        this.accountGuard = accountGuard;
+        this.jwtUtils = jwtUtils;
+        this.authTimeoutMs = authTimeoutMs;
+        this.authTimeoutExecutor = Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().daemon().name("ws-auth-timeout").factory());
+    }
+
+    private enum AuthState {
+        PENDING,
+        AUTHENTICATING,
+        AUTHENTICATED,
+        CLOSED
+    }
+
+    private static final class PendingAuth {
+        private AuthState state = AuthState.PENDING;
+        private @Nullable ScheduledFuture<?> timeoutTask;
+    }
 
     /**
-     * 建连初始化：前置要求 {@link WsHandshakeInterceptor} 已完成鉴权并写入登录态；
-     * 以 5s/256KB {@code ConcurrentWebSocketSessionDecorator} 串行化并发写帧、顶替同账号旧连接、
-     * 标记医生上线并下发 READY，若握手属性含会话编号则自动订阅（均在 {@code UserContext} 边界内执行）。
+     * 建连初始化：以全局 256 未鉴权连接上限和 10s 超时窗口登记待鉴权门控，
+     * 超限立即以 {@code POLICY_VIOLATION} 关闭；鉴权通过前不注册在线连接表亦不标医生上线。
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        LoginUser user = user(session);
+        if (pendingCount.incrementAndGet() > MAX_UNAUTHENTICATED_SESSIONS) {
+            pendingCount.decrementAndGet();
+            closeWithStatus(session, CloseStatus.POLICY_VIOLATION.withReason("too many pending sessions"));
+            return;
+        }
+        pendingAuths.compute(session.getId(), (id, existing) -> {
+            PendingAuth pending = new PendingAuth();
+            synchronized (pending) {
+                pending.timeoutTask = authTimeoutExecutor.schedule(
+                        () -> onAuthTimeout(session, pending), authTimeoutMs, TimeUnit.MILLISECONDS);
+            }
+            return pending;
+        });
+    }
+
+    /**
+     * 入站文本帧总入口：未鉴权会话仅接受首帧 {@code AUTH}；已鉴权会话先经
+     * {@link AccountGuard} 核验账号状态，再按 JsonNode 归一化并反序列化密封帧穷尽分发。
+     */
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        Conn conn = conn(session);
+        if (conn == null) {
+            handleUnauthenticatedMessage(session, message.getPayload());
+            return;
+        }
+        if (!accountGuard.active(conn.getUser())) {
+            err(conn, "账号状态或权限已变化，请重新登录");
+            WebSocketSession ws = conn.getWs();
+            if (ws != null) {
+                closeWithStatus(ws, CloseStatus.POLICY_VIOLATION.withReason("account disabled"));
+            }
+            return;
+        }
+        ConsultWsClientFrame frame = parseInboundFrame(conn, message.getPayload());
+        if (frame == null) {
+            return;
+        }
+        runAs(conn.getUser(), () -> dispatch(conn, frame));
+    }
+
+    /** 停机清理：取消所有待鉴权超时任务并立即关闭超时调度线程池。 */
+    @Override
+    public void destroy() {
+        for (PendingAuth pending : pendingAuths.values()) {
+            synchronized (pending) {
+                pending.state = AuthState.CLOSED;
+                cancelTimeout(pending);
+            }
+        }
+        pendingAuths.clear();
+        pendingCount.set(0);
+        authTimeoutExecutor.shutdownNow();
+    }
+
+    private void onAuthTimeout(WebSocketSession session, PendingAuth pending) {
+        boolean timedOut = false;
+        synchronized (pending) {
+            if (pending.state == AuthState.PENDING) {
+                pending.state = AuthState.CLOSED;
+                timedOut = true;
+            }
+        }
+        if (timedOut) {
+            cleanupPendingAuth(session, pending);
+            closeWithStatus(session, CloseStatus.POLICY_VIOLATION.withReason("auth timeout"));
+        }
+    }
+
+    private void handleUnauthenticatedMessage(WebSocketSession session, String payload) {
+        PendingAuth pending = pendingAuths.get(session.getId());
+        if (pending == null) {
+            closeWithStatus(session, CloseStatus.POLICY_VIOLATION.withReason("unauthenticated"));
+            return;
+        }
+        synchronized (pending) {
+            if (pending.state != AuthState.PENDING) {
+                return;
+            }
+            pending.state = AuthState.AUTHENTICATING;
+            cancelTimeout(pending);
+        }
+        ConsultWsClientFrame.AuthFrame authFrame = parseAuthFrame(payload);
+        if (authFrame == null) {
+            failPendingAuth(session, pending, "unauthenticated");
+            return;
+        }
+        LoginUser user = verifyAuthUser(session, pending, authFrame.token());
+        if (user == null) {
+            return;
+        }
+        boolean activated = false;
+        synchronized (pending) {
+            // 原因: accountGuard.active 可能阻塞，返回后必须在锁内复核未断连关闭再登记在线状态
+            if (pending.state == AuthState.AUTHENTICATING && session.isOpen()) {
+                pending.state = AuthState.AUTHENTICATED;
+                activated = true;
+            }
+        }
+        cleanupPendingAuth(session, pending);
+        if (activated) {
+            activateSession(session, user, authFrame.sessionId());
+        }
+    }
+
+    private @Nullable LoginUser verifyAuthUser(WebSocketSession session, PendingAuth pending, String token) {
+        LoginUser user = token.isBlank() ? null : jwtUtils.parse(jwtUtils.strip(token));
+        if (user == null) {
+            failPendingAuth(session, pending, "unauthorized");
+            return null;
+        }
+        if (!user.isClient() && !user.isDoctor()) {
+            failPendingAuth(session, pending, "forbidden");
+            return null;
+        }
+        if (!accountGuard.active(user)) {
+            failPendingAuth(session, pending, "unauthorized");
+            return null;
+        }
+        return user;
+    }
+
+    private void activateSession(WebSocketSession session, LoginUser user, @Nullable Long sessionId) {
+        session.getAttributes().put(WsHandshakeInterceptor.ATTR_USER, user);
         // 原因: 同账号可能同时收到广播与回执写帧，用串行化包装避免 WebSocket 并发写异常
         Conn conn = new Conn(ConsultSocketRegistry.keyOf(user), user,
                 new ConcurrentWebSocketSessionDecorator(session, WS_SEND_TIME_LIMIT_MS, WS_BUFFER_SIZE_BYTES));
@@ -81,37 +256,49 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
                 consultService.markDoctorOnline(doctorId, true);
             }
             writeControl(conn, new ConsultWsServerFrame.ReadyFrame(String.valueOf(user.getName())));
-            Object sid = session.getAttributes().get(WsHandshakeInterceptor.ATTR_SESSION_ID);
-            if (sid instanceof Long id) {
-                subscribe(conn, id);
+            if (sessionId != null) {
+                subscribe(conn, sessionId);
             }
         });
     }
 
-    /** 入站文本帧总入口：先经 AccountGuard 核验账号状态，再按 JsonNode 归一化并反序列化密封帧穷尽分发。 */
-    @Override
-    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-        Conn conn = conn(session);
-        if (conn == null) {
-            return;
+    private ConsultWsClientFrame.@Nullable AuthFrame parseAuthFrame(String payload) {
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(payload);
+        } catch (Exception e) {
+            return null;
         }
-        if (!accountGuard.active(conn.getUser())) {
-            err(conn, "账号状态或权限已变化，请重新登录");
-            WebSocketSession ws = conn.getWs();
-            if (ws != null) {
-                try {
-                    ws.close(CloseStatus.POLICY_VIOLATION.withReason("account disabled"));
-                } catch (IOException e) {
-                    log.debug("关闭停用账号连接失败 key={}", conn.getKey());
-                }
-            }
-            return;
+        if (!(root instanceof ObjectNode rawObj)) {
+            return null;
         }
-        ConsultWsClientFrame frame = parseInboundFrame(conn, message.getPayload());
-        if (frame == null) {
-            return;
+        String rawType = textOf(rawObj.get("type"));
+        if (rawType == null || !"AUTH".equals(rawType.trim().toUpperCase(Locale.ROOT))) {
+            return null;
         }
-        runAs(conn.getUser(), () -> dispatch(conn, frame));
+        String rawToken = textOf(rawObj.get("token"));
+        return new ConsultWsClientFrame.AuthFrame(rawToken == null ? "" : rawToken, asLong(rawObj.get("sessionId")));
+    }
+
+    private void failPendingAuth(WebSocketSession session, PendingAuth pending, String reason) {
+        synchronized (pending) {
+            pending.state = AuthState.CLOSED;
+        }
+        cleanupPendingAuth(session, pending);
+        closeWithStatus(session, CloseStatus.POLICY_VIOLATION.withReason(reason));
+    }
+
+    private void cleanupPendingAuth(WebSocketSession session, PendingAuth pending) {
+        if (pendingAuths.remove(session.getId(), pending)) {
+            pendingCount.decrementAndGet();
+        }
+    }
+
+    private static void cancelTimeout(PendingAuth pending) {
+        if (pending.timeoutTask != null) {
+            pending.timeoutTask.cancel(false);
+            pending.timeoutTask = null;
+        }
     }
 
     private @Nullable ConsultWsClientFrame parseInboundFrame(Conn conn, String payload) {
@@ -166,6 +353,8 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
 
     private void dispatch(Conn conn, ConsultWsClientFrame frame) {
         switch (frame) {
+            case ConsultWsClientFrame.AuthFrame _ ->
+                    err(conn, "连接已完成鉴权，无需重复发送 AUTH");
             case ConsultWsClientFrame.SubscribeFrame(Long sessionId) -> subscribe(conn, sessionId);
             case ConsultWsClientFrame.ChatFrame(Long sessionId, @Nullable ConsultMsgType msgType,
                                                 @Nullable String content, @Nullable String reqId) -> {
@@ -185,12 +374,27 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
     }
 
     /**
-     * 原子条件注销当前连接（已被顶号替换则直接返回，不触碰新连接与在线态）；
+     * 原子条件注销当前连接（未鉴权连接仅清理待鉴权计数并直接返回，已被顶号替换则不触碰新连接）；
      * 医生连接注销后向其原订阅房间广播 {@code PRESENCE(doctorOnline=false)}，
      * 并仅当该医生已无其余活动连接（{@code !registry.doctorConnected}）时才将库内在线状态置为离线。
      */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        PendingAuth pending = pendingAuths.get(session.getId());
+        if (pending != null) {
+            boolean wasPending;
+            synchronized (pending) {
+                wasPending = pending.state == AuthState.PENDING || pending.state == AuthState.AUTHENTICATING;
+                if (wasPending) {
+                    pending.state = AuthState.CLOSED;
+                    cancelTimeout(pending);
+                }
+            }
+            if (wasPending) {
+                cleanupPendingAuth(session, pending);
+                return;
+            }
+        }
         Conn conn = conn(session);
         if (conn == null) {
             return;
@@ -246,8 +450,8 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
             broadcast(sessionId, new ConsultWsServerFrame.ReadReceiptFrame(sessionId, role, List.of()), conn.getKey());
             return;
         }
-        for (int from = 0; from < ids.size(); from += 200) {
-            List<Long> batch = ids.subList(from, Math.min(from + 200, ids.size()));
+        for (int from = 0; from < ids.size(); from += READ_RECEIPT_BATCH_SIZE) {
+            List<Long> batch = ids.subList(from, Math.min(from + READ_RECEIPT_BATCH_SIZE, ids.size()));
             broadcast(sessionId, new ConsultWsServerFrame.ReadReceiptFrame(sessionId, role, batch), conn.getKey());
         }
     }
@@ -292,13 +496,16 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
 
     private void closeQuietly(Conn conn) {
         WebSocketSession ws = conn.getWs();
-        if (ws == null) {
-            return;
+        if (ws != null) {
+            closeWithStatus(ws, CloseStatus.NORMAL.withReason("replaced"));
         }
+    }
+
+    private void closeWithStatus(WebSocketSession session, CloseStatus status) {
         try {
-            ws.close(CloseStatus.NORMAL.withReason("replaced"));
+            session.close(status);
         } catch (IOException e) {
-            log.debug("关闭被顶掉的连接失败 key={}", conn.getKey());
+            log.debug("关闭 WebSocket 连接失败 id={} reason={}", session.getId(), status.getReason());
         }
     }
 
@@ -309,7 +516,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
         } catch (BizException e) {
             err(connOf(user), e.getMessage());
         } catch (Exception e) {
-            log.error("WebSocket 处理异常 key={}", user == null ? "?" : user.getId(), e);
+            log.error("WebSocket 处理异常 key={}", user.getId(), e);
             err(connOf(user), "服务处理失败，请稍后重试");
         } finally {
             UserContext.clear();
@@ -319,10 +526,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler {
     private Conn connOf(LoginUser user) {
         Conn cur = registry.find(ConsultSocketRegistry.keyOf(user));
         return cur == null ? new Conn(ConsultSocketRegistry.keyOf(user), user, null) : cur;
-    }
-
-    private static LoginUser user(WebSocketSession session) {
-        return Objects.requireNonNull((LoginUser) session.getAttributes().get(WsHandshakeInterceptor.ATTR_USER));
     }
 
     private static @Nullable Conn conn(WebSocketSession session) {

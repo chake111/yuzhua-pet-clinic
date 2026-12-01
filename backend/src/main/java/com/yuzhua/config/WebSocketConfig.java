@@ -1,5 +1,6 @@
 package com.yuzhua.config;
 
+import com.yuzhua.props.AppProperties;
 import com.yuzhua.security.WsHandshakeInterceptor;
 import com.yuzhua.websocket.ConsultWebSocketHandler;
 import lombok.RequiredArgsConstructor;
@@ -21,13 +22,14 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     private final ConsultWebSocketHandler consultHandler;
     private final WsHandshakeInterceptor handshakeInterceptor;
+    private final AppProperties props;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(consultHandler, "/ws/consult")
                 .addInterceptors(handshakeInterceptor)
-                // 原因: 允许开发期 Vite 跨域连接，鉴权由握手拦截器强制校验 token
-                .setAllowedOriginPatterns("*");
+                // 原因: 仅放行同源与显式配置的跨域白名单，鉴权由建连后首帧 AUTH 完成
+                .setAllowedOrigins(props.getSecurity().getAllowedOrigins().toArray(String[]::new));
     }
 
     @Bean
