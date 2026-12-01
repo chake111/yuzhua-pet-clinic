@@ -121,6 +121,9 @@ body,
 }
 
 html {
+  color-scheme: light;
+  scroll-padding-top: 72px;
+  scroll-padding-bottom: 80px;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -129,6 +132,11 @@ body {
   color: var(--color-ink);
   font-family: var(--el-font-family);
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-primary-disabled);
+  color: var(--color-ink);
 }
 
 a {
@@ -215,12 +223,11 @@ a {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px dashed var(--color-hairline);
   font-size: 14px;
 }
 
-.pc-kv:last-child {
-  border-bottom: none;
+.pc-kv:not(:last-child) {
+  border-bottom: 1px dashed var(--color-hairline);
 }
 
 .pc-kv b {
@@ -239,20 +246,38 @@ a {
 /* 移动端把表格横向滚起来，比挤压列宽更可读 */
 .pc-scroll-x {
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 /* 屏幕阅读器专用：页面主标题在有可见标题的页面里用 h1，没有的用这个保持语义完整 */
-.sr-only {
+.sr-only:where(:not(:focus-within, :active)) {
   position: absolute;
   width: 1px;
   height: 1px;
   margin: -1px;
   padding: 0;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 4000;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 /* —— 用户端作用域内的 Element 对齐：选中态与焦点一律 ink ——
@@ -328,9 +353,25 @@ body.client-mode .el-textarea__inner {
 }
 
 body.client-mode .el-input__wrapper.is-focus,
+body.client-mode .el-input__wrapper:focus-within,
 body.client-mode .el-select__wrapper.is-focused,
 body.client-mode .el-textarea__inner:focus {
   box-shadow: 0 0 0 2px var(--color-ink) inset;
+}
+
+body.client-mode .el-input__wrapper:has(:is(input:user-invalid, input[aria-invalid="true"])),
+body.client-mode .el-textarea__inner:is(:user-invalid, [aria-invalid="true"]),
+body.client-mode .el-form-item.is-error .el-input__wrapper,
+body.client-mode .el-form-item.is-error .el-textarea__inner {
+  box-shadow: 0 0 0 1px var(--color-danger-text) inset;
+}
+
+body.client-mode .el-input__wrapper:has(:is(input:user-invalid, input[aria-invalid="true"])):focus-within,
+body.client-mode .el-textarea__inner:is(:user-invalid, [aria-invalid="true"]):focus,
+body.client-mode .el-form-item.is-error .el-input__wrapper.is-focus,
+body.client-mode .el-form-item.is-error .el-input__wrapper:focus-within,
+body.client-mode .el-form-item.is-error .el-textarea__inner:focus {
+  box-shadow: 0 0 0 2px var(--color-danger-text) inset;
 }
 
 /* 文字按钮回到 ink：这个系统里红字表示错误，不表示可点击 */
@@ -361,13 +402,15 @@ body.client-mode .el-button--primary.is-plain {
    字号按契约：large/默认 16（button-md）、small 14（button-sm）。
    Element 只把 --el-button-size 声明在 default/small/large 变体上，基础类用 height 直给。 */
 body.client-mode .el-button {
-  height: 44px;
+  height: auto;
+  min-height: 44px;
   padding: 0 16px;
   font-size: 16px;
 }
 
 body.client-mode .el-button--large {
-  height: 48px;
+  height: auto;
+  min-height: 48px;
   padding: 0 20px;
 }
 
@@ -502,7 +545,8 @@ body.client-mode .el-message {
 }
 
 /* 已确认的用户端密度：长内容自然换行，辅助信息不挤占主操作。 */
-body.client-mode .pc-kv { align-items: flex-start; border-bottom-style: solid; border-bottom-color: var(--color-hairline-soft); }
+body.client-mode .pc-kv { align-items: flex-start; }
+body.client-mode .pc-kv:not(:last-child) { border-bottom-style: solid; border-bottom-color: var(--color-hairline-soft); }
 body.client-mode .pc-kv > span:first-child { flex-shrink: 0; }
 body.client-mode .pc-kv > b { min-width: 0; overflow-wrap: anywhere; }
 body.client-mode span.chip { font-size: var(--font-label); height: auto; min-height: 24px; max-width: 100%; padding-block: 3px; white-space: normal; overflow-wrap: anywhere; }
@@ -512,7 +556,7 @@ body.client-mode .el-form-item__content { align-content: start; }
 body.client-mode .el-radio { margin-right: 16px; }
 body.client-mode .el-avatar { flex-shrink: 0; }
 body.client-mode .el-dialog { max-height: calc(100dvh - var(--el-dialog-margin-top, 15vh) - 16px); display: flex; flex-direction: column; }
-body.client-mode .el-dialog__body { overflow-y: auto; min-height: 0; }
+body.client-mode .el-dialog__body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 body.client-mode .el-dialog__header, body.client-mode .el-dialog__footer { flex-shrink: 0; }
 
 /* 聚焦/滚动到挂号表单时，为固定顶栏和底部提交区留出阅读空间。 */
@@ -546,7 +590,6 @@ body.client-mode .pc-date-strip {
   display: flex;
   gap: 8px;
   scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
 }
 
 body.client-mode .pc-date-option {
@@ -577,3 +620,19 @@ body.client-mode :is(.pc-muted, .pc-empty, .el-empty__description p, .el-form-it
 body.client-mode .el-form-item__label { height: auto; line-height: 1.6; }
 body.client-mode :is(.el-input__count, .el-textarea .el-input__count) { color: var(--color-muted); font-size: var(--font-meta); }
 body.client-mode .el-button:is(.is-link, .is-text) { white-space: normal; height: auto; min-height: 44px; }
+
+@media (forced-colors: active) {
+  body.client-mode .el-input__wrapper:is(.is-focus, :focus-within),
+  body.client-mode .el-select__wrapper.is-focused,
+  body.client-mode .el-textarea__inner:focus,
+  .el-input__wrapper:is(.is-focus, :focus-within),
+  .el-select__wrapper.is-focused,
+  .el-textarea__inner:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  body.client-mode .tabs .tab.on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

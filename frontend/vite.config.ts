@@ -65,7 +65,13 @@ export default defineConfig({
   plugins: [
     brandHtml(),
     elementPlusLayer(),
-    vue(),
+    vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => tag === 'search'
+        }
+      }
+    }),
     Components({
       dts: false,
       resolvers: [ElementPlusResolver({ importStyle: 'css', directives: true })]

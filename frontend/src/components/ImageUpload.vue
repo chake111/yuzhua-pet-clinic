@@ -60,11 +60,13 @@ const remove = (url: string): void => write(urls.value.filter((u) => u !== url))
 <template>
   <div class="img-up">
     <div v-for="u in urls" :key="u" class="thumb">
-      <el-image :src="u" fit="cover" class="pic" alt="已上传的照片" @click="preview(u)">
-        <template #error>
-          <div class="bad"><el-icon :size="16"><PictureFilled /></el-icon></div>
-        </template>
-      </el-image>
+      <button type="button" class="thumb-btn" aria-label="放大查看已上传的照片" @click="preview(u)">
+        <el-image :src="u" fit="cover" class="pic" alt="" loading="lazy">
+          <template #error>
+            <div class="bad"><el-icon :size="16"><PictureFilled /></el-icon></div>
+          </template>
+        </el-image>
+      </button>
       <button class="del" type="button" aria-label="移除这张照片" @click="remove(u)">
         <el-icon :size="12"><Close /></el-icon>
       </button>
@@ -81,7 +83,8 @@ const remove = (url: string): void => write(urls.value.filter((u) => u !== url))
 <style scoped>
 .img-up { display: flex; flex-wrap: wrap; gap: 8px; }
 .thumb, .add { width: 84px; height: 84px; border-radius: var(--radius-sm); position: relative; }
-.pic { width: 100%; height: 100%; border-radius: var(--radius-sm); display: block; cursor: zoom-in; }
+.thumb-btn { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; border-radius: var(--radius-sm); cursor: zoom-in; }
+.pic { width: 100%; height: 100%; border-radius: var(--radius-sm); display: block; }
 .bad {
   width: 100%; height: 100%; border-radius: var(--radius-sm); display: grid; place-items: center;
   background: var(--color-surface-soft); color: var(--color-muted);
@@ -92,6 +95,9 @@ const remove = (url: string): void => write(urls.value.filter((u) => u !== url))
   position: absolute; top: 0; right: 0; width: 28px; height: 28px; padding: 0;
   border: none; border-radius: 50%; background: var(--color-ink); color: #fff;
   cursor: pointer; display: grid; place-items: center;
+}
+@media (pointer: coarse) {
+  .del::after { content: ''; position: absolute; inset: -8px; }
 }
 .add {
   border: 1px dashed var(--color-border-strong); background: var(--color-surface-soft);

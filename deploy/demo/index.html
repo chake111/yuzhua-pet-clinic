@@ -198,13 +198,15 @@
 
     .shot {
       margin: 8px 0 0;
+      max-width: 100%;
+    }
+    .shot-media {
       overflow-x: auto;
       max-width: 100%;
       line-height: 0;
-      scrollbar-width: thin;
     }
     .shot img { display: block; width: 100%; height: auto; }
-    .phone-shot { width: min(280px, 100%); }
+    .phone-shot .shot-media { width: min(280px, 100%); }
     .phone-shot img { width: 100%; }
     figcaption {
       margin-top: 4px;
@@ -398,9 +400,11 @@
         <h3>宠主端</h3>
         <p class="intro">首页可以搜医生、选科室，再看推荐医生。</p>
         <figure class="shot phone-shot">
-          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/client-home.webp" width="430" height="860" alt="宠主端首页：可以搜索医生，就诊科室有宠物内科、外科、皮肤科、眼科、口腔科和影像检验科，下面是推荐医生陈明远" loading="lazy" decoding="async">
+          <div class="shot-media">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/client-home.webp" width="430" height="860" alt="宠主端首页：可以搜索医生，就诊科室有宠物内科、外科、皮肤科、眼科、口腔科和影像检验科，下面是推荐医生陈明远" loading="lazy" decoding="async">
+          </div>
+          <figcaption>宠主端首页：搜索、科室、推荐医生。</figcaption>
         </figure>
-        <figcaption>宠主端首页：搜索、科室、推荐医生。</figcaption>
         <a class="text-go" href="/login?demo=user">进入宠主端</a>
       </section>
 
@@ -408,9 +412,11 @@
         <h3>医生端</h3>
         <p class="intro">查看排班与候诊列表，处理图文问诊并书写病历。</p>
         <figure class="shot doctor-shot">
-          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/doctor-consult.webp" width="1000" height="458" alt="医生端问诊列表左侧：患者王五的宠物小灰、张三的布丁和奶糖，以及各自的症状摘要" loading="lazy" decoding="async">
+          <div class="shot-media">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/doctor-consult.webp" width="1000" height="458" alt="医生端问诊列表左侧：患者王五的宠物小灰、张三的布丁和奶糖，以及各自的症状摘要" loading="lazy" decoding="async">
+          </div>
+          <figcaption>问诊列表左侧：患者、宠物、症状。</figcaption>
         </figure>
-        <figcaption>问诊列表左侧：患者、宠物、症状。</figcaption>
         <p class="pan-hint">左右滑动可以看清患者和症状。</p>
         <a class="text-go" href="/admin/login?demo=doctor&redirect=/admin/my-schedule">进入医生端</a>
       </section>
@@ -419,9 +425,11 @@
         <h3>管理端</h3>
         <p class="intro">工作台汇总今日预约、营收和医生在线，下面是趋势和科室分布。</p>
         <figure class="shot admin-shot">
-          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/admin-dashboard.webp" width="720" height="575" alt="管理端工作台：今日预约、今日营收、医生在线，以及预约趋势、预约状态分布、科室预约量和医生接诊排行" loading="lazy" decoding="async">
+          <div class="shot-media">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/admin-dashboard.webp" width="720" height="575" alt="管理端工作台：今日预约、今日营收、医生在线，以及预约趋势、预约状态分布、科室预约量和医生接诊排行" loading="lazy" decoding="async">
+          </div>
+          <figcaption>工作台：今日概览、趋势、状态和科室预约量。</figcaption>
         </figure>
-        <figcaption>工作台：今日概览、趋势、状态和科室预约量。</figcaption>
         <p class="pan-hint">左右滑动可以看清看板。</p>
         <a class="text-go" href="/admin/login?demo=admin&redirect=/admin/dashboard">进入管理端</a>
       </section>

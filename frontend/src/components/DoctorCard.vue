@@ -34,7 +34,7 @@ function open(): void {
   <article class="doctor pc-card" @click="open">
     <div class="head">
       <span class="el-avatar el-avatar--circle ava" style="--el-avatar-size: 52px">
-        <img v-if="doctor.avatar && !avatarError" :src="doctor.avatar" alt="" @error="avatarError = true" />
+        <img v-if="doctor.avatar && !avatarError" :src="doctor.avatar" width="52" height="52" decoding="async" alt="" @error="avatarError = true" />
         <template v-else>{{ doctor.name?.[0] }}</template>
       </span>
       <div class="id">

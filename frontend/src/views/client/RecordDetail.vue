@@ -28,6 +28,7 @@ onMounted(() => {
 <template>
   <div class="pc-narrow">
     <el-page-header class="back" title="返回" :content="row ? undefined : '电子病历'" @back="router.back()" />
+    <h1 v-if="!row" class="sr-only">电子病历</h1>
     <div class="content" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="pc-card sk-card sk-sheet" aria-hidden="true">

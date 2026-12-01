@@ -302,8 +302,8 @@ onMounted(() => {
                      @current-change="navigate" />
     </div>
 
-    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
-      <div class="admin-list-summary"><b>预约列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-appointments-summary" :aria-busy="loading">
+      <div id="admin-appointments-summary" class="admin-list-summary"><b>预约列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" row-key="id" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
@@ -357,7 +357,7 @@ onMounted(() => {
 :deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 
 /* —— 医生接诊清单 —— */
-.appt-card { padding: 20px 24px; container-type: inline-size; }
+.appt-card { padding: 20px 24px; container-type: inline-size; container-name: appt-card; }
 .list-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
 .list-head h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
 .list-head span { color: var(--color-muted); font-size: 13px; }
@@ -399,11 +399,11 @@ onMounted(() => {
 .ops .el-button.is-link { min-height: 32px; padding: 0 8px; }
 
 /* 卡片实际宽度受后台侧栏影响，用容器查询而不是视口宽度决定行内排布 */
-@container (max-width: 820px) {
+@container appt-card (max-width: 820px) {
   .appt-row { grid-template-columns: 80px minmax(0, 1fr); }
   .ops { grid-column: 1 / -1; justify-content: flex-start; padding-left: 100px; }
 }
-@container (max-width: 600px) {
+@container appt-card (max-width: 600px) {
   .appt-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 0; }
   .slot { flex-direction: row; align-items: baseline; gap: 8px; }
   .slot b { font-size: 17px; }

@@ -95,12 +95,41 @@ async function ensureSchedule(api, standalone) {
   return fallback
 }
 
+const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+
 async function login(page, base, side, who) {
   await page.goto(base + (side === 'admin' ? '/admin/login' : '/login'))
   await page.getByPlaceholder('请输入登录账号').fill(who)
   await page.getByPlaceholder('请输入密码', { exact: true }).fill('123456')
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.waitForURL((url) => !url.pathname.endsWith('/login'))
+}
+
+async function verifyClientMenuPopover(page, base) {
+  await page.goto(`${base}/`)
+  await page.locator('h1:has-text("为爱宠，找到合适的医生")').waitFor()
+  assert.equal(new URL(page.url()).pathname, '/')
+  const searchInput = page.locator('search form input[type="search"]')
+  await searchInput.waitFor()
+  await searchInput.fill('陈明远')
+  await searchInput.press('Enter')
+  await page.waitForURL('**/doctors?keyword=%E9%99%88%E6%98%8E%E8%BF%9C')
+  await page.goto(`${base}/`)
+  const trigger = page.locator('header.top button.me')
+  const menu = page.locator('#client-user-menu')
+  await trigger.waitFor()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  await trigger.click()
+  await menu.waitFor({ state: 'visible' })
+  await page.waitForFunction(() => document.querySelector('header.top button.me')?.getAttribute('aria-expanded') === 'true')
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => document.querySelector('header.top button.me')?.getAttribute('aria-expanded') === 'false')
+  await trigger.click()
+  await menu.waitFor({ state: 'visible' })
+  await menu.getByRole('button', { name: '我的预约', exact: true }).click()
+  await page.waitForURL('**/me/orders')
+  await menu.waitFor({ state: 'hidden' })
 }
 
 async function runAppointmentFlow({ u, d, base, api, petName, scheduleId }) {
@@ -149,6 +178,19 @@ async function runConsultFlow({ u, d, base, api, petName }) {
   await u.getByRole('textbox', { name: '问诊消息' }).fill('主人消息验证')
   await u.getByRole('button', { name: '发送消息' }).click()
   await d.getByText('主人消息验证', { exact: true }).waitFor()
+  await u.locator('.reply-tools input[type="file"]').setInputFiles({
+    name: 'tiny.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(TINY_PNG_BASE64, 'base64')
+  })
+  const shot = u.locator('button.shot').first()
+  await shot.waitFor()
+  await shot.click()
+  const viewer = u.locator('.el-image-viewer__wrapper')
+  await viewer.waitFor({ state: 'visible' })
+  await u.locator('.el-image-viewer__close').click()
+  await viewer.waitFor({ state: 'hidden' })
+  assert.equal(await u.evaluate(() => document.activeElement === document.querySelector('button.shot')), true)
   await d.getByRole('textbox', { name: '问诊回复' }).fill('医生回复验证')
   await d.getByRole('button', { name: '发送消息' }).click()
   await u.getByText('医生回复验证', { exact: true }).waitFor()
@@ -205,6 +247,8 @@ async function main() {
       await login(u, opts.base, 'client', 'zhangsan')
       await login(d, opts.base, 'admin', 'doctor01')
       console.log('PASS UI-login')
+      await verifyClientMenuPopover(u, opts.base)
+      console.log('PASS UI-client-popover')
       await runAppointmentFlow({ u, d, base: opts.base, api, petName, scheduleId: sch.id })
       results.push('appointment')
       await runConsultFlow({ u, d, base: opts.base, api, petName })

@@ -44,7 +44,12 @@ function fill(u: Partial<LoginVo & UserVo> | null | undefined): void {
   form.address = data.address || ''
 }
 
+function guardComposing(event: Event | KeyboardEvent): void {
+  if (event instanceof KeyboardEvent && event.isComposing) event.preventDefault()
+}
+
 async function save(): Promise<void> {
+  if (saving.value) return
   const valid = await ref0.value?.validate().catch(() => false)
   if (!valid) return
   saving.value = true
@@ -68,13 +73,13 @@ onMounted(async () => {
   <div class="wrap">
     <h1 class="pc-title">账号设置</h1>
     <section class="pc-card">
-      <h3>基本资料</h3>
-      <el-form ref="ref0" :model="form" :rules="rules" label-width="72px" label-position="top" size="small">
+      <h2>基本资料</h2>
+      <el-form ref="ref0" :model="form" :rules="rules" label-width="72px" label-position="top" size="small" @submit.prevent="save">
         <el-form-item label="头像">
           <ImageUpload v-model="form.avatar" :max="1" />
         </el-form-item>
         <el-row :gutter="12">
-          <el-col :xs="24" :sm="12"><el-form-item label="昵称" prop="nickname"><el-input v-model="form.nickname" maxlength="20" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="昵称" prop="nickname"><el-input v-model="form.nickname" name="nickname" autocomplete="nickname" maxlength="20" @keydown.enter="guardComposing" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12">
             <el-form-item label="性别">
               <el-radio-group v-model="form.gender">
@@ -82,20 +87,20 @@ onMounted(async () => {
               </el-radio-group>
             </el-form-item>
           </el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="手机号" prop="phone"><el-input v-model="form.phone" maxlength="11" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="邮箱" prop="email"><el-input v-model="form.email" maxlength="60" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="城市"><el-input v-model="form.city" maxlength="30" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="地址"><el-input v-model="form.address" maxlength="120" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="手机号" prop="phone"><el-input v-model="form.phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" @keydown.enter="guardComposing" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="邮箱" prop="email"><el-input v-model="form.email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="60" @keydown.enter="guardComposing" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="城市"><el-input v-model="form.city" name="city" autocomplete="address-level2" maxlength="30" @keydown.enter="guardComposing" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="地址"><el-input v-model="form.address" name="address" autocomplete="street-address" maxlength="120" @keydown.enter="guardComposing" /></el-form-item></el-col>
         </el-row>
+        <p class="pc-muted tip">
+          登录账号 {{ store.user?.username }} 注册于 {{ toDate(store.user?.createTime) }}。账号名注册后不可修改。
+        </p>
+        <el-button type="primary" native-type="submit" size="default" :loading="saving">保存资料</el-button>
       </el-form>
-      <p class="pc-muted tip">
-        登录账号 {{ store.user?.username }} 注册于 {{ toDate(store.user?.createTime) }}。账号名注册后不可修改。
-      </p>
-      <el-button type="primary" :loading="saving" @click="save">保存资料</el-button>
     </section>
 
     <section class="pc-card">
-      <h3>修改密码</h3>
+      <h2>修改密码</h2>
       <ChangePasswordForm label-width="72px" label-position="top" size="small" :submit-request="changePassword" />
     </section>
   </div>
@@ -103,7 +108,7 @@ onMounted(async () => {
 
 <style scoped>
 .wrap { display: flex; flex-direction: column; gap: 12px; }
-h3 { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: var(--color-ink); }
+h2 { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: var(--color-ink); }
 .tip { font-size: var(--font-label); line-height: 1.6; margin: 4px 0 12px; }
 :deep(.el-form-item) { margin-bottom: 16px; }
 .wrap > h1 { margin-bottom: 0; }

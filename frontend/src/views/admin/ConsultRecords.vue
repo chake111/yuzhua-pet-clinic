@@ -171,8 +171,8 @@ onMounted(() => { void load() })
       <el-button :loading="loader.loading.value" @click="search">查询</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
-      <div class="admin-list-summary">
+    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-consult-records-summary" :aria-busy="loader.loading.value">
+      <div id="admin-consult-records-summary" class="admin-list-summary">
         <b>问诊记录</b>
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
@@ -273,8 +273,10 @@ onMounted(() => { void load() })
                 </el-button>
               </div>
               <div class="bubble">
-                <el-image v-if="m.msgType === 'IMAGE'" :src="m.content" fit="cover" class="pic"
-                          @click="openViewer(m)" />
+                <button v-if="m.msgType === 'IMAGE'" type="button" class="pic-btn" aria-label="放大查看图片"
+                        @click="openViewer(m)">
+                  <el-image :src="m.content" fit="cover" class="pic" alt="" />
+                </button>
                 <template v-else-if="m.msgType === 'SUGGEST'">
                   <b>建议到院就医</b><span v-if="m.content">：{{ m.content }}</span>
                 </template>
@@ -309,6 +311,7 @@ onMounted(() => { void load() })
 /* 审计视图里被屏蔽的消息仍然可见，但用灰底 + 删除线标明已屏蔽 */
 .msg.hidden .bubble { background: var(--color-surface-strong); color: var(--color-muted); text-decoration: line-through; }
 .hidden-tag { font-size: 12px; color: var(--color-danger-text); }
+.pic-btn { display: block; padding: 0; border: 0; background: none; border-radius: 6px; cursor: zoom-in; }
 .pic { max-width: 180px; border-radius: 6px; display: block; }
 .more { font-size: 12px; }
 .sk-msg-list { min-height: 220px; }

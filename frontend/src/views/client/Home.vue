@@ -18,7 +18,6 @@ const loader = createViewLoader(true)
 const loading = loader.loading
 const failed = loader.failed
 const keyword = ref('')
-const searchFocused = ref(false)
 const showAllDepartments = ref(false)
 const data = reactive<HomeVo>({ departments: [], doctors: [], notices: [] })
 const visibleDepartments = computed(() => showAllDepartments.value ? data.departments : data.departments.slice(0, 6))
@@ -47,14 +46,14 @@ async function load(usePrefetch = false): Promise<void> {
   Object.assign(data, { departments: [], doctors: [], notices: [] }, res)
 }
 
-function search(): void {
+function submitSearch(): void {
   const kw = keyword.value.trim()
   void router.push({ path: '/doctors', query: kw ? { keyword: kw } : {} })
 }
 
 function clearKeyword(): void {
   keyword.value = ''
-  search()
+  submitSearch()
 }
 
 const byDept = (d: DepartmentVo): void => {
@@ -71,45 +70,47 @@ onMounted(() => {
     <LoadFailure v-if="failed" @retry="load(false)" />
     <section class="hero">
       <h1>为爱宠，找到合适的医生</h1>
-      <div class="el-input el-input--large el-input-group el-input-group--append">
-        <div class="el-input__wrapper" :class="{ 'is-focus': searchFocused }">
-          <span class="el-input__prefix">
-            <span class="el-input__prefix-inner">
+      <search>
+        <form class="el-input el-input--large el-input-group el-input-group--append" @submit.prevent="submitSearch">
+          <div class="el-input__wrapper">
+            <span class="el-input__prefix">
+              <span class="el-input__prefix-inner">
+                <EntryIcon name="Search" />
+              </span>
+            </span>
+            <input
+              v-model="keyword"
+              class="el-input__inner"
+              type="search"
+              name="q"
+              enterkeyhint="search"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="医生姓名或擅长领域"
+              aria-label="搜索医生"
+            />
+            <span v-if="keyword" class="el-input__suffix">
+              <span class="el-input__suffix-inner">
+                <button
+                  type="button"
+                  class="el-input__icon el-input__clear"
+                  aria-label="清空搜索"
+                  @mousedown.prevent
+                  @click="clearKeyword"
+                >
+                  <EntryIcon name="CircleClose" />
+                </button>
+              </span>
+            </span>
+          </div>
+          <div class="el-input-group__append">
+            <button type="submit" class="el-button">
               <EntryIcon name="Search" />
-            </span>
-          </span>
-          <input
-            v-model="keyword"
-            class="el-input__inner"
-            type="text"
-            placeholder="医生姓名或擅长领域"
-            aria-label="搜索医生"
-            @focus="searchFocused = true"
-            @blur="searchFocused = false"
-            @keyup.enter="search"
-          />
-          <span v-if="keyword" class="el-input__suffix">
-            <span class="el-input__suffix-inner">
-              <button
-                type="button"
-                class="el-input__icon el-input__clear"
-                aria-label="清空搜索"
-                tabindex="-1"
-                @mousedown.prevent
-                @click="clearKeyword"
-              >
-                <EntryIcon name="CircleClose" />
-              </button>
-            </span>
-          </span>
-        </div>
-        <div class="el-input-group__append">
-          <button type="button" class="el-button" @click="search">
-            <EntryIcon name="Search" />
-            <span>搜索</span>
-          </button>
-        </div>
-      </div>
+              <span>搜索</span>
+            </button>
+          </div>
+        </form>
+      </search>
     </section>
 
     <h2 class="pc-section-title">

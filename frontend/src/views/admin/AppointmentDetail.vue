@@ -115,7 +115,7 @@ onMounted(() => { void load() })
 
         <div class="cols" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <section class="pc-card">
-            <h3>预约记录</h3>
+            <h2>预约记录</h2>
             <div class="pc-kv"><span>预约创建时间</span><b>{{ toDateTime(row.createTime) }}</b></div>
             <div v-if="row.payTime" class="pc-kv"><span>支付时间</span><b>{{ toDateTime(row.payTime) }}</b></div>
             <div v-if="row.acceptTime" class="pc-kv"><span>接诊时间</span><b>{{ toDateTime(row.acceptTime) }}</b></div>
@@ -125,7 +125,7 @@ onMounted(() => { void load() })
           </section>
 
           <section class="pc-card">
-            <h3>宠物与主人</h3>
+            <h2>宠物与主人</h2>
             <div class="pc-kv"><span>主人</span><b>{{ row.userNickname || '—' }}</b></div>
             <div class="pc-kv"><span>联系电话</span><b>{{ row.userPhone || '—' }}</b></div>
             <div class="pc-kv"><span>就诊宠物</span><b><el-avatar :size="28" shape="square" :src="row.petAvatar" class="pa">{{ row.petName?.[0] }}</el-avatar>{{ row.petName }}（{{ row.petSpecies }}   {{ row.petBreed || '品种未填' }}）</b></div>
@@ -133,14 +133,14 @@ onMounted(() => { void load() })
         </div>
 
         <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
-          <h3>病情描述</h3>
+          <h2>病情描述</h2>
           <p class="sym">{{ row.symptom || '未填写病情描述' }}</p>
           <ImageGallery v-if="images.length" class="pics" :urls="images" :size="88" label="病情描述附图" />
         </section>
 
         <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <div class="rec-h">
-            <h3>病历 / 处方</h3>
+            <h2>病历 / 处方</h2>
             <el-button v-if="store.isDoctor && row.status !== 3" link type="primary"
                        @click="router.push(`/admin/workbench/${id}`)">
               {{ record ? '修订病历' : '进入接诊工作台' }} →
@@ -185,7 +185,7 @@ onMounted(() => { void load() })
 .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; border-bottom: 1px solid var(--color-hairline-soft); }
 .appointment-sheet .pc-card { min-width: 0; padding: 24px 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .appointment-sheet > .pc-card { border-bottom: 1px solid var(--color-hairline-soft); }
-h3 { margin: 0 0 16px; font-size: 16px; }
+h2 { margin: 0 0 16px; font-size: 16px; }
 .pc-kv { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; align-items: start; }
 .pc-kv b { overflow-wrap: anywhere; white-space: pre-wrap; font-weight: 400; line-height: 1.8; font-size: 14px; text-align: left; }
 .pc-kv > span { font-size: 13px; }
@@ -193,7 +193,7 @@ h3 { margin: 0 0 16px; font-size: 16px; }
 .sym { margin: 0; font-size: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pics { margin-top: 16px; }
 .rec-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
-.rec-h h3 { margin: 0; }
+.rec-h h2 { margin: 0; }
 .empty { margin: 0; font-size: 14px; line-height: 1.7; }
 .foot { position: sticky; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); background: var(--color-canvas); border-top: 1px solid var(--color-hairline); z-index: 2; }
 .foot .sp { flex: 1; }

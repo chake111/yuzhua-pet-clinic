@@ -182,8 +182,8 @@ function showDate(i: number): boolean {
 }
 
 function onSendKeydown(event: Event | KeyboardEvent): void {
-  // 原因: 输入法候选上屏同样触发 Enter，必须排除 isComposing/keyCode 229 防误发半成品草稿
-  if (!(event instanceof KeyboardEvent) || event.isComposing || event.keyCode === 229) return
+  // 原因: 输入法候选上屏同样触发 Enter，必须排除 isComposing 防误发半成品草稿
+  if (!(event instanceof KeyboardEvent) || event.isComposing) return
   event.preventDefault()
   void send()
 }
@@ -348,12 +348,16 @@ onBeforeUnmount(() => ctrl.unmount())
 .focus-room .state { flex-shrink: 0; padding: 8px 16px; }
 .focus-room .state :deep(.chip) { height: auto; white-space: normal; line-height: 1.6; }
 .focus-room .box { min-height: 0; border: 0; border-radius: 0; background: var(--color-canvas); padding: 20px max(20px, calc((100% - 820px) / 2)); overscroll-behavior: contain; }
-.focus-room .box { scrollbar-width: thin; scrollbar-color: var(--color-hairline) transparent; }
-.focus-room .box:hover, .focus-room .box:focus-visible { scrollbar-color: var(--color-border-strong) transparent; }
-.focus-room .box::-webkit-scrollbar { width: 6px; }
-.focus-room .box::-webkit-scrollbar-track { background: transparent; }
-.focus-room .box::-webkit-scrollbar-thumb { background: var(--color-hairline); border-radius: var(--radius-full); }
-.focus-room .box::-webkit-scrollbar-thumb:hover { background: var(--color-border-strong); }
+.focus-room .box { --scrollbar-thumb: var(--color-muted); --scrollbar-track: transparent; scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+@media (prefers-contrast: more) {
+  .focus-room .box { --scrollbar-thumb: var(--color-ink); --scrollbar-track: var(--color-canvas); }
+}
+@supports not (scrollbar-color: auto) {
+  .focus-room .box { scrollbar-width: auto; }
+  .focus-room .box::-webkit-scrollbar { width: 6px; }
+  .focus-room .box::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  .focus-room .box::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: var(--radius-full); }
+}
 .focus-room .msg { margin-bottom: 28px; }
 .focus-room .msg:last-child { margin-bottom: 0; }
 .focus-room .message-content { display: flex; flex-direction: column; align-items: flex-start; width: fit-content; min-width: 0; max-width: 82%; }

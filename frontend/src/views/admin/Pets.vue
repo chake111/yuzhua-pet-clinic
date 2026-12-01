@@ -126,8 +126,8 @@ onMounted(() => { void load() })
       <div class="sp" />
     </div>
 
-    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
-      <div class="admin-list-summary">
+    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-pets-summary" :aria-busy="loader.loading.value">
+      <div id="admin-pets-summary" class="admin-list-summary">
         <b>宠物档案</b>
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>

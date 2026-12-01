@@ -62,7 +62,7 @@ onMounted(() => { void load() })
       <el-button :loading="loader.loading.value" @click="load">刷新</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x" :aria-busy="loader.loading.value">
+    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-label="问诊会话列表" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有患者发起问诊' : ''">

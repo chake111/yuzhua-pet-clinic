@@ -28,7 +28,7 @@ body.admin-mode { background: #f6f7f9; }
 .admin-shell .admin-list-summary b { font-size: 15px; font-weight: 600; }
 .admin-shell .admin-list-summary span { color: var(--color-muted); font-size: 13px; }
 body.admin-mode .el-input__inner, body.admin-mode .el-textarea__inner { font-size: 14px; }
-body.admin-mode .el-dialog { max-width: calc(100vw - 32px); padding: 24px; }
+body.admin-mode .el-dialog { max-width: calc(100dvw - 32px); padding: 24px; }
 body.admin-mode .el-dialog__header { padding-bottom: 20px; }
 body.admin-mode .el-dialog__footer { padding-top: 20px; }
 
@@ -79,4 +79,13 @@ body.admin-mode :is(.el-input__inner, .el-textarea__inner, .el-select__input, .e
   body.admin-mode .admin-shell .side, body.admin-mode .admin-shell .top, body.admin-mode .admin-shell .admin-page-heading { display: none; }
   body.admin-mode .admin-shell, body.admin-mode .admin-shell .main { display: block; }
   body.admin-mode .admin-shell .body { padding: 0; overflow: visible; }
+}
+.admin-shell .pc-scroll-x:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: var(--radius-md); }
+@media (forced-colors: active) {
+  body.admin-mode .el-input__wrapper:is(.is-focus, :focus-within),
+  body.admin-mode .el-select__wrapper.is-focused,
+  body.admin-mode .el-textarea__inner:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

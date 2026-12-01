@@ -249,8 +249,8 @@ onBeforeUnmount(() => observer?.disconnect())
 
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
-    <div v-else ref="tableCard" class="pc-card pc-scroll-x" :aria-busy="loading">
-      <div class="admin-list-summary"><b>医生档案</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+    <div v-else ref="tableCard" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-doctors-summary" :aria-busy="loading">
+      <div id="admin-doctors-summary" class="admin-list-summary"><b>医生档案</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>

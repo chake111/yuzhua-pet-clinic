@@ -54,7 +54,7 @@ const images = computed(() => (props.record.images || '').split(',').filter(Bool
 </template>
 
 <style scoped>
-.record-sheet { container-type: inline-size; width: 100%; min-width: 0; padding: 32px; background: var(--color-canvas); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); color: var(--color-ink); overflow-wrap: anywhere; }
+.record-sheet { container-type: inline-size; container-name: record-sheet; width: 100%; min-width: 0; padding: 32px; background: var(--color-canvas); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); color: var(--color-ink); overflow-wrap: anywhere; }
 .sheet-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 2px solid var(--color-ink); }
 .sheet-heading h1 { margin: 0; font-size: 24px; font-weight: 650; line-height: 1.4; }
 .sheet-heading p { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
@@ -91,7 +91,7 @@ const images = computed(() => (props.record.images || '').split(',').filter(Bool
   .record-sheet { padding: 12px; }
   .record-meta { grid-template-columns: 1fr; }
 }
-@container (max-width: 260px) {
+@container record-sheet (max-width: 260px) {
   .record-meta { grid-template-columns: 1fr; }
   .record-section.diagnosis { padding: 12px; }
 }

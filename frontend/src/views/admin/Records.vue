@@ -72,8 +72,8 @@ onMounted(() => {
 
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
-    <div v-else class="pc-card pc-scroll-x" :aria-busy="loading">
-      <div class="admin-list-summary"><b>病历列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-records-summary" :aria-busy="loading">
+      <div id="admin-records-summary" class="admin-list-summary"><b>病历列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>

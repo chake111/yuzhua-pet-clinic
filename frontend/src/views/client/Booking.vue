@@ -436,7 +436,7 @@ async function load(): Promise<void> {
 .day-switch-enter-from, .day-switch-leave-to { opacity: 0; transform: translateY(3px); }
 .row {
   display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
-  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory;
 }
 /* 三个时段在手机宽度内铺满；更长的时段表才横向滚动 */
 .slot {

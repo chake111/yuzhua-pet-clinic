@@ -186,7 +186,7 @@ test('真实 AbortController 超时中止请求并在完成或失败时清理定
         style: {},
         setAttribute: () => {},
         remove: () => {},
-        appendChild: (child) => { toastText = child.textContent },
+        appendChild: (child) => { if (child.textContent) toastText = child.textContent },
         set textContent(v) { this._text = v },
         get textContent() { return this._text }
       }
@@ -267,7 +267,7 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
       style: {},
       setAttribute: () => {},
       remove: () => {},
-      appendChild: (child) => { toastText = child.textContent },
+      appendChild: (child) => { if (child.textContent) toastText = child.textContent },
       set textContent(v) { this._text = v },
       get textContent() { return this._text }
     })

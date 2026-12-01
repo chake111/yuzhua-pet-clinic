@@ -55,6 +55,7 @@
 - **原生控件 DOM 契约对齐**：首屏原生标签保持 Element Plus 同名 `.el-*` 类名与层级，`unplugin-vue-components` 仅扫描 `<el-*>` 组件标签故不触发组件打包，同时零像素偏差复用既有 `:deep(.el-*)` 样式与 32 张截图尺寸基线（如 `/admin/login` `440×572 @2x` 整页高度严格 `1510px`）。
 - **消除串行瀑布与 `/demo` 两阶段带宽隔离预热**：`index.html`（≤14 KB gz）内置非交互加载壳并在 `<head>` 并发预拉 `/api/client/catalog/home`；`ClientLayout`、`Home`、`client/Login`、`admin/Login` 静态并入首包（入口 JS+CSS 门禁 `ENTRY_GZIP_MAX ≤ 85 KB` gz、实测 `75.5 KB` gz，单图 `≤ 50 KB`）。`/demo` 第二屏截图必须用 `data-src` 延后（防 Chromium 弱网下将 `loading="lazy"` 阈值扩至 `2500px` 抢跑 45 KB 配图），预热队列第一阶段仅由阻塞型 `.js/.css`（显式 `mode: 'cors', credentials: 'same-origin'` 对齐 `<script type="module" crossorigin>` 缓存键）独占带宽落盘，第二阶段再加载图片。
 - **传输层与本地弱网仿真**：`postbuild-assets.mjs` 构建期生成 `.gz` + 容器 `gzip_static on`；`/assets/` 与 `/uploads/<uuid>` 设 `max-age=31536000, immutable`（`/uploads/seed/**` 设 `86400`）；跨海源站宿主机开启 `tcp_congestion_control=bbr` + `default_qdisc=fq`；弱网相关改动上线前用生产构建产物 + CDP 限速（`250–300ms` RTT、`10/22/38.7 KB/s`）核验请求时间线。
+- **浏览器兼容基线**：以 Baseline 2025（含 iOS Safari 18.3+）为统一浏览器支持基线，优先采用原生 Web 平台特性（如 `popover="auto"`、`scrollbar-color` 与 `:user-invalid`），不引入外部 polyfill。
 
 ### 规矩五：注释规范、类型契约、复杂度与防绕过门禁
 

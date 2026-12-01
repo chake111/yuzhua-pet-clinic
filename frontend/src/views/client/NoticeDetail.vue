@@ -33,6 +33,7 @@ onMounted(() => {
 <template>
   <div class="pc-narrow">
     <el-page-header class="back" content="公告详情" @back="router.back()" />
+    <h1 v-if="!row" class="sr-only">医院公告</h1>
     <div class="content" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="pc-card art sk-card sk-art" aria-hidden="true">
@@ -55,8 +56,10 @@ onMounted(() => {
             <span>{{ toDateTime(row.publishTime || row.createTime) }}</span>
             <span class="vc"><el-icon><View /></el-icon>{{ row.viewCount || 0 }} 次阅读</span>
           </div>
-          <el-image v-if="row.cover" :src="row.cover" fit="cover" class="cover" :alt="row.title"
-                    @click="openImageViewer(row.cover, 0, { title: row.title })" />
+          <button v-if="row.cover" type="button" class="cover-btn" :aria-label="`放大查看封面：${row.title}`"
+                  @click="openImageViewer(row.cover, 0, { title: row.title })">
+            <el-image :src="row.cover" fit="cover" class="cover" alt="" />
+          </button>
           <p v-if="row.summary" class="sum">{{ row.summary }}</p>
           <div class="body">{{ row.content }}</div>
           <p class="pc-muted foot">内容仅作养宠参考，不能替代面诊。宠物出现急重症状请立即到院。</p>
@@ -82,7 +85,8 @@ onMounted(() => {
 h1 { margin: 0 0 12px; font-size: 22px; font-weight: 700; line-height: 1.45; color: var(--color-ink); }
 .meta { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--color-muted); flex-wrap: wrap; }
 .vc { display: flex; align-items: center; gap: 3px; }
-.cover { width: 100%; border-radius: var(--radius-sm); margin-top: 16px; cursor: zoom-in; }
+.cover-btn { display: block; width: 100%; padding: 0; border: 0; background: none; margin-top: 16px; border-radius: var(--radius-sm); cursor: zoom-in; }
+.cover { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); }
 /* 摘要用"灰底 + 墨黑竖条"代替品牌色竖条：装饰不该借动作色 */
 .sum {
   margin: 16px 0 0; padding: 8px 12px; background: var(--color-surface-soft); color: var(--color-ink);
