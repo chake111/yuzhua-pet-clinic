@@ -401,7 +401,7 @@
         <p class="intro">首页可以搜医生、选科室，再看推荐医生。</p>
         <figure class="shot phone-shot">
           <div class="shot-media">
-            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/client-home.webp" width="430" height="860" alt="宠主端首页：可以搜索医生，就诊科室有宠物内科、外科、皮肤科、眼科、口腔科和影像检验科，下面是推荐医生陈明远" loading="lazy" decoding="async">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-shot="client-home" width="430" height="860" alt="宠主端首页：可以搜索医生，就诊科室有宠物内科、外科、皮肤科、眼科、口腔科和影像检验科，下面是推荐医生陈明远" loading="lazy" decoding="async">
           </div>
           <figcaption>宠主端首页：搜索、科室、推荐医生。</figcaption>
         </figure>
@@ -413,7 +413,7 @@
         <p class="intro">查看排班与候诊列表，处理图文问诊并书写病历。</p>
         <figure class="shot doctor-shot">
           <div class="shot-media">
-            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/doctor-consult.webp" width="1000" height="458" alt="医生端问诊列表左侧：患者王五的宠物小灰、张三的布丁和奶糖，以及各自的症状摘要" loading="lazy" decoding="async">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-shot="doctor-consult" width="1000" height="458" alt="医生端问诊列表左侧：患者王五的宠物小灰、张三的布丁和奶糖，以及各自的症状摘要" loading="lazy" decoding="async">
           </div>
           <figcaption>问诊列表左侧：患者、宠物、症状。</figcaption>
         </figure>
@@ -426,7 +426,7 @@
         <p class="intro">工作台汇总今日预约、营收和医生在线，下面是趋势和科室分布。</p>
         <figure class="shot admin-shot">
           <div class="shot-media">
-            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/admin-dashboard.webp" width="720" height="575" alt="管理端工作台：今日预约、今日营收、医生在线，以及预约趋势、预约状态分布、科室预约量和医生接诊排行" loading="lazy" decoding="async">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-shot="admin-dashboard" width="720" height="575" alt="管理端工作台：今日预约、今日营收、医生在线，以及预约趋势、预约状态分布、科室预约量和医生接诊排行" loading="lazy" decoding="async">
           </div>
           <figcaption>工作台：今日概览、趋势、状态和科室预约量。</figcaption>
         </figure>
@@ -439,11 +439,11 @@
         <p class="intro">下面两张是宠主端里会走到的确认挂号和在线问诊。</p>
         <div class="pair">
           <figure>
-            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/client-booking.webp" width="430" height="499" alt="宠主端确认挂号：医生陈明远，今天 11 月 18 日有 32 个号，底栏是布丁的下午时段和 80 元到院问诊费" loading="lazy" decoding="async">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-shot="client-booking" width="430" height="499" alt="宠主端确认挂号：医生陈明远，今天 11 月 18 日有 32 个号，底栏是布丁的下午时段和 80 元到院问诊费" loading="lazy" decoding="async">
             <figcaption>确认挂号：选好日期和时段后，底栏提交。</figcaption>
           </figure>
           <figure>
-            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="agent-assets/client-consult.webp" width="438" height="490" alt="宠主端在线问诊：刘恋与布丁的会话进行中，摘要里有建议到院；奶糖的会话已结束" loading="lazy" decoding="async">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-shot="client-consult" width="438" height="490" alt="宠主端在线问诊：刘恋与布丁的会话进行中，摘要里有建议到院；奶糖的会话已结束" loading="lazy" decoding="async">
             <figcaption>在线问诊：宠主发送图文主诉，医生在线回复并给出到院建议。</figcaption>
           </figure>
         </div>
@@ -456,18 +456,32 @@
   </footer>
   <script>
     (function () {
-      var isSafeAssetUrl = function (url) {
-        return typeof url === 'string' && url !== '' && !/^[a-z][a-z0-9+.\-]*:/i.test(url) && url.slice(0, 2) !== '//';
+      // 截图路径只从脚本内固定映射取值，不经 DOM 文本拼 URL，避免 DOM 数据进入 img.src
+      var shotSources = function (key) {
+        switch (key) {
+          case 'client-home':
+            return 'agent-assets/client-home.webp';
+          case 'doctor-consult':
+            return 'agent-assets/doctor-consult.webp';
+          case 'admin-dashboard':
+            return 'agent-assets/admin-dashboard.webp';
+          case 'client-booking':
+            return 'agent-assets/client-booking.webp';
+          case 'client-consult':
+            return 'agent-assets/client-consult.webp';
+          default:
+            return '';
+        }
       };
       var hydrateImg = function (img) {
-        var real = img && img.getAttribute('data-src');
-        if (isSafeAssetUrl(real)) {
-          img.removeAttribute('data-src');
+        var real = img ? shotSources(img.getAttribute('data-shot')) : '';
+        if (real !== '') {
+          img.removeAttribute('data-shot');
           img.src = real;
         }
       };
       var hydrateAllShots = function () {
-        document.querySelectorAll('img[data-src]').forEach(hydrateImg);
+        document.querySelectorAll('img[data-shot]').forEach(hydrateImg);
       };
 
       var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -477,7 +491,7 @@
           entries.forEach(function (entry) {
             if (!entry.isIntersecting) return;
             entry.target.classList.add('in');
-            entry.target.querySelectorAll('img[data-src]').forEach(hydrateImg);
+            entry.target.querySelectorAll('img[data-shot]').forEach(hydrateImg);
             io.unobserve(entry.target);
           });
         }, { threshold: 0.18 });
