@@ -1,206 +1,234 @@
-# Code Scanning 告警排查交接（2026-12-09）
+# 2026-12-09 交接结论：Actions、部署与 Code Scanning
 
-> 与 `docs/交接-20261209.md` 的关系：那份记录上午的 Actions 事件策略解阻与 PR 合并，其中「PR #57/#58 未合并」「6 个改动未提交」等状态现已过时（#57/#58/#62/#63 已陆续合入 `main`，静态门禁三件套随 PR #63 落地）。本文是下午的 **Code Scanning 专项交接**，只覆盖安全告警，两份并存、不要互相覆盖。
->
-> 本文时间除特别说明外均为 **UTC**（北京时间 = UTC+8）。当前 `main` 为 `c92cc618`。
+> 截至 2026-12-09 19:37（UTC+8）。本文是当前唯一交接结论，历史过程只保留必要索引。
+> 统计必须区分“GitHub 当前开放告警”与“当前 main 已复扫确认”，两者不能混用。
 
-## 一、背景与目标
+## 一、当前状态速览
 
-用户在 https://github.com/chake111/yuzhua-pet-clinic/security/code-scanning 看到大量告警，需要判断：是什么、是否影响当前 CI、是否过期、怎么修。后续按「列修复版本 → 重扫验证 → 细查 backend → 交接」推进。
-
-**一句话结论**：页面上的 400+ 条不是同一类问题，也不是当前 PR 全挂；核心是 12-06 周度 L4 镜像扫描遗留的一大批告警，其中 **8 个 CRITICAL 真实存在且今天重扫仍未消失**。
-
-## 二、结论速览
-
-| 项 | 结果 |
+| 项目 | 当前结论 |
 | --- | --- |
-| 告警总数 / open / fixed | **438 / 436 / 2**（重扫前为 403 / 401 / 2） |
-| CRITICAL | **8 个，全部在 web 镜像；backend 0 个** |
-| `security.yml`（push + PR） | 今天多次运行全绿；最新分析 = CodeQL 15 + Trivy FS 5 + Java 0 |
-| 12-06 L4 定时 run `47642950628` | **失败**，失败点是 web 镜像 CRITICAL 阻断步骤 |
-| 12-09 手动重扫 run `48266965998` | e2e 作业已失败；8 个 CRITICAL 未减少；backend 新增 35 条 |
-| 源码改动 | **无**；未提交、未建 PR |
+| main | `114ef95bd93349a797da98dbe5f5da387a45e3aa`，本地与 `origin/main` 一致，工作区干净 |
+| 开放 PR | 0 |
+| 当前最优先事项 | **main 的生产部署失败，web 容器 unhealthy** |
+| 最新 Deploy | run `48281007769`：`build-and-push` 成功，`deploy` 失败，线上冒烟未执行 |
+| backend / frontend / security 检查 | 当前 main 对应检查成功，但不代表部署成功或镜像漏洞已消除 |
+| 开放 Code Scanning 告警 | 418：web 331、backend 85、CodeQL 2 |
+| 镜像告警对应的代码时点 | 仍是 #64 合并前的 `c92cc618`，不是当前 main `114ef95` |
+| 最新完整 L4 | run `48266965998` 已结束并失败；8 个 web CRITICAL 阻断，后续作业连带失败或取消 |
+| 本机验证限制 | Docker 守护进程不可用、Trivy 未安装；镜像验证依赖 CI |
 
-注意：镜像扫描只在 `scheduled-quality.yml` 的 `schedule` / `workflow_dispatch` 跑，**不是 PR 必需检查**；CodeQL 与 Trivy FS 才随每次 push/PR 运行。因此这批告警不阻塞 PR 合并。
+**一句话结论：先恢复生产部署，再对最终修复提交重跑镜像扫描；不要把旧 SARIF 的 416 条镜像告警当成 #64 无效的实测证据。**
 
-## 三、告警全景（按 category）
+## 二、P0：main 生产部署失败
 
-| category | open | 严重级别分布 | 首次出现 | 来源工作流 |
+### 2.1 已确认事实
+
+- 失败 run：https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48281007769
+- 失败作业：`deploy`；失败步骤：`Deploy over SSH`。
+- 两个 GHCR 镜像均成功构建、推送并拉取到服务器。
+- backend 容器变为 healthy；web 容器启动后持续未通过健康检查。
+- 最终错误：`container yuzhua-web-1 is unhealthy`。
+- Deploy 在 Compose 等待阶段退出，后续线上 smoke test 没有执行。
+
+这表示 **114ef95 发布失败**；仅凭该日志不能进一步断言整个站点已经不可用，需要查服务器容器和反向代理状态。
+
+### 2.2 高概率原因，尚待服务器侧确认
+
+#64 同时做了以下变更：
+
+- nginx 容器内监听端口从 80 改为 8080；
+- 仓库 `compose.yaml` 改为 `127.0.0.1:8088:8080`；
+- web healthcheck 改为请求 `127.0.0.1:8080/healthz`。
+
+当前 Deploy 流程只拉取镜像并在服务器既有部署目录执行 `docker compose up`，**不会同步仓库中的 `compose.yaml`**。若服务器仍使用旧的 80 端口映射或旧 healthcheck，新镜像就会被判为 unhealthy。
+
+因此首先核对服务器实际 compose 配置，而不是直接反复 rerun。上述是结合代码和失败症状得到的高概率判断，最终根因仍以服务器配置、容器健康日志为准。
+
+### 2.3 恢复顺序
+
+1. 只读检查服务器实际 `compose.yaml`、`docker compose ps`、web 容器健康检查日志和最近容器日志。
+2. 核对宿主端口、容器端口和 healthcheck 是否均为 8080，并确认反向代理仍访问宿主机 `127.0.0.1:8088`。
+3. 若确认为服务器 compose 未同步，按既有部署变更流程受控更新配置，并补上今后配置同步或版本一致性校验。
+4. 重新部署已验证的镜像 tag，等待 db、backend、web 全部 healthy。
+5. 确认 Deploy 的线上 smoke test 全部通过，再关闭此 P0。
+
+对服务器配置、容器和 Deploy 的操作会改变外部状态，执行前按项目协作约束说明影响并取得确认。
+
+## 三、Code Scanning：418 条的正确口径
+
+### 3.1 当前开放告警清单
+
+| category | open | 严重级别要点 | 最近分析提交 | 能否代表当前 main |
 | --- | ---: | --- | --- | --- |
-| `trivy-image-web` | 331 | 8 critical / 91 high / 121 medium / 109 low / 2 none | 12-06 | `scheduled-quality.yml:e2e-and-image-scan` |
-| `trivy-image-backend` | 85 | 0 critical / 4 high / 75 medium / 6 none | 12-06(50) + 12-09(35) | 同上 |
-| `/language:javascript-typescript` | 15 | 14 high / 1 medium | 11-30 / 12-01 | `security.yml:codeql` |
-| `trivy-fs` | 5 | 2 high / 1 medium / 2 low | 11-30 / 12-09 | `security.yml:trivy-fs` |
+| `trivy-image-web` | 331 | 8 CRITICAL，其余为 high/medium/low/none | `c92cc618` | 否，需 post-#64 重扫 |
+| `trivy-image-backend` | 85 | 0 CRITICAL | `c92cc618` | 否，需 post-#64 重扫 |
+| `/language:javascript-typescript` | 2 | `#439`、`#6` | 当前 main 的 push 分析 | 是 |
+| **合计** | **418** | 8 CRITICAL 全在 web 镜像 | 混合时点 | 不能称为“当前 main 实测 418 条” |
 
-按工具：Trivy 421 条、CodeQL 15 条。按创建日期：12-06 381 条、12-09 36 条、11-30 18 条、12-01 1 条。
+镜像分析证据：
 
-2 条 fixed：`#20`（CodeQL `js/unvalidated-dynamic-method-call`，12-01 修复）、`#3`（`DS-0026` backend/Dockerfile，12-09 07:25 自动 fixed；同规则随后从 PR 运行以新指纹重开为 `#403`）。
+- web：`2352976793`，2026-12-09 09:09 UTC，331 条，commit `c92cc618`。
+- backend：`2352975998`，2026-12-09 09:09 UTC，85 条，commit `c92cc618`。
+- 此后 #64/#65/#66 已合入，但尚未上传新的同 category 镜像 SARIF。
 
-### 3.1 为什么页面数字这么大、且不会自动消失
+只有同 category 的新 SARIF 中结果消失，旧告警才会自动关闭。单独合并 Dockerfile 或依赖修复不会清理页面。
 
-1. 381 条来自 12-06 那一次镜像扫描。GitHub 按 **category + fingerprint** 管理告警，只有同一 category 再次上传 SARIF 且结果消失才会自动标 fixed。12-06 之后直到 12-09 手动重扫前，没有新的 `trivy-image-*` 分析，所以它们一直 open。
-2. 12-09 重扫证明不是过期数据：web 仍是 **331 条、8 CRITICAL**，与 12-06 逐条一致；backend 由 50 涨到 85。
-3. 同一规则在新 commit 复现时，只刷新 `most_recent_instance`（如 `#370` 的实例 commit 已变成 `c92cc618`），`created_at` / `updated_at` 仍保持 12-06，容易误判为「旧数据」。
+### 3.2 #64 的实际状态
 
-### 3.2 backend 从 50 → 85 的性质
+已落地：
 
-新增 35 条 = 4 high + 25 medium + 6 未定级，**全部是基础镜像的 OS 包 / Go stdlib**，不是业务代码引入：
+- web：`nginx:1.28-alpine` 最终阶段增加 `apk upgrade --no-cache`、非 root `USER nginx`、镜像 `HEALTHCHECK` 和构建期非 root 探活。
+- backend：增加 `apt-get upgrade` 和镜像 `HEALTHCHECK`。
+- compose 的 web 端口与 healthcheck 已适配容器内 8080。
+- PR 阶段 Compose 构建、冒烟和 E2E 曾通过。
 
-- 4 high：`CVE-2026-136270` 命中 `locales` / `libc6` / `libc-gconv-modules-extra` / `libc-bin`，`2.43-2ubuntu2.7 → 2.43-2ubuntu2.8`。
-- 20 medium：5 个 glibc CVE × 同上 4 个包，修复同为 `.8`。
-- 其余：`passwd` / `login.defs`（`CVE-2026-135901`）、`libexpat1`（`CVE-2026-141595/141596`）、`libzstd1`（`CVE-2026-124851`）、`/usr/bin/pebble` 的 Go `stdlib` v1.27.3（6 条未定级，修 1.27.5）。
-- 12-06 遗留 50 条全为 medium，集中在 `openssl` / `openssl-provider-legacy` / `libssl3t64`（各 9 条）、`perl-base`（5 条），以及两组各 8 条的 util-linux 系列。
+尚未确认：
 
-**「backend 那 8 个」的两种口径**：backend 没有 8 个 CRITICAL；页面里重复 8 次的是两个 medium CVE —— `CVE-2026-78408` 与 `CVE-2026-76642`，各命中 `util-linux` / `mount` / `login` / `libuuid1` / `libsmartcols1` / `libmount1` / `libblkid1` / `bsdutils`，修复 `2.41.3-3ubuntu2.2 → 2.41.3-3ubuntu2.4`。
+- `apk upgrade` 是否消除了 web 的 8 个 CRITICAL；
+- `apt-get upgrade` 是否减少了 backend 的 85 条；
+- 当前生产配置能否正确运行非 root nginx，现已由部署失败暴露出配置链路问题。
 
-## 四、时间线
+因此应写成“**安全效果待 post-#64 镜像复扫**”，不能写成“已经修复”，也不能仅凭旧告警写成“已经证明无效”。
 
-| 时间 (UTC) | 事件 |
-| --- | --- |
-| 11-30 12:01 | Trivy FS 首次上传 5 条；12:44 CodeQL 上传 15 条（含 `#20`，后 fixed） |
-| 12-01 07:27 | CodeQL `#21`（`consultSocket.ts:67`）新增，`#20` 标 fixed |
-| 12-06 10:41 | L4 定时 run `47639793787`（`security.yml` 部分）正常 |
-| 12-06 11:16 | L4 定时 run `47642950628` 启动（schedule） |
-| 12-06 11:21 | 镜像 SARIF 上传：web 331 / backend 50；11:21:50「阻断前端镜像有补丁 CRITICAL 漏洞」`exit 1`，`e2e-and-image-scan` 5m07s 失败；`frontend-heavy` 被取消，`report-and-verdict` 失败 |
-| 12-09 07:17 | `#403` 新增（backend/Dockerfile `DS-0026`，low）；07:25 旧 `#3` 自动 fixed |
-| 12-09 09:04 | 经用户确认，触发 `gh workflow run scheduled-quality.yml --ref main` → run `48266965998` |
-| 12-09 09:09 | 新 SARIF 上传：分析 `2352976793`（web 331，不变）、`2352975998`（backend 85，+35）；`e2e-and-image-scan` 09:09:57 failure，`backend-heavy` 09:10:22 success |
-| 12-09 09:30 | `frontend-heavy`（Stryker）仍在跑，完整 run `in_progress`；最终 `report-and-verdict` 必失败，因 e2e 已失败 |
+## 四、后续安全治理边界
 
-## 五、8 个 CRITICAL 明细与修复版本
+### 4.1 web 镜像
 
-全部来自 `yuzhua-web:local` 的 `nginx:1.28-alpine` 基础层，均为「有补丁」漏洞，所以被 L4 阻断。
+旧分析中的 8 个 CRITICAL 为 nginx 5、libssl3/libcrypto3 2、brotli-libs 1。原有记录指出 nginx 包 revision 落后，但这仍需要基于 post-#64 镜像确认。
 
-| 告警 | CVE | 包 | 当前 → 修复 | 问题 |
-| ---: | --- | --- | --- | --- |
-| #366 | `CVE-2026-113425` | nginx | `1.28.3-r1 → 1.28.3-r8` | mail proxy worker UAF |
-| #367 | `CVE-2026-121810` | nginx | `1.28.3-r1 → 1.28.3-r8` | HTTP/3 worker UAF |
-| #368 | `CVE-2026-123007` | nginx | `1.28.3-r1 → 1.28.3-r8` | HTTP/2 流控窗口溢出 |
-| #369 | `CVE-2026-123633` | nginx | `1.28.3-r1 → 1.28.3-r8` | HTTP/2 worker UAF |
-| #370 | `CVE-2026-97205` | nginx | `1.28.3-r1 → 1.28.3-r8` | `ngx_http_core_module` UAF |
-| #72 | `CVE-2026-111497` | brotli-libs | `1.2.0-r0 → 1.2.1-r0` | Brotli decoder 越界写 |
-| #143 | `CVE-2026-31789` | libcrypto3 | `3.5.5-r0 → 3.5.6-r0` | OpenSSL 32 位堆溢出 |
-| #288 | `CVE-2026-31789` | libssl3 | `3.5.5-r0 → 3.5.6-r0` | 同上（同 CVE 命中两个包） |
+下一步应在最终镜像中记录：
 
-8 条告警对应 7 个 CVE。**本次修复是 Alpine 包 revision `r1 → r8` 及配套库升级，不是 nginx upstream 版本号变化**；只把 tag 改成 `1.28.3-alpine` 不等于修好，必须重扫验证。
+- 镜像 digest；
+- `nginx`、curl、OpenSSL、brotli 的实际包版本和仓库来源；
+- `/etc/apk/world` 是否存在版本钉死；
+- Trivy CRITICAL 扫描结果。
 
-## 六、已执行操作（留痕）
+若确认 `nginx:1.28-alpine` 无法满足修复版本，再评估升级到受支持的 nginx/Alpine 线并加版本断言。不要仅改 tag 名称，也不要固定一个未经扫描验证的 digest。
 
-- 本机直跑 Trivy 失败，已放弃并清理临时文件：`trivy` 未安装；Docker daemon 未启动（`npipe:////./pipe/dockerDesktopLinuxEngine` 不存在）；下载 `trivy_0.70.0_windows-64bit.zip` 两次超时（180s 仅 3.9 MB / 48.9 MB，API 下载 300s 超时）。
-- 改用 GitHub Actions 重扫，需用户确认后执行（触发外部 CI 属于外部状态变更）。
-- 本地 `gh run watch 48266965998` 已停止；**CI run 本身继续在 GitHub 上跑**。
-- 未改动任何源码、未提交、未建 PR、未 dismiss 任何告警。
+### 4.2 backend 镜像
 
-## 七、修复方案（建议，均未落地）
+当前 85 条仍来自 #64 前的分析，不能据此断言 `apt-get upgrade` 失败。先检查 post-#64 镜像的 `apt-cache policy`、实际包版本和新 SARIF，再决定是否需要 `dist-upgrade` 或调整基础镜像。
 
-### 7.1 P0 — web 镜像，解 8 个 CRITICAL
+pebble 口径已修正：
 
-`deploy/web/Dockerfile` 最终阶段当前为 `FROM nginx:1.28-alpine`。最小改法：
+- `/usr/bin/pebble` 共 7 条 Go stdlib 告警；
+- **6 条 UNKNOWN + 1 条 MEDIUM，不是 7 条 HIGH**；
+- 均基于旧 backend 镜像分析。
 
-```diff
- FROM nginx:1.28-alpine
-+RUN apk upgrade --no-cache
- COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
-```
+入口虽未调用 pebble，但删除基础镜像组件前仍应确认其来源、用途和上游镜像契约；不能把“未调用”直接等同于“可无条件删除”。
 
-`apk upgrade` 会覆盖 nginx / brotli-libs / libssl3 / libcrypto3 到仓库当前版本。放在 `COPY` 前以利用层缓存。
+MyBatis 版本口径也已修正：
 
-更确定性做法：先用 Trivy 验证一个已修复的 digest，再固定：
+- `backend/pom.xml` 的 `mybatis-plus.version` 是 **3.5.18**；
+- 原记录中的“mybatis-plus 3.5.19”有误，可能混淆了 MyBatis Core 3.5.19；
+- 在做 OGNL/MyBatis 依赖覆盖前，先用 `dependency:tree` 确认实际解析树，并补充针对兼容性的测试。
 
-```dockerfile
-FROM nginx:1.28-alpine@sha256:<已验证的 digest>
-```
+### 4.3 CodeQL 两条
 
-验证命令（需 Docker Desktop + Trivy）：
+| 告警 | 位置 | 当前判断 | 下一步 |
+| --- | --- | --- | --- |
+| `#439` `js/unvalidated-dynamic-method-call` | `frontend/src/utils/consultSocket.ts:74` | #66 的 `Map.get()` 改法仍未满足查询 | 增加明确的 key/function 守卫并保留 11 帧穷尽校验；合并后由 push 复扫确认 |
+| `#6` `js/xss-through-dom` | `deploy/demo/index.html:466` | 正则 URL 守卫未被 CodeQL 接受 | 优先切断 DOM 数据到 sink 的污点，例如使用脚本内受控素材映射；若 dismiss 必须记录可审计理由 |
 
-```bash
-docker compose build web
-trivy image --severity CRITICAL --ignore-unfixed yuzhua-web:local
-```
+`security.yml` 的 CodeQL 作业不在 PR 上运行，所以这两项只能在合并进 main 后由 push 分析确认。
 
-目标 `Total: 0 (CRITICAL: 0)`。
+### 4.4 周期扫描缺口
 
-### 7.2 P1 — backend 镜像，清 85 条
+- `scheduled-quality.yml` 的镜像扫描受“main 近 7 天有提交”条件控制，空闲期不会重扫，告警可能长期滞留。
+- 应将“漏洞库刷新驱动的镜像重扫”与“代码活动驱动的重型回归”拆开，至少保证镜像按固定周期扫描。
+- `.trivyignore.yaml` 当前不存在。它虽然列在 `deploy.yml` 的 `paths-ignore` 中，但这不会创建任何 Trivy 忽略规则；若确需忽略机制，应显式接入扫描配置并记录理由与到期时间。
 
-`backend/Dockerfile` 运行阶段已有 `apt-get update && apt-get install -y --no-install-recommends curl`，可补 `upgrade`：
+## 五、Actions 事件策略：已完成且保留的约束
 
-```dockerfile
-RUN apt-get update \
- && apt-get upgrade -y \
- && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/*
-```
+GitHub 自 2026-12-02 起对公开仓库默认拦截 `pull_request_target`，曾导致 comment gate 和 Dependabot 本地化工作流出现 0 job、无日志的 `startup_failure`。问题已通过仓库级事件策略解决，不是 action 版本问题。
 
-或固定 `eclipse-temurin:25-jre@sha256:<digest>`。
+| 策略 ID | workflow_path | 放行事件 | 状态 |
+| ---: | --- | --- | --- |
+| 27597 | `.github/workflows/comment-quality-gate.yml` | `pull_request_target`、`schedule` | active |
+| 27605 | `.github/workflows/localize-dependabot.yml` | `pull_request_target` | active |
 
-**门禁提醒**：`check-gate-integrity.mjs` 会拒绝 diff 新增行含 `-DskipTests` / `-Dmaven.test.skip` / `-Dcheckstyle.skip` / `--no-verify`。改 Dockerfile 时保留原有带这些参数的 Maven 行原样，把新逻辑加在别处；可用 `analyzeIntegrityDiff({diffText})` 本地预检。`apt-get` 不受影响。
+相关落地：
 
-### 7.3 P2 — CodeQL 15 条
+- PR #59 已恢复 comment gate 并合并；#57、#58、#62、#63 也已合并。
+- PR #63 已将 `.github/actions-policy-allowlist.json`、检查脚本和测试接入 `ci.yml`。
+- 当时本地验证为门禁脚本测试 35/35 PASS，策略检查输出 passed。
+- 新增或改名含 `pull_request_target` 的工作流，必须同步修改线上策略和仓库 allowlist，并用真实事件验证目标 check SUCCESS。
+- 旧 `startup_failure` run 不会自动恢复，也不可 rerun；需要触发新事件。
+- PR #60/#61 的 action 版本修复未解决根因，当前按既有决定保留，不在本次回滚。
 
-均不在生产业务主链路，属工具脚本 / 演示代码：
+分支保护已恢复三项必需检查、`enforce_admins` 和 CODEOWNERS 审核。PR 使用 `yuzhua-ai-bot` 创建；管理员合并、分支保护和 Actions 策略变更使用 `chake111` 管理员权限。
 
-| 规则 | 条数 | 位置 |
-| --- | ---: | --- |
-| `js/bad-tag-filter` | 8 | `.github/scripts/comment-review-gate.mjs`(3)、`tools/comment-audit-baseline.mjs`(2)、`tools/demo-video/compose/generate-project.mjs`(1)、`p4-verify.mjs`(1) |
-| `js/incomplete-multi-character-sanitization` | 5 | `generate-project.mjs`(3)、`p4-verify.mjs`(1)、`render-cover.mjs`(1) |
-| `js/xss-through-dom` | 1 | `deploy/demo/index.html:463` |
-| `js/xss-through-exception` | 1 | `tools/demo-video/record.mjs:377`（medium） |
-| `js/unvalidated-dynamic-method-call` | 1 | `frontend/src/utils/consultSocket.ts:67` |
+## 六、建议执行顺序
 
-建议：确认是误报则带理由 dismiss；否则逐条修。`consultSocket.ts` 那条在生产代码里，优先级相对高。
+1. **恢复 114ef95 的生产部署**，记录服务器 compose 与 web unhealthy 的最终根因。
+2. 若部署修复产生新提交，以最终提交重新构建镜像并运行完整 Compose 冒烟。
+3. 对最终提交重跑 L4，上传同 category 的 web/backend SARIF，再重新统计镜像告警。
+4. 按复扫结果处理剩余 OS 包和依赖漏洞，不再根据 `c92cc618` 的旧清单直接改 Dockerfile。
+5. 通过独立 PR 修复 CodeQL `#439`、`#6`，合并后确认自动关闭。
+6. 单独修复周期扫描与代码活动绑定的问题，保证空闲期仍能发现基础镜像新漏洞。
 
-### 7.4 P2 — Trivy FS 5 条
+修改 Dockerfile 时继续遵守门禁约束：`check-gate-integrity.mjs` 会扫描 diff 新增行中的 `-DskipTests` 等参数，保留既有行原样，把新逻辑放在其他位置，并用本地预检避免无效 PR 往返。
 
-| 告警 | 规则 | 级别 | 位置 | 处理 |
-| ---: | --- | --- | --- | --- |
-| #4 | `DS-0002` | high | `deploy/web/Dockerfile` | 加非 root `USER` |
-| #2 | `CVE-2026-93749` | high | `frontend/package-lock.json` | `source-map-js 1.2.1 → 1.2.2` |
-| #1 | `CVE-2026-45249` | medium | `frontend/package-lock.json` | 升级对应依赖 |
-| #5 | `DS-0026` | low | `deploy/web/Dockerfile` | 加 `HEALTHCHECK` |
-| #403 | `DS-0026` | low | `backend/Dockerfile` | 加 `HEALTHCHECK` |
-
-`compose.yaml` 里已给两个服务配了 healthcheck，但 Trivy 只扫 Dockerfile 本身，所以仍报 `DS-0026`。
-
-## 八、遗留风险与待办
-
-1. **run `48266965998` 未结束**：`frontend-heavy` Stryker 仍在跑（30 分钟 timeout），`report-and-verdict` 尚未开始；最终结果必为 failure（e2e 已 failure）。需要结论时再查一次 run。
-2. **只改 Dockerfile 不会清页面**：必须重跑 L4（`workflow_dispatch`）上传同 category SARIF，331 条 web 告警才会自动关闭。
-3. **浮动 tag 会再漂移**：`nginx:1.28-alpine` / `eclipse-temurin:25-jre` 都会随上游重建变化，建议 digest 固定 + 周期性刷新与扫描。
-4. **总数是 438 不是 403**：重扫新增 35 条 backend 告警，任何基于旧数字的统计都要更新。
-5. **本机环境阻塞**：Docker daemon 未运行、Trivy 未安装，无法本地验证镜像，只能依赖 CI。
-6. `docs/交接-20261209.md` 第 3/4 节状态过时（PR 已合并、门禁已落地），需要时另行修订，不要直接照抄。
-7. 协作约束：PR 用 `yuzhua-ai-bot` 创建；`enforce_admins=true` 下的合并、分支保护与 Actions 策略变更用 `chake111` 管理员令牌；提交信息遵循 Conventional Commits 且主题含中文，**不要用 `[skip ci]`**。
-
-## 九、操作速查
+## 七、核查命令与证据入口
 
 ```bash
-# 告警全景（按 category / 严重级别）
-gh api repos/chake111/yuzhua-pet-clinic/code-scanning/alerts --paginate \
+# 当前仓库状态
+git status --short --branch
+git log -1 --oneline
+
+# 当前部署失败
+gh run view 48281007769 --repo chake111/yuzhua-pet-clinic
+gh run view 48281007769 --repo chake111/yuzhua-pet-clinic --log-failed
+
+# 当前开放告警
+gh api repos/chake111/yuzhua-pet-clinic/code-scanning/alerts \
+  --paginate \
   --jq '.[] | {number,state,rule:.rule.id,severity:.rule.security_severity_level,category:.most_recent_instance.category}'
 
-# 单条告警详情与实例
-gh api repos/chake111/yuzhua-pet-clinic/code-scanning/alerts/370
-gh api repos/chake111/yuzhua-pet-clinic/code-scanning/alerts/370/instances --paginate
+# 镜像分析对应的 commit，避免把旧告警当成当前 main 实测
+gh api repos/chake111/yuzhua-pet-clinic/code-scanning/analyses \
+  --paginate \
+  --jq '.[] | select(.category == "trivy-image-web" or .category == "trivy-image-backend") | {id,category,created_at,commit_sha,results_count}'
 
-# 分析上传记录（确认同 category 是否刷新）
-gh api repos/chake111/yuzhua-pet-clinic/code-scanning/analyses --paginate \
-  --jq '.[] | {id,category,created_at,results_count}'
-
-# 重扫镜像（会跑完整 L4，约 30 分钟，会触发外部状态）
+# 最终修复提交部署恢复后，再触发完整 L4；会改变外部 CI 状态，先确认
 gh workflow run scheduled-quality.yml --repo chake111/yuzhua-pet-clinic --ref main
-gh run watch <RUN_ID> --repo chake111/yuzhua-pet-clinic --exit-status
-
-# 本地验证（需 Docker Desktop + Trivy）
-docker compose build web
-trivy image --severity CRITICAL --ignore-unfixed yuzhua-web:local
 ```
 
-## 十、证据链接
+主要证据：
 
-- 告警页：https://github.com/chake111/yuzhua-pet-clinic/security/code-scanning
-- 12-06 失败 L4：https://github.com/chake111/yuzhua-pet-clinic/actions/runs/47642950628
-- 12-09 重扫 L4：https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48266965998
-- 本次分析记录：`2352976793`（web 331）、`2352975998`（backend 85）
-- 8 个 CRITICAL：`#366` `#367` `#368` `#369` `#370` `#72` `#143` `#288`
-- 今日新增低优先级：`#403`
-- 相关文件：`.github/workflows/security.yml`、`.github/workflows/scheduled-quality.yml`、`.trivy.yaml`、`deploy/web/Dockerfile`、`backend/Dockerfile`、`compose.yaml`
+- 当前部署失败：https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48281007769
+- #64 前最后一次镜像重扫：https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48266965998
+- 12-06 首次阻断：https://github.com/chake111/yuzhua-pet-clinic/actions/runs/47642950628
+- Code Scanning：https://github.com/chake111/yuzhua-pet-clinic/security/code-scanning
+- Actions 策略 27597：https://github.com/chake111/yuzhua-pet-clinic/settings/actions/rules/27597
+- Actions 策略 27605：https://github.com/chake111/yuzhua-pet-clinic/settings/actions/rules/27605
+- 关键文件：`compose.yaml`、`deploy/web/Dockerfile`、`backend/Dockerfile`、`.github/workflows/deploy.yml`、`.github/workflows/scheduled-quality.yml`、`.github/workflows/security.yml`
+
+## 八、收尾状态（2026-12-09 20:45）
+
+Code Scanning 从 **418 条降到 1 条**，CodeQL 两条与全部 web 镜像告警已关闭。main 为合并 PR #67、#68 之后的提交，镜像扫描与 CodeQL 均已在 `8d2ab9e` 上复扫。
+
+| 项目 | 结果 |
+| --- | --- |
+| `trivy-image-web` | **0 条**（复扫分析 `results_count=0`） |
+| `trivy-image-backend` | 1 条（`CVE-2026-113730`，`app/lib/mybatis-3.5.19.jar`） |
+| `/language:javascript-typescript` | **0 条**（#439、#6 已随 push 分析关闭） |
+| `trivy-image-backend` 历史 85 条去向 | pebble 7 条随删除二进制消失，其余为旧 `c92cc618` 分析遗留，复扫后自然关闭 |
+
+已落地的根因修复（PR #67、#68）：
+
+1. **`js/unvalidated-dynamic-method-call`**：`consultSocket.ts` 帧校验从 `Map.get(raw.type)` 动态取函数改为 `switch` 静态分派，联合类型漏项直接编译失败，`Object.hasOwn` 拦原型链键名。
+2. **`js/xss-through-dom`**：`deploy/demo/index.html` 截图水合改为 `data-shot` 白名单键 + 脚本内固定 `switch` 映射，`img.src` 不再由 DOM 文本决定；延后替换与两阶段热身时序不变。
+3. **web 镜像 22 条**：1.28 线的 nginx 与 `nginx-module-*` 在 `/etc/apk/world` 里用 `nginx=1.28.3-r1` 互相钉死，只清 nginx 一项会被模块约束拉回、`apk add --upgrade` 也不可满足；改为 `nginx:1.30-alpine`（Alpine 3.24.4）后同构镜像实测全严重级别 0 条。上一版的 `apk version -t` 断言在 apk-tools 3 下用 `apk info -v` 取到的是描述文本，是失效断言，已删除。
+4. **backend pebble 7 条**：Ubuntu 基础镜像自带 Canonical 的 ACME 测试服务，不经 deb 交付；运行时只跑 java，删除 `pebble`、`pebble-challtestsrv` 并断言不存在。
+5. **`ognl` 依赖**：`pom.xml` 显式提升到 3.4.13（`dependency:tree` 已确认）。
+
+### 仍未关闭的 1 条
+
+`CVE-2026-113730`（ognl，MEDIUM）来自 `mybatis-3.5.19.jar` **内置的 `META-INF/maven/ognl/ognl/pom.properties`（version 3.4.4）**：MyBatis 把 ognl fork 重定位到 `org.apache.ibatis.ognl` 一起打包，字节码引用的是内置副本，外部 `ognl:3.4.13` 覆盖不到这份拷贝。MyBatis 当前最新版就是 3.5.19，没有声明 ognl ≥ 3.4.13 的版本，仓库内无法修复。
+
+该 CVE 是利用条件是“应用评估不可信 OGNL 表达式且使用宽松 MemberAccess、并把 stricter-invocation 当沙箱”；本项目只跑 mapper 里的固定动态 SQL，不存在不可信表达式入口。等 MyBatis 发布内置 ognl ≥ 3.4.13 的版本后升级即可关闭，属于上游阻塞项，不做忽略或降级处理。
+
+### 仍待处理：生产部署
+
+`Deploy` 在 `9dce544`、`8d2ab9e` 两次运行仍失败在 `Deploy over SSH`，与镜像无关，仍是第二节的服务器 compose 端口/healthcheck 未同步问题（容器内 8080、宿主机 8088）。该项需要服务器侧只读核对后再受控更新配置。
