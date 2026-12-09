@@ -45,7 +45,7 @@
 3. 复核：服务器 `curl http://127.0.0.1:8088/healthz` = 200，`/api/actuator/health` 为 UP；公网 `https://yuzhua-petclinic.top/healthz` = 200、`/` = 200、聚合健康为 UP；数据卷 `yuzhua_mysql_data` 保持原挂载。
 4. 一次性把 `compose.yaml`、`sql`、`deploy/observability` 与新增的 `.deploy-staging/`、`.deploy-manifest.json` 交给 `deploy` 用户，供 CI 同源投递使用（见 `docs/部署步骤.md` 7.2）。
 
-根因修复已实现在本次 PR：投递清单 `deploy/deploy-bundle.json`、服务器同步脚本 `.github/scripts/deploy-sync.sh`、同 commit 检出与 sha256 校验、失败诊断与凭据清理、仓库内端口/挂载门禁。P0 关闭；合并后仍需手动 `workflow_dispatch` 传 `image_tag` 才能把新流程带上生产。
+根因修复已随 PR #70 合并到 main `e1a1749`：投递清单 `deploy/deploy-bundle.json`、服务器同步脚本 `.github/scripts/deploy-sync.sh`、同 commit 检出与 sha256 校验、失败诊断与凭据清理、仓库内端口/挂载门禁。P0 关闭；因 PR 同时改动 `deploy/deploy-bundle.json`，push 自动触发 run `48329266399` 完成同源发版，三容器 healthy、公网冒烟全绿、manifest commit 与镜像 tag 一致。
 
 ## 三、Code Scanning：418 条的正确口径
 
