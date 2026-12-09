@@ -29,6 +29,8 @@ FROM eclipse-temurin:25-jre
 RUN groupadd --system app \
  && useradd --system --gid app --home-dir /app --no-create-home --shell /usr/sbin/nologin app \
  && apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+      -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
  && apt-get install -y --no-install-recommends curl \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -43,4 +45,6 @@ RUN mkdir -p /app/uploads && chown app:app /app/uploads
 USER app
 ENV TZ=Asia/Shanghai
 EXPOSE 8081
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8081/api/actuator/health/readiness || exit 1
 ENTRYPOINT ["java", "-jar", "application.jar"]
