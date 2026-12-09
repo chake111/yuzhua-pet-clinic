@@ -5,14 +5,15 @@ WORKDIR /src
 ENV MAVEN_ARGS="-Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.interval=5000 -Daether.transport.http.retryHandler.intervalMax=300000 -Dmaven.wagon.http.retryHandler.count=8"
 COPY pom.xml lombok.config ./
 COPY config ./config
-# Maven Central 偶发 429，单次重试窗口耗尽后整命令再重试
+# Maven Central 偶发 429，先按可重试方式预热依赖，避免限流打断正式构建
 RUN for attempt in 1 2 3; do \
-      mvn -B -q -DskipTests dependency:go-offline && exit 0; \
+      mvn -B -q dependency:go-offline && exit 0; \
       if [ "$attempt" -lt 3 ]; then \
         echo "Maven 依赖解析失败（第 ${attempt}/3 次），等待后重试"; \
         sleep "$((attempt * 15))"; \
       fi; \
     done; exit 1
+RUN mvn -B -q -DskipTests dependency:go-offline
 COPY config ./config
 COPY src ./src
 RUN mvn -B -q -DskipTests package
