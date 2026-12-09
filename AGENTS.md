@@ -29,3 +29,4 @@
 - 创建 PR 须使用 `yuzhua-ai-bot` 账号（`main` 开启了 `enforce_admins=true` 与 `CODEOWNERS` `@chake111` 审核，用 `chake111` 建 PR 会触发自审死锁）。运行 `gh pr create` 前先用 `gh auth status` 核验账号，必要时切到 `yuzhua-ai-bot` 或注入进程级 `GH_TOKEN`；本机未登录时先提示用户，不用 `chake111` 创建。
 - 改动涉及外部状态、破坏性操作或扩大既有契约时，先说明影响并获确认再执行。
 - 深度规范与排障入口：[`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md)、[`docs/部署步骤.md`](docs/部署步骤.md)、[`docs/adr/`](docs/adr/)；局部规则见 [`frontend/AGENTS.md`](frontend/AGENTS.md)、[`backend/AGENTS.md`](backend/AGENTS.md)、[`deploy/AGENTS.md`](deploy/AGENTS.md)；操作流程见 `.agents/skills/`（`verify-gate`、`create-pr`、`e2e-and-artifacts`、`test-audit`）。
+- 新增或改名工作流须先按 [`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md) 第 4 节的 Actions 事件策略核对清单配好放行策略再提 PR。
