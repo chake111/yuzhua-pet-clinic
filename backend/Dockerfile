@@ -32,7 +32,12 @@ RUN groupadd --system app \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
       -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
  && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && java -version
+# 原因: Ubuntu 基础镜像自带 Canonical 的 ACME 测试服务 pebble（不经 deb 交付、无包归属），
+# 运行时只跑 java，删除该二进制及其 Go stdlib 漏洞面，并断言确实已不存在
+RUN rm -f /usr/bin/pebble /usr/bin/pebble-challtestsrv \
+ && test ! -e /usr/bin/pebble
 WORKDIR /app
 COPY --chown=app:app --from=layers /layers/extracted/dependencies/ ./
 COPY --chown=app:app --from=layers /layers/extracted/spring-boot-loader/ ./

@@ -20,6 +20,8 @@
     <properties>
         <java.version>25</java.version>
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <!-- mybatis 3.5.19 传递依赖的 ognl 3.4.4 存在 CVE-2026-113730，显式提升到已修复版本 -->
+        <ognl.version>3.4.13</ognl.version>
         <jjwt.version>0.13.0</jjwt.version>
         <!-- 在线接口文档（OpenAPI 3 / Swagger UI） -->
         <springdoc.version>3.2.0</springdoc.version>
@@ -69,6 +71,12 @@
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <!-- mybatis 3.5.19 未升级 ognl，直接声明以覆盖其传递版本 -->
+        <dependency>
+            <groupId>ognl</groupId>
+            <artifactId>ognl</artifactId>
+            <version>${ognl.version}</version>
         </dependency>
 
         <dependency>
