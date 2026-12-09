@@ -1213,7 +1213,7 @@
       line-height: 1.65;
     }
 
-    /* 2.2 WS 精简摘要 + 原生 <details> 15 帧折叠清单 + 临床「建议到院」卡 */
+    /* 2.2 WS 精简摘要 + 原生 <details> 16 帧折叠清单 + 临床「建议到院」卡 */
     .ws-stats {
       display: flex;
       align-items: baseline;
@@ -2394,7 +2394,7 @@
             <div class="seg-scroller" role="tablist" aria-label="核心业务链路">
               <button type="button" class="seg-btn" role="tab" id="tab-all" data-trace="all" aria-selected="true">全景总览</button>
               <button type="button" class="seg-btn" role="tab" id="tab-booking" data-trace="booking" aria-selected="false">抢号防超卖</button>
-              <button type="button" class="seg-btn" role="tab" id="tab-ws" data-trace="ws" aria-selected="false">WS 15 帧<span class="tab-ext">问诊</span></button>
+              <button type="button" class="seg-btn" role="tab" id="tab-ws" data-trace="ws" aria-selected="false">WS 16 帧<span class="tab-ext">问诊</span></button>
               <button type="button" class="seg-btn" role="tab" id="tab-coldstart" data-trace="coldstart" aria-selected="false">冷启动<span class="tab-ext">与</span>稳态<span class="tab-ext">读</span></button>
             </div>
             <button type="button" class="gate-filter-pill" id="gateFilterPill" hidden aria-label="清除门禁反查高亮">
@@ -2550,7 +2550,7 @@
                 </button>
                 <button type="button" class="node-btn" data-node="be-ws">
                   <span class="node-title">原生 WS 与定时清扫</span>
-                  <span class="node-sub">15 密封帧 · 300s 租约</span>
+                  <span class="node-sub">16 密封帧 · 300s 租约</span>
                 </button>
               </div>
             </div>
@@ -2789,12 +2789,12 @@
         </div>
       </article>
 
-      <!-- 2.2 原生 WebSocket 15 密封帧实时问诊 -->
+      <!-- 2.2 原生 WebSocket 16 密封帧实时问诊 -->
       <article class="mech-section">
         <div class="mech-header">
           <div class="mech-title-wrap">
             <span class="mech-idx">2.2</span>
-            <h3>原生 WebSocket 15 密封帧实时问诊</h3>
+            <h3>原生 WebSocket 16 密封帧实时问诊</h3>
           </div>
           <span class="mech-source">ConsultWsClientFrame.java · ConsultWsServerFrame.java · consultSocket.ts</span>
         </div>
@@ -2833,11 +2833,12 @@
 
         <div class="ws-disclosure-bar">
           <details class="inline-disclosure">
-            <summary>15 类密封帧清单（4 上行 + 11 下行）</summary>
+            <summary>16 类密封帧清单（5 上行 + 11 下行）</summary>
             <div class="disclosure-body frame-grid">
               <div>
-                <div class="frame-col-head">客户端上行（4 类）</div>
+                <div class="frame-col-head">客户端上行（5 类）</div>
                 <dl class="frame-dl">
+                  <dt>AUTH</dt><dd>首帧 JWT 鉴权，握手后必须先发送</dd>
                   <dt>SUBSCRIBE</dt><dd>进房拉取最近 20 条正序历史</dd>
                   <dt>CHAT</dt><dd>发送文本、图片或建议到院卡片</dd>
                   <dt>READ</dt><dd>前台可见时触发的唯一已读回执</dd>
@@ -3367,7 +3368,7 @@ WHERE name = ? AND locked_until &lt;= NOW(3)</pre>
           nodes: [],
           overview: {
             k1: '当前视角', v1: '四层运行主干道与工程护栏并行对照',
-            k2: '关键协议 / 落点', v2: 'OpenAPI 3.1 · /api · WS 15 帧',
+            k2: '关键协议 / 落点', v2: 'OpenAPI 3.1 · /api · WS 16 帧',
             k3: '阻断护栏（侧轨）', v3: 'ESLint · Nginx 404 · ArchUnit · 唯一键',
             k4: '实测证据基线', v4: '76.81 KB · 0 超卖 · 1,386 全通',
             summary: '愈爪采用「单工程双端前端（Vue 3.5）→ Nginx 1.28 容器反代 → Spring Boot 4.1.3 / JDK 25 单向分层后端 → MySQL 8.4（13 表 0 物理外键）」四层架构，并由 L0–L4 五级工程门禁反向守护每一层不变量。',
@@ -3466,12 +3467,12 @@ WHERE name = ? AND locked_until &lt;= NOW(3)</pre>
           }
         },
         ws: {
-          name: 'WS 15 帧问诊',
+          name: 'WS 16 帧问诊',
           traceId: 'ws-session#11',
           wsMode: true,
           nodes: ['fe-client', 'fe-admin', 'edge-nginx', 'be-auth', 'be-ws', 'db-mysql'],
           overview: {
-            k1: '链路预览', v1: '原生 WebSocket 15 密封帧（4 上行 + 11 下行）',
+            k1: '链路预览', v1: '原生 WebSocket 16 密封帧（5 上行 + 11 下行）',
             k2: '连接地址', v2: 'ws://<host>/api/ws/consult?token=<JWT>',
             k3: '核心防线', v3: 'Nginx 关 WS 日志 · 握手拒管理员 403 · 逐帧复核',
             k4: '集成证据', v4: 'ConsultWebSocketIT 4/4 通过 · isServerFrame 校验',
@@ -3524,7 +3525,7 @@ WHERE name = ? AND locked_until &lt;= NOW(3)</pre>
               guardTone: 'danger',
               guardDesc: 'ADMIN 禁入会话；改密/禁号逐帧断开',
               isBlock: true,
-              k1: 'L3 · 15 密封帧引擎', v1: 'ConcurrentWebSocketSessionDecorator（5s / 256KB）',
+              k1: 'L3 · 16 密封帧引擎', v1: 'ConcurrentWebSocketSessionDecorator（5s / 256KB）',
               k2: '后端源码', v2: 'WsHandshakeInterceptor · ConsultWebSocketHandler',
               k3: '侧向阻断', v3: '管理员握手即 403；已结束/被处置会话拒绝 CHAT',
               k4: '已读语义', v4: '仅 READ 帧写已读，回执增量 ID 单帧 <=200',
@@ -3679,8 +3680,8 @@ WHERE name = ? AND locked_until &lt;= NOW(3)</pre>
         },
         'mech-22': {
           layer: '2.2', chip: '4/4 IT PASS', tone: 'success',
-          title: '原生 WebSocket 15 密封帧协议与安全边界',
-          summary: '在线图文问诊面向宠物主人与医生双方，使用原生 WebSocket（ws://<host>/api/ws/consult?token=<JWT>）与 JDK 25 sealed interface 密封帧（4 上行 + 11 下行 = 15 类），彻底与预约单解耦（ADR-0001）。每条 CHAT 消息均先落库 consult_message 再广播 ACK / MSG。',
+          title: '原生 WebSocket 16 密封帧协议与安全边界',
+          summary: '在线图文问诊面向宠物主人与医生双方，使用原生 WebSocket（ws://<host>/api/ws/consult?token=<JWT>）与 JDK 25 sealed interface 密封帧（5 上行 + 11 下行 = 16 类），彻底与预约单解耦（ADR-0001）。每条 CHAT 消息均先落库 consult_message 再广播 ACK / MSG。',
           blockTitle: '握手拒管、逐帧复核与 Nginx 零日志',
           blockBody: '1) WsHandshakeInterceptor 在握手阶段直接拒绝管理员（HTTP 403）；2) handleTextMessage 对每条上行文本帧重调 AccountGuard 校验启用态与 token_version；3) Nginx /api/ws/ 强制 access_log off 与 error_log /dev/null crit 防止 ?token= 落盘；4) 后台处置轴与医患状态轴正交独立，单条屏蔽置 hidden=1 并留存审计原貌。',
           blockNeutral: false,
@@ -3832,12 +3833,12 @@ WHERE name = ? AND locked_until &lt;= NOW(3)</pre>
         },
         'be-ws': {
           layer: 'L3', chip: '', tone: 'ongoing',
-          title: '原生 WebSocket 15 密封帧与定时清扫任务',
-          summary: 'ConsultWebSocketHandler 承载宠物主人与医生实时图文问诊：采用 JDK 25 sealed interface 穷尽分发 4 类上行与 11 类下行帧，消息先落库再推送 ACK/MSG；AppointmentSweepTask 负责 30 分钟超时未支付清扫退号与过诊日未到诊标记。',
+          title: '原生 WebSocket 16 密封帧与定时清扫任务',
+          summary: 'ConsultWebSocketHandler 承载宠物主人与医生实时图文问诊：采用 JDK 25 sealed interface 穷尽分发 5 类上行与 11 类下行帧，消息先落库再推送 ACK/MSG；AppointmentSweepTask 负责 30 分钟超时未支付清扫退号与过诊日未到诊标记。',
           blockTitle: '握手隔离、逐帧鉴权与防死锁策略',
           blockBody: '1) WsHandshakeInterceptor 握手即拒绝管理员（403）；2) handleTextMessage 逐帧执行 AccountGuard 校验；3) 5s/256KB 串行写帧装饰器防并发写异常；4) 定时清扫受 ARCH-08 约束必须注入 SchedulerLease 且逐单独立事务防死锁 1213。',
           kvs: [
-            ['帧协议总计', '4 上行（SUBSCRIBE/CHAT/READ/PING）+ 11 下行 = 15 个密封帧'],
+            ['帧协议总计', '5 上行（AUTH/SUBSCRIBE/CHAT/READ/PING）+ 11 下行 = 16 个密封帧'],
             ['增量已读', 'SUBSCRIBE 仅补最近 20 条正序历史不标已读；READ 回执单帧 <=200 ID'],
             ['部署边界', '会话注册表驻留进程内，多实例需粘性会话或共享通道（见 ADR-0011）']
           ],

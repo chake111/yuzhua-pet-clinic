@@ -16,11 +16,12 @@
 - 新增业务规则或修复缺陷时，先写针对不变量与边界的失败单测并跑 L0 确认红灯，再写实现；单测只测基础可用性与复杂不变量，不写凑覆盖率的空壳或透传测试。
 - 源码默认不写注释：仅白名单高风险边界写 `<= 16` 行文档注释；普通非显然约束用独立行 `// 原因: ...` 或 `// TODO(#n): ...`，不用行尾注释或 `/* */` 块注释；不通过新增抑制注释或调大 `.guardrails/` 预算绕过门禁（细则见 [`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md)）。
 - 浏览器兼容基线以 Baseline 2025（含 iOS Safari 18.3+）为准，优先原生 Web 平台特性（`popover="auto"`、`scrollbar-color`、`:user-invalid`），不引入外部 polyfill。
-- 按阶段分层验证，不跨层（完整 L2/L3 流水线见 [`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md) 或对应 skill）：
+- 按阶段分层验证，不跨层（完整 L2/L3/L4 流水线见 [`docs/工程规范与门禁说明.md`](docs/工程规范与门禁说明.md) 或对应 skill）：
   - L0（编辑中高频，免 Docker）：在 `backend/` 运行 `mvn test -DexcludedGroups=meta`；在 `frontend/` 运行 `npm run test:fast`。
   - L1（小段收尾，免 Docker）：在 `backend/` 运行 `mvn test [-Dtest=<类>]`；在 `frontend/` 运行 `npm run api:check && npm run typecheck && npm run lint && npm run style-guard && npm run deadcode && npm run test:coverage`（单测文件用 `node --test tests/<文件>.test.mjs`）；编排改动运行 `docker compose config -q`。
   - L2（大改完成或合并前，需 Docker）：依次跑后端 `mvn --batch-mode --no-transfer-progress verify`、前端 `npm run verify` 与 `npm run test:lcov-report`、跨端 diff 覆盖率、增量变异测试、指标聚合、注释基线、`jscpd`、`.github/scripts/*.test.mjs` 与 `docker compose config -q`。
   - L3（动到对应链路或发布前按需）：全量截图、k6 压测、隔离栈 E2E、演示视频导出与离线测试审计。
+  - L4（周期定时，不阻塞 PR）：由 `scheduled-quality.yml` 与 `security.yml` 承担 PIT/Stryker nightly、CodeQL 与 trivy image。
 
 ## 提交、PR 与协作边界
 
