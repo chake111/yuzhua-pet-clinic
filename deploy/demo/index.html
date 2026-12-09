@@ -456,9 +456,12 @@
   </footer>
   <script>
     (function () {
+      var isSafeAssetUrl = function (url) {
+        return typeof url === 'string' && url !== '' && !/^[a-z][a-z0-9+.\-]*:/i.test(url) && url.slice(0, 2) !== '//';
+      };
       var hydrateImg = function (img) {
         var real = img && img.getAttribute('data-src');
-        if (real) {
+        if (isSafeAssetUrl(real)) {
           img.removeAttribute('data-src');
           img.src = real;
         }
