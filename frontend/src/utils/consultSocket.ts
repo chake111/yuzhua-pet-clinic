@@ -42,7 +42,13 @@ function hasString(record: Record<string, unknown>, key: string): boolean {
   return typeof record[key] === 'string'
 }
 
-const FRAME_VALIDATORS: Record<ConsultWsServerFrame['type'], (r: Record<string, unknown>) => boolean> = {
+type FrameValidator = (r: Record<string, unknown>) => boolean
+
+function toValidatorMap(validators: Record<ConsultWsServerFrame['type'], FrameValidator>): Map<string, FrameValidator> {
+  return new Map(Object.entries(validators))
+}
+
+const FRAME_VALIDATORS = toValidatorMap({
   READY: (r) => hasString(r, 'name'),
   HISTORY: (r) => hasNumber(r, 'sessionId') && Array.isArray(r.messages),
   MSG: (r) => isPlainRecord(r.message),
@@ -54,7 +60,7 @@ const FRAME_VALIDATORS: Record<ConsultWsServerFrame['type'], (r: Record<string, 
   MODERATION: (r) => hasNumber(r, 'sessionId') && hasNumber(r, 'moderateStatus'),
   ERROR: (r) => hasString(r, 'msg'),
   PONG: () => true
-}
+})
 
 /**
  * 在运行期校验未知 JSON 载荷是否为合法的 ConsultWsServerFrame。
@@ -63,8 +69,9 @@ const FRAME_VALIDATORS: Record<ConsultWsServerFrame['type'], (r: Record<string, 
  */
 export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
   if (!isPlainRecord(raw) || typeof raw.type !== 'string') return false
-  if (!Object.prototype.hasOwnProperty.call(FRAME_VALIDATORS, raw.type)) return false
-  return FRAME_VALIDATORS[raw.type as ConsultWsServerFrame['type']](raw)
+  const validate = FRAME_VALIDATORS.get(raw.type)
+  if (!validate) return false
+  return validate(raw)
 }
 
 const TERMINAL_CLOSE_REASONS = new Set(['unauthorized', 'forbidden', 'account disabled', 'unauthenticated'])

@@ -96,6 +96,12 @@ test('isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或�
   assert.equal(isServerFrame({ type: 'PRESENCE', sessionId: 9, doctorOnline: 'yes' }), false)
 })
 
+test('isServerFrame 不把原型链上的键名当作合法帧类型', () => {
+  for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+    assert.equal(isServerFrame({ type }), false)
+  }
+})
+
 test('buildUrl 不带 query token 或 sessionId 且 onopen 发送首帧 AUTH', () => {
   const states = []
   const frames = []
