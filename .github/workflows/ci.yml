@@ -213,6 +213,7 @@ jobs:
           npm ci --prefix .github/scripts --ignore-scripts
           node --test .github/scripts/*.test.mjs
           node .github/scripts/check-workflow-policy.mjs
+          node .github/scripts/check-deploy-contract.mjs
 
       - name: 汇总前端测试指标
         if: always()

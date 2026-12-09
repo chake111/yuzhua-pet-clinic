@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "paths": [
+    "compose.yaml",
+    "sql/01_schema.sql",
+    "sql/02_data.sql",
+    "deploy/observability"
+  ]
+}
