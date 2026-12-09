@@ -86,6 +86,11 @@ test('isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或�
     true
   )
   assert.equal(isServerFrame({ type: 'MESSAGE_VISIBILITY', sessionId: 9, messageId: 10, hidden: 1 }), true)
+  assert.equal(isServerFrame({ type: 'MSG', message: { id: 1 } }), true)
+  assert.equal(isServerFrame({ type: 'READ', sessionId: 9, readMessageIds: [1, 2], role: 'client' }), true)
+  assert.equal(isServerFrame({ type: 'PRESENCE', sessionId: 9, doctorOnline: false }), true)
+  assert.equal(isServerFrame({ type: 'SESSION', sessionId: 9, status: 2 }), true)
+  assert.equal(isServerFrame({ type: 'MODERATION', sessionId: 9, moderateStatus: 0 }), true)
   assert.equal(isServerFrame({ type: 'ERROR', msg: '会话已关闭', requestId: '2' }), true)
   assert.equal(isServerFrame({ type: 'PONG' }), true)
 
@@ -94,6 +99,11 @@ test('isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或�
   assert.equal(isServerFrame({ type: 'ACK', requestId: '1', message: { id: 1 } }), false)
   assert.equal(isServerFrame({ type: 'HISTORY', sessionId: '9', messages: [] }), false)
   assert.equal(isServerFrame({ type: 'PRESENCE', sessionId: 9, doctorOnline: 'yes' }), false)
+  assert.equal(isServerFrame({ type: 'MSG', message: 'not-an-object' }), false)
+  assert.equal(isServerFrame({ type: 'READ', sessionId: 9, readMessageIds: [1], role: 7 }), false)
+  assert.equal(isServerFrame({ type: 'SESSION', sessionId: 9, status: '2' }), false)
+  assert.equal(isServerFrame({ type: 'MODERATION', sessionId: 9 }), false)
+  assert.equal(isServerFrame({ type: 'MESSAGE_VISIBILITY', sessionId: 9, messageId: Number.NaN, hidden: 1 }), false)
 })
 
 test('isServerFrame 不把原型链上的键名当作合法帧类型', () => {
