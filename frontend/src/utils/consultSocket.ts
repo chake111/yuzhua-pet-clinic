@@ -42,25 +42,58 @@ function hasString(record: Record<string, unknown>, key: string): boolean {
   return typeof record[key] === 'string'
 }
 
+type FrameType = ConsultWsServerFrame['type']
 type FrameValidator = (r: Record<string, unknown>) => boolean
 
-function toValidatorMap(validators: Record<ConsultWsServerFrame['type'], FrameValidator>): Map<string, FrameValidator> {
-  return new Map(Object.entries(validators))
+const FRAME_VALIDATORS = {
+  READY: (r: Record<string, unknown>) => hasString(r, 'name'),
+  HISTORY: (r: Record<string, unknown>) => hasNumber(r, 'sessionId') && Array.isArray(r.messages),
+  MSG: (r: Record<string, unknown>) => isPlainRecord(r.message),
+  ACK: (r: Record<string, unknown>) =>
+    hasNumber(r, 'sessionId') && hasString(r, 'requestId') && isPlainRecord(r.message),
+  READ: (r: Record<string, unknown>) =>
+    hasNumber(r, 'sessionId') && Array.isArray(r.readMessageIds) && hasString(r, 'role'),
+  PRESENCE: (r: Record<string, unknown>) => hasNumber(r, 'sessionId') && typeof r.doctorOnline === 'boolean',
+  SESSION: (r: Record<string, unknown>) => hasNumber(r, 'sessionId') && hasNumber(r, 'status'),
+  MESSAGE_VISIBILITY: (r: Record<string, unknown>) =>
+    hasNumber(r, 'sessionId') && hasNumber(r, 'messageId') && hasNumber(r, 'hidden'),
+  MODERATION: (r: Record<string, unknown>) => hasNumber(r, 'sessionId') && hasNumber(r, 'moderateStatus'),
+  ERROR: (r: Record<string, unknown>) => hasString(r, 'msg'),
+  PONG: () => true
+} satisfies Record<FrameType, FrameValidator>
+
+function isFrameType(value: string): value is FrameType {
+  // 原因: 只认自有属性，避免 toString、constructor 等原型链键名被当成合法帧类型
+  return Object.hasOwn(FRAME_VALIDATORS, value)
 }
 
-const FRAME_VALIDATORS = toValidatorMap({
-  READY: (r) => hasString(r, 'name'),
-  HISTORY: (r) => hasNumber(r, 'sessionId') && Array.isArray(r.messages),
-  MSG: (r) => isPlainRecord(r.message),
-  ACK: (r) => hasNumber(r, 'sessionId') && hasString(r, 'requestId') && isPlainRecord(r.message),
-  READ: (r) => hasNumber(r, 'sessionId') && Array.isArray(r.readMessageIds) && hasString(r, 'role'),
-  PRESENCE: (r) => hasNumber(r, 'sessionId') && typeof r.doctorOnline === 'boolean',
-  SESSION: (r) => hasNumber(r, 'sessionId') && hasNumber(r, 'status'),
-  MESSAGE_VISIBILITY: (r) => hasNumber(r, 'sessionId') && hasNumber(r, 'messageId') && hasNumber(r, 'hidden'),
-  MODERATION: (r) => hasNumber(r, 'sessionId') && hasNumber(r, 'moderateStatus'),
-  ERROR: (r) => hasString(r, 'msg'),
-  PONG: () => true
-})
+// 原因: 逐帧静态分派，不用载荷里的 type 做方法名索引调用；漏掉帧类型时返回值类型检查会失败
+function validateFrame(type: FrameType, r: Record<string, unknown>): boolean {
+  switch (type) {
+    case 'READY':
+      return FRAME_VALIDATORS.READY(r)
+    case 'HISTORY':
+      return FRAME_VALIDATORS.HISTORY(r)
+    case 'MSG':
+      return FRAME_VALIDATORS.MSG(r)
+    case 'ACK':
+      return FRAME_VALIDATORS.ACK(r)
+    case 'READ':
+      return FRAME_VALIDATORS.READ(r)
+    case 'PRESENCE':
+      return FRAME_VALIDATORS.PRESENCE(r)
+    case 'SESSION':
+      return FRAME_VALIDATORS.SESSION(r)
+    case 'MESSAGE_VISIBILITY':
+      return FRAME_VALIDATORS.MESSAGE_VISIBILITY(r)
+    case 'MODERATION':
+      return FRAME_VALIDATORS.MODERATION(r)
+    case 'ERROR':
+      return FRAME_VALIDATORS.ERROR(r)
+    case 'PONG':
+      return FRAME_VALIDATORS.PONG()
+  }
+}
 
 /**
  * 在运行期校验未知 JSON 载荷是否为合法的 ConsultWsServerFrame。
@@ -69,9 +102,8 @@ const FRAME_VALIDATORS = toValidatorMap({
  */
 export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
   if (!isPlainRecord(raw) || typeof raw.type !== 'string') return false
-  const validate = FRAME_VALIDATORS.get(raw.type)
-  if (!validate) return false
-  return validate(raw)
+  if (!isFrameType(raw.type)) return false
+  return validateFrame(raw.type, raw)
 }
 
 const TERMINAL_CLOSE_REASONS = new Set(['unauthorized', 'forbidden', 'account disabled', 'unauthenticated'])

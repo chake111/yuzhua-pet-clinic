@@ -13,8 +13,12 @@ RUN node tools/postbuild-assets.mjs --gzip-only /src/demo-stage
 
 FROM nginx:1.28-alpine
 # 基础 tag 只锁大版本，补丁 revision 会落后于 Alpine 仓库；构建期统一升级以消掉有补丁的 CRITICAL
+# 官方镜像把 nginx 版本钉在 /etc/apk/world，不清钉 apk upgrade 不会跟着 Alpine 升到修复 revision
 # pid 路径随包版本会变（/var/run 或 /run），整行替换并断言命中，避免 sed 静默不生效
-RUN apk upgrade --no-cache \
+RUN sed -i 's,^nginx=.*,nginx,' /etc/apk/world \
+ && grep -qx 'nginx' /etc/apk/world \
+ && apk upgrade --no-cache \
+ && test "$(apk version -t "$(apk info -v nginx | sed 's/^nginx-//')" 1.28.3-r8)" != '<' \
  && sed -i 's,^pid.*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
  && grep -q '^pid /tmp/nginx.pid;$' /etc/nginx/nginx.conf \
  && chown -R nginx:nginx /var/cache/nginx /var/log/nginx
