@@ -1,9 +1,18 @@
 # 构建阶段：不依赖宿主机 Maven
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
+# Maven 3.9 原生传输读 aether.transport.http.*，wagon 项留给旧传输兜底
+ENV MAVEN_ARGS="-Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.interval=5000 -Daether.transport.http.retryHandler.intervalMax=300000 -Dmaven.wagon.http.retryHandler.count=8"
 COPY pom.xml lombok.config ./
 COPY config ./config
-RUN mvn -B -q -DskipTests dependency:go-offline
+# Maven Central 偶发 429，单次重试窗口耗尽后整命令再重试
+RUN for attempt in 1 2 3; do \
+      mvn -B -q -DskipTests dependency:go-offline && exit 0; \
+      if [ "$attempt" -lt 3 ]; then \
+        echo "Maven 依赖解析失败（第 ${attempt}/3 次），等待后重试"; \
+        sleep "$((attempt * 15))"; \
+      fi; \
+    done; exit 1
 COPY config ./config
 COPY src ./src
 RUN mvn -B -q -DskipTests package
