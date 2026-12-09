@@ -244,6 +244,7 @@ jobs:
           "${SSH[@]}" "$remote_env; bash /tmp/deploy-sync.sh /tmp/yuzhua-deploy-bundle.tgz /tmp/yuzhua-deploy-paths.txt /tmp/yuzhua-compose.sha256 /tmp/yuzhua-deploy-manifest.json \"\$IMAGE_TAG\""
 
           read -r -d '' REMOTE_DEPLOY <<'REMOTE' || true
+          exec 3>&1 1>&2
           set -euo pipefail
           cd "$DEPLOY_PATH"
           diagnose() {
@@ -264,14 +265,46 @@ jobs:
             echo '::endgroup::'
           }
           trap diagnose ERR
+          container_image() {
+            local svc=$1 cid
+            cid=$(docker compose ps -q "$svc" 2>/dev/null || true)
+            [ -n "$cid" ] || return 0
+            docker inspect --format '{{.Image}}' "$cid" 2>/dev/null || true
+          }
           docker pull "${BACKEND_IMAGE}:${IMAGE_TAG}"
           docker pull "${WEB_IMAGE}:${IMAGE_TAG}"
           docker tag "${BACKEND_IMAGE}:${IMAGE_TAG}" yuzhua-backend:local
           docker tag "${WEB_IMAGE}:${IMAGE_TAG}" yuzhua-web:local
           docker compose up -d --no-build --wait --wait-timeout 360
-          trap - ERR
+
+          report=""
+          for svc in backend web; do
+            expected=$(docker image inspect --format '{{.Id}}' "yuzhua-${svc}:local" 2>/dev/null || true)
+            actual=$(container_image "$svc")
+            if [ "$expected" != "$actual" ]; then
+              echo "::warning::image drift on ${svc}: expected=${expected:-<none>} actual=${actual:-<none>}; recreating only this service"
+              docker compose up -d --no-build --force-recreate --wait --wait-timeout 360 "$svc"
+              actual=$(container_image "$svc")
+            fi
+            item=$(printf '"%s":{"expected":"%s","actual":"%s"}' "$svc" "$expected" "$actual")
+            if [ -n "$report" ]; then report="$report,$item"; else report="$item"; fi
+          done
+          printf '{%s}\n' "$report" >&3
           REMOTE
-          "${SSH[@]}" "$remote_env; $REMOTE_DEPLOY"
+          "${SSH[@]}" "$remote_env; $REMOTE_DEPLOY" > /tmp/yuzhua-image-sync.json
+      - name: Verify running image ids match the deployed tags
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          report=/tmp/yuzhua-image-sync.json
+          if [ ! -f .github/scripts/check-deploy-image-sync.mjs ]; then
+            echo "::error::image sync gate is absent from checkout ${IMAGE_TAG}; dispatching an image_tag older than the gate commit is not supported"
+            exit 1
+          fi
+          echo '--- image sync report ---'
+          cat "$report"
+          node .github/scripts/check-deploy-image-sync.mjs "$report"
       - name: Smoke-test the live site
         run: |
           set -euo pipefail

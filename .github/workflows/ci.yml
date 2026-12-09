@@ -214,6 +214,7 @@ jobs:
           node --test .github/scripts/*.test.mjs
           node .github/scripts/check-workflow-policy.mjs
           node .github/scripts/check-deploy-contract.mjs
+          node .github/scripts/check-deploy-image-sync.mjs --self-test
 
       - name: 汇总前端测试指标
         if: always()
