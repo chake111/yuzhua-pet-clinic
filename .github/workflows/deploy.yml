@@ -151,12 +151,57 @@ jobs:
     steps:
       - name: Resolve image tag
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          BUILD_TAG: ${{ needs.build.outputs.image_tag }}
         run: |
-          if [ -n "${{ inputs.image_tag }}" ]; then
-            echo "image_tag=${{ inputs.image_tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "image_tag=${{ needs.build.outputs.image_tag }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          tag="${INPUT_TAG:-$BUILD_TAG}"
+          if [ "${#tag}" -ne 40 ] || [ -n "${tag//[0-9a-f]/}" ]; then
+            echo "::error::image_tag must be a full 40-character commit SHA, got: $tag"
+            exit 1
           fi
+          echo "image_tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check out deployment source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.meta.outputs.image_tag }}
+          persist-credentials: false
+
+      - name: Prepare deploy bundle
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const crypto = require('node:crypto')
+          const bundle = JSON.parse(fs.readFileSync('deploy/deploy-bundle.json', 'utf8'))
+          if (bundle.schemaVersion !== 1 || !Array.isArray(bundle.paths) || bundle.paths.length === 0) {
+            throw new Error('invalid deploy bundle manifest')
+          }
+          for (const rel of bundle.paths) {
+            if (path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..') || rel.includes('\0') || rel.includes(' ')) {
+              throw new Error(`unsafe bundle path: ${rel}`)
+            }
+            if (!fs.existsSync(rel)) throw new Error(`bundle path missing: ${rel}`)
+          }
+          fs.writeFileSync('/tmp/yuzhua-deploy-paths.txt', `${bundle.paths.join('\n')}\n`)
+          const digest = crypto.createHash('sha256').update(fs.readFileSync('compose.yaml')).digest('hex')
+          fs.writeFileSync('/tmp/yuzhua-compose.sha256', `${digest}\n`)
+          const manifest = {
+            commit: process.env.IMAGE_TAG,
+            schemaVersion: 1,
+            paths: bundle.paths,
+            composeSha256: digest,
+            syncedAt: new Date().toISOString(),
+          }
+          fs.writeFileSync('/tmp/yuzhua-deploy-manifest.json', `${JSON.stringify(manifest, null, 2)}\n`)
+          NODE
+          tar --force-local -czf /tmp/yuzhua-deploy-bundle.tgz -T /tmp/yuzhua-deploy-paths.txt
+
       - name: Deploy over SSH
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -176,9 +221,57 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/deploy_key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
-          SSH=(ssh -i "$HOME/.ssh/deploy_key" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o IdentitiesOnly=yes -o BatchMode=yes "${SSH_USER}@${SSH_HOST}")
+          SSH_OPTS=(-i "$HOME/.ssh/deploy_key" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o IdentitiesOnly=yes -o BatchMode=yes)
+          SSH=(ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}")
+          SCP=(scp "${SSH_OPTS[@]}")
+          case "$DEPLOY_PATH" in
+            /*) ;;
+            *) echo "::error::DEPLOY_PATH must be an absolute path"; exit 1 ;;
+          esac
+          remote_env="export DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH") IMAGE_TAG=$(printf '%q' "$IMAGE_TAG") BACKEND_IMAGE=$(printf '%q' "$BACKEND_IMAGE") WEB_IMAGE=$(printf '%q' "$WEB_IMAGE")"
+
+          "${SCP[@]}" \
+            /tmp/yuzhua-deploy-bundle.tgz \
+            /tmp/yuzhua-deploy-paths.txt \
+            /tmp/yuzhua-compose.sha256 \
+            /tmp/yuzhua-deploy-manifest.json \
+            .github/scripts/deploy-sync.sh \
+            "${SSH_USER}@${SSH_HOST}:/tmp/"
+
+          trap '"${SSH[@]}" "docker logout ghcr.io" || true' EXIT
           printf '%s\n' "$GHCR_PULL_TOKEN" | "${SSH[@]}" "docker login ghcr.io -u chake111 --password-stdin"
-          "${SSH[@]}" "set -euo pipefail; cd \"$DEPLOY_PATH\"; docker pull \"${BACKEND_IMAGE}:${IMAGE_TAG}\"; docker pull \"${WEB_IMAGE}:${IMAGE_TAG}\"; docker tag \"${BACKEND_IMAGE}:${IMAGE_TAG}\" yuzhua-backend:local; docker tag \"${WEB_IMAGE}:${IMAGE_TAG}\" yuzhua-web:local; docker compose up -d --no-build --wait --wait-timeout 360; docker logout ghcr.io"
+
+          "${SSH[@]}" "$remote_env; bash /tmp/deploy-sync.sh /tmp/yuzhua-deploy-bundle.tgz /tmp/yuzhua-deploy-paths.txt /tmp/yuzhua-compose.sha256 /tmp/yuzhua-deploy-manifest.json \"\$IMAGE_TAG\""
+
+          read -r -d '' REMOTE_DEPLOY <<'REMOTE' || true
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          diagnose() {
+            echo '::group::deploy diagnostics'
+            docker compose ps || true
+            for svc in $(docker compose ps --services 2>/dev/null || true); do
+              cid=$(docker compose ps -q "$svc" 2>/dev/null || true)
+              [ -n "$cid" ] || continue
+              echo "--- $svc ($cid) health ---"
+              docker inspect --format '{{json .State.Health}}' "$cid" 2>&1 || true
+              echo "--- $svc logs (tail 200) ---"
+              docker logs --tail 200 "$cid" 2>&1 || true
+            done
+            echo '--- compose sha256 ---'
+            sha256sum compose.yaml 2>&1 || true
+            echo '--- .deploy-manifest.json ---'
+            cat .deploy-manifest.json 2>&1 || true
+            echo '::endgroup::'
+          }
+          trap diagnose ERR
+          docker pull "${BACKEND_IMAGE}:${IMAGE_TAG}"
+          docker pull "${WEB_IMAGE}:${IMAGE_TAG}"
+          docker tag "${BACKEND_IMAGE}:${IMAGE_TAG}" yuzhua-backend:local
+          docker tag "${WEB_IMAGE}:${IMAGE_TAG}" yuzhua-web:local
+          docker compose up -d --no-build --wait --wait-timeout 360
+          trap - ERR
+          REMOTE
+          "${SSH[@]}" "$remote_env; $REMOTE_DEPLOY"
       - name: Smoke-test the live site
         run: |
           set -euo pipefail

@@ -9,7 +9,7 @@
 | --- | --- |
 | main | `114ef95bd93349a797da98dbe5f5da387a45e3aa`，本地与 `origin/main` 一致，工作区干净 |
 | 开放 PR | 0 |
-| 当前最优先事项 | **main 的生产部署失败，web 容器 unhealthy** |
+| 当前最优先事项 | 生产已恢复；部署契约同源投递修复待合入并手动发版 |
 | 最新 Deploy | run `48281007769`：`build-and-push` 成功，`deploy` 失败，线上冒烟未执行 |
 | backend / frontend / security 检查 | 当前 main 对应检查成功，但不代表部署成功或镜像漏洞已消除 |
 | 开放 Code Scanning 告警 | 418：web 331、backend 85、CodeQL 2 |
@@ -32,27 +32,20 @@
 
 这表示 **114ef95 发布失败**；仅凭该日志不能进一步断言整个站点已经不可用，需要查服务器容器和反向代理状态。
 
-### 2.2 高概率原因，尚待服务器侧确认
+### 2.2 已确认根因（2026-12-09 22:40）
 
-#64 同时做了以下变更：
+#64 同时把容器内 nginx 监听端口从 80 改为 8080、仓库 `compose.yaml` 改为 `127.0.0.1:8088:8080`、web healthcheck 改为 `http://127.0.0.1:8080/healthz`。但 `deploy.yml` 只投递镜像，从不投递 `compose.yaml`；服务器上的文件停留在 11-19 版本（`127.0.0.1:8088:80` 与无端口的 `healthz`）。
 
-- nginx 容器内监听端口从 80 改为 8080；
-- 仓库 `compose.yaml` 改为 `127.0.0.1:8088:8080`；
-- web healthcheck 改为请求 `127.0.0.1:8080/healthz`。
+服务器只读取证确认：`docker ps` 显示 `yuzhua-web-1` 为 `127.0.0.1:8088->80/tcp (unhealthy)`；健康日志连续报 `wget: can't connect to remote host (127.0.0.1): Connection refused`（`FailingStreak=715`）；容器日志与构建日志显示 nginx 1.30 正常启动，构建期非 root 探活 `8080/healthz` 成功。因此是契约漂移，不是镜像问题。
 
-当前 Deploy 流程只拉取镜像并在服务器既有部署目录执行 `docker compose up`，**不会同步仓库中的 `compose.yaml`**。若服务器仍使用旧的 80 端口映射或旧 healthcheck，新镜像就会被判为 unhealthy。
+### 2.3 已执行的恢复（可回退）
 
-因此首先核对服务器实际 compose 配置，而不是直接反复 rerun。上述是结合代码和失败症状得到的高概率判断，最终根因仍以服务器配置、容器健康日志为准。
+1. 备份服务器 `compose.yaml` 为 `compose.yaml.bak-20261209224033`，写入仓库当前版本（仅端口映射、healthcheck 与两个无影响的新增变量三处差异）。
+2. `docker compose up -d --no-build --wait --wait-timeout 360`：db 未重建，backend/web 按新契约 recreate，三容器全部 healthy。
+3. 复核：服务器 `curl http://127.0.0.1:8088/healthz` = 200，`/api/actuator/health` 为 UP；公网 `https://yuzhua-petclinic.top/healthz` = 200、`/` = 200、聚合健康为 UP；数据卷 `yuzhua_mysql_data` 保持原挂载。
+4. 一次性把 `compose.yaml`、`sql`、`deploy/observability` 与新增的 `.deploy-staging/`、`.deploy-manifest.json` 交给 `deploy` 用户，供 CI 同源投递使用（见 `docs/部署步骤.md` 7.2）。
 
-### 2.3 恢复顺序
-
-1. 只读检查服务器实际 `compose.yaml`、`docker compose ps`、web 容器健康检查日志和最近容器日志。
-2. 核对宿主端口、容器端口和 healthcheck 是否均为 8080，并确认反向代理仍访问宿主机 `127.0.0.1:8088`。
-3. 若确认为服务器 compose 未同步，按既有部署变更流程受控更新配置，并补上今后配置同步或版本一致性校验。
-4. 重新部署已验证的镜像 tag，等待 db、backend、web 全部 healthy。
-5. 确认 Deploy 的线上 smoke test 全部通过，再关闭此 P0。
-
-对服务器配置、容器和 Deploy 的操作会改变外部状态，执行前按项目协作约束说明影响并取得确认。
+根因修复已实现在本次 PR：投递清单 `deploy/deploy-bundle.json`、服务器同步脚本 `.github/scripts/deploy-sync.sh`、同 commit 检出与 sha256 校验、失败诊断与凭据清理、仓库内端口/挂载门禁。P0 关闭；合并后仍需手动 `workflow_dispatch` 传 `image_tag` 才能把新流程带上生产。
 
 ## 三、Code Scanning：418 条的正确口径
 
@@ -229,6 +222,6 @@ Code Scanning 从 **418 条降到 1 条**，CodeQL 两条与全部 web 镜像告
 
 该 CVE 是利用条件是“应用评估不可信 OGNL 表达式且使用宽松 MemberAccess、并把 stricter-invocation 当沙箱”；本项目只跑 mapper 里的固定动态 SQL，不存在不可信表达式入口。等 MyBatis 发布内置 ognl ≥ 3.4.13 的版本后升级即可关闭，属于上游阻塞项，不做忽略或降级处理。
 
-### 仍待处理：生产部署
+### 生产部署：已恢复
 
-`Deploy` 在 `9dce544`、`8d2ab9e` 两次运行仍失败在 `Deploy over SSH`，与镜像无关，仍是第二节的服务器 compose 端口/healthcheck 未同步问题（容器内 8080、宿主机 8088）。该项需要服务器侧只读核对后再受控更新配置。
+`Deploy` 在 `9dce544`、`8d2ab9e` 的失败与镜像无关，原因是服务器 compose 未同步（容器内 8080、宿主机 8088）。2026-12-09 22:40 已按第二节的备份与切换流程恢复，三容器 healthy、公网冒烟通过；根因修复见 `docs/修复计划-部署契约同源投递-20261209.md` 对应的 PR，合并后手动 `workflow_dispatch` 传已构建的 `image_tag` 完成首次同源发版。
