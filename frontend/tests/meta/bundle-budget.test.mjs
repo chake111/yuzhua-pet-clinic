@@ -17,6 +17,43 @@ import {
   validateBundleBudget
 } from '../../tools/bundle-budget.mjs'
 import { gzipDirectory, writeDemoPreloadManifest } from '../../tools/postbuild-assets.mjs'
+import { assertNoForbiddenEntryModules } from '../../tools/entry-boundary-check.mjs'
+
+test('入口禁止直接内联 Element Plus、图标与图表模块', () => {
+  for (const [moduleId, lib] of [
+    ['/work/node_modules/element-plus/es/components/button/index.mjs', 'element-plus'],
+    ['C:\\work\\node_modules\\@element-plus\\icons-vue\\dist\\index.mjs', '@element-plus/icons-vue'],
+    ['/work/node_modules/echarts/core.js', 'echarts']
+  ]) {
+    assert.throws(() => assertNoForbiddenEntryModules({
+      'app.js': {
+        type: 'chunk', fileName: 'app.js', isEntry: true, imports: [],
+        modules: { [moduleId]: {} }
+      }
+    }), (error) => error.message.includes(lib) && error.message.includes('app.js'))
+  }
+})
+
+test('入口静态依赖传递阻断，动态依赖与层叠样式资产通过', () => {
+  const bundle = {
+    'app.js': {
+      type: 'chunk', fileName: 'app.js', isEntry: true, imports: ['common.js'],
+      dynamicImports: ['chart.js'], modules: {}
+    },
+    'common.js': {
+      type: 'chunk', fileName: 'common.js', imports: ['app.js'],
+      modules: { '/work/src/common.ts': {} }
+    },
+    'chart.js': {
+      type: 'chunk', fileName: 'chart.js', imports: [],
+      modules: { '/work/node_modules/echarts/core.js': {} }
+    },
+    'app.css': { type: 'asset', source: '@layer element-plus { .el-button {} }' }
+  }
+  assert.doesNotThrow(() => assertNoForbiddenEntryModules(bundle))
+  bundle['common.js'].imports.push('chart.js')
+  assert.throws(() => assertNoForbiddenEntryModules(bundle), /echarts/)
+})
 
 function withTempDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'yuzhua-budget-test-'))

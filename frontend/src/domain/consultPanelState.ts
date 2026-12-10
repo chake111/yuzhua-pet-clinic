@@ -1,34 +1,9 @@
-import type { ConsultConnState } from './consultSocket.ts'
+import type { ConsultMessageVo, ConsultWsServerFrame, Schema } from '../api/types.ts'
+import type { ConsultConnState } from '../realtime/consultSocket.ts'
 
 export type ConsultKind = 'client' | 'admin'
 export type ConsultPreviewOwner = string | symbol | null
 export type ChatEmptyView = 'skeleton' | 'empty' | 'none'
-
-export interface ConsultMessageItem {
-  id: number
-  sessionId?: number
-  senderRole?: string
-  senderName?: string
-  msgType?: string
-  content?: string
-  isRead?: number
-  createTime?: string
-}
-
-export interface ConsultIncomingFrame {
-  type: string
-  sessionId?: number
-  messages?: readonly ConsultMessageItem[]
-  message?: ConsultMessageItem | null
-  doctorOnline?: boolean
-  role?: string
-  readMessageIds?: readonly number[]
-  status?: number
-  messageId?: number
-  hidden?: number
-  moderateStatus?: number
-  msg?: string
-}
 
 export interface ConsultPanelPropsSnapshot {
   sessionId: number
@@ -47,7 +22,7 @@ export interface ConsultSocketLike {
   connect(sessionId: number): void
   close(): void
   read(): boolean
-  chatConfirmed(content: string, msgType: string): Promise<unknown>
+  chatConfirmed(content: string, msgType: Schema<'ConsultMsgType'>): Promise<unknown>
 }
 
 export interface ConsultPanelDeps {
@@ -58,10 +33,10 @@ export interface ConsultPanelDeps {
   fetchMessages: (
     sessionId: number,
     query: { pageNum: number; pageSize: number; beforeId?: number }
-  ) => Promise<{ records: readonly ConsultMessageItem[]; total: number }>
+  ) => Promise<{ records: readonly ConsultMessageVo[]; total: number }>
   createSocket: (options: {
     kind: ConsultKind
-    onFrame: (frame: ConsultIncomingFrame) => void
+    onFrame: (frame: ConsultWsServerFrame) => void
     onState: (state: ConsultConnState) => void
   }) => ConsultSocketLike
   openImageViewer: (
@@ -139,7 +114,7 @@ export function buildModerationPatch(moderateStatus: number): {
   return { serverClosed: moderated, clearRows: moderated, shouldStop: moderated }
 }
 
-export function applyHistorySnapshot<T extends ConsultMessageItem>(
+export function applyHistorySnapshot<T extends ConsultMessageVo>(
   state: {
     currentRows: readonly T[]
     pendingRows: readonly T[]
@@ -169,7 +144,7 @@ export function applyHistorySnapshot<T extends ConsultMessageItem>(
 interface InternalCtx {
   deps: ConsultPanelDeps
   pageSize: number
-  rows: StateBox<ConsultMessageItem[]>
+  rows: StateBox<ConsultMessageVo[]>
   hasMore: StateBox<boolean>
   historyReady: StateBox<boolean>
   online: StateBox<boolean>
@@ -186,7 +161,7 @@ interface InternalCtx {
   pageVisible: StateBox<boolean>
   confirmedReadIds: Set<number>
   hiddenIds: Set<number>
-  pendingMessages: ConsultMessageItem[]
+  pendingMessages: ConsultMessageVo[]
   epoch: number
   sock: ConsultSocketLike | null
   fallbackOwner: symbol
@@ -203,7 +178,7 @@ function readDocVisibility(deps: ConsultPanelDeps): boolean {
   return doc ? doc.visibilityState !== 'hidden' : true
 }
 
-function pushOrQueueMessage(ctx: InternalCtx, msg: ConsultMessageItem): boolean {
+function pushOrQueueMessage(ctx: InternalCtx, msg: ConsultMessageVo): boolean {
   if (!ctx.historyReady.value) {
     ctx.pendingMessages.push(msg)
     return false
@@ -213,7 +188,7 @@ function pushOrQueueMessage(ctx: InternalCtx, msg: ConsultMessageItem): boolean 
   return true
 }
 
-function handleReadReceiptFrame(ctx: InternalCtx, frame: ConsultIncomingFrame): void {
+function handleReadReceiptFrame(ctx: InternalCtx, frame: Schema<'ReadReceiptFrame'>): void {
   const peerRole = ctx.myRole() === 'USER' ? 'DOCTOR' : 'USER'
   const ids = frame.readMessageIds
   if (!Array.isArray(ids) || frame.sessionId !== ctx.deps.getProps().sessionId || frame.role !== peerRole) return
@@ -225,7 +200,7 @@ function handleReadReceiptFrame(ctx: InternalCtx, frame: ConsultIncomingFrame): 
   }
 }
 
-function handleVisibilityIncoming(ctx: InternalCtx, frame: ConsultIncomingFrame): void {
+function handleVisibilityIncoming(ctx: InternalCtx, frame: Schema<'MessageVisibilityFrame'>): void {
   if (frame.messageId == null || frame.hidden == null) return
   const props = ctx.deps.getProps()
   if (frame.hidden === 1) {
@@ -236,15 +211,19 @@ function handleVisibilityIncoming(ctx: InternalCtx, frame: ConsultIncomingFrame)
     return
   }
   ctx.hiddenIds.delete(frame.messageId)
-  if (!frame.message || frame.message.sessionId !== props.sessionId) return
+  if (!isMessageItem(frame.message) || frame.message.sessionId !== props.sessionId) return
   if (pushOrQueueMessage(ctx, frame.message) && frame.message.senderRole !== ctx.myRole()) {
     ctx.markReadIfSeen()
   }
 }
 
-function createFrameHandlers(ctx: InternalCtx): Record<string, (f: ConsultIncomingFrame) => void> {
+function isMessageItem(message: ConsultMessageVo | undefined): message is ConsultMessageVo {
+  return typeof message?.id === 'number'
+}
+
+function createFrameHandlers(ctx: InternalCtx) {
   return {
-    HISTORY: (f) => {
+    HISTORY: (f: Schema<'HistoryFrame'>) => {
       const snap = applyHistorySnapshot(
         {
           currentRows: ctx.rows.value,
@@ -252,7 +231,7 @@ function createFrameHandlers(ctx: InternalCtx): Record<string, (f: ConsultIncomi
           hiddenIds: ctx.hiddenIds,
           confirmedReadIds: ctx.confirmedReadIds
         },
-        f.messages ?? [],
+        (f.messages ?? []).filter(isMessageItem),
         ctx.pageSize
       )
       ctx.rows.value = snap.rows
@@ -263,22 +242,22 @@ function createFrameHandlers(ctx: InternalCtx): Record<string, (f: ConsultIncomi
       // 原因: 服务端在 SUBSCRIBE 仅补发历史，已读回执需在渲染后按页面可见性决定是否触发
       ctx.markReadIfSeen()
     },
-    MSG: (f) => {
-      if (!f.message || f.message.sessionId !== ctx.deps.getProps().sessionId) return
+    MSG: (f: Schema<'MsgFrame'>) => {
+      if (!isMessageItem(f.message) || f.message.sessionId !== ctx.deps.getProps().sessionId) return
       pushOrQueueMessage(ctx, f.message)
       if (f.message.senderRole !== ctx.myRole()) ctx.markReadIfSeen()
     },
-    PRESENCE: (f) => {
+    PRESENCE: (f: Schema<'PresenceFrame'>) => {
       ctx.online.value = !!f.doctorOnline
     },
-    READ: (f) => handleReadReceiptFrame(ctx, f),
-    SESSION: (f) => {
+    READ: (f: Schema<'ReadReceiptFrame'>) => handleReadReceiptFrame(ctx, f),
+    SESSION: (f: Schema<'SessionFrame'>) => {
       if (f.status === 2) ctx.serverClosed.value = true
-      if (f.message?.id != null) pushOrQueueMessage(ctx, f.message)
+      if (isMessageItem(f.message)) pushOrQueueMessage(ctx, f.message)
       ctx.deps.emit('statusChanged', f)
     },
-    MESSAGE_VISIBILITY: (f) => handleVisibilityIncoming(ctx, f),
-    MODERATION: (f) => {
+    MESSAGE_VISIBILITY: (f: Schema<'MessageVisibilityFrame'>) => handleVisibilityIncoming(ctx, f),
+    MODERATION: (f: Schema<'ModerationFrame'>) => {
       const patch = buildModerationPatch(f.moderateStatus ?? 0)
       if (patch.serverClosed) ctx.serverClosed.value = true
       if (patch.clearRows) ctx.rows.value = []
@@ -288,7 +267,7 @@ function createFrameHandlers(ctx: InternalCtx): Record<string, (f: ConsultIncomi
       }
       ctx.deps.emit('statusChanged', f)
     },
-    ERROR: (f) => {
+    ERROR: (f: Schema<'ErrorFrame'>) => {
       if (!ctx.historyReady.value) {
         // 原因: HISTORY 初始化失败后连接已不可用，进入终止态并停掉重连
         ctx.stop()
@@ -395,8 +374,9 @@ async function loadEarlierMessages(ctx: InternalCtx): Promise<void> {
     const page = await ctx.deps.fetchMessages(sid, { pageNum: 1, pageSize: ctx.pageSize, beforeId: first.id })
     if (version !== ctx.epoch || sid !== ctx.deps.getProps().sessionId) return
     const metrics = ctx.deps.getScrollMetrics?.() ?? { height: 0, top: 0 }
-    ctx.rows.value = mergeConsultMessages(ctx.rows.value, page.records, ctx.hiddenIds, ctx.confirmedReadIds)
-    ctx.hasMore.value = page.records.length < page.total
+    const records = page.records.filter(isMessageItem)
+    ctx.rows.value = mergeConsultMessages(ctx.rows.value, records, ctx.hiddenIds, ctx.confirmedReadIds)
+    ctx.hasMore.value = records.length < page.total
     if (version === ctx.epoch) await ctx.deps.restoreScrollAnchor?.(metrics.height, metrics.top)
   } catch {
     // 原因: 请求层已弹出失败提示；保留游标与 hasMore 以便用户重试
@@ -405,7 +385,7 @@ async function loadEarlierMessages(ctx: InternalCtx): Promise<void> {
   }
 }
 
-function openShotViewer(ctx: InternalCtx, message: ConsultMessageItem): void {
+function openShotViewer(ctx: InternalCtx, message: ConsultMessageVo): void {
   const props = ctx.deps.getProps()
   const shots = ctx.rows.value.filter((item) => item.msgType === 'IMAGE')
   const index = shots.findIndex((item) => item.id === message.id)
@@ -424,7 +404,7 @@ function createInitialCtx(deps: ConsultPanelDeps): InternalCtx {
   const ctx: InternalCtx = {
     deps,
     pageSize: 20,
-    rows: box<ConsultMessageItem[]>([]),
+    rows: box<ConsultMessageVo[]>([]),
     hasMore: box(false),
     historyReady: box(false),
     online: box(false),
@@ -468,9 +448,23 @@ function createInitialCtx(deps: ConsultPanelDeps): InternalCtx {
 
 function createConnectionActions(ctx: InternalCtx) {
   const handlers = createFrameHandlers(ctx)
-  const onFrame = (frame: ConsultIncomingFrame): void => {
-    if (frame.sessionId != null && frame.sessionId !== ctx.deps.getProps().sessionId) return
-    handlers[frame.type]?.(frame)
+  const onFrame = (frame: ConsultWsServerFrame): void => {
+    if ('sessionId' in frame && frame.sessionId !== ctx.deps.getProps().sessionId) return
+    switch (frame.type) {
+      case 'HISTORY': return handlers.HISTORY(frame)
+      case 'MSG': return handlers.MSG(frame)
+      case 'PRESENCE': return handlers.PRESENCE(frame)
+      case 'READ': return handlers.READ(frame)
+      case 'SESSION': return handlers.SESSION(frame)
+      case 'MESSAGE_VISIBILITY': return handlers.MESSAGE_VISIBILITY(frame)
+      case 'MODERATION': return handlers.MODERATION(frame)
+      case 'ERROR': return handlers.ERROR(frame)
+      case 'READY':
+      case 'ACK':
+      case 'PONG': return
+    }
+    const exhaustive: never = frame
+    return exhaustive
   }
 
   const onState = (nextState: ConsultConnState): void => {
@@ -563,7 +557,7 @@ export function createConsultPanelController(deps: ConsultPanelDeps) {
     mount,
     unmount,
     loadEarlier: () => loadEarlierMessages(ctx),
-    openShot: (message: ConsultMessageItem) => openShotViewer(ctx, message),
+    openShot: (message: ConsultMessageVo) => openShotViewer(ctx, message),
     send: messaging.send,
     sendImageFile: messaging.sendImageFile,
     suggest: messaging.suggest

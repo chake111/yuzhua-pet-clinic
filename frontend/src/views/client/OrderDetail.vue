@@ -10,13 +10,12 @@ import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import {
   appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
-import { APPT_STATUS, CONSULT_TYPE, PERIOD, tagType, text } from '@/utils/dict'
+import { CONSULT_TYPE, PERIOD, text } from '@/utils/dict'
 import { weekdayLabel } from '@/utils/clinicTime'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import {
-  canSubmitPayment, formatPayCountdown, isPayExpired, needPayment, remainingPaySeconds
-} from '@/utils/paymentDeadline'
+import { deriveAppointmentViewState } from '@/domain/appointmentViewState'
+import { formatPayCountdown, remainingPaySeconds } from '@/domain/paymentDeadline'
 
 type RailStepState = 'done' | 'now' | 'todo' | 'skip' | 'stop' | 'bad'
 
@@ -61,27 +60,18 @@ let timer: ReturnType<typeof setInterval> | null = null
 let expiryRefresh = 0
 
 const images = computed(() => (order.value?.images || '').split(',').filter(Boolean))
-const needPay = computed(() => needPayment(order.value))
 const now = ref(Date.now())
-const paymentAllowed = computed(() => canSubmitPayment(order.value, now.value))
-
-const closed = computed(() => order.value?.status === 3 || order.value?.status === 4)
-const statusText = computed(() => {
-  if (needPay.value) return overdue.value ? '支付已超时' : '待支付'
-  return text(APPT_STATUS, order.value?.status)
-})
+const viewState = computed(() => order.value ? deriveAppointmentViewState(order.value, now.value) : null)
+const needPay = computed(() => viewState.value?.needsPayment ?? false)
+const paymentAllowed = computed(() => viewState.value?.canPay ?? false)
+const overdue = computed(() => viewState.value?.paymentExpired ?? false)
 const verdict = computed(() => {
   if (overdue.value) return { text: '支付已超时', tone: 'danger', note: '已过支付时限' }
-  if (order.value?.status === 3) return { text: '已取消', tone: 'terminated', note: cancelByLabel.value }
-  if (order.value?.status === 4) return { text: '未到诊', tone: 'terminated', note: '这次预约已过就诊时段' }
+  if (viewState.value?.stage === 'cancelled') return { text: '已取消', tone: 'terminated', note: cancelByLabel.value }
+  if (viewState.value?.stage === 'no-show') return { text: '未到诊', tone: 'terminated', note: '这次预约已过就诊时段' }
   return null
 })
-const statusTone = computed(() => {
-  // 原因: 支付超时仍停在待接诊态但已不可支付，需用 danger 色区别于正常待办
-  if (needPay.value) return overdue.value ? 'danger' : 'warning'
-  return tagType(APPT_STATUS, order.value?.status)
-})
-const queueLabel = computed(() => (closed.value ? '原排队号' : '排队号'))
+const queueLabel = computed(() => (viewState.value?.closed ? '原排队号' : '排队号'))
 const doctorMeta = computed(() =>
   [order.value?.doctorTitle, order.value?.departmentName].filter(Boolean).join(' · ')
 )
@@ -102,22 +92,21 @@ const dateParts = computed(() => {
 })
 
 const leftSeconds = computed(() => remainingPaySeconds(order.value, now.value))
-const overdue = computed(() => isPayExpired(order.value, now.value))
 const missingDeadline = computed(() => needPay.value && !order.value?.payDeadline)
 const countdown = computed(() => formatPayCountdown(leftSeconds.value * 1000))
 
-function buildActiveRail(o: AppointmentVo): RailStep[] {
-  const payLabel = o.payStatus === 2 ? '已退款' : o.payStatus === 1 ? '已支付' : '待支付'
-  const paidState: RailStepState = o.payStatus === 0 ? 'skip' : 'done'
-  if (o.status === 0) {
+function buildActiveRail(view: ReturnType<typeof deriveAppointmentViewState>): RailStep[] {
+  const payLabel = view.payment === 'refunded' ? '已退款' : view.payment === 'paid' ? '已支付' : '待支付'
+  const paidState: RailStepState = view.payment === 'unpaid' ? 'skip' : 'done'
+  if (view.stage === 'pending') {
     return [
-      { label: payLabel, state: o.payStatus === 0 ? 'now' : 'done' },
-      { label: '待接诊', state: o.payStatus === 0 ? 'todo' : 'now' },
+      { label: payLabel, state: view.payment === 'unpaid' ? 'now' : 'done' },
+      { label: '待接诊', state: view.payment === 'unpaid' ? 'todo' : 'now' },
       { label: '就诊中', state: 'todo' },
       { label: '已完成', state: 'todo' }
     ]
   }
-  if (o.status === 1) {
+  if (view.stage === 'accepted') {
     return [
       { label: payLabel, state: paidState },
       { label: '待接诊', state: 'done' },
@@ -125,7 +114,7 @@ function buildActiveRail(o: AppointmentVo): RailStep[] {
       { label: '已完成', state: 'todo' }
     ]
   }
-  if (o.status === 2) {
+  if (view.stage === 'completed') {
     return [
       { label: payLabel, state: paidState },
       { label: '待接诊', state: 'done' },
@@ -142,8 +131,8 @@ function buildActiveRail(o: AppointmentVo): RailStep[] {
 }
 
 const rail = computed<RailStep[]>(() => {
-  const o = order.value
-  if (!o) return []
+  const view = viewState.value
+  if (!view) return []
   // 原因: 终态仅保留已发生节点，防止将已超时/已取消订单渲染出不可达的后续步骤
   if (overdue.value) {
     return [
@@ -151,13 +140,13 @@ const rail = computed<RailStep[]>(() => {
       { label: '支付超时', state: 'bad' }
     ]
   }
-  if (o.status === 3 || o.status === 4) {
-    const first: RailStep = o.payStatus === 1 || o.payStatus === 2
+  if (view.closed) {
+    const first: RailStep = view.payment === 'paid' || view.payment === 'refunded'
       ? { label: '已支付', state: 'done' }
       : { label: '未支付', state: 'skip' }
-    return [first, { label: text(APPT_STATUS, o.status), state: 'stop' }]
+    return [first, { label: view.statusText, state: 'stop' }]
   }
-  return buildActiveRail(o)
+  return buildActiveRail(view)
 })
 
 const cancelByLabel = computed(() => {
@@ -186,29 +175,30 @@ function paymentNotice(o: AppointmentVo): OrderNotice {
 function cancelNotice(o: AppointmentVo): OrderNotice {
   const parts: string[] = []
   if (o.cancelTime) parts.push(`取消于 ${toDateTime(o.cancelTime)}。`)
-  if (o.payStatus === 2) parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
+  if (viewState.value?.payment === 'refunded') parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
   if (o.cancelReason) parts.push(`原因：${o.cancelReason}`)
   return { tone: 'terminated', body: parts.join('') }
 }
 
 const notice = computed<OrderNotice | null>(() => {
   const o = order.value
-  if (!o) return null
-  if (needPay.value) return paymentNotice(o)
-  if (o.status === 0) {
+  const view = viewState.value
+  if (!o || !view) return null
+  if (view.needsPayment) return paymentNotice(o)
+  if (view.canCancel) {
     return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { kind: 'action', label: '改期或取消', onClick: () => { void cancel() } } }
   }
-  if (o.status === 1) {
+  if (view.stage === 'accepted') {
     return {
       tone: 'quiet',
       body: '医生已接诊，请配合完成本次诊疗。'
     }
   }
-  if (o.status === 2 && o.isReviewed !== 1) {
+  if (view.canReview) {
     return { tone: 'quiet', lead: '本次就诊已完成', body: '给这次就诊写个评价，帮助其他宠物主人了解这位医生。' }
   }
-  if (o.status === 3) return cancelNotice(o)
-  if (o.status === 4) {
+  if (view.stage === 'cancelled') return cancelNotice(o)
+  if (view.stage === 'no-show') {
     return { tone: 'terminated', body: '系统没有记录到诊。需要继续就诊时，可以重新预约。' }
   }
   return null
@@ -217,26 +207,27 @@ const notice = computed<OrderNotice | null>(() => {
 const payLine = computed(() => {
   const o = order.value
   if (!o) return ''
-  if (o.payStatus === 1) return o.payTime ? `已支付 · ${toDateTime(o.payTime)}` : '已支付'
-  if (o.payStatus === 2) return '已退款'
+  if (viewState.value?.payment === 'paid') return o.payTime ? `已支付 · ${toDateTime(o.payTime)}` : '已支付'
+  if (viewState.value?.payment === 'refunded') return '已退款'
   return '未支付'
 })
 const payLineTone = computed(() => 'muted')
 
 const ops = computed<OrderOp[]>(() => {
   const o = order.value
-  if (!o) return []
+  const view = viewState.value
+  if (!o || !view) return []
   const list: OrderOp[] = []
-  if (o.status === 1) {
-    if (o.recordId) list.push({ label: '查看病历', kind: 'secondary', to: `/record/${o.recordId}` })
-  } else if (o.status === 2) {
+  if (view.stage === 'accepted') {
+    if (view.hasMedicalRecord) list.push({ label: '查看病历', kind: 'secondary', to: `/record/${o.recordId}` })
+  } else if (view.stage === 'completed') {
     // 原因: 病历卡片已提供查看病历入口，页尾动作区仅保留主操作评价/再次预约
-    if (o.isReviewed !== 1) {
+    if (view.canReview) {
       list.push({ label: '评价本次就诊', kind: 'primary', to: `/review/${o.id}` })
     } else {
       list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}` })
     }
-  } else if (o.status === 3 || o.status === 4) {
+  } else if (view.closed) {
     list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}` })
   }
   return list
@@ -269,10 +260,10 @@ async function pay(): Promise<void> {
 }
 
 async function cancel(): Promise<void> {
-  if (busy.value) return
+  if (busy.value || !viewState.value?.canCancel) return
   action.value = 'cancel'
   try {
-    const tip = order.value?.payStatus === 1
+    const tip = viewState.value.payment === 'paid' && order.value
       ? `取消后号源会退回，已支付的 ${money(order.value.amount)} 将原路退回。`
       : '取消后号源会退回，本次预约作废。'
     const result = await ElMessageBox.prompt(tip, '取消这次预约？', {
@@ -370,12 +361,12 @@ onBeforeUnmount(() => {
       </section>
 
       <div class="statusline">
-        <StatusChip v-if="!verdict" :tone="statusTone">{{ statusText }}</StatusChip>
+        <StatusChip v-if="!verdict" :tone="viewState?.statusTone">{{ viewState?.statusText }}</StatusChip>
         <span class="sub">{{ text(CONSULT_TYPE, order.consultType) }}</span>
         <span v-if="order.queueNo" class="queue">{{ queueLabel }}<b>{{ order.queueNo }}</b></span>
       </div>
 
-      <ol class="rail" :class="`t-${statusTone}`" :style="{ '--steps': rail.length }" aria-label="预约进度">
+      <ol class="rail" :class="`t-${viewState?.statusTone}`" :style="{ '--steps': rail.length }" aria-label="预约进度">
         <li
           v-for="(step, i) in rail"
           :key="`${step.label}-${i}`"
@@ -440,7 +431,7 @@ onBeforeUnmount(() => {
       <template v-if="record">
         <h2 class="sec">
           本次病历
-          <em v-if="order.isReviewed === 1">已评价</em>
+          <em v-if="viewState?.isReviewed">已评价</em>
         </h2>
         <div class="rec">
           <div class="rec-row"><span>诊断</span><b>{{ record.diagnosis || '—' }}</b></div>

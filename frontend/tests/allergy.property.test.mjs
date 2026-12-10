@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { formatPetHealthSummary, hasRealAllergy } from '../src/utils/allergy.ts'
+import { formatPetHealthSummary, hasRealAllergy } from '../src/domain/allergy.ts'
 import { pbtOptions } from './helpers/pbt.mjs'
 
 const EDGE_CHARS = ['。', '.', '．', ',', '，', '、', '!', '！', ';', '；', ' ', '\t', '\n', '\u3000']

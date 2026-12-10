@@ -9,15 +9,15 @@ import {
   createAppointment, doctorDetail, doctorSchedules, pets
 } from '@/api/user'
 import { PERIOD, text } from '@/utils/dict'
-import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
+import { dayLabel, money, toDate } from '@/utils/format'
 import { newIdempotencyKey } from '@/utils/idempotencyKey'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import { groupSlotsByDate, localNow, type DateSlotGroup } from '@/utils/schedule'
+import { localNow, type DateSlotGroup } from '@/domain/schedule'
+import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
 import ImageUpload from '@/components/ImageUpload.vue'
 import PetForm from '@/views/client/components/PetForm.vue'
 import PetPicker, { pickAfterLoad } from '@/components/PetPicker.vue'
 
-type ScheduleSlot = ScheduleVo & { workDate: string }
 type ErrorField = 'scheduleId' | 'petId' | 'symptom'
 
 const route = useRoute()
@@ -59,9 +59,8 @@ const form = reactive<{ petId: number | null; scheduleId: number | null; symptom
   images: ''
 })
 
-const grouped = computed(() =>
-  groupSlotsByDate(slotList.value.filter((s): s is ScheduleSlot => typeof s.workDate === 'string'))
-)
+const doctorStatus = computed(() => doctor.value ? (doctor.value.status ?? 0) : 1)
+const { groupedDays: grouped, nowTick, isBookable: bookable, isEnded } = useDoctorSchedules(slotList, { doctorStatus })
 
 const picked = computed(() => slotList.value.find((s) => s.id === form.scheduleId) || null)
 const pickedPet = computed(() => myPets.value.find((p) => p.id === form.petId) || null)
@@ -72,19 +71,8 @@ const slotLabel = computed(() => picked.value
   ? `${toDate(picked.value.workDate).slice(5).replace('-', '/')} ${text(PERIOD, picked.value.period)} ${picked.value.startTime?.slice(0, 5) ?? ''}–${picked.value.endTime?.slice(0, 5) ?? ''}`
   : '')
 
-// 原因: 由定时刷新的响应式时钟 nowTick 驱动 bookable 自动禁用跨过结束时间的时段
-const nowTick = ref('')
-let nowTimer: ReturnType<typeof setInterval> | null = null
-const clockNow = (): void => {
-  const n = localNow()
-  nowTick.value = `${n.date} ${n.hhmm}`
-}
-const bookable = (s: ScheduleVo): boolean => {
-  if (slotEnded(s, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) return false
-  return (!doctor.value || doctor.value.status === 1) && s.doctorAvailable !== false && s.status === 1 && (s.remainNum ?? 0) > 0
-}
 
-const dayRemain = (g: DateSlotGroup<ScheduleSlot>): number =>
+const dayRemain = (g: DateSlotGroup<ScheduleVo>): number =>
   g.list.filter(bookable).reduce((sum, s) => sum + (s.remainNum ?? 0), 0)
 
 const hasBookable = computed(() => grouped.value.some((g) => g.list.some(bookable)))
@@ -146,7 +134,7 @@ async function focusError(field: ErrorField): Promise<void> {
 // 原因: 页面停留期间若跨过已选时段结束时间，立即清空选中防带入提交
 watch(nowTick, () => {
   if (!form.scheduleId || !picked.value) return
-  if (slotEnded(picked.value, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) {
+  if (isEnded(picked.value)) {
     form.scheduleId = null
     errors.scheduleId = '已选时段已结束，请重新选择'
   }
@@ -182,8 +170,7 @@ function validateBeforeSubmit(): ErrorField | undefined {
   errors.petId = form.petId ? '' : '请选择就诊宠物'
   errors.symptom = form.symptom.trim() ? '' : '请描述宠物的症状'
   // 原因: 60 秒轮询时钟可能未触发更新，提交前必须取当前实时时刻兜底重校
-  const n = localNow()
-  if (form.scheduleId && (!picked.value || !bookable(picked.value) || slotEnded(picked.value, n.date, n.hhmm))) {
+  if (form.scheduleId && (!picked.value || !bookable(picked.value) || isEnded(picked.value, localNow()))) {
     form.scheduleId = null
     errors.scheduleId = '已选时段已不可预约，请重新选择'
   }
@@ -238,13 +225,10 @@ function onSymptomFocus(event: FocusEvent): void {
 }
 
 onMounted(() => {
-  clockNow()
-  nowTimer = setInterval(clockNow, 60000)
   void load()
 })
 
 onBeforeUnmount(() => {
-  if (nowTimer) clearInterval(nowTimer)
   ctaObserver?.disconnect()
 })
 
@@ -334,7 +318,7 @@ async function load(): Promise<void> {
               <span class="pd">{{ text(PERIOD, s.period) }}</span>
               <span class="tm">{{ s.startTime?.slice(0, 5) }}–{{ s.endTime?.slice(0, 5) }}</span>
               <span class="rm">
-                {{ doctor.status !== 1 ? '医生停诊' : s.doctorAvailable === false || s.status !== 1 ? '已停诊' : slotEnded(s, nowTick.slice(0, 10), nowTick.slice(11, 16)) ? '已结束' : (s.remainNum ?? 0) > 0 ? `剩 ${s.remainNum ?? 0} 个号` : '约满' }}
+                {{ doctor.status !== 1 ? '医生停诊' : s.doctorAvailable === false || s.status !== 1 ? '已停诊' : isEnded(s) ? '已结束' : (s.remainNum ?? 0) > 0 ? `剩 ${s.remainNum ?? 0} 个号` : '约满' }}
               </span>
             </button>
           </div>

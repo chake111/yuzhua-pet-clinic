@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import LoadFailure from '@/components/LoadFailure.vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, ReviewVo, ScheduleVo } from '@/api/types'
 import { doctorDetail, doctorReviews, doctorSchedules } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { PERIOD, text } from '@/utils/dict'
-import { dayLabel, money, slotEnded, toDate } from '@/utils/format'
+import { dayLabel, money, toDate } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import { groupSlotsByDate, localNow, type DateSlotGroup } from '@/utils/schedule'
+import type { DateSlotGroup } from '@/domain/schedule'
+import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
-type ScheduleSlot = ScheduleVo & { workDate: string }
 
 const route = useRoute()
 const router = useRouter()
@@ -37,14 +37,12 @@ const reviewTotal = ref(0)
 const reviewPage = ref(1)
 const days = 7
 
-const grouped = computed(() =>
-  groupSlotsByDate(slots.value.filter((s): s is ScheduleSlot => typeof s.workDate === 'string'))
-)
+const { groupedDays: grouped, isBookable: bookable, isEnded } = useDoctorSchedules(slots)
 const specialty = computed(() =>
   (doctor.value?.specialty || '').split(',').map((s) => s.trim()).filter(Boolean)
 )
 
-function dayRemain(g: DateSlotGroup<ScheduleSlot>): number {
+function dayRemain(g: DateSlotGroup<ScheduleVo>): number {
   return g.list.reduce((n, s) => n + (bookable(s) ? (s.remainNum ?? 0) : 0), 0)
 }
 
@@ -56,27 +54,15 @@ function firstBookable(list?: readonly ScheduleVo[]): ScheduleVo | null {
 }
 const nextSlot = computed(() => firstBookable(currentDay.value?.list))
 
-// 原因: 由定时刷新的响应式时钟 nowTick 驱动 bookable 自动禁用跨过结束时间的时段
-const nowTick = ref('')
-let nowTimer: ReturnType<typeof setInterval> | null = null
-const clockNow = (): void => {
-  const n = localNow()
-  nowTick.value = `${n.date} ${n.hhmm}`
-}
 
-function bookable(s: ScheduleVo): boolean {
-  if (slotEnded(s, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) return false
-  return s.doctorAvailable !== false && s.status === 1 && (s.remainNum ?? 0) > 0
-}
-
-function dayHasBookable(g: DateSlotGroup<ScheduleSlot>): boolean {
+function dayHasBookable(g: DateSlotGroup<ScheduleVo>): boolean {
   return g.list.some(bookable)
 }
 
 function slotState(s: ScheduleVo): string {
   if (s.doctorAvailable === false) return '医生停诊'
   if (s.status !== 1) return '已停诊'
-  if (slotEnded(s, nowTick.value.slice(0, 10), nowTick.value.slice(11, 16))) return '已结束'
+  if (isEnded(s)) return '已结束'
   if ((s.remainNum ?? 0) <= 0) return '约满'
   return `余 ${s.remainNum ?? 0} / ${s.totalNum ?? 0}`
 }
@@ -130,13 +116,7 @@ async function loadReviews(): Promise<void> {
 }
 
 onMounted(() => {
-  clockNow()
-  nowTimer = setInterval(clockNow, 60000)
   void load()
-})
-
-onBeforeUnmount(() => {
-  if (nowTimer) clearInterval(nowTimer)
 })
 
 async function load(): Promise<void> {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
 import * as viewer from '../src/utils/imageViewer.ts'
-import { ConsultSocket } from '../src/utils/consultSocket.ts'
-import { createConsultPanelController } from '../src/utils/consultPanelState.ts'
+import { ConsultSocket } from '../src/realtime/consultSocket.ts'
+import { createConsultPanelController } from '../src/domain/consultPanelState.ts'
 
 const originalWebSocketDesc = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket')
 const originalLocationDesc = Object.getOwnPropertyDescriptor(globalThis, 'location')

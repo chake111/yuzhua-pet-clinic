@@ -5,7 +5,7 @@ import {
   createConsultPanelController,
   resolveChatEmptyView,
   resolvePreviewOwner
-} from '../src/utils/consultPanelState.ts'
+} from '../src/domain/consultPanelState.ts'
 import { buildPreviewPayload, normalizeGalleryImages } from '../src/utils/imageGalleryState.ts'
 
 function panel(kind = 'client', previewOwner = null, doc = null, closed = false, overrides = {}) {

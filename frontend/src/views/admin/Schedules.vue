@@ -25,7 +25,7 @@ import {
   nextAvailablePeriod,
   samePeriodTime,
   validateBatchTemplates
-} from '@/utils/scheduleFormRules'
+} from '@/domain/scheduleFormRules'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
