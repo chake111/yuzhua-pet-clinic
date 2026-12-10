@@ -163,6 +163,30 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((self.deploy / ".env").read_text(), "YUZHUA_DB_PASSWORD=local-fixture\n")
         self.assertEqual((self.deploy / "operator-file").read_text(), "keep\n")
 
+    def test_ssh_activation_returns_only_the_image_report(self):
+        ids = [ref.split("@")[1] for ref in refs("b")]
+        report = {service: {"expected": image, "actual": image} for service, image in zip(SERVICES, ids)}
+        bin_path = self.root / "bin"
+        (bin_path / "ssh").write_text("""#!/usr/bin/env bash
+case "${!#}" in
+    *'docker login'*) read -r token; printf 'Login Succeeded\\n' ;;
+    *'deploy-release.sh'*) printf '%s\\n' "$TEST_IMAGE_REPORT" ;;
+esac
+""")
+        (bin_path / "scp").write_text("#!/usr/bin/env bash\nexit 0\n")
+        for command in ("ssh", "scp"):
+            (bin_path / command).chmod(0o755)
+
+        env = dict(self.env, GITHUB_RUN_ID="1", GITHUB_RUN_ATTEMPT="1",
+                   RUNNER_TEMP=str(self.root), SSH_USER="fixture", SSH_HOST="fixture",
+                   GHCR_PULL_TOKEN="fixture", TEST_IMAGE_REPORT=json.dumps(report))
+        result = subprocess.run(["bash", SCRIPTS / "ssh-release.sh", "activate"],
+                                env=env, text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertEqual(result.stdout.strip(), json.dumps(report))
+        self.assertIn("Login Succeeded", result.stderr)
+
     def test_unverifiable_baseline_stops_before_switch(self):
         (self.state / "no-digest").touch()
         self.phase("activate", self.stage(1, "b"), success=False)

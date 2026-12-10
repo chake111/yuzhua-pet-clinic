@@ -21,7 +21,7 @@ if [[ $phase == activate ]]; then
         .github/scripts/{deploy-release.sh,deploy-sync.sh} "$target:$incoming/"
     printf '%s\n' "$GHCR_PULL_TOKEN" |
         "${ssh_command[@]}" "$remote_env; docker login ghcr.io -u chake111 --password-stdin"
-fi
+fi >&2
 if [[ $phase == cleanup ]]; then
     trap 'rm -f -- "$key" "$known_hosts"' EXIT
     if [[ -f $key ]]; then
