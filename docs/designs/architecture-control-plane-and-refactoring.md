@@ -18,7 +18,7 @@
 2. **权限控制面**：将拦截器与 `ARCH-06` 升级为默认拒绝（Fail-Closed），以静态声明式全站权限基准表替代反射镜像断言测试，阻断未授权匿名写接口与非标准前缀访问；
 3. **跨端契约控制面**：保持既有 16 帧 WebSocket 密封协议（首帧 `AUTH`）不变，在 Stage 2 修复全部 OpenAPI 元数据与写参数校验缺陷（含 7 处状态/处置写接口直接切至 `PATCH` + `@Valid @RequestBody`）；全量剩余复数 REST 路径迁移与单 PR 切换 RFC 9457 `ProblemDetail` 作为紧随 Stage 3 的独立后续 RFC 推进（见 [Future Improvements](#future-improvements)）；
 4. **核心不变量与可证伪门禁控制面**：保留真实 MySQL 集成测试、部署契约/镜像对账/工作流策略零依赖门禁，以及面向 7 个核心高风险目标的 `tier1` 强制变异门禁，补齐全部进程内反向负例测试夹具，使每条核心门禁均可在单测中验证回归；
-5. **两级合入与受控发布控制面**：在 GitHub 公开仓原生能力上落地「Tier A 控制面变动强制 `@chake111` 审批，Tier B 纯实现变动全绿自动合入 `main`」，并在既有同源投递与镜像对账之上，将线上发布与镜像构建解耦为「`push` 自动构建推送不可变 SHA 镜像 + `workflow_dispatch` 人工触发并审批 `production` 部署 + 冒烟失败自动配套回滚」。
+5. **两级合入与受控发布控制面**：在 GitHub 公开仓原生能力上落地「Tier A 控制面变动强制 `@chake111` 审批，Tier B 纯实现变动全绿自动合入 `main`」，并在既有同源投递与镜像对账之上，将线上发布与镜像构建解耦为「`push` 自动构建推送镜像并记录两个服务的 digest + `workflow_dispatch` 人工触发并审批 `production` 部署 + 冒烟失败自动配套回滚」。
 
 **分阶段实施路线**：先在 **Stage 0** 修复仍存在的 P0 安全、监控、并发、WebSocket 事务放大、覆盖率盲区与发布解耦/回滚闭环；再在 **Stage 1** 剥离约 14,400 行重复注释检查、三模型 LLM 审批与冗余离线脚本（保留 8 个零依赖部署与工作流策略脚本），收敛为 4 个工作流并上线两级自动合入与 `production` 人工确认发布；随后在 **Stage 2** 完成 OpenAPI 元数据与 7 处 `PATCH` 契约修复、抽离 3 个纯 `Policy` 与 `AdminUserDetailQuery`；最后在 **Stage 3** 拆分前端热点视图与 `src/utils/` 域规则模块，并在构建期无损守住移动端首屏 `<= 85 KB gz` 边界。
 
@@ -79,8 +79,8 @@
    * 服务端 5xx 故障恢复真实 HTTP 5xx 状态码以修复 Grafana 错误率面板，前端 `http.ts` 建立完整的非 2xx 与空响应契约；
    * 补齐增量覆盖率未追踪文件拦截、10/10 ArchUnit 规则与 OpenAPI 敏感字段防泄露的进程内负例测试夹具；
    * 为 `medical_record(appointment_id)` 建立数据库唯一约束并更新 [ADR-0004](../adr/0004-medical-record-lock-not-unique-key.md)，对齐 `DoctorReviewService` 锁序，加固 `DoctorService.remove`、缺失事务注解、上传可用磁盘空间守卫与上传 URL 校验；
-   * 保留既有 WebSocket 首帧 `AUTH` 握手与 16 帧密封协议，移除 `default.conf` 遗留 `access_log off;` 恢复 WS 访问日志，消除帧级 `REQUIRES_NEW` 事务放大、入房顺序隐患、错误帧串连接与大未读量误清零；
-   * `docker.yml` 覆盖全量后端运行态路径并前置短路与共享 Buildx 缓存；`deploy.yml` 在完整保留 `deploy-bundle.json` + `deploy-sync.sh` 同源投递与 `check-deploy-image-sync.mjs` 镜像对账的基础上，拆除独立 `preflight`，解耦 `push` 自动构建推送不可变 SHA 镜像与 `workflow_dispatch` 人工审批部署，并补齐业务 API 冒烟与失败自动配套回滚。
+   * 保留既有 WebSocket 首帧 `AUTH` 握手与 16 帧密封协议，为握手配置仅含方法、路径与状态的访问日志，消除帧级 `REQUIRES_NEW` 事务放大、入房顺序隐患、错误帧串连接与大未读量误清零；
+   * `docker.yml` 覆盖全量后端运行态路径并前置短路与共享 Buildx 缓存；`deploy.yml` 在完整保留 `deploy-bundle.json` + `deploy-sync.sh` 同源投递与 `check-deploy-image-sync.mjs` 镜像对账的基础上，拆除独立 `preflight`，解耦 `push` 自动构建推送镜像并记录两个服务的 digest与 `workflow_dispatch` 人工审批部署，并补齐业务 API 冒烟与失败自动配套回滚。
 2. **Stage 1 — 建立低噪音、可控的两级自动合入与受控发布控制面**：
    * 剥离 48 个冗余文件（约 14,400 行重复注释检查、三模型 LLM 审批、40 模块变异棘轮、重叠离线 QA 脚本与 5 个多余工作流），**保留 8 个零依赖部署契约/同步/镜像对账/工作流策略脚本与单测**（删除 `.github/scripts/package*.json` 及第三方依赖）；将工作流收敛为 4 个（`ci.yml`、`docker.yml`、`security.yml`、`deploy.yml`），在 `security.yml` 接管无 7 天跳过限制的主干/周期镜像 SARIF 扫描，并在根目录提供跨平台 `check:l1` / `check:l2` 统一校验入口；
    * 以目录前缀版 `.github/CODEOWNERS` 锁定 4 类 Tier A 控制面与全部活跃门禁配置/元测试；按无死锁 5 步顺序切换 `main` Repository Ruleset（`required_approving_review_count=0`、`require_code_owner_review=true`、4 项必需检查均绑定 `integration_id=15368`）、删除旧版 Branch Protection 与两条已废弃 Actions 策略（`27597`、`27605`），并配置 `production` 环境人工审批门；
@@ -114,7 +114,7 @@
 前期识别的 6 项设计未知点已结合 `2026-12-10` 实测基线全部收口，当前无阻塞实施的未决问题（其中前 5 项经源码与只读 `gh api` 核查定案，第 6 项因否决 Alternative B 而被规避、未做编译实测）：
 
 1. **GitHub 线上保护、环境与 Actions 策略现状** → 见 [Technical Plan §3.3](#33-目录前缀-tier-a-控制面ruleset-策略与无死锁-5-步切换)；
-2. **CI 必需检查命名、非运行态 PR 短路与镜像周期 SARIF** → 见 [Technical Plan §2.5](#25-e2e-前置短路buildx-缓存复用与解耦式不可变-sha-发布回滚) 与 [§3.2](#32-收敛后的-4-个工作流4-项必需检查与统一本地入口)；
+2. **CI 必需检查命名、非运行态 PR 短路与镜像周期 SARIF** → 见 [Technical Plan §2.5](#25-e2e-前置短路buildx-缓存复用与解耦式镜像-digest-发布回滚) 与 [§3.2](#32-收敛后的-4-个工作流4-项必需检查与统一本地入口)；
 3. **WebSocket 鉴权形态** → 基线已落地首帧 `AUTH` + 16 帧协议，见 [Technical Plan §2.4](#24-数据库约束锁序websocket-事务治理与磁盘边界) 与 [Alternative I](#alternative-i放弃既有首帧-auth-握手并改用-ticket-内存或数据库短期票据)；
 4. **限流落点与上传磁盘守卫** → 见 [Technical Plan §2.4](#24-数据库约束锁序websocket-事务治理与磁盘边界) 与 [Alternative G](#alternative-g在-java-侧实现-ratelimitfilter容器内层-rest-限流上传内存计数或-ws-5-秒账号状态缓存)；
 5. **全量 REST / `ProblemDetail` 排期** → 见 [Alternative E](#alternative-e在-stage-2-修完契约缺陷后放弃全量-rest-与-problemdetail-改版或将其与-stage-03-捆绑在同一文档实施) 与 [Future Improvements](#future-improvements)；
@@ -129,14 +129,14 @@
 * **Given**：Stage 1 已生效——`main` Ruleset 配置为 `required_approving_review_count=0`、`require_code_owner_review=true`、`strict_required_status_checks_policy=true` 并开启 Auto-Merge；目录前缀版 `.github/CODEOWNERS` 锁定 4 类 Tier A 控制面；代理以 `yuzhua-ai-bot` 身份基于最新 `main` 建分支。
 * **When**：代理完成常规功能优化或缺陷修复，未触及任何 Tier A 路径，推送分支创建 PR 并开启 Auto-Merge。
 * **Then**：
-  * CI 运行 4 项必需检查：`backend`、`frontend`（含增量覆盖率、核心目标 `tier1` 强制变异与保留的部署/工作流策略零依赖脚本检查）、`compose-build-and-smoke`（命中运行态路径时跑独立栈 E2E 与镜像 Trivy，纯文档/纯单测 PR 快速校验 Compose 配置后短路通过）及 `Trivy FS Scan`；
+  * CI 运行 4 项必需检查：`backend`、`frontend`（含增量覆盖率、核心目标 `tier1` 强制变异与保留的部署/工作流策略零依赖脚本检查）、`compose-build-and-smoke`（命中运行态路径时跑独立栈 E2E 与镜像 Trivy，仅修改文档等已确认无关路径的 PR 快速校验 Compose 配置后短路通过）及 `Trivy FS Scan`；
   * `$GITHUB_STEP_SUMMARY` 输出中文变更摘要，标明「未命中 Tier A 控制面」与核心门禁状态；
   * 4 项检查全部通过且分支基于最新 `main` 后，GitHub 自动 Squash Merge 合入 `main` 并删除源分支，维护者无需手动审批；若触及运行态代码，仅后台自动构建推送新 SHA 镜像，线上生产环境不自动变更。
 
 ### CUJ 2：AI 代理触及架构控制面（Tier A）并由维护者高层审批
 
 * **Given**：同 CUJ 1 环境配置；维护者审阅控制面边界与契约差异。
-* **When**：代理提交的 PR 修改了任一 Tier A 路径（如 `contracts/openapi.json`、`EndpointAuthMatrixTest.java`、`sql/**`、`ArchitectureRulesTest.java`、`frontend/tests/meta/**`、`deploy/deploy-bundle.json` 或 `.github/**`），推送并开启 Auto-Merge。
+* **When**：代理提交的 PR 修改了任一 Tier A 路径（如 `websocket/ConsultDeliveryGuard.java`、`contracts/openapi.json`、`EndpointAuthMatrixTest.java`、`sql/**`、`ArchitectureRulesTest.java`、`frontend/tests/meta/**`、`deploy/deploy-bundle.json` 或 `.github/**`），推送并开启 Auto-Merge。
 * **Then**：
   * GitHub 因命中 `.github/CODEOWNERS` 自动请求 `@chake111` 审核并阻断自动合入，即使 4 项必需检查已通过仍保持等待状态；
   * `$GITHUB_STEP_SUMMARY` 与 GitHub 原生 CODEOWNERS 视图展示命中的控制面路径类别；
@@ -157,12 +157,12 @@
 
 ### CUJ 4：维护者按需触发生产发布，并在活站冒烟失败时自动回滚
 
-* **Given**：`main` 已合入一个或多个 PR，且 `deploy.yml` 的 `build` Job 已自动构建并推送不可变镜像 `SHA_NEW` 至 GHCR；若包含数据库迁移，维护者已先在生产库执行迁移脚本；远端 `.last-good-release` 与 `.last-good-bundle/` 记录当前健康基线 `SHA_OLD`。
-* **When**：维护者在 GitHub Actions 手动发起 `Deploy` 的 `workflow_dispatch`（传入已推送的 `image_tag = SHA_NEW` 跳过重复构建，或留空现构建 `main` HEAD），并在 `environment: production` 人工审批门点击批准。
+* **Given**：选定的 `main` 提交有一份成功构建记录，列出源码 SHA 及同次构建的 backend、web 两个 GHCR digest。涉及数据库迁移时，先完成生产库迁移。
+* **When**：维护者手动触发 `Deploy`，指定已构建的 `image_tag` 或留空构建当前 `main` 提交，核对选中的构建与两个镜像引用，并批准 `production` 部署。
 * **Then**：
-  * `deploy` Job 检出对应 SHA，通过既有 `deploy/deploy-bundle.json` 与 `deploy-sync.sh` 将受管契约文件同源投递并校验 `compose.yaml` sha256，拉取 `SHA_NEW` 不可变镜像写入 `.release.env`，执行 `docker compose --env-file .env --env-file .release.env up -d --no-build --wait --wait-timeout 360`，按服务对账容器 `{{.Image}}` 与目标不可变镜像 `{{.Id}}` 并经 `check-deploy-image-sync.mjs` 验收，随后执行活站探针与只读公开业务 JSON API（`/api/client/catalog/home`）冒烟校验；
-  * **成功路径**：冒烟全部通过后原子更新 `.last-good-release` 与 `.last-good-bundle/`，由独立 `if: always()` 步骤执行 `docker logout ghcr.io` 并清理临时 SSH 密钥，部署成功，Grafana 持续采集真实 HTTP 5xx 与延迟指标；
-  * **失败路径**：若进入容器切换后镜像对账或活站冒烟失败且远端存在 `.last-good-release` 与 `.last-good-bundle/`，回滚步骤自动恢复旧受管文件与 `.release.env`（必要时利用尚未登出的 GHCR 会话拉回旧 SHA 镜像）、重启并按服务复核镜像与 `/api/actuator/health/readiness`、`/healthz` 返回 HTTP 200，随后执行 `docker logout ghcr.io` 与密钥清理，并仍以 `FAILED` 状态结束该 Job 触发告警。
+  * 首次切换前按 §2.5 从健康线上实例建立回滚基线。随后按候选构建的源码 SHA 检出受管文件并同源投递，按两个 `repo@sha256:…` 引用启动服务，对账容器镜像 ID，检查 readiness、`/healthz` 及 `/api/client/catalog/home` 的业务响应。
+  * **成功**：将刚通过冒烟的两个 digest、受管文件和部署清单保存为一份发布快照，原子切换 `.last-good` 指针。
+  * **失败**：从首次改写线上受管文件起，失败即恢复本次部署开始时的健康快照，按 digest 重建服务并复核镜像和探针。Job 保留失败状态，凭据在回滚结束后清理。
 
 ### CUJ 5：宠主弱网首屏、并发抢号与实时问诊核心链路不退化
 
@@ -171,7 +171,7 @@
 * **Then**：
   * 首屏静态资源体积维持 `<= 85 KB gz` 硬性上限，构建期无损阻断入口引入 `element-plus` / `@element-plus/icons-vue` / `echarts`；
   * 并发抢号不超卖、幂等重试返回同一预约单；同一预约单在数据库唯一约束与行锁双重保护下不会生成重复病历；
-  * WebSocket 保持首帧 `AUTH` 握手与 16 帧密封协议不变，恢复 `/api/ws/` 访问日志，心跳与消息推送不再触发帧级 `REQUIRES_NEW` 事务放大，消息顺序、断线重连与大未读量角标保持一致；
+  * WebSocket 保持首帧 `AUTH` 握手与 16 帧密封协议不变，`/api/ws/` 握手日志仅记录方法、路径和状态，心跳与消息推送不再触发帧级 `REQUIRES_NEW` 事务放大，消息顺序、断线重连与大未读量角标保持一致；
   * 服务端 5xx 故障如实反映在 Grafana `status=~"5.."` 监控面板中。
 
 ---
@@ -197,9 +197,9 @@ flowchart TB
         HumanPR["@chake111 审阅控制面变更并批准"]
         AutoMerge["GitHub Auto-Merge（Squash + 删源分支）"]
         Main["main 分支"]
-        BuildPush["deploy.yml: build（push 自动构建推送不可变 SHA 镜像至 GHCR）"]
+        BuildPush["deploy.yml: build（push 自动构建推送镜像至 GHCR 并记录两个 digest）"]
         ManualDispatch["workflow_dispatch + environment: production（Required Reviewers = @chake111）"]
-        SSHDeploy["deploy: deploy-sync 同源投递 -> 不可变 SHA 对账 -> 业务 API 冒烟 -> 更新基线 / 失败配套回滚 -> always 登出"]
+        SSHDeploy["deploy: 校验健康快照 -> 同源投递 -> 按 digest 对账 -> 业务 API 冒烟 -> 更新基线 / 失败配套回滚 -> always 登出"]
 
         Bot --> CI & E2E & SEC
         CI & E2E & SEC --> Ruleset
@@ -214,7 +214,7 @@ flowchart TB
     subgraph Runtime["单机容器运行态（Docker Compose）"]
         Browser["浏览器（首屏 <= 85 KB gz + Rollup 入口边界校验）"]
         HostProxy["宿主机外层 HTTPS Nginx（REST 真实 IP 限流建议落点）"]
-        Nginx["非 root 容器 Nginx 8080（原样透传 /api + 恢复 WS 日志 + 禁 ?token= 与 WS 限流）"]
+        Nginx["非 root 容器 Nginx 8080（原样透传 /api + WS 日志仅记方法、路径和状态 + 禁 ?token= 与 WS 限流）"]
         App["Spring Boot 4.1 单体（context-path: /api + Fail-Closed + 纯 Policy CP1 + 首帧 AUTH 16 帧 WS）"]
         DB["MySQL 8.4（行锁序 + 病历唯一约束 + 13 张表）"]
         Vol["本地卷 /app/uploads（可用磁盘空间守卫）"]
@@ -274,22 +274,22 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
   * **补齐缺失事务与存在性校验**：`NoticeService.remove(id)` 先调用 `require(id)`（不存在抛业务 404）并补 `@Transactional`；`NoticeService.changeStatus`、`SysUserService.{updateProfile,changeStatus}`、`DepartmentService.changeStatus` 补 `@Transactional`。
   * **可用磁盘空间守卫与上传 URL 校验**：`AppProperties.upload` 补充 `@Valid` 并新增 `minFreeBytes`（默认 `512 MB`）；`FileStorageService.store()` 在查询可用空间前先确保 `Files.createDirectories(base)`（并支持注入可用空间提供者便于单测覆盖 `503` 分支），若剩余空间扣除当前文件后低于 `minFreeBytes` 则抛 `BizException(503, ...)` 返回真实 HTTP 503。拆分 `validateSingleUploadUrl`（单图字段如头像、封面、`ConsultService.send(IMAGE)`，校验以 `yuzhua.upload.url-prefix` 默认值 `/api/uploads` 加 `/` 开头且拒绝逗号、`..`、`\`、`%2e`、空白、`?`、`#`）与 `validateUploadUrls`（逗号多图字段如症状图、病历图、评价晒图、问诊图，切分后逐项复用单图校验），覆盖全部 8 个含图片字段的 Service。
 * **WebSocket 保留首帧 `AUTH` 握手并治理帧级事务、锁序与日志**：
-  * **保留既有首帧 `AUTH` 与 16 帧协议**：基线 `afe2b53` 与 PR `#67` 已实现无 URL 凭据的 `/api/ws/consult` 握手、`WsHandshakeInterceptor` 与容器 Nginx 双层 400 拒收 `?token=`、256 未鉴权连接上限、10s 鉴权超时、`AuthState` 状态机及前端 `switch` 静态穷尽帧校验（CodeQL 0 告警）。本期保持上述握手与 16 帧契约不变，仅移除容器 `deploy/nginx/default.conf` 中遗留的 `access_log off;` 恢复 `/api/ws/` 正常访问日志（同时保留非 root `listen 8080`、`set_real_ip_from` 与既有 `/api/ws/` 限流，并在 `docs/部署步骤.md` 补充宿主机外层 REST 登录/注册/上传限流推荐片段）。
-  * **无缓存消除帧级 `REQUIRES_NEW` 与入房顺序修复**：① `ConsultDeliveryGuard` 由 `Propagation.REQUIRES_NEW` 改为 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`（挂起 `afterCommit` 残留事务同步而不新开数据库事务；不引入账号缓存过期窗口，对端每次 `checkBusiness` 执行 `accountGuard.active()` 与 `sessionMapper.selectById()` 两次独立短连接借还）；② 反转 `ConsultWebSocketHandler` 中 `chat()` 与 `read()` 顺序——先调用 `consultService.send()` / `markRead()`（在写事务锁内完整校验成员与处置状态），成功后再调用免查库的 `ensureJoined(conn, sessionId)` 加入房间，消除未授权入房窗口；③ 在 `ConsultPush` 新增包级私有 `sendVerified(Conn, ConsultWsServerFrame)` 专用于同步入站链的 `PING`→`PONG`、发送方 `AckFrame` 与 `broadcast` 中对发送方自身 `c == conn` 的 `MsgFrame` 回显（严禁用于异步 `afterCommit` 广播，由 `ConsultPushTest` 固化边界），并在入口账号失活分支直接关闭连接不再调 `err()` 触发二次查库。
-  * **连接错误隔离与大未读量保护**：`ConsultWebSocketHandler.runAs` 直接持有当前入站 `Conn` 引用发送错误帧，并以 `TraceIdFilter.runWithTraceId` 包裹 `afterConnectionEstablished`、`handleTextMessage`、`afterConnectionClosed` 及 `AppointmentSweepTask` 入口；`ConsultMessageMapper.unreadPeerIdsForUpdate` 增加 `LIMIT 500`，返回条数 `< 500` 时归零角标，返回 `== 500` 时调用 `refreshUnread(sid)` 按真实剩余未读行数回写。
+  * **保留既有首帧 `AUTH` 与 16 帧协议**：基线 `afe2b53` 与 PR `#67` 已实现无 URL 凭据的 `/api/ws/consult` 握手、`WsHandshakeInterceptor` 与容器 Nginx 双层 400 拒收 `?token=`、256 未鉴权连接上限、10s 鉴权超时、`AuthState` 状态机及前端 `switch` 静态穷尽帧校验（CodeQL 0 告警）。本期保持上述握手与 16 帧契约不变，在容器 `deploy/nginx/default.conf` 的 `http` 上下文定义 `log_format ws_safe '$request_method $uri $status';`，将 `/api/ws/` 的 `access_log` 绑定到该格式。正常握手和被拒绝的旧客户端都按这三项记录（同时保留非 root `listen 8080`、`set_real_ip_from` 与既有 `/api/ws/` 限流，并在 `docs/部署步骤.md` 补充宿主机外层 REST 登录/注册/上传限流推荐片段）。
+  * **无缓存消除帧级 `REQUIRES_NEW` 与入房顺序修复**：① `ConsultDeliveryGuard` 由 `Propagation.REQUIRES_NEW` 改为 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`（挂起 `afterCommit` 残留事务同步而不新开数据库事务；不引入账号缓存过期窗口，对端每次 `checkBusiness` 执行 `accountGuard.active()` 与 `sessionMapper.selectById()` 两次独立短连接借还）；② 反转 `ConsultWebSocketHandler` 中 `chat()` 与 `read()` 顺序——先在 `send()` 或首批已读事务中持锁校验成员与处置状态，成功后再调用免查库的 `ensureJoined(conn, sessionId)` 加入房间，消除未授权入房窗口；③ 在 `ConsultPush` 新增包级私有 `sendVerified(Conn, ConsultWsServerFrame)` 专用于同步入站链的 `PING`→`PONG`、发送方 `AckFrame` 与 `broadcast` 中对发送方自身 `c == conn` 的 `MsgFrame` 回显（严禁用于异步 `afterCommit` 广播，由 `ConsultPushTest` 固化边界），并在入口账号失活分支直接关闭连接不再调 `err()` 触发二次查库。
+  * **连接错误隔离与大未读量保护**：`ConsultWebSocketHandler.runAs` 直接持有当前入站 `Conn` 引用发送错误帧，并以 `TraceIdFilter.runWithTraceId` 包裹 `afterConnectionEstablished`、`handleTextMessage`、`afterConnectionClosed` 及 `AppointmentSweepTask` 入口；收到一个 `READ` 时，在会话锁内取当前可见对端未读消息的最大 ID 作为上界。按 ID 升序、每批最多 500 条处理到该上界。每批独立事务重新校验成员和会话状态，更新本批消息并重算角标，提交后沿用现有回执帧大小分段发送实际更新的 ID。并发新消息留给下一次 `READ`。
 
-#### 2.5 E2E 前置短路、Buildx 缓存复用与解耦式不可变 SHA 发布回滚
+#### 2.5 E2E 前置短路、Buildx 缓存复用与解耦式镜像 digest 发布回滚
 
-* **`docker.yml` 运行态前置短路与共享 Buildx 缓存**：保持 `docker.yml` 无 workflow 级 `paths:` 过滤（确保 Ruleset 必需检查对纯文档 PR 不会持续挂起），但将 `git diff` 变更判定前置到 `checkout` 之后、Buildx 之前，并把监控路径扩至覆盖全量 `backend/src/main/` 与 `backend/pom.xml`。未命中运行态路径的 PR 仅执行 `docker compose config --quiet` 即快速通过；命中运行态路径时，引入 `docker/setup-buildx-action` 与 `docker/build-push-action`（`load: true`，复用 `deploy.yml` 既有的 `scope=yuzhua-backend` 与 `scope=yuzhua-web` 缓存空间并传入 `VITE_DEMO_PASSWORD=123456`），再执行 `docker compose up -d --no-build --wait` 与独立栈 Playwright E2E。
+* **`docker.yml` 构建与 E2E 触发范围**：所有 PR 均产生 `compose-build-and-smoke` 检查。在 checkout 后、Buildx 前分类变更，重命名同时检查旧路径与新路径。两个镜像的构建输入、编排、种子数据以及 E2E 流程自身的修改都走完整构建和冒烟，具体路径见 Stage 0 第 12 项。已确认无关的改动只校验 Compose 配置。手动运行和无法取得可靠 diff 时走完整路径，沿用两个 Buildx 缓存 scope，以 `load: true` 加载镜像，传入 `VITE_DEMO_PASSWORD=123456`，执行 `docker compose up -d --no-build --wait`。
 * **`deploy.yml` 融合同源投递/镜像对账与解耦式自动回滚**：
   * **移除独立 `preflight` Job**：将其 6 个生产 secret 与远端 `$DEPLOY_PATH` 检查并入 `deploy` 首步，保持构建 Job ID 为 `build`（`name: build-and-push`）、无 `needs: preflight` 且不绑定 `environment: production`，避免在构建前被人工审批门阻断。
-  * **解耦触发消除队头阻塞**：`push` 到 `main`（遵守 `paths-ignore`）仅自动执行 `build` 推送不可变 `<SHA>` 镜像至 GHCR；`deploy` Job 仅响应 `workflow_dispatch`（配合 `!cancelled()`，支持传 `inputs.image_tag` 跳过构建直接部署或回滚任意兼容 SHA），绑定 `environment: production` 与 Job 级 `concurrency: { group: production-deploy, cancel-in-progress: false }`（超时 30 分钟）。该模型消除了 Tier B 多 PR 连续自动合入时的待审批队头阻塞，也消除了 Stage 0 在手工跑完数据库迁移前误触发自动发布的竞态。
+  * **确定发布对象**：`push` 到 `main` 时，`build` 将源码 SHA、构建运行 ID 和两个 build-push 步骤返回的仓库 digest 一起保存为该次 Actions 运行的构建清单 artifact（包含 `run_attempt`）。手动指定 `image_tag` 时，从该 SHA 的成功主干构建中选取最新一份完整清单并固定运行 ID、attempt 和 artifact ID；留空构建时直接用本次清单。清单缺失、过期或提交不符则在投递前终止。`deploy` 仅由 `workflow_dispatch` 触发，绑定 `production`、Job 级 `production-deploy` 互斥和 30 分钟超时。
   * **完整保留同源投递与运行时镜像对账，补齐参数化镜像与失败自动回滚**：
     * `compose.yaml` 将镜像名参数化为 `${YUZHUA_BACKEND_IMAGE:-yuzhua-backend:local}` 与 `${YUZHUA_WEB_IMAGE:-yuzhua-web:local}`（本地与 `docker.yml` 零感知兼容，且完全通过既有 `check-deploy-contract.mjs` 8080 端口与挂载契约校验）。
-    * `deploy` Job 保留按目标 SHA 检出源码、`Prepare deploy bundle` 与 `.github/scripts/deploy-sync.sh` 将 `deploy/deploy-bundle.json` 全部受管文件（`compose.yaml`、`sql/01_schema.sql`、`sql/02_data.sql`、`deploy/observability`）同源投递并校验 `compose.yaml` sha256，保留 `diagnose` ERR trap 与 `.deploy-manifest.json`。
-    * 远端拉取 `${BACKEND_IMAGE}:${IMAGE_TAG}` 与 `${WEB_IMAGE}:${IMAGE_TAG}`，写入 `.release.env` 并置位 `switched=true`，以 `docker compose --env-file .env --env-file .release.env up -d --no-build --wait --wait-timeout 360` 启动（永不覆盖宿主机 `.env`）；按服务镜像漂移对账的目标镜像由可变 `yuzhua-${svc}:local` 升级为对应不可变镜像引用，漂移时仅对该服务执行 `--force-recreate`（绝不重建 `db`），继续产出单行 JSON 交由 runner 侧 `.github/scripts/check-deploy-image-sync.mjs` 强制校验。
-    * 活站冒烟补充只读公开业务 JSON API 断言（`GET https://yuzhua-petclinic.top/api/client/catalog/home` 返回 HTTP 200 且含 `"code":200`）；**仅冒烟全部通过后**原子更新远端 `.last-good-release`（上一版 `.release.env`）与 `.last-good-bundle/`（上一版已校验受管文件与 `.deploy-manifest.json` 快照，不含 `.env`）。
-    * 若 `switched == 'true'` 且镜像对账或活站冒烟失败且远端存在 `.last-good-release` 与 `.last-good-bundle/`，自动恢复旧受管文件与 `.release.env`（拉取旧 SHA 镜像防已被清理）、执行 `up -d --no-build --wait --wait-timeout 360` 并按服务复核容器镜像与 `/api/actuator/health/readiness`、`/healthz` 返回 HTTP 200，仍以 `FAILED` 结束触发告警。
+    * **初始化健康基线**：第一次运行时先核对线上 `.deploy-manifest.json`、受管文件与两个运行容器。从运行镜像的 `RepoDigests` 取得对应 GHCR 引用并验证可拉取，检查按 digest 拉取的本地 ID 与对应容器 `{{.Image}}` 相符。确认 readiness、`/healthz` 和业务冒烟通过。把当前文件、清单及两个 digest 放入同一版本目录，原子设为 `.last-good`。旧版 Compose 使用 `:local` 时，在快照中保存仅覆写 backend、web `image:` 的 Compose override 并用 `docker compose config` 核实解析结果。基线无法建立时在改写线上文件前退出。
+    * **切换候选版本**：检出清单中的源码 SHA，按 digest 拉取两份镜像。记录本次使用的基线指针，在 `deploy-sync.sh` 首次改写受管文件前持久化切换标记。校验投递的 `compose.yaml` 哈希，将两个 `repo@sha256:…` 写入 `.release.env`。以 `docker compose --env-file .env --env-file .release.env up -d --no-build --wait --wait-timeout 360` 启动。对每个服务，用该 digest 拉取后得到的本地 `{{.Id}}` 与容器 `{{.Image}}` 比较，交由 `check-deploy-image-sync.mjs` 校验。
+    * **提交健康版本**：公开业务冒烟须同时断言 HTTP 200 和 JSON 的数字 `code == 200`。将刚验证的 `.release.env`、受管文件和 `.deploy-manifest.json` 写入同一个新版本目录，再在同一文件系统原子替换 `.last-good` 指针。每次构建使用独立快照目录，同一源码 SHA 重建也能区分。
+    * **恢复**：切换标记存在且候选发布失败时，恢复本次开始时记录的快照，清理仅属于失败版本的受管文件。按快照 digest 拉回镜像，使用该快照的 Compose 配置及必要的旧版 override 启动。复核两个镜像 ID、readiness、`/healthz` 与业务冒烟；保留失败结论并记录回滚结果。快照仅涵盖发布受管文件和镜像引用，宿主机 `.env` 及持久卷由原部署管理。
     * 将 `docker logout ghcr.io`（从 `Deploy over SSH` step 内部 `trap` 迁出）与 runner 本机 SSH 密钥清理统一后移至冒烟与回滚完全结束后的独立 `if: always()` 步骤，确保自动回滚步骤具备 GHCR 拉镜凭据，同时在任何结束路径下均清空服务器 `~/.docker/config.json`。
 
 ### 3. Stage 1：外围检查裁剪、CI 收敛、两级自动合入与迁移序列
@@ -309,19 +309,19 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
   1. `ci.yml`（必需检查 `backend`、`frontend`）：删除 `cross-stack-quality` Job、注释基线、`--baseline`、指标聚合、内联 95% 覆盖脚本以及 `npm ci --prefix .github/scripts --ignore-scripts`；保留对剩余 8 个零依赖部署/策略脚本的 `node --test .github/scripts/*.test.mjs`、`check-workflow-policy.mjs`、`check-deploy-contract.mjs`、`check-deploy-image-sync.mjs --self-test`，并将 `npx --yes jscpd` 并入 `frontend`；变异门禁固定 `--mode enforce`（按 `tier1Floor: 70` 判定，对对应端全部 `tier1` 目标执行）；保持 `permissions: contents: read`，在 `frontend` Job 尾部直接读取 `.github/CODEOWNERS` 匹配当前 PR 变更文件并将中文控制面摘要写入 `$GITHUB_STEP_SUMMARY`。
   2. `docker.yml`（必需检查 `compose-build-and-smoke`）：运行态前置短路 + 共享 Buildx 缓存 + 独立栈浏览器 E2E + 后端/前端镜像 Trivy CRITICAL/HIGH（忽略未修复项，控制台阻断不上传 SARIF，保持 `permissions: contents: read`）扫描。
   3. `security.yml`（必需检查 `Trivy FS Scan`，加 `push`/周巡 `CodeQL` 与镜像 SARIF）：将 `Trivy FS Scan` 正式纳入 Ruleset 必需检查；新增 `trivy-image` Job（`if: github.event_name != 'pull_request'`，**无 7 天提交活跃门控**，解决 [交接-code-scanning-20261209.md](../交接-code-scanning-20261209.md) 记录的空闲期漏洞库刷新不重扫缺口），利用既有 `security-events: write` 权限上传 `trivy-image-backend` 与 `trivy-image-web` SARIF 并对有补丁 `CRITICAL` 告警阻断。
-  4. `deploy.yml`：`push` 自动构建推送不可变 SHA 镜像 + `workflow_dispatch` 人工触发并经 `production` 审批完成同源投递、不可变镜像对账、业务冒烟与失败配套回滚。
+  4. `deploy.yml`：`push` 自动构建推送镜像并记录两个服务的 digest + `workflow_dispatch` 人工触发并经 `production` 审批完成同源投递、不可变镜像对账、业务冒烟与失败配套回滚。
 * **根目录 2 档跨平台本地校验入口**：根 `package.json` 新增 `check:l1`（免 Docker 快速校验，含 `.github/scripts` 零依赖门禁测试与静态检查）、`check:l2`（含 Docker `*IT`、覆盖率、核心变异、跨端查重、`.github/scripts` 门禁与编排检查的全量校验）及 `sync:api`，由 `tools/run-check.mjs` 驱动（兼容 Windows PowerShell 与 Linux，遇子命令失败立即中止）。
 
 #### 3.3 目录前缀 Tier A 控制面、Ruleset 策略与无死锁 5 步切换
 
-* **`.github/CODEOWNERS` 目录前缀策略**：采用 37 条根锚定路径规则（完整全文见 [Stage 1 #19](#stage-1外围检查裁剪ci-收敛与两级自动合入)），覆盖 4 类 Tier A 控制面并完整保留既有活跃门禁与新增基线文件：① 安全、错误信封与配置（`security/**`、`config/**`、`common/GlobalExceptionHandler.java`、`consult/ws/**`、`src/main/resources/**`、`backend/config/**`、`backend/lombok.config`、`backend/Dockerfile`、`frontend/index.html`、`frontend/src/api/http.ts`）；② 契约与表结构（`contracts/openapi.json`、`sql/**`）；③ 核心测试、前端元测试与门禁构建（`arch/**`、`contract/**`、`it/**`、`test/.../security/**`、`frontend/tests/meta/**`、`frontend/tests/mutation-policy.test.mjs`、`frontend/tests/payment-ticket.browser.mjs`、`.github/**`（覆盖工作流、`.github/actions-policy-allowlist.json` 与保留的 8 个 `.github/scripts/` 文件）、`.guardrails/**`、`.trivy*`、`/.jscpd.json`、`pom.xml`、根/前端 `package*.json`、`tools/**`、`frontend/tools/**`、`eslint.config.js`、`vite.config.ts`、`stryker.config.mjs`、`knip.json`、`tsconfig*.json`）；④ 编排与部署（`compose.yaml`、`deploy/**`（覆盖 `deploy/deploy-bundle.json`、`deploy/nginx/**`、`deploy/web/Dockerfile`））。
+* **`.github/CODEOWNERS` 目录前缀策略**：采用 38 条根锚定路径规则（完整全文见 [Stage 1 #19](#stage-1外围检查裁剪ci-收敛与两级自动合入)），覆盖 4 类 Tier A 控制面并完整保留既有活跃门禁与新增基线文件：① 安全、错误信封与配置（`security/**`、`config/**`、`common/GlobalExceptionHandler.java`、`consult/ws/**`、`websocket/**`、`src/main/resources/**`、`backend/config/**`、`backend/lombok.config`、`backend/Dockerfile`、`frontend/index.html`、`frontend/src/api/http.ts`）；② 契约与表结构（`contracts/openapi.json`、`sql/**`）；③ 核心测试、前端元测试与门禁构建（`arch/**`、`contract/**`、`it/**`、`test/.../security/**`、`frontend/tests/meta/**`、`frontend/tests/mutation-policy.test.mjs`、`frontend/tests/payment-ticket.browser.mjs`、`.github/**`（覆盖工作流、`.github/actions-policy-allowlist.json` 与保留的 8 个 `.github/scripts/` 文件）、`.guardrails/**`、`.trivy*`、`/.jscpd.json`、`pom.xml`、根/前端 `package*.json`、`tools/**`、`frontend/tools/**`、`eslint.config.js`、`vite.config.ts`、`stryker.config.mjs`、`knip.json`、`tsconfig*.json`）；④ 编排与部署（`compose.yaml`、`deploy/**`（覆盖 `deploy/deploy-bundle.json`、`deploy/nginx/**`、`deploy/web/Dockerfile`））。
 * **`main` Repository Ruleset 关键参数**：`enforcement: active`，`bypass_actors: []`（因 `@chake111` 不能自批本人发起的 Tier A PR，日常 Tier A 变更统一由 `yuzhua-ai-bot` 发起、由 `@chake111` 审批；紧急故障处理见 [Risks & Mitigations](#risks--mitigations)），禁止强推与删分支；PR 规则设为 `required_approving_review_count: 0`、`require_code_owner_review: true`、`dismiss_stale_reviews_on_push: true`；状态检查设为 `strict_required_status_checks_policy: true`，锁定 4 项必需检查（`backend`、`frontend`、`compose-build-and-smoke`、`Trivy FS Scan`，均绑定 `integration_id: 15368`）；仓库开启 `allow_auto_merge=true`、`allow_squash_merge=true`、`delete_branch_on_merge=true`。
 * **基于 2026-12-10 `@chake111` 实测线上状态的无死锁 5 步切换顺序**（必须严格按序执行）：
-  1. `@chake111` 先从旧版 Branch Protection 的 `required_status_checks.contexts` 摘除 `LLM Comment Gate Verdict`，并先以 `enforcement: evaluate` 创建 `main-two-tier-automerge` Ruleset（待第 3 步确认 4 项必需检查在 Stage 1 PR 上均真实产出同名绿灯且 `Trivy FS Scan` 无阻断性漏洞后再切为 `active`）。
+  1. 导出旧版 Branch Protection 配置，保留其人工审批和已绑定来源的必需检查。准备 `main-two-tier-automerge` 的规则参数。
   2. `@chake111` 开启仓库 `allow_auto_merge=true` 与 `delete_branch_on_merge=true`，为既有 `production` 环境配置 `reviewers: [@chake111]`、设为 `prevent_self_review=false`（允许单人维护者审批由本人触发的部署）并将 `can_admins_bypass` 设为 `false`。
-  3. `yuzhua-ai-bot` 提交 Stage 1 PR（裁剪冗余脚本/工作流、将 `.github/actions-policy-allowlist.json` 清空为 `policies: []`、重写 `CODEOWNERS`、收敛 `ci.yml`/`security.yml`、同步 `README.md`/`AGENTS.md`/技能文档），确认 4 项必需检查全绿并由 `@chake111` 审批合入 `main`；随后将 Ruleset 切为 `enforcement: active`。
-  4. Stage 1 PR 合入后，`@chake111` 删除旧版 Branch Protection（解除旧版 `required_approving_review_count=1` 对 Tier B 自动合入的覆盖），并同步删除线上已失效的 2 条 Actions 策略（`27597`、`27605`）。
-  5. 执行双路径冒烟验证：用 `yuzhua-ai-bot` 提 1 个仅改 `docs/**`（落在 `deploy.yml` `paths-ignore` 内）的文档微调 PR 开启 Auto-Merge 验证免审批自动合入；再提 1 个触及 `CODEOWNERS` 文件的验证 PR 确认阻断等待 `@chake111` 审批后直接关闭。
+  3. `yuzhua-ai-bot` 提交 Stage 1 PR，更新工作流、allowlist 和 CODEOWNERS。确认四项新检查在该 PR 上均由 GitHub Actions 产出且全绿后，仅从旧保护摘除即将删除的 `LLM Comment Gate Verdict`，保留其余检查及人工审批。由 `@chake111` 审批合入。
+  4. 在旧保护仍生效时创建 `active` Ruleset。读取 `main` 生效规则及来源，核对 CODEOWNER 审批、四项检查的名称与 integration ID、分支更新要求。用仅改 `websocket/**` 下一个文件的 PR 核对自动请求维护者并阻断合入。核验成功后删除旧保护及已失效的两条 Actions 策略（`27597`、`27605`）。
+  5. 在新规则独立生效后，用仅改 `docs/**` 的 PR 验证四项检查通过即可自动合入。在上述 WebSocket 验证 PR 上批准后追加提交，核对审批失效并重新阻断，随后关闭该验证 PR（测试期间关闭其 Auto-Merge）。异常时维持 Ruleset 为 `active`，把批准人数设为 1，核对必需检查仍生效。
 
 ### 4. Stage 2：高信号契约修复、7 处 `PATCH` 与纯规则 `Policy` 抽离
 
@@ -387,7 +387,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
 
 * **Pros**：研发流转阻力最小，连安全/契约改动与线上发布均无需人工介入。
 * **Cons**：若代理修改门禁、权限或契约也能自动合入，门禁失败时存在放宽规则绕过检查的风险；若 `push` 到 `main` 自动触发绑定 `environment: production` 的 `deploy` 并加 workflow 级 `concurrency` 锁，在多 PR 连续自动合入时会立即触发待审批队头阻塞与中间提交被覆盖，且容易在手工执行数据库迁移前误触发发布。
-* **Reason for Rejection**：采用「两级自动合入 + 解耦式人工触发发布」——Tier A 由 `CODEOWNERS` 强制 `@chake111` 审批，Tier B 全绿自动合入 `main`；`push` 仅自动构建推送不可变 SHA 镜像，生产发布由维护者以 `workflow_dispatch` 触发并经 `production` 环境审批与配套回滚。
+* **Reason for Rejection**：采用「两级自动合入 + 解耦式人工触发发布」——Tier A 由 `CODEOWNERS` 强制 `@chake111` 审批，Tier B 全绿自动合入 `main`；`push` 仅自动构建推送镜像并记录两个服务的 digest，生产发布由维护者以 `workflow_dispatch` 触发并经 `production` 环境审批与配套回滚。
 
 ### Alternative E：在 Stage 2 修完契约缺陷后放弃全量 REST 与 `ProblemDetail` 改版，或将其与 Stage 0–3 捆绑在同一文档实施
 
@@ -417,7 +417,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
 
 * **Pros**：可在 HTTP 握手阶段即完成身份鉴别，无需服务端维护未鉴权 WS 连接队列。
 * **Cons**：仓库基线 `afe2b53` 与 PR `#67` 已完整落地并验证了首帧 `AUTH` 握手、256 未鉴权连接上限、10s 超时窗口、`AuthState` 状态机、Nginx 与 `WsHandshakeInterceptor` 双层 400 拦截 `?token=` 以及前端 `switch` 静态穷尽帧校验（CodeQL 0 告警），且 `AGENTS.md` 与 `contracts/openapi.json` 已锁定 16 帧密封协议。若改回 `?ticket=` 不仅需要新增 REST 端点、票据存储与额外 1 次 HTTP 往返，还会让 30s 短期票据出现在访问日志与代理日志中，并破坏既有 16 帧契约。
-* **Reason for Rejection**：保留既有首帧 `AUTH` 握手与 16 帧协议，仅移除 `deploy/nginx/default.conf` 遗留的 `access_log off;` 恢复 WS 访问日志，并集中修复 `ConsultDeliveryGuard`、`ConsultPush`、`ConsultWebSocketHandler` 与 `ConsultMessageMapper` 中仍存在的事务放大、入房顺序与大未读量缺陷。
+* **Reason for Rejection**：保留既有首帧 `AUTH` 握手与 16 帧协议，为 `/api/ws/` 启用专用 `ws_safe` 日志格式，并集中修复 `ConsultDeliveryGuard`、`ConsultPush`、`ConsultWebSocketHandler` 与 `ConsultMessageMapper` 中仍存在的事务放大、入房顺序与大未读量缺陷。
 
 ---
 
@@ -426,7 +426,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
 ### Security & Privacy
 
 * **默认拒绝（Fail-Closed）鉴权**：拦截路径覆盖 `/**`（仅显式排除框架、健康、内网指标、上传静态目录、Swagger 与 WS 握手路径），运行期与 `ARCH-06` 均阻断未授权匿名写操作，非标准前缀对已登录身份同样默认拒绝；全站端点权限由受 Tier A `CODEOWNERS` 保护的 `EndpointAuthMatrixTest` 校验。
-* **凭据不入 URL 与容器最小权限**：WebSocket 维持无 URL 凭据的首帧 `AUTH` 握手与双层 400 拦截 `?token=`，恢复容器 Nginx `/api/ws/` 正常访问日志；维持非 root 容器镜像（backend `app`、web `nginx` 监听 8080 端口，由 `check-deploy-contract.mjs` 强制校验）；`security.yml` 的 `Trivy FS Scan`、`docker.yml` PR 镜像阻断扫描与 `security.yml` 无 7 天跳过限制的主干/周期镜像 SARIF 扫描形成全天候漏洞防线。
+* **凭据不入 URL 与容器最小权限**：WebSocket 维持无 URL 凭据的首帧 `AUTH` 握手与双层 400 拦截 `?token=`，恢复容器 Nginx `/api/ws/` 仅含方法、路径和状态的访问日志；维持非 root 容器镜像（backend `app`、web `nginx` 监听 8080 端口，由 `check-deploy-contract.mjs` 强制校验）；`security.yml` 的 `Trivy FS Scan`、`docker.yml` PR 镜像阻断扫描与 `security.yml` 无 7 天跳过限制的主干/周期镜像 SARIF 扫描形成全天候漏洞防线。
 * **输入与存储安全边界**：禁止写操作通过 `@RequestParam` 绕过 `@Valid @RequestBody`；单图与多图上传 URL 分别按严格前缀与非法字符集校验；`FileStorageService` 写入前校验文件系统可用空间（默认保留 `>= 512 MB`）防止单机磁盘耗尽。
 * **权限隔离与防门禁绕过**：`yuzhua-ai-bot` 仅持普通写权限、不可绕过 Ruleset；目录前缀 `CODEOWNERS` 保护全部安全、契约、SQL、核心测试、前端元测试与构建部署路径，`strict_required_status_checks_policy=true` 与 `dismiss_stale_reviews_on_push=true` 分别防竞态合入与审批后篡改；`ci.yml` 与 `docker.yml` 全程保持 `permissions: contents: read`，`check-workflow-policy.mjs` 持续阻止未经登记的 `pull_request_target` 引发 `startup_failure`。
 
@@ -449,8 +449,8 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
 
 * **分阶段独立交付**：4 个阶段（Stage 0 → Stage 1 → Stage 2 → Stage 3）均按独立 PR 落地，每个 PR 通过对应阶段验证门禁且可独立运行。
 * **数据库迁移先于代码上线**：Stage 0 的 `medical_record` 唯一索引迁移须在生产库先跑前置查重 SQL 并完成迁移，再经 `workflow_dispatch` 发布新镜像。
-* **GitHub 治理无死锁切换**：Stage 1 严格按 [Technical Plan §3.3](#33-目录前缀-tier-a-控制面ruleset-策略与无死锁-5-步切换) 的 5 步顺序执行；异常时由 `@chake111` 将 Ruleset 临时切回 `evaluate` 或调回 `required_approving_review_count=1` 恢复全人工审批。
-* **受控发布与配套回滚**：`push` 自动构建推送不可变 SHA 镜像，维护者按需通过 `workflow_dispatch` 触发并审批 `production` 部署；保留 `deploy-sync.sh` 同源投递与 `check-deploy-image-sync.mjs` 运行时镜像对账，冒烟通过后原子更新 `.last-good-release` 与 `.last-good-bundle/`，切换后失败自动配套回滚二者、按服务校验镜像并复核健康探针。
+* **GitHub 治理切换**：按 [Technical Plan §3.3](#33-目录前缀-tier-a-控制面ruleset-策略与无死锁-5-步切换) 核验生效规则，再移除旧保护。需要恢复全人工审批时，将活动 Ruleset 的 `required_approving_review_count` 设为 1，保留 CODEOWNER 审批和四项必需检查。
+* **生产发布**：构建清单绑定源码 SHA 与两个服务的 digest。部署前核验健康快照，冒烟成功后原子更新 `.last-good`，失败时按原快照恢复并复核镜像和探针。
 
 ---
 
@@ -458,16 +458,16 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
 
 1. **数据库唯一索引迁移与镜像回滚不对称**：若 Stage 0 先对生产库执行 `ADD UNIQUE KEY uk_medical_record_appointment` 后新镜像回滚至旧镜像，旧镜像写入逻辑虽仍兼容唯一约束，但若存量库含重复数据（含 `deleted = 1` 软删行）会中断迁移。
    * **缓解**：迁移脚本内置全表前置查重 SQL（覆盖 `deleted = 1`）与存量重复归档清理步骤；唯一索引属于向后兼容的结构加固，无需随应用镜像回滚撤销，同时在迁移脚本注释保留显式回滚 DDL 供极端情况使用。
-2. **受管部署契约漂移、镜像未重建与清理误删回滚基线**：参数化镜像依赖远端受管文件与 `.release.env` 同步一致；若远端定时 `docker image prune` 删掉 `.last-good-release` 指向的本地旧镜像，或 `docker compose up` 未触发单服务重建，均可能引起新旧混跑或回滚失败。
-   * **缓解**：沿用 `deploy/deploy-bundle.json` + `deploy-sync.sh` 同源投递并校验 `compose.yaml` sha256，沿用按服务 `{{.Image}}` 对账 + `--force-recreate` + `check-deploy-image-sync.mjs` 强制门禁；冒烟通过后原子更新 `.last-good-release` 与 `.last-good-bundle/`，失败时配套回滚二者并复核镜像与探针；将 `docker logout ghcr.io` 延后至回滚结束后的独立 `if: always()` 步骤，确保可从 GHCR 拉回旧 SHA 镜像，同时避免旧 `image_tag` 早于门禁提交时静默跳过检查（维持 fail-closed）。
+2. **受管部署契约漂移、镜像未重建与清理误删回滚基线**：参数化镜像依赖远端受管文件与 `.release.env` 同步一致；若远端定时 `docker image prune` 删掉 健康快照 指向的本地旧镜像，或 `docker compose up` 未触发单服务重建，均可能引起新旧混跑或回滚失败。
+   * **缓解**：健康快照同时保存受管文件和两个 GHCR digest。发布前核验基线可拉取，切换和恢复都按服务对账镜像 ID。保留基线所引用的仓库镜像，完成冒烟或恢复后再登出 GHCR。
 3. **单 JVM 重启清空在线 WebSocket 连接**：容器滚动更新或异常重启时，内存态 `ConsultSocketRegistry` 在线连接会清空。
    * **缓解**：前端 `consultSocket.ts` 在非终态断线（非 `replaced` 与非 `TERMINAL_CLOSE_REASONS`）时按指数退避自动重连并重发首帧 `AUTH` 与 `SUBSCRIBE` 补齐历史消息。
 4. **Tier A `CODEOWNERS` 漏锁与 Tier B 自动合入爆炸半径**：开启 `required_approving_review_count=0` 后，未纳入 `CODEOWNERS` 的路径可免人工审批合入，若某门禁配置或安全边界文件遗漏，可能出现绕过审批风险。
    * **缓解**：Stage 1 `#19` 逐行核对现行 `.github/CODEOWNERS` 补齐全部活跃门禁、前端元测试、`.github/actions-policy-allowlist.json` 与 `deploy/deploy-bundle.json` 路径，并由 4 项必需检查（含 `EndpointAuthMatrixTest`、10/10 ArchUnit 负例、`tier1` 强制变异、零依赖部署门禁与独立栈 E2E）持续校验常规 Tier B 实现。
 5. **`bypass_actors: []` 下 `yuzhua-ai-bot` 单点与紧急修复降级**：`CODEOWNERS` 唯一拥有者 `@chake111` 无法自批本人发起的 Tier A PR，若 `yuzhua-ai-bot` 凭证异常或遇线上紧急安全修复，直接人工提 PR 会被自审规则阻断。
-   * **缓解**：日常 Tier A PR 统一经 `yuzhua-ai-bot` 发起；遇 bot 故障或线上紧急修复时，仓库管理员 `@chake111` 可在 GitHub 设置中临时将 Ruleset 切至 `evaluate` 模式完成合入后立即恢复 `active`。
+   * **缓解**：保持 Ruleset 为 `active`。若 bot 凭据故障，先恢复 bot 或由另一位具备权限的贡献者发起修复 PR，再由 `@chake111` 审批。紧急恢复服务可先部署已批准的健康快照。
 6. **Stage 1 切换锁仓、Actions 策略失配或 `Trivy FS Scan` 阻断**：在 4 项必需检查尚未真实产出同名绿灯前即启用 `active` Ruleset，或删除 `comment-quality-gate.yml` / `localize-dependabot.yml` 时遗漏清空 `.github/actions-policy-allowlist.json`，可能令 PR 无法合入。
-   * **缓解**：Stage 1 PR 内同步清空 `.github/actions-policy-allowlist.json` 满足 `check-workflow-policy.mjs`；Step 1 先以 `enforcement: evaluate` 创建 Ruleset，待 Stage 1 PR 上 4 项检查全部真实绿灯通过并合入后再切为 `active`，随后在 Step 4 清理旧版 Branch Protection 与线上策略 `27597`/`27605`。
+   * **缓解**：Stage 1 PR 同步清空 `.github/actions-policy-allowlist.json`。按 §3.3 先验证四个检查，再移除旧 LLM 检查。新 Ruleset 激活且核验通过后才删除旧保护。
 7. **GHA 10 GB 缓存配额驱逐**：`docker.yml` 与 `deploy.yml` 共享仓库 10 GB GHA 缓存配额，频繁推送可能触发早期缓存驱逐。
    * **缓解**：`docker.yml` 与 `deploy.yml` 统一复用 `scope=yuzhua-backend` 与 `scope=yuzhua-web`（避免存 4 份缓存），且非运行态 PR 前置短路不触发 Buildx 写缓存；缓存失效仅回退为冷构建耗时，不影响正确性。
 
@@ -514,7 +514,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
    * **Proposed Changes**：
      * `ConsultDeliveryGuard`：将 `ConsultDeliveryGuard.java:L42,L64,L77` 的 `Propagation.REQUIRES_NEW` 全部改为 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`（挂起 `afterCommit` 残留事务同步而不开新事务，不引入账号缓存）；
      * `ConsultPush`：新增包级私有方法 `sendVerified(Conn conn, ConsultWsServerFrame frame)`（专供同线程已通过入口鉴权/写事务校验的同步入站回复使用，严禁用于异步 `afterCommit` 广播），以及支持发送方自身 `c == conn` 免重复 `checkBusiness`、仅对端走 `guard.checkBusiness` 的发送分支；
-     * `ConsultWebSocketHandler`：保留既有首帧 `AUTH`、256 未鉴权上限、10s 超时与 `AuthState` 状态机；反转 `chat()`（`L427-L437`）与 `read()`（`L439-L443`）顺序——先执行 `consultService.send()` / `markRead()`（事务内 `lockMember()` 已验权），成功后再调用免查库的 `ensureJoined(conn, sessionId)` 加入房间（`subscribe()` 维持 `requireMember()`）；`PingFrame`（`L372`）经入口 `accountGuard.active()` 验活后直接通过 `consultPush.sendVerified(conn, PongFrame)` 回复；入口失活分支（`L146-L153`）直接调用 `closeWithStatus` 不再先调 `err()` 触发二次查库；`runAs`（`L512-L524`）改为接收显式 `Conn` 引用发送错误帧（`activateSession` 与 `handleTextMessage` 均传入当前 `conn`，删除易串连接的 `connOf(user)`）；使用 `TraceIdFilter.runWithTraceId` 包裹 `afterConnectionEstablished`、`handleTextMessage` 与 `afterConnectionClosed`。
+     * `ConsultWebSocketHandler`：保留既有首帧 `AUTH`、256 未鉴权上限、10s 超时与 `AuthState` 状态机；反转 `chat()`（`L427-L437`）与 `read()`（`L439-L443`）顺序——先在 `send()` 或首批已读事务内经 `lockMember()` 验权，成功后调用 `ensureJoined(conn, sessionId)`。每批提交后发送回执，一次 `READ` 处理至固定上界（`subscribe()` 维持 `requireMember()`）；`PingFrame`（`L372`）经入口 `accountGuard.active()` 验活后直接通过 `consultPush.sendVerified(conn, PongFrame)` 回复；入口失活分支（`L146-L153`）直接调用 `closeWithStatus` 不再先调 `err()` 触发二次查库；`runAs`（`L512-L524`）改为接收显式 `Conn` 引用发送错误帧（`activateSession` 与 `handleTextMessage` 均传入当前 `conn`，删除易串连接的 `connOf(user)`）；使用 `TraceIdFilter.runWithTraceId` 包裹 `afterConnectionEstablished`、`handleTextMessage` 与 `afterConnectionClosed`。
 4. **`backend/src/main/java/com/yuzhua/common/GlobalExceptionHandler.java`** (`Modify`) & **`backend/src/main/java/com/yuzhua/common/TraceIdFilter.java`** (`Modify`)
    * **Type / Scope**：Global Error Handling & Tracing
    * **Proposed Changes**：`GlobalExceptionHandler` 对未捕获异常（`handleOther`，`L95-L103`）与 `code >= 500` 的 `BizException`（`handleBiz`，`L27-L32`）返回 `ResponseEntity.status(code).body(EmptyResult.fail(code, msg))`（真实 HTTP 5xx），其余 4xx 保持 HTTP `200` + `EmptyResult` JSON；`TraceIdFilter` 暴露静态 `runWithTraceId(Runnable)` 辅助方法供 WS 回调与定时任务复用。
@@ -528,7 +528,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
    * `backend/src/main/java/com/yuzhua/service/AppointmentService.java`：`lockForWrite`（`L423`）加 `@Transactional(propagation = Propagation.MANDATORY)`；症状图字段接入 `FileStorageService.validateUploadUrls`。
    * `backend/src/main/java/com/yuzhua/mapper/DoctorMapper.java` & `backend/src/main/java/com/yuzhua/service/DoctorService.java`：新增 `selectByIdForUpdate(Long id)`（含 `AND deleted = 0`）；`remove(Long id)`（`L221-L222`）改为 `@Transactional(isolation = Isolation.READ_COMMITTED)` 先锁医生行并强制要求 `status == EnableStatus.DISABLED` 后再校验关联删除；`refreshStats`（`L236-L238`）改为 `@Transactional(isolation = Isolation.READ_COMMITTED)` 先锁医生行再重算；头像 URL 接入 `validateSingleUploadUrl`。
    * `backend/src/main/java/com/yuzhua/service/DoctorReviewService.java`：`submit`（`L52-L72`）在 `save(r)` 之前先调 `appointmentService.lockForWrite(req.appointmentId())` 校验归属，`submit` 与 `changeStatus`（`L130-L141`）均改为 `@Transactional(isolation = Isolation.READ_COMMITTED)` 并严格按 `appointment -> doctor_review -> doctor` 锁序执行（`selectByIdForUpdate(doctorId)` 置于 `refreshStats` 紧前）；评价晒图字段接入 `validateUploadUrls`。
-   * `backend/src/main/java/com/yuzhua/mapper/ConsultMessageMapper.java` & `backend/src/main/java/com/yuzhua/service/ConsultService.java`：`unreadPeerIdsForUpdate`（`ConsultMessageMapper.java:L45`）增加 `LIMIT 500`，返回条数 `== 500` 时在 `markRead`（`ConsultService.java:L351-L356`）调用 `refreshUnread(sid)` 而非清零角标；建问诊症状图接入 `validateUploadUrls`，`send(ConsultMsgType.IMAGE, content)` 接入 `validateSingleUploadUrl`。
+   * `ConsultMessageMapper` 与 `ConsultService`：在会话锁内固定本次 `READ` 的 ID 上界，再按 `(cursor, upperId]` 升序查询可见对端未读消息，每批 `LIMIT 500`。事务内按本批 ID 更新并 `refreshUnread(sid)`，以最后一个 ID 推进游标。批次使用独立事务，`read()` 在事务提交后发送回执，再取下一批。保留 REST `markRead` 的整次调用语义至 Stage 2 移除该端点。建问诊症状图与聊天图片分别接入多图和单图 URL 校验。
    * `backend/src/main/java/com/yuzhua/service/NoticeService.java`：`remove(id)`（`L155`）先调 `require(id)`（不存在抛 404）并补 `@Transactional`；`changeStatus`（`L140`）补 `@Transactional`；封面图接入 `validateSingleUploadUrl`。
    * `backend/src/main/java/com/yuzhua/service/SysUserService.java`：`updateProfile`（`L88`）与 `changeStatus`（`L121`）补 `@Transactional`；头像接入 `validateSingleUploadUrl`。
    * `backend/src/main/java/com/yuzhua/service/DepartmentService.java`：`changeStatus`（`L137`）补 `@Transactional`。
@@ -542,29 +542,29 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
    * `backend/src/test/java/com/yuzhua/common/GlobalExceptionHandlerTest.java` (`Modify`)：断言 500/503 返回真实 HTTP 状态码与 `EmptyResult` JSON，4xx 保持 HTTP `200` + `EmptyResult` JSON。
    * `backend/src/test/java/com/yuzhua/config/AppPropertiesValidationTest.java` (`Modify`)：校验 `upload.minFreeBytes < 0` 触发 `@Valid` 失败。
    * `backend/src/test/java/com/yuzhua/service/FileStorageServiceTest.java` (`Modify`)：新增目录未预先创建时的正常上传、可用空间不足 503、单图拒逗号及逗号多图 URL 校验（正常多图、外链混入、`..`/`%2e`/`?`）单测。
-   * `backend/src/test/java/com/yuzhua/service/AppointmentServiceTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/AppointmentStatePropertyTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/SysUserServiceTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/WriteSemanticsTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/DoctorReviewServiceTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/ConsultServiceTest.java` (`Modify`)：同步为全部 8 个注入 `FileStorageService` 的 Service 单测补传 `FileStorageService` 桩（明确包含 `SysUserServiceTest.java:L60`、`WriteSemanticsTest.java:L97,L193,L307,L322` 4 处子类构造、`AppointmentStatePropertyTest.java:L366`、`ConsultServiceTest.java:L85`、`DoctorReviewServiceTest.java:L65`）；更新 `ConsultServiceTest.java:L259` 合法上传图片路径样例；更新 `DoctorReviewServiceTest.java:L96` 桩 `lockForWrite` 替代 `requireMine`；补充医生未停诊禁删、评价锁序、500 条分批已读不误清零与 `NoticeService.remove` 404 断言。
-   * `backend/src/test/java/com/yuzhua/websocket/ConsultDeliveryGuardTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/websocket/ConsultPushTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/websocket/ConsultWebSocketHandlerTest.java` (`Modify`)：验证 `NOT_SUPPORTED` 注解、`PING` 单次验活、入口失活直接关连、`chat()`/`read()` 先写库后入房、`sendVerified` 仅同步入站边界与显式 `Conn` 隔离错误帧。
+   * `backend/src/test/java/com/yuzhua/service/AppointmentServiceTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/AppointmentStatePropertyTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/SysUserServiceTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/WriteSemanticsTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/DoctorReviewServiceTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/service/ConsultServiceTest.java` (`Modify`)：同步为全部 8 个注入 `FileStorageService` 的 Service 单测补传 `FileStorageService` 桩（明确包含 `SysUserServiceTest.java:L60`、`WriteSemanticsTest.java:L97,L193,L307,L322` 4 处子类构造、`AppointmentStatePropertyTest.java:L366`、`ConsultServiceTest.java:L85`、`DoctorReviewServiceTest.java:L65`）；更新 `ConsultServiceTest.java:L259` 合法上传图片路径样例；更新 `DoctorReviewServiceTest.java:L96` 桩 `lockForWrite` 替代 `requireMine`；补充医生未停诊禁删、评价锁序、空批次、恰好 500 条和跨批次已读与 `NoticeService.remove` 404 断言。
+   * `backend/src/test/java/com/yuzhua/websocket/ConsultDeliveryGuardTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/websocket/ConsultPushTest.java` (`Modify`), `backend/src/test/java/com/yuzhua/websocket/ConsultWebSocketHandlerTest.java` (`Modify`)：验证 `NOT_SUPPORTED` 注解、`PING` 单次验活、入口失活直接关连、`chat()`/`read()` 先写库后入房、`sendVerified` 仅同步入站边界与显式 `Conn` 隔离错误帧。扩展既有 `it/ConsultWebSocketIT.java`，用真实 MySQL 验证单个 `READ` 的跨批次提交、回执和并发新消息。
    * `backend/src/test/java/com/yuzhua/it/MedicalRecordConcurrencyIT.java` (`Create`)：真实 MySQL Testcontainers 并发双线程为同一预约建病历，断言数据库唯一约束确保仅成功 1 条。
    * `backend/src/test/java/com/yuzhua/it/ObservabilityIT.java` (`Modify`)：在 `ObservabilityIT` 内部 `@TestConfiguration` 新增 `@Hidden` 受控测试端点 `GET /client/__test/boom`（携带合法用户端 JWT 触发未捕获异常），断言返回真实 HTTP `500` 且 `/api/actuator/prometheus` 产生 `status="500"` 样本。
 9. **前端 HTTP 响应矩阵与单测修复 (`Modify`)**：
    * `frontend/src/api/http.ts`：实现四象限响应矩阵（`204` 返回 `undefined`；其余 `2xx` 缺数字 `code` 抛协议异常；非 2xx JSON 提取 `msg` 并挂 `.code` 遵循 `cfg.silent` 与 401 重登；非 2xx 网关 HTML 降级抛出通用提示并挂 `err.code = status`）。
    * `frontend/tests/http.test.mjs`：更新 `http.test.mjs:L298,L301` 区分 `204` 与 `200` 空体，补齐非 2xx JSON/HTML 错误解析、`silent` 与 401 重登单测。
 10. **容器 Nginx WS 日志恢复与宿主机外层 REST 限流指引 (`Modify`)**：
-    * `deploy/nginx/default.conf`：仅移除 `location /api/ws/` 中的 `access_log off;`（`deploy/nginx/default.conf:L82`），保持非 root `listen 8080`、`set_real_ip_from`、`if ($args ~* token) return 400`、既有 WS 限流、原样透传 `/api` 与 `client_max_body_size 30m` 不变。
+    * `deploy/nginx/default.conf`：在 `server` 外定义 `ws_safe`，让 `location /api/ws/` 的正常和 400 握手共用 `access_log /var/log/nginx/access.log ws_safe;`。字段固定为 `$request_method $uri $status`。保留既有查询参数拒收和限流。宿主机反代部署示例中的 WS 日志也采用相同字段。
     * `docs/部署步骤.md`：在 §7.3 宿主机外层 HTTPS Nginx 反代示例补充针对 `/api/client/auth/login`、`/api/client/auth/register`、`/api/admin/auth/login`、`/api/common/upload` 的 `limit_req_zone` + `limit_req_status 429` JSON 推荐配置。
 11. **覆盖率防未追踪跳过 (`Modify`)**：
     * `tools/check-diff-coverage.mjs`：受检目标文件缺失于覆盖率报告时按有效代码行计为未覆盖并输出 `UNTRACKED_IN_COVERAGE`；TS 侧使用 Node 22 内置 `node:module` `stripTypeScriptTypes(source, { mode: 'strip' })` 识别纯类型文件，Java 侧基于 `jacoco.xml`/字节码跳过无指令纯接口；从 `tools/check-diff-coverage.mjs:L157` 排除正则中移除 `config`。
     * `frontend/tests/meta/diff-coverage.test.mjs`：更新原 `OpenApiConfig.java` 豁免断言（`diff-coverage.test.mjs:L60-L61,L176,L190-L191`）为校验 `config/` 纳入范围、保留 `vo/`/`dto/` 豁免；新增「新增零覆盖可执行文件失败」与「纯接口/纯类型不误报」双用例。
 12. **容器编排、E2E 前置短路与解耦式自动回滚 (`Modify`)**：
     * `compose.yaml`：将后端与前端镜像名（`compose.yaml:L41,L73`）参数化为 `${YUZHUA_BACKEND_IMAGE:-yuzhua-backend:local}` 与 `${YUZHUA_WEB_IMAGE:-yuzhua-web:local}`（保持 `127.0.0.1:8088:8080` 与 `8080/healthz` 通过 `check-deploy-contract.mjs`）。
-    * `.github/workflows/docker.yml`：将路径正则（`docker.yml:L72`）扩至 `^(frontend/|deploy/|compose\.yaml$|sql/|contracts/|backend/src/main/|backend/pom\.xml$)` 并前置到 `checkout` 之后、Buildx 之前；未命中时仅跑 `docker compose config --quiet` 即短路通过；命中时接入 `docker/setup-buildx-action` + `docker/build-push-action`（`load: true`，复用 `scope=yuzhua-backend` 与 `scope=yuzhua-web`，传入 `build-args: VITE_DEMO_PASSWORD=123456`），并将 `docker compose up -d --build --wait`（`L45`）改为 `docker compose up -d --no-build --wait --wait-timeout 360`。
+    * `.github/workflows/docker.yml`：在 Buildx 前对照两个 Dockerfile、构建上下文与 `.dockerignore` 分类。完整运行路径包括 `backend/{Dockerfile,.dockerignore,pom.xml,lombok.config}`、`backend/{config,src,uploads/seed}/`、根 `.dockerignore`、前端镜像输入、`deploy/`、`sql/`、`contracts/`、`compose.yaml`，以及本工作流、Playwright 安装 action 与 `tools/main_flow_browser.mjs`。保留 CI `.env` 初始化、Buildx `load: true`、种子图探针和浏览器 E2E。
     * `.github/workflows/deploy.yml`：
       * 删除独立 `preflight` Job（`L44-L83`，将 6 个 secret 与 `$DEPLOY_PATH` 检查并入 `deploy` 首步），移除 `build`（`L85-L130`，保持 Job ID `build`、`name: build-and-push`）的 `needs: preflight` 且不绑 `environment: production`；
       * 移除 workflow 级 `concurrency`（`L34-L36`），在 `deploy` 施加 Job 级 `concurrency: { group: production-deploy, cancel-in-progress: false }` 与 `timeout-minutes: 30`；`deploy` 条件改为 `github.event_name == 'workflow_dispatch' && !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.image_tag != ''))`；
-      * 保留 `Check out deployment source`、`Prepare deploy bundle`、`deploy-sync.sh` 同源投递与 `diagnose` ERR trap；远端拉取 `${BACKEND_IMAGE}:${IMAGE_TAG}` 与 `${WEB_IMAGE}:${IMAGE_TAG}`，写入 `.release.env` 并输出 `switched=true`，以 `docker compose --env-file .env --env-file .release.env up -d --no-build --wait --wait-timeout 360` 启动；
-      * 按服务镜像对账（`L280-L291`）的目标镜像由可变 `yuzhua-${svc}:local` 升级为对应不可变镜像引用，漂移时仅对该服务 `--force-recreate`，继续由 `Verify running image ids match the deployed tags`（`L295-L307`）调用 `.github/scripts/check-deploy-image-sync.mjs` 强制校验；
-      * `Smoke-test the live site`（`L308-L349`）补充 `GET https://yuzhua-petclinic.top/api/client/catalog/home` JSON 业务断言（HTTP 200 且含 `"code":200`）；冒烟通过后新增基线提交步骤原子更新远端 `.last-good-release` 与 `.last-good-bundle/`；
-      * 新增失败回滚步骤（`if: failure() && steps.ssh_deploy.outputs.switched == 'true'`），若远端存在 `.last-good-release` 与 `.last-good-bundle/`，恢复受管文件与 `.release.env`、拉取旧镜像并重启、按服务复核镜像与 `/api/actuator/health/readiness`、`/healthz` 返回 200（Job 仍以 `FAILED` 结束）；
+      * `build` 保存本次两个 build-push 步骤的 digest 和源码 SHA。`deploy` 依 §2.5 选择同一成功运行的清单，检出对应源码构建受管文件包。跨运行读取 artifact 的 Job 配置 `actions: read` 并验证来源为本仓 `main` 的发布构建。在执行 `deploy-sync.sh` 前核验或初始化 `.last-good`，记录恢复目标并持久化切换标记。
+      * 写入含两份 digest 引用的 `.release.env` 并启动 Compose。将每个 digest 引用解析为本地镜像 ID，再与运行容器对账，沿用 `.github/scripts/check-deploy-image-sync.mjs` 的 ID 校验。
+      * 活站冒烟同时检查 readiness、`/healthz` 和公开目录 API 的 HTTP 与业务码。全部通过后，以一次原子指针替换提交刚验证的整份快照。
+      * 失败步骤读取远端本次切换标记，覆盖同步中断、容器启动、镜像对账及冒烟失败。按 §2.5 恢复本次开始时的快照并复核镜像与业务响应。保留 Job 的失败状态。
       * 移除 `L241` 的 step 内 `EXIT` trap `docker logout ghcr.io`，改为在冒烟、基线更新与失败回滚全部完成后的独立 `if: always()` 步骤中执行远端 `docker logout ghcr.io` 并清理 runner 本机 `$HOME/.ssh/deploy_key`。
 
 ---
@@ -634,7 +634,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
     * **Type / Scope**：Standalone Browser E2E Script
     * **Proposed Changes**：移除 `--config` 分支对已删 `tools/qa_env.py` 的调用，保留 `--standalone` 与显式 `--base-url`/`--api-url` 启动路径。
 19. **`.github/CODEOWNERS`** (`Modify`)
-    * **Type / Scope**：Tier A Directory-Prefix Ownership Control Plane（37 条根锚定路径规则）
+    * **Type / Scope**：Tier A Directory-Prefix Ownership Control Plane（38 条根锚定路径规则）
     * **Proposed Changes**：重写为完整目录前缀锁（完整覆盖既有活跃门禁、保留的 8 个 `.github/scripts` 文件、`.github/actions-policy-allowlist.json`、`deploy/deploy-bundle.json` 与跨切面契约/安全边界）：
       ```text
       # 1. 安全、错误信封、配置与运行资源
@@ -646,6 +646,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
       /backend/src/main/java/com/yuzhua/config/** @chake111
       /backend/src/main/java/com/yuzhua/common/GlobalExceptionHandler.java @chake111
       /backend/src/main/java/com/yuzhua/consult/ws/** @chake111
+      /backend/src/main/java/com/yuzhua/websocket/** @chake111
       /frontend/index.html @chake111
       /frontend/src/api/http.ts @chake111
 
@@ -709,7 +710,7 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
     * `deploy/AGENTS.md`：同步 `deploy.yml` 解耦式 `workflow_dispatch` 审批发布、不可变镜像对账与冒烟失败自动回滚流程；
     * `docs/工程规范与门禁说明.md`：重写门禁清单、4 个工作流列表、7 目标 `tier1` 变异策略、保留的零依赖部署/工作流策略脚本与目录前缀 `CODEOWNERS`；
     * `docs/接口文档.md`：清理残留 `axios` 描述，核对首帧 `AUTH` 16 帧 WebSocket 协议说明；
-    * `docs/部署步骤.md`：同步 `production` 人工审批、参数化 `compose.yaml`、不可变镜像对账与冒烟失败自动回滚操作步骤，明确 `SchedulerLease` 单机防重入定位；
+    * `docs/部署步骤.md`：同步 `production` 人工审批、参数化 `compose.yaml`、首次快照初始化、按服务 digest 对账与失败恢复操作步骤，明确 `SchedulerLease` 单机防重入定位；
     * `tools/README.md`：删去已删 16 个脚本的目录说明，新增 `tools/run-check.mjs`；
     * `.agents/skills/verify-gate/SKILL.md`：移除注释基线与指标聚合步骤，接入 `npm run check:l1`/`check:l2`（保留零依赖 `.github/scripts` 门禁校验）；
     * `.agents/skills/create-pr/SKILL.md`：移除 `commitlint` 命令校验，保留 Conventional Commits 中文主题人工约定；
@@ -896,8 +897,14 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
    # 先确认仓库根目录已配置 .env（含 YUZHUA_MYSQL_ROOT_PASSWORD / YUZHUA_DB_PASSWORD / YUZHUA_JWT_SECRET）
    docker compose up -d --build --wait --wait-timeout 360 \
      && node tools/main_flow_browser.mjs --standalone --base-url http://127.0.0.1:8088 --api-url http://127.0.0.1:8088/api
-   docker compose down -v
+   # 完成下述握手与日志检查后再执行 docker compose down -v
    ```
+   * 在隔离栈关闭一次正常 WS 连接，核对访问日志含握手路径及 101。再用唯一占位值作为旧客户端的 `token` 查询参数，核对新增访问记录含相同路径及 400，并断言整段新增访问日志都未包含占位值或查询串。
+   * 在 `ConsultWebSocketIT` 的隔离数据库中，给同一会话预置 501 条可见对端未读消息，只发一个 `READ`。首批提交后、第二批取数前插入一条新消息。断言回执 ID 集合恰好覆盖原 501 条且无重复，第 501 条已读，新消息仍未读，角标为 1。
+   * 用独立的路径样本验证分类结果：仅改 `backend/Dockerfile` 或仅改 `backend/uploads/seed/` 均进入构建、启动和种子图冒烟，仅改此设计文档走 Compose 配置检查，手动运行走完整流程。
+5. **隔离环境发布与回滚演练**
+   * 从使用 `:local` 的健康版本 A 启动，远端尚无 `.last-good`。首次切换故意让候选冒烟失败，核对 A 的两个镜像 ID、受管文件及业务响应均恢复。另测基线无法验证，确认线上文件及容器保持原状态。
+   * 让 B 成功发布，再让 C 在受管文件同步后或冒烟时失败。清理本地 B 镜像后按快照拉取，核对恢复的是 B 的两个 digest、部署清单和受管文件。用同一源码 SHA 的两份不同 digest 清单覆盖标签被重写的情况。失败 Job 须保留失败结论。
 
 #### Stage 1 验收检查点（新控制面、4 工作流与两级自动合入）
 
@@ -916,10 +923,10 @@ Stage 0 不调整现有包结构，也不改变既有 16 帧 WebSocket 协议与
    docker compose down -v
    ```
 3. **GitHub 双路径治理、镜像 SARIF 与受控生产发布/回滚实测**：
-   * 确认 Stage 1 PR 在 4 项必需检查全绿后由 `@chake111` 批准合入，完成 Ruleset 切 `active`、删除旧版 Branch Protection 与线上已失效 Actions 策略（`27597`、`27605`）；
+   * 按 §3.3 保存新旧保护交接证据，包括 Stage 1 PR 的四项绿灯、活动 Ruleset 的生效参数及来源、仅改 WebSocket 实现的 PR 请求 CODEOWNER 的记录。核验后移除旧保护。
    * 确认合并到 `main` 后 `security.yml` 的 `trivy-image` Job 正常产出并上传 `trivy-image-backend` / `trivy-image-web` SARIF；
-   * 使用 `yuzhua-ai-bot` 验证纯 `docs/**` PR 开启 Auto-Merge 后 `compose-build-and-smoke` 快速短路通过、4 项检查全绿免审批自动合入并删源分支；验证触及 `.github/CODEOWNERS` 的 PR 即使 4 项检查全绿也阻断等待 `@chake111` 审批，且二次推送自动作废旧审批；
-   * 推送至 `main` 后确认 `deploy.yml` 仅自动运行 `build` 推镜而不自动发布；通过 `workflow_dispatch` 触发生产发布并经 `@chake111` 审批完成同源投递、不可变镜像对账与回滚演练（冒烟失败自动恢复 `.last-good-release` 与 `.last-good-bundle/` 并复核镜像与探针，`always()` 步骤清空 GHCR 凭据，Job 以 `FAILED` 结束）；确认线上触发受控 500 样本后 Prometheus 存在 `status="500"` 且 Grafana `status=~"5.."` 面板查询非 0。
+   * 旧保护移除后，验证仅改文档的 PR 四项检查全绿可自动合入。仅改 `websocket/ConsultDeliveryGuard.java` 的 PR 应等待 `@chake111` 审批，批准后再推送则重新等待审批。验证 PR 关闭 Auto-Merge，核验后关闭。
+   * 核对 `push` 产生含两个 digest 的构建清单，生产发布由 `workflow_dispatch` 触发并经 `production` 审批。比对本次发布快照、运行实例和构建清单中的镜像身份，按 Stage 0 第 5 项留存回滚演练结果。确认受控 500 样本可在 Prometheus 与 Grafana 中查询。
 
 #### Stage 2 验收检查点（高信号契约与纯规则 `Policy`）
 
