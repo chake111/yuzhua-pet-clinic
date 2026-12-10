@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -146,7 +147,7 @@ onMounted(() => {
           <el-button size="large" type="primary" class="go" :loading="busy" @click="submit">提交评价</el-button>
         </div>
       </template>
-      <el-empty v-else description="暂无可评价的预约" />
+      <EmptyState v-else description="暂无可评价的预约" />
     </div>
   </div>
 </template>

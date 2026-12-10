@@ -1,20 +1,19 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
 import { uploadFile } from '@/api/common'
-import type { ConsultMessageVo, ConsultWsServerFrame, QueryParams, Schema } from '@/api/types'
+import type { ConsultMessageVo, QueryParams, Schema } from '@/api/types'
 import { toClock, toDate, toDateTime } from '@/utils/format'
 import { closeImageViewerFor, openImageViewer } from '@/utils/imageViewer'
-import { ConsultSocket } from '@/utils/consultSocket'
+import { ConsultSocket } from '@/realtime/consultSocket'
 import {
   createConsultPanelController,
   resolveChatEmptyView,
-  type ConsultIncomingFrame,
   type ConsultKind,
-  type ConsultMessageItem,
   type ConsultPreviewOwner
-} from '@/utils/consultPanelState'
+} from '@/domain/consultPanelState'
 import ChatSkeleton from '@/components/ChatSkeleton.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -51,54 +50,6 @@ async function scrollBottom(): Promise<void> {
   if (box.value) box.value.scrollTop = box.value.scrollHeight
 }
 
-function toMsgType(raw: string): Schema<'ConsultMsgType'> {
-  if (raw === 'IMAGE' || raw === 'SUGGEST' || raw === 'SYSTEM') return raw
-  return 'TEXT'
-}
-
-function toMessageItem(m: ConsultMessageVo | undefined): ConsultMessageItem | null {
-  return m && typeof m.id === 'number' ? { ...m, id: m.id } : null
-}
-
-function toIncomingFrame(frame: ConsultWsServerFrame): ConsultIncomingFrame {
-  switch (frame.type) {
-    case 'HISTORY':
-      return {
-        type: frame.type,
-        sessionId: frame.sessionId,
-        messages: frame.messages.map(toMessageItem).filter((m): m is ConsultMessageItem => m !== null)
-      }
-    case 'MSG':
-    case 'ACK':
-      return {
-        type: frame.type,
-        sessionId: frame.type === 'ACK' ? frame.sessionId : frame.message.sessionId,
-        message: toMessageItem(frame.message)
-      }
-    case 'SESSION':
-      return { type: frame.type, sessionId: frame.sessionId, status: frame.status, message: toMessageItem(frame.message) }
-    case 'MESSAGE_VISIBILITY':
-      return {
-        type: frame.type,
-        sessionId: frame.sessionId,
-        messageId: frame.messageId,
-        hidden: frame.hidden,
-        message: toMessageItem(frame.message)
-      }
-    case 'READ':
-      return { type: frame.type, sessionId: frame.sessionId, role: frame.role, readMessageIds: frame.readMessageIds }
-    case 'PRESENCE':
-      return { type: frame.type, sessionId: frame.sessionId, doctorOnline: frame.doctorOnline }
-    case 'MODERATION':
-      return { type: frame.type, sessionId: frame.sessionId, moderateStatus: frame.moderateStatus }
-    case 'ERROR':
-      return { type: frame.type, msg: frame.msg }
-    case 'READY':
-    case 'PONG':
-      return { type: frame.type }
-  }
-}
-
 const ctrl = createConsultPanelController({
   getProps: () => ({
     sessionId: props.sessionId,
@@ -114,26 +65,8 @@ const ctrl = createConsultPanelController({
   },
   notify: ElMessage,
   uploadFile,
-  fetchMessages: async (sid, query) => {
-    const page = await props.fetchMessages(sid, query)
-    return {
-      records: page.records.map(toMessageItem).filter((m): m is ConsultMessageItem => m !== null),
-      total: page.total
-    }
-  },
-  createSocket: (options) => {
-    const sock = new ConsultSocket({
-      kind: options.kind,
-      onFrame: (frame: ConsultWsServerFrame) => options.onFrame(toIncomingFrame(frame)),
-      onState: options.onState
-    })
-    return {
-      connect: (sessionId) => sock.connect(sessionId),
-      close: () => sock.close(),
-      read: () => sock.read(),
-      chatConfirmed: (content, msgType) => sock.chatConfirmed(content, toMsgType(msgType))
-    }
-  },
+  fetchMessages: (sessionId, query) => props.fetchMessages(sessionId, query),
+  createSocket: (options) => new ConsultSocket(options),
   openImageViewer,
   closeImageViewerFor,
   toDateTime,
@@ -172,7 +105,7 @@ const presence = computed(() => {
 watch(presence, (value) => emit('presenceChanged', value), { immediate: true })
 
 const myRole = computed(() => ctrl.myRole())
-const isMine = (m: ConsultMessageItem): boolean => m.senderRole === myRole.value
+const isMine = (m: ConsultMessageVo): boolean => m.senderRole === myRole.value
 
 function showDate(i: number): boolean {
   const cur = toDate(rows.value[i]?.createTime)
@@ -252,7 +185,7 @@ onBeforeUnmount(() => ctrl.unmount())
       </template>
 
       <ChatSkeleton v-if="emptyView === 'skeleton'" />
-      <el-empty v-else-if="emptyView === 'empty'" :image-size="60"
+      <EmptyState v-else-if="emptyView === 'empty'" size="compact"
                 :description="kind === 'client' ? '还没有消息，先说说宠物的情况' : (closed ? '暂无聊天记录' : '暂无消息，可先查看病情资料')" />
     </div>
 

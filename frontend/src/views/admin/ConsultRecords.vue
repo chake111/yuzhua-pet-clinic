@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
@@ -9,7 +10,7 @@ import { useAdminStore } from '@/stores/admin'
 import { CONSULT_MSG_STATUS, MODERATE_STATUS, SESSION_STATUS, options, tagType, text } from '@/utils/dict'
 import { toDateTime } from '@/utils/format'
 import { openImageViewer } from '@/utils/imageViewer'
-import { prependConsultRecords } from '@/utils/consultPanelState'
+import { prependConsultRecords } from '@/domain/consultPanelState'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -217,9 +218,9 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openRoom(row)">查看记录</el-button>
+            <el-button link type="primary" size="small" @click="openRoom(row as ConsultSessionVo)">查看记录</el-button>
             <template v-if="store.isAdmin">
-              <el-dropdown v-if="!row.moderateStatus" trigger="click" @command="(v) => moderate(row, v)">
+              <el-dropdown v-if="!row.moderateStatus" trigger="click" @command="(v) => moderate(row as ConsultSessionVo, v)">
                 <el-button link type="warning" size="small">处置<el-icon><ArrowDown /></el-icon></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
@@ -228,7 +229,7 @@ onMounted(() => { void load() })
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
-              <el-button v-else link type="success" size="small" @click="moderate(row, 0)">撤销处置</el-button>
+              <el-button v-else link type="success" size="small" @click="moderate(row as ConsultSessionVo, 0)">撤销处置</el-button>
             </template>
           </template>
         </el-table-column>
@@ -260,7 +261,7 @@ onMounted(() => { void load() })
             </div>
           </div>
           <template v-else>
-            <el-empty v-if="!msgs.length" description="还没有消息" :image-size="72" />
+            <EmptyState v-if="!msgs.length" description="还没有消息" size="compact" />
             <div v-for="m in msgs" :key="m.id" class="msg" :class="[(m.senderRole || '').toLowerCase(), { hidden: m.hidden === 1 }]">
               <div class="meta">
                 <b>{{ m.senderRole === 'SYSTEM' ? '系统' : (m.senderName || roleName(m)) }}</b>

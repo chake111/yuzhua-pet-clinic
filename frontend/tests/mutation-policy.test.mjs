@@ -49,9 +49,9 @@ test('PIT 把内部类并入外部类，Stryker 跳过无效变异', () => {
   assert.deepEqual(java['backend/src/main/java/com/yuzhua/security/AuthInterceptor.java'], { total: 3, killed: 2 })
 
   const ts = parseStrykerJsonModules(JSON.stringify({
-    files: { 'src/utils/paymentDeadline.ts': { mutants:
+    files: { 'src/domain/paymentDeadline.ts': { mutants:
       ['Killed', 'Timeout', 'Ignored', 'CompileError', 'NoCoverage'].map((status) => ({ status }))
     } },
   }))
-  assert.deepEqual(ts['frontend/src/utils/paymentDeadline.ts'], { total: 3, killed: 2 })
+  assert.deepEqual(ts['frontend/src/domain/paymentDeadline.ts'], { total: 3, killed: 2 })
 })

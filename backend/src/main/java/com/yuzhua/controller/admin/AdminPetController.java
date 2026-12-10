@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,27 +24,27 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "管理后台-宠物档案")
 @RestController
-@RequestMapping("/admin/pet")
+@RequestMapping(value = "/admin/pet", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
 @RequireRole(AdminRole.ADMIN)
 public class AdminPetController {
 
     private final PetService petService;
 
-    @Operation(summary = "宠物分页（宠物名/主人昵称/手机号）")
+    @Operation(operationId = "adminPetPage", summary = "宠物分页（宠物名/主人昵称/手机号）")
     @GetMapping("/page")
     public Result<PageResult<PetVo>> page(PetQuery query) {
         return Result.ok(petService.pageForAdmin(query));
     }
 
-    @Operation(summary = "修改宠物档案（纠正明显错误，归属不变）")
+    @Operation(operationId = "adminPetUpdate", summary = "修改宠物档案（纠正明显错误，归属不变）")
     @PutMapping("/{id}")
     public EmptyResult update(@PathVariable Long id, @Valid @RequestBody PetForm req) {
         petService.updateByAdmin(id, req);
         return EmptyResult.ok("已保存");
     }
 
-    @Operation(summary = "删除宠物档案（处理重复录入；历史预约里冗余了宠物名，不受影响）")
+    @Operation(operationId = "adminPetRemove", summary = "删除宠物档案（处理重复录入；历史预约里冗余了宠物名，不受影响）")
     @DeleteMapping("/{id}")
     public EmptyResult remove(@PathVariable Long id) {
         petService.removeByAdmin(id);

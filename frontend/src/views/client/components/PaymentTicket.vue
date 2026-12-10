@@ -5,7 +5,7 @@ import { appointmentDetail, payAppointment } from '@/api/user'
 import { money, toDate } from '@/utils/format'
 import {
   canSubmitPayment, formatPayCountdown, needPayment, parsePayDeadlineMs, remainingPaySeconds
-} from '@/utils/paymentDeadline'
+} from '@/domain/paymentDeadline'
 import { PERIOD, text } from '@/utils/dict'
 import logo from '@/assets/logo.svg'
 

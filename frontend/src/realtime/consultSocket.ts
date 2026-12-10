@@ -1,4 +1,4 @@
-import { getToken } from './token.ts'
+import { getToken } from '../utils/token.ts'
 import type { AuthKind, ConsultWsClientFrame, ConsultWsServerFrame, Schema } from '../api/types.ts'
 
 /**

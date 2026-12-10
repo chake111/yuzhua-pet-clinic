@@ -32,6 +32,7 @@ class FormValidationAndPatchSemanticsTest {
 
     private JsonMapper mapper;
     private MockMvc mockMvc;
+    private LocalValidatorFactoryBean validator;
 
     @BeforeEach
     void setUp() {
@@ -39,7 +40,7 @@ class FormValidationAndPatchSemanticsTest {
         new JacksonConfig().jsr310FormatCustomizer().customize(builder);
         mapper = builder.build();
 
-        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+        validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
         mockMvc = MockMvcBuilders.standaloneSetup(new ValidationProbeController())
@@ -47,6 +48,26 @@ class FormValidationAndPatchSemanticsTest {
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .setValidator(validator)
                 .build();
+    }
+
+    @Test
+    void statusAndModerationPatchBodiesRequireTheirFieldsAndRespectReasonLimits() {
+        assertTrue(validator.validate(mapper.readValue("{\"status\":0}", EnableStatusUpdateForm.class)).isEmpty());
+        assertFalse(validator.validate(mapper.readValue("{}", EnableStatusUpdateForm.class)).isEmpty());
+        assertTrue(validator.validate(mapper.readValue("{\"status\":2}", NoticeStatusUpdateForm.class)).isEmpty());
+        assertFalse(validator.validate(mapper.readValue("{\"status\":null}", NoticeStatusUpdateForm.class)).isEmpty());
+        assertTrue(validator.validate(mapper.readValue(
+                "{\"moderateStatus\":2,\"reason\":\"" + "a".repeat(255) + "\"}", ConsultModerateForm.class)).isEmpty());
+        assertFalse(validator.validate(mapper.readValue("{\"reason\":\"缺处置状态\"}", ConsultModerateForm.class)).isEmpty());
+        assertFalse(validator.validate(mapper.readValue(
+                "{\"moderateStatus\":2,\"reason\":\"" + "a".repeat(256) + "\"}", ConsultModerateForm.class)).isEmpty());
+        for (int hidden : new int[]{0, 1}) {
+            assertTrue(validator.validate(mapper.readValue("{\"hidden\":" + hidden + "}", MessageHiddenForm.class)).isEmpty());
+        }
+        for (String invalid : new String[]{"{}", "{\"hidden\":-1}", "{\"hidden\":2}",
+                "{\"hidden\":1,\"reason\":\"" + "a".repeat(256) + "\"}"}) {
+            assertFalse(validator.validate(mapper.readValue(invalid, MessageHiddenForm.class)).isEmpty());
+        }
     }
 
     @Test

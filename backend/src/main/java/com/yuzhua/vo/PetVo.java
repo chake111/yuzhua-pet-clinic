@@ -7,10 +7,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record PetVo(
-        @Nullable Long id,
-        @Nullable Long userId,
-        @Nullable String name,
-        @Nullable String species,
+        Long id,
+        Long userId,
+        String name,
+        String species,
         @Nullable String breed,
         @Nullable Integer gender,
         @Nullable LocalDate birthday,

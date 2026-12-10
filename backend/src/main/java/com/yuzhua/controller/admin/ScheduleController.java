@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.MediaType;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,14 +35,14 @@ import java.time.LocalDate;
 
 @Tag(name = "管理后台-排班号源")
 @RestController
-@RequestMapping("/admin/schedule")
+@RequestMapping(value = "/admin/schedule", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
 @RequireRole(AdminRole.ADMIN)
 public class ScheduleController {
 
     private final DoctorScheduleService scheduleService;
 
-    @Operation(summary = "排班分页")
+    @Operation(operationId = "adminSchedulePage", summary = "排班分页")
     @GetMapping("/page")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     public Result<PageResult<ScheduleVo>> page(
@@ -55,41 +56,41 @@ public class ScheduleController {
         return Result.ok(scheduleService.pageAdmin(scopedDoctorId, start, end, status, query));
     }
 
-    @Operation(summary = "单条排班")
+    @Operation(operationId = "adminScheduleCreate", summary = "单条排班")
     @PostMapping
     public Result<ScheduleVo> create(@Valid @RequestBody ScheduleForm req) {
         return Result.ok("已排班", scheduleService.create(req));
     }
 
-    @Operation(summary = "按星期模板批量排班")
+    @Operation(operationId = "adminScheduleBatch", summary = "按星期模板批量排班")
     @PostMapping("/batch")
     public Result<ScheduleBatchSummaryVo> batch(@Valid @RequestBody ScheduleBatchForm req) {
         ScheduleBatchSummaryVo s = scheduleService.batchCreate(req);
         return Result.ok("新增 " + s.created() + " 条，跳过 " + s.skipped() + " 条已存在", s);
     }
 
-    @Operation(summary = "修改排班（不含停诊状态，停诊/恢复请用 /stop 与 /resume）")
+    @Operation(operationId = "adminScheduleUpdate", summary = "修改排班（不含停诊状态，停诊/恢复请用 /stop 与 /resume）")
     @PutMapping("/{id}")
     public EmptyResult update(@PathVariable Long id, @Valid @RequestBody ScheduleEditForm req) {
         scheduleService.update(id, req);
         return EmptyResult.ok("已保存");
     }
 
-    @Operation(summary = "停诊：关号但保留已成交预约")
+    @Operation(operationId = "adminScheduleStop", summary = "停诊：关号但保留已成交预约")
     @PutMapping("/{id}/stop")
     public EmptyResult stop(@PathVariable Long id) {
         scheduleService.stopClinic(id);
         return EmptyResult.ok("已停诊");
     }
 
-    @Operation(summary = "恢复排班出诊状态，保留当前号源余量")
+    @Operation(operationId = "adminScheduleResume", summary = "恢复排班出诊状态，保留当前号源余量")
     @PutMapping("/{id}/resume")
     public EmptyResult resume(@PathVariable Long id) {
         scheduleService.resumeClinic(id);
         return EmptyResult.ok("已恢复");
     }
 
-    @Operation(summary = "删除排班")
+    @Operation(operationId = "adminScheduleRemove", summary = "删除排班")
     @DeleteMapping("/{id}")
     public EmptyResult remove(@PathVariable Long id) {
         scheduleService.remove(id);

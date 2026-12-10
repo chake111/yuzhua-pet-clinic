@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -8,7 +9,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import type { ConsultSessionVo } from '@/api/types'
 import { closeConsult, consultDetail, consultMessages } from '@/api/user'
 import { SESSION_STATUS, tagType, text } from '@/utils/dict'
-import { resolvePreviewOwner } from '@/utils/consultPanelState'
+import { resolvePreviewOwner } from '@/domain/consultPanelState'
 import ChatSkeleton from '@/components/ChatSkeleton.vue'
 import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
@@ -99,11 +100,11 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
       <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
                     :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
                     @status-changed="load" @presence-changed="onPresenceChanged" />
-      <el-empty v-else description="找不到这个问诊会话">
+      <EmptyState v-else description="找不到这个问诊会话">
         <router-link to="/consult" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" type="primary" @click="navigate">返回列表</el-button>
         </router-link>
-      </el-empty>
+      </EmptyState>
     </div>
     <el-drawer v-if="session" v-model="detailsOpen" title="问诊资料" direction="btt" size="auto"
                :style="{ maxWidth: '760px', margin: '0 auto', maxHeight: '80dvh', borderRadius: '16px 16px 0 0' }">

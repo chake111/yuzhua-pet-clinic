@@ -1,4 +1,4 @@
-import { clinicNow } from './clinicTime.ts'
+import { clinicNow } from '../utils/clinicTime.ts'
 
 export interface DateSlot {
   workDate: string

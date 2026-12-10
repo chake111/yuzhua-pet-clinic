@@ -23,7 +23,6 @@ import com.yuzhua.entity.MedicalRecord;
 import com.yuzhua.entity.Pet;
 import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.AppointmentMapper;
-import com.yuzhua.mapper.ConsultSessionMapper;
 import com.yuzhua.mapper.DepartmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.mapper.DoctorScheduleMapper;
@@ -322,7 +321,6 @@ class AppointmentStatePropertyTest {
             DepartmentMapper deptMapper = PbtSupport.proxy(DepartmentMapper.class, (n, a) -> List.of());
             DoctorScheduleMapper scheduleMapper = PbtSupport.proxy(DoctorScheduleMapper.class, this::handleScheduleMapper);
             SysUserMapper sysUserMapper = PbtSupport.proxy(SysUserMapper.class, (n, a) -> List.of());
-            ConsultSessionMapper sessionMapper = PbtSupport.proxy(ConsultSessionMapper.class, (n, a) -> List.of());
             MedicalRecordMapper recordMapper = PbtSupport.proxy(MedicalRecordMapper.class, (n, a) -> List.of());
             AppProperties props = new AppProperties();
             props.setPayTimeoutMinutes(PAY_TIMEOUT_MINUTES);
@@ -331,7 +329,7 @@ class AppointmentStatePropertyTest {
 
             this.service = new InMemoryAppointmentService(
                     petService, petMapper, doctorMapper, deptMapper,
-                    scheduleMapper, sysUserMapper, sessionMapper, recordMapper, props, txManager);
+                    scheduleMapper, sysUserMapper, recordMapper, props, txManager);
             AppointmentMapper apptMapper = PbtSupport.proxy(AppointmentMapper.class, this::handleAppointmentMapper);
             ReflectionTestUtils.setField(service, "baseMapper", apptMapper);
         }
@@ -542,10 +540,10 @@ class AppointmentStatePropertyTest {
 
             private InMemoryAppointmentService(PetService ps, PetMapper pm, DoctorMapper dm,
                                                DepartmentMapper dpm, DoctorScheduleMapper sm,
-                                               SysUserMapper sum, ConsultSessionMapper csm,
+                                               SysUserMapper sum,
                                                MedicalRecordMapper mrm, AppProperties p,
                                                PlatformTransactionManager tm) {
-                super(ps, pm, dm, dpm, sm, sum, csm, mrm, p, tm, new FileStorageService(p));
+                super(ps, pm, dm, dpm, sm, sum, mrm, p, tm, new FileStorageService(p));
             }
 
             @Override

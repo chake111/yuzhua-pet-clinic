@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -99,7 +100,7 @@ onMounted(() => {
           </div>
           <el-image v-if="n.cover" :src="n.cover" fit="cover" class="cover" :alt="n.title" loading="lazy" />
         </article>
-        <el-empty v-if="phase === 'empty'" description="暂无内容" />
+        <EmptyState v-if="phase === 'empty'" description="暂无内容" />
       </template>
     </div>
 

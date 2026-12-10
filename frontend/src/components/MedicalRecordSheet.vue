@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { toDate } from '@/utils/format'
-import { medicalRecordBlocks } from '@/utils/medicalRecord'
+import { medicalRecordBlocks } from '@/domain/medicalRecord'
 import ImageGallery from '@/components/ImageGallery.vue'
 import type { MedicalRecordVo } from '@/api/types'
 

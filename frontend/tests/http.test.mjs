@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
-import { del, get, post, put, request, upload } from '../src/api/http.ts'
+import { del, get, patch, post, put, request, upload } from '../src/api/http.ts'
+import {
+  hideConsultMessage, moderateConsult, noticeStatus, reviewStatus, toggleDepartment, toggleDoctor, userStatus
+} from '../src/api/admin.ts'
 
 const originalFetchDesc = Object.getOwnPropertyDescriptor(globalThis, 'fetch')
 const originalStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -73,6 +76,34 @@ test('路径参数进行 URI 编码并忽略 null/undefined 占位符', async ()
   for (const id of [null, undefined]) {
     await request('get', '/client/appointments/{id}', { path: { id } })
     assert.equal(fetchCalls.at(-1).url, '/api/client/appointments/{id}')
+  }
+})
+
+test('PATCH 将状态写入 JSON 请求体', async () => {
+  await patch('/admin/doctor/{id}/status', { status: 0 }, { path: { id: 42 } })
+
+  assert.equal(fetchCalls[0].url, '/api/admin/doctor/42/status')
+  assert.equal(fetchCalls[0].init.method, 'PATCH')
+  assert.equal(fetchCalls[0].init.headers['Content-Type'], 'application/json')
+  assert.equal(fetchCalls[0].init.body, '{"status":0}')
+})
+
+test('管理端状态和处置接口将字段放入 PATCH 请求体', async () => {
+  const cases = [
+    [() => toggleDoctor(1, 0), '/admin/doctor/1/status', { status: 0 }],
+    [() => toggleDepartment(2, 1), '/admin/department/2/status', { status: 1 }],
+    [() => reviewStatus(3, 0), '/admin/review/3/status', { status: 0 }],
+    [() => noticeStatus(4, 2), '/admin/notice/4/status', { status: 2 }],
+    [() => userStatus(5, 1), '/admin/user/5/status', { status: 1 }],
+    [() => hideConsultMessage(6, 0), '/admin/consult/message/6/hidden', { hidden: 0 }],
+    [() => moderateConsult(7, 2, '违规'), '/admin/consult/7/moderate', { moderateStatus: 2, reason: '违规' }]
+  ]
+  for (const [send, path, body] of cases) {
+    await send()
+    const call = fetchCalls.at(-1)
+    assert.equal(call.url, '/api' + path)
+    assert.equal(call.init.method, 'PATCH')
+    assert.deepEqual(JSON.parse(call.init.body), body)
   }
 })
 

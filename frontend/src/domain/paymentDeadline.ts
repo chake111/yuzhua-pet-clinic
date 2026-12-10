@@ -1,4 +1,4 @@
-import { parseClinicTimestamp } from './clinicTime.ts'
+import { parseClinicTimestamp } from '../utils/clinicTime.ts'
 
 export interface OrderPaymentSnapshot {
   status?: number

@@ -1,6 +1,6 @@
 import type { components, paths } from './schema.d.ts'
 
-export type HttpMethod = 'get' | 'post' | 'put' | 'delete'
+export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 export type Schema<K extends keyof components['schemas']> = components['schemas'][K]
 
@@ -18,13 +18,7 @@ export type PathParams<P extends keyof paths, M extends HttpMethod> = Operation<
 
 type RawQuery<Op> = Op extends { parameters: { query?: infer Q } } ? NonNullable<Q> : never
 
-type FlattenQuery<Q> = [Q] extends [never]
-  ? never
-  : Q extends { query: infer Inner }
-    ? Omit<Q, 'query'> & Inner
-    : Q
-
-export type QueryParams<P extends keyof paths, M extends HttpMethod> = FlattenQuery<RawQuery<Operation<P, M>>>
+export type QueryParams<P extends keyof paths, M extends HttpMethod> = RawQuery<Operation<P, M>>
 
 export type RequestBody<P extends keyof paths, M extends HttpMethod> = Operation<P, M> extends {
   requestBody: { content: { 'application/json': infer B } }
@@ -75,6 +69,7 @@ export type ReviewVo = Schema<'ReviewVo'>
 export type UserVo = Schema<'UserVo'>
 export type UserDetailVo = Schema<'UserDetailVo'>
 export type LoginVo = Schema<'LoginVo'>
+export type AdminProfileVo = Schema<'AdminProfileVo'>
 export type HomeVo = Schema<'HomeVo'>
 export type DashboardVo = Schema<'DashboardVo'>
 export type ConsultSessionVo = Schema<'ConsultSessionVo'>

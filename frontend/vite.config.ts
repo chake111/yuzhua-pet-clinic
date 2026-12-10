@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { BRAND } from './src/brand.ts'
+import { assertNoForbiddenEntryModules } from './tools/entry-boundary-check.mjs'
 
 // 后端 server.servlet.context-path 就是 /api，所以代理不重写路径，
 // 前端所有请求写成 /api/xxx 即可与生产部署（同域反代）保持一致。
@@ -57,6 +58,9 @@ function elementPlusLayer(): Plugin {
         code: `@layer element-plus {\n${code}\n}`,
         map: null
       }
+    },
+    generateBundle(_options, bundle) {
+      assertNoForbiddenEntryModules(bundle)
     }
   }
 }

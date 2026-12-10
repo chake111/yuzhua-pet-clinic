@@ -93,6 +93,42 @@
             "type" : "integer"
           }
         },
+        "required" : [ "departmentId", "id", "name" ],
+        "type" : "object"
+      },
+      "AdminProfileVo" : {
+        "properties" : {
+          "avatar" : {
+            "type" : "string"
+          },
+          "departmentName" : {
+            "type" : "string"
+          },
+          "doctorId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "doctorName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "$ref" : "#/components/schemas/UserRole"
+          },
+          "typ" : {
+            "$ref" : "#/components/schemas/TokenType"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "typ", "username" ],
         "type" : "object"
       },
       "AdminRole" : {
@@ -123,45 +159,6 @@
           }
         },
         "required" : [ "doctorId", "petId", "scheduleId", "symptom" ],
-        "type" : "object"
-      },
-      "AppointmentQuery" : {
-        "properties" : {
-          "day" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "doctorId" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
-          "end" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "payStatus" : {
-            "$ref" : "#/components/schemas/PayStatus"
-          },
-          "start" : {
-            "format" : "date",
-            "type" : "string"
-          },
-          "status" : {
-            "$ref" : "#/components/schemas/AppointmentStatus"
-          },
-          "userId" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        },
         "type" : "object"
       },
       "AppointmentStatus" : {
@@ -286,10 +283,6 @@
             "format" : "int64",
             "type" : "integer"
           },
-          "sessionId" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
           "startTime" : {
             "format" : "time-local",
             "type" : "string"
@@ -311,6 +304,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "appointmentDate", "departmentId", "doctorId", "id", "orderNo", "petId", "userId" ],
         "type" : "object"
       },
       "AuthFrame" : {
@@ -414,24 +408,6 @@
         "required" : [ "doctorId", "petId", "symptom" ],
         "type" : "object"
       },
-      "ConsultMessageQuery" : {
-        "properties" : {
-          "beforeId" : {
-            "format" : "int64",
-            "minimum" : 1,
-            "type" : "integer"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        },
-        "type" : "object"
-      },
       "ConsultMessageVo" : {
         "properties" : {
           "content" : {
@@ -485,6 +461,21 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "id", "msgType", "senderId", "senderRole", "sessionId" ],
+        "type" : "object"
+      },
+      "ConsultModerateForm" : {
+        "properties" : {
+          "moderateStatus" : {
+            "$ref" : "#/components/schemas/ConsultModerationStatus"
+          },
+          "reason" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "moderateStatus" ],
         "type" : "object"
       },
       "ConsultModerationStatus" : {
@@ -495,25 +486,6 @@
       "ConsultMsgType" : {
         "enum" : [ "TEXT", "IMAGE", "SUGGEST", "SYSTEM" ],
         "type" : "string"
-      },
-      "ConsultQuery" : {
-        "properties" : {
-          "moderateStatus" : {
-            "$ref" : "#/components/schemas/ConsultModerationStatus"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "status" : {
-            "$ref" : "#/components/schemas/ConsultSessionStatus"
-          }
-        },
-        "type" : "object"
       },
       "ConsultSenderRole" : {
         "enum" : [ "USER", "DOCTOR", "SYSTEM" ],
@@ -619,6 +591,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "doctorId", "id", "petId", "symptom", "userId" ],
         "type" : "object"
       },
       "ConsultType" : {
@@ -842,6 +815,7 @@
             "$ref" : "#/components/schemas/EnableStatus"
           }
         },
+        "required" : [ "code", "id", "name" ],
         "type" : "object"
       },
       "DoctorForm" : {
@@ -891,32 +865,6 @@
           }
         },
         "required" : [ "departmentId", "name" ],
-        "type" : "object"
-      },
-      "DoctorQuery" : {
-        "properties" : {
-          "departmentId" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
-          "keyword" : {
-            "type" : "string"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "sort" : {
-            "type" : "string"
-          },
-          "status" : {
-            "$ref" : "#/components/schemas/EnableStatus"
-          }
-        },
         "type" : "object"
       },
       "DoctorVo" : {
@@ -988,6 +936,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "departmentId", "id", "name" ],
         "type" : "object"
       },
       "EmptyResult" : {
@@ -1007,6 +956,15 @@
         "enum" : [ 0, 1 ],
         "format" : "int32",
         "type" : "integer"
+      },
+      "EnableStatusUpdateForm" : {
+        "properties" : {
+          "status" : {
+            "$ref" : "#/components/schemas/EnableStatus"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
       },
       "ErrorFrame" : {
         "properties" : {
@@ -1123,6 +1081,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "typ", "username" ],
         "type" : "object"
       },
       "MedicalRecordForm" : {
@@ -1241,6 +1200,24 @@
             "type" : "string"
           }
         },
+        "required" : [ "appointmentId", "departmentId", "diagnosis", "doctorId", "id", "petId", "recordNo", "userId", "visitDate" ],
+        "type" : "object"
+      },
+      "MessageHiddenForm" : {
+        "properties" : {
+          "hidden" : {
+            "format" : "int32",
+            "maximum" : 1,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "reason" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "hidden" ],
         "type" : "object"
       },
       "MessageVisibilityFrame" : {
@@ -1346,6 +1323,15 @@
         "format" : "int32",
         "type" : "integer"
       },
+      "NoticeStatusUpdateForm" : {
+        "properties" : {
+          "status" : {
+            "$ref" : "#/components/schemas/NoticeStatus"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
       "NoticeType" : {
         "enum" : [ 1, 2, 3 ],
         "format" : "int32",
@@ -1396,6 +1382,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "id", "title" ],
         "type" : "object"
       },
       "OptionalResultMedicalRecordVo" : {
@@ -1412,19 +1399,6 @@
           }
         },
         "required" : [ "code", "msg" ],
-        "type" : "object"
-      },
-      "PageQuery" : {
-        "properties" : {
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        },
         "type" : "object"
       },
       "PageResultAppointmentVo" : {
@@ -1821,22 +1795,6 @@
         "required" : [ "name", "species" ],
         "type" : "object"
       },
-      "PetQuery" : {
-        "properties" : {
-          "keyword" : {
-            "type" : "string"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        },
-        "type" : "object"
-      },
       "PetVo" : {
         "properties" : {
           "ageMonth" : {
@@ -1909,6 +1867,7 @@
             "type" : "number"
           }
         },
+        "required" : [ "id", "name", "species", "userId" ],
         "type" : "object"
       },
       "PingFrame" : {
@@ -1999,30 +1958,6 @@
         "required" : [ "name", "type" ],
         "type" : "object"
       },
-      "RecordQuery" : {
-        "properties" : {
-          "doctorId" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
-          "keyword" : {
-            "type" : "string"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "petId" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        },
-        "type" : "object"
-      },
       "Register" : {
         "properties" : {
           "email" : {
@@ -2075,6 +2010,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AdminDoctorDetailVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultAdminProfileVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminProfileVo"
           },
           "msg" : {
             "type" : "string"
@@ -2709,6 +2660,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "appointmentId", "departmentId", "doctorId", "id" ],
         "type" : "object"
       },
       "ScheduleBatchForm" : {
@@ -2901,6 +2853,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "doctorId", "endTime", "id", "period", "startTime", "workDate" ],
         "type" : "object"
       },
       "SessionFrame" : {
@@ -3017,25 +2970,6 @@
         "required" : [ "appointments", "pets", "user" ],
         "type" : "object"
       },
-      "UserQuery" : {
-        "properties" : {
-          "keyword" : {
-            "type" : "string"
-          },
-          "pageNum" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "pageSize" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "status" : {
-            "$ref" : "#/components/schemas/EnableStatus"
-          }
-        },
-        "type" : "object"
-      },
       "UserRole" : {
         "enum" : [ "USER", "ADMIN", "DOCTOR" ],
         "type" : "string"
@@ -3090,6 +3024,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "username" ],
         "type" : "object"
       }
     }
@@ -3106,19 +3041,82 @@
   "paths" : {
     "/admin/appointment/page" : {
       "get" : {
-        "operationId" : "page_11",
+        "operationId" : "adminAppointmentPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "doctorId",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/AppointmentQuery"
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/AppointmentStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "payStatus",
+          "required" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/PayStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "start",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "end",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "day",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultAppointmentVo"
                 }
@@ -3133,7 +3131,7 @@
     },
     "/admin/appointment/{id}" : {
       "get" : {
-        "operationId" : "detail_8",
+        "operationId" : "adminAppointmentDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3146,7 +3144,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultAppointmentVo"
                 }
@@ -3161,7 +3159,7 @@
     },
     "/admin/appointment/{id}/accept" : {
       "post" : {
-        "operationId" : "accept_1",
+        "operationId" : "adminAppointmentAccept",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3174,7 +3172,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3189,7 +3187,7 @@
     },
     "/admin/appointment/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_1",
+        "operationId" : "adminAppointmentCancel",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3211,7 +3209,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3226,7 +3224,7 @@
     },
     "/admin/appointment/{id}/finish" : {
       "post" : {
-        "operationId" : "finish",
+        "operationId" : "adminAppointmentFinish",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3239,7 +3237,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3254,7 +3252,7 @@
     },
     "/admin/auth/login" : {
       "post" : {
-        "operationId" : "login_1",
+        "operationId" : "adminAuthLogin",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3268,7 +3266,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultLoginVo"
                 }
@@ -3283,7 +3281,7 @@
     },
     "/admin/auth/password" : {
       "put" : {
-        "operationId" : "changePassword_1",
+        "operationId" : "adminAuthChangePassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3297,7 +3295,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3312,13 +3310,13 @@
     },
     "/admin/auth/profile" : {
       "get" : {
-        "operationId" : "profile_1",
+        "operationId" : "adminAuthProfile",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ResultLoginVo"
+                  "$ref" : "#/components/schemas/ResultAdminProfileVo"
                 }
               }
             },
@@ -3330,8 +3328,8 @@
       }
     },
     "/admin/consult/message/{msgId}/hidden" : {
-      "put" : {
-        "operationId" : "hideMessage",
+      "patch" : {
+        "operationId" : "adminConsultHideMessage",
         "parameters" : [ {
           "in" : "path",
           "name" : "msgId",
@@ -3340,26 +3338,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "hidden",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        }, {
-          "in" : "query",
-          "name" : "reason",
-          "required" : false,
-          "schema" : {
-            "type" : [ "string", "null" ]
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessageHiddenForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3374,19 +3367,42 @@
     },
     "/admin/consult/page" : {
       "get" : {
-        "operationId" : "page_10",
+        "operationId" : "adminConsultPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "moderateStatus",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ConsultQuery"
+            "$ref" : "#/components/schemas/ConsultModerationStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/ConsultSessionStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultConsultSessionVo"
                 }
@@ -3401,19 +3417,35 @@
     },
     "/admin/consult/sessions" : {
       "get" : {
-        "operationId" : "sessions_1",
+        "operationId" : "adminConsultSessions",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "status",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ConsultQuery"
+            "$ref" : "#/components/schemas/ConsultSessionStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultConsultSessionVo"
                 }
@@ -3428,7 +3460,7 @@
     },
     "/admin/consult/sessions/{id}" : {
       "get" : {
-        "operationId" : "detail_7",
+        "operationId" : "adminConsultDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3441,7 +3473,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultConsultSessionVo"
                 }
@@ -3456,11 +3488,11 @@
     },
     "/admin/consult/unread" : {
       "get" : {
-        "operationId" : "unread_1",
+        "operationId" : "adminConsultUnread",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultLong"
                 }
@@ -3475,7 +3507,7 @@
     },
     "/admin/consult/{id}/accept" : {
       "post" : {
-        "operationId" : "accept",
+        "operationId" : "adminConsultAccept",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3488,7 +3520,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3503,7 +3535,7 @@
     },
     "/admin/consult/{id}/close" : {
       "post" : {
-        "operationId" : "close_1",
+        "operationId" : "adminConsultClose",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3525,7 +3557,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3540,7 +3572,7 @@
     },
     "/admin/consult/{id}/messages" : {
       "get" : {
-        "operationId" : "messages_1",
+        "operationId" : "adminConsultMessages",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3551,16 +3583,34 @@
           }
         }, {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "beforeId",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ConsultMessageQuery"
+            "format" : "int64",
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultConsultMessageVo"
                 }
@@ -3574,8 +3624,8 @@
       }
     },
     "/admin/consult/{id}/moderate" : {
-      "put" : {
-        "operationId" : "moderate",
+      "patch" : {
+        "operationId" : "adminConsultModerate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3584,25 +3634,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "moderateStatus",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/ConsultModerationStatus"
-          }
-        }, {
-          "in" : "query",
-          "name" : "reason",
-          "required" : false,
-          "schema" : {
-            "type" : [ "string", "null" ]
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConsultModerateForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3615,37 +3661,9 @@
         "tags" : [ "管理后台-图文问诊" ]
       }
     },
-    "/admin/consult/{id}/read" : {
-      "post" : {
-        "operationId" : "read",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EmptyResult"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "标记已读（医生）",
-        "tags" : [ "管理后台-图文问诊" ]
-      }
-    },
     "/admin/department" : {
       "post" : {
-        "operationId" : "create_6",
+        "operationId" : "adminDepartmentCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3659,7 +3677,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultDepartmentVo"
                 }
@@ -3674,11 +3692,11 @@
     },
     "/admin/department/list" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "adminDepartmentList",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultListDepartmentVo"
                 }
@@ -3687,19 +3705,28 @@
             "description" : "OK"
           }
         },
-        "summary" : "全部科室（下拉选项用）",
+        "summary" : "已启用科室（下拉选项用）",
         "tags" : [ "管理后台-科室" ]
       }
     },
     "/admin/department/page" : {
       "get" : {
-        "operationId" : "page_9",
+        "operationId" : "adminDepartmentPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         }, {
           "in" : "query",
@@ -3712,7 +3739,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultDepartmentVo"
                 }
@@ -3727,7 +3754,7 @@
     },
     "/admin/department/{id}" : {
       "delete" : {
-        "operationId" : "remove_5",
+        "operationId" : "adminDepartmentRemove",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3740,7 +3767,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3753,7 +3780,7 @@
         "tags" : [ "管理后台-科室" ]
       },
       "put" : {
-        "operationId" : "update_5",
+        "operationId" : "adminDepartmentUpdate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3776,7 +3803,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3790,8 +3817,8 @@
       }
     },
     "/admin/department/{id}/status" : {
-      "put" : {
-        "operationId" : "changeStatus_4",
+      "patch" : {
+        "operationId" : "adminDepartmentChangeStatus",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3800,18 +3827,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "status",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/EnableStatus"
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnableStatusUpdateForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3826,7 +3856,7 @@
     },
     "/admin/doctor" : {
       "post" : {
-        "operationId" : "create_5",
+        "operationId" : "adminDoctorCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3840,7 +3870,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultDoctorVo"
                 }
@@ -3855,19 +3885,57 @@
     },
     "/admin/doctor/page" : {
       "get" : {
-        "operationId" : "page_8",
+        "operationId" : "adminDoctorPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "status",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/DoctorQuery"
+            "$ref" : "#/components/schemas/EnableStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "departmentId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultDoctorVo"
                 }
@@ -3882,7 +3950,7 @@
     },
     "/admin/doctor/{id}" : {
       "delete" : {
-        "operationId" : "remove_4",
+        "operationId" : "adminDoctorRemove",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3895,7 +3963,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3908,7 +3976,7 @@
         "tags" : [ "管理后台-医生" ]
       },
       "get" : {
-        "operationId" : "detail_1",
+        "operationId" : "adminDoctorDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3921,7 +3989,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultAdminDoctorDetailVo"
                 }
@@ -3934,7 +4002,7 @@
         "tags" : [ "管理后台-医生" ]
       },
       "put" : {
-        "operationId" : "update_4",
+        "operationId" : "adminDoctorUpdate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3957,7 +4025,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3972,7 +4040,7 @@
     },
     "/admin/doctor/{id}/refresh-stats" : {
       "put" : {
-        "operationId" : "refreshStats",
+        "operationId" : "adminDoctorRefreshStats",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3985,7 +4053,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -3999,8 +4067,8 @@
       }
     },
     "/admin/doctor/{id}/status" : {
-      "put" : {
-        "operationId" : "changeStatus_3",
+      "patch" : {
+        "operationId" : "adminDoctorChangeStatus",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4009,18 +4077,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "status",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/EnableStatus"
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnableStatusUpdateForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4035,7 +4106,7 @@
     },
     "/admin/notice" : {
       "post" : {
-        "operationId" : "create_4",
+        "operationId" : "adminNoticeCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4049,7 +4120,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultNoticeVo"
                 }
@@ -4064,13 +4135,22 @@
     },
     "/admin/notice/page" : {
       "get" : {
-        "operationId" : "page_7",
+        "operationId" : "adminNoticePage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         }, {
           "in" : "query",
@@ -4097,7 +4177,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultNoticeVo"
                 }
@@ -4112,7 +4192,7 @@
     },
     "/admin/notice/{id}" : {
       "delete" : {
-        "operationId" : "remove_3",
+        "operationId" : "adminNoticeRemove",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4125,7 +4205,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4138,7 +4218,7 @@
         "tags" : [ "管理后台-公告科普" ]
       },
       "get" : {
-        "operationId" : "detail",
+        "operationId" : "adminNoticeDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4151,7 +4231,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultNoticeVo"
                 }
@@ -4164,7 +4244,7 @@
         "tags" : [ "管理后台-公告科普" ]
       },
       "put" : {
-        "operationId" : "update_3",
+        "operationId" : "adminNoticeUpdate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4187,7 +4267,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4201,8 +4281,8 @@
       }
     },
     "/admin/notice/{id}/status" : {
-      "put" : {
-        "operationId" : "changeStatus_2",
+      "patch" : {
+        "operationId" : "adminNoticeChangeStatus",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4211,18 +4291,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "status",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/NoticeStatus"
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NoticeStatusUpdateForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4237,19 +4320,35 @@
     },
     "/admin/pet/page" : {
       "get" : {
-        "operationId" : "page_6",
+        "operationId" : "adminPetPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "keyword",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PetQuery"
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultPetVo"
                 }
@@ -4264,7 +4363,7 @@
     },
     "/admin/pet/{id}" : {
       "delete" : {
-        "operationId" : "remove_2",
+        "operationId" : "adminPetRemove",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4277,7 +4376,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4290,7 +4389,7 @@
         "tags" : [ "管理后台-宠物档案" ]
       },
       "put" : {
-        "operationId" : "update_2",
+        "operationId" : "adminPetUpdate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4313,7 +4412,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4328,7 +4427,7 @@
     },
     "/admin/record/appointment/{appointmentId}" : {
       "get" : {
-        "operationId" : "ofAppointment",
+        "operationId" : "adminRecordOfAppointment",
         "parameters" : [ {
           "in" : "path",
           "name" : "appointmentId",
@@ -4341,7 +4440,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OptionalResultMedicalRecordVo"
                 }
@@ -4354,7 +4453,7 @@
         "tags" : [ "管理后台-病历处方" ]
       },
       "post" : {
-        "operationId" : "save",
+        "operationId" : "adminRecordSave",
         "parameters" : [ {
           "in" : "path",
           "name" : "appointmentId",
@@ -4377,7 +4476,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultMedicalRecordVo"
                 }
@@ -4392,19 +4491,51 @@
     },
     "/admin/record/page" : {
       "get" : {
-        "operationId" : "page_5",
+        "operationId" : "adminRecordPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "doctorId",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/RecordQuery"
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "petId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultMedicalRecordVo"
                 }
@@ -4418,34 +4549,8 @@
       }
     },
     "/admin/record/{id}" : {
-      "delete" : {
-        "operationId" : "remove_6",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EmptyResult"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "删除病历（已关闭：后台不得删除诊疗记录）",
-        "tags" : [ "管理后台-病历处方" ]
-      },
       "get" : {
-        "operationId" : "detail_6",
+        "operationId" : "adminRecordDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4458,7 +4563,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultMedicalRecordVo"
                 }
@@ -4473,7 +4578,7 @@
     },
     "/admin/review/page" : {
       "get" : {
-        "operationId" : "page_4",
+        "operationId" : "adminReviewPage",
         "parameters" : [ {
           "in" : "query",
           "name" : "doctorId",
@@ -4491,16 +4596,25 @@
           }
         }, {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultReviewVo"
                 }
@@ -4515,7 +4629,7 @@
     },
     "/admin/review/{id}/reply" : {
       "post" : {
-        "operationId" : "reply",
+        "operationId" : "adminReviewReply",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4538,7 +4652,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4552,8 +4666,8 @@
       }
     },
     "/admin/review/{id}/status" : {
-      "put" : {
-        "operationId" : "changeStatus_1",
+      "patch" : {
+        "operationId" : "adminReviewChangeStatus",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4562,18 +4676,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "status",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/EnableStatus"
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnableStatusUpdateForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4588,7 +4705,7 @@
     },
     "/admin/schedule" : {
       "post" : {
-        "operationId" : "create_3",
+        "operationId" : "adminScheduleCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4602,7 +4719,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultScheduleVo"
                 }
@@ -4617,7 +4734,7 @@
     },
     "/admin/schedule/batch" : {
       "post" : {
-        "operationId" : "batch",
+        "operationId" : "adminScheduleBatch",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4631,7 +4748,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultScheduleBatchSummaryVo"
                 }
@@ -4646,7 +4763,7 @@
     },
     "/admin/schedule/page" : {
       "get" : {
-        "operationId" : "page_3",
+        "operationId" : "adminSchedulePage",
         "parameters" : [ {
           "in" : "query",
           "name" : "doctorId",
@@ -4680,16 +4797,25 @@
           }
         }, {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultScheduleVo"
                 }
@@ -4704,7 +4830,7 @@
     },
     "/admin/schedule/{id}" : {
       "delete" : {
-        "operationId" : "remove_1",
+        "operationId" : "adminScheduleRemove",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4717,7 +4843,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4730,7 +4856,7 @@
         "tags" : [ "管理后台-排班号源" ]
       },
       "put" : {
-        "operationId" : "update_1",
+        "operationId" : "adminScheduleUpdate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4753,7 +4879,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4768,7 +4894,7 @@
     },
     "/admin/schedule/{id}/resume" : {
       "put" : {
-        "operationId" : "resume",
+        "operationId" : "adminScheduleResume",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4781,7 +4907,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4796,7 +4922,7 @@
     },
     "/admin/schedule/{id}/stop" : {
       "put" : {
-        "operationId" : "stop",
+        "operationId" : "adminScheduleStop",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4809,7 +4935,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4824,7 +4950,7 @@
     },
     "/admin/stats/dashboard" : {
       "get" : {
-        "operationId" : "dashboard",
+        "operationId" : "adminStatsDashboard",
         "parameters" : [ {
           "in" : "query",
           "name" : "days",
@@ -4837,7 +4963,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultDashboardVo"
                 }
@@ -4852,19 +4978,42 @@
     },
     "/admin/user/page" : {
       "get" : {
-        "operationId" : "page_2",
+        "operationId" : "adminUserPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "keyword",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/UserQuery"
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/EnableStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultUserVo"
                 }
@@ -4879,7 +5028,7 @@
     },
     "/admin/user/{id}" : {
       "get" : {
-        "operationId" : "detail_5",
+        "operationId" : "adminUserDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4892,7 +5041,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultUserDetailVo"
                 }
@@ -4906,8 +5055,8 @@
       }
     },
     "/admin/user/{id}/status" : {
-      "put" : {
-        "operationId" : "changeStatus",
+      "patch" : {
+        "operationId" : "adminUserChangeStatus",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4916,18 +5065,21 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "query",
-          "name" : "status",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/EnableStatus"
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnableStatusUpdateForm"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -4943,7 +5095,7 @@
     "/client/appointment" : {
       "post" : {
         "description" : "可选请求头 Idempotency-Key（8–64 字符，仅限字母数字与 . _ : -）；同一用户携带同一个键重放时返回原单，不重复占号",
-        "operationId" : "create_2",
+        "operationId" : "clientAppointmentCreate",
         "parameters" : [ {
           "in" : "header",
           "name" : "Idempotency-Key",
@@ -4965,7 +5117,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultAppointmentVo"
                 }
@@ -4980,7 +5132,7 @@
     },
     "/client/appointment/page" : {
       "get" : {
-        "operationId" : "page_1",
+        "operationId" : "clientAppointmentPage",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -4990,16 +5142,25 @@
           }
         }, {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultAppointmentVo"
                 }
@@ -5014,7 +5175,7 @@
     },
     "/client/appointment/{id}" : {
       "get" : {
-        "operationId" : "detail_4",
+        "operationId" : "clientAppointmentDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5027,7 +5188,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultAppointmentVo"
                 }
@@ -5042,7 +5203,7 @@
     },
     "/client/appointment/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel",
+        "operationId" : "clientAppointmentCancel",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5064,7 +5225,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -5079,7 +5240,7 @@
     },
     "/client/appointment/{id}/pay" : {
       "post" : {
-        "operationId" : "pay",
+        "operationId" : "clientAppointmentPay",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5092,7 +5253,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultAppointmentVo"
                 }
@@ -5107,7 +5268,7 @@
     },
     "/client/appointment/{id}/record" : {
       "get" : {
-        "operationId" : "record",
+        "operationId" : "clientAppointmentRecord",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5120,7 +5281,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OptionalResultMedicalRecordVo"
                 }
@@ -5135,7 +5296,7 @@
     },
     "/client/auth/login" : {
       "post" : {
-        "operationId" : "login",
+        "operationId" : "clientAuthLogin",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5149,7 +5310,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultLoginVo"
                 }
@@ -5164,7 +5325,7 @@
     },
     "/client/auth/password" : {
       "put" : {
-        "operationId" : "changePassword",
+        "operationId" : "clientAuthChangePassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5178,7 +5339,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -5193,11 +5354,11 @@
     },
     "/client/auth/profile" : {
       "get" : {
-        "operationId" : "profile",
+        "operationId" : "clientAuthProfile",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultUserVo"
                 }
@@ -5210,7 +5371,7 @@
         "tags" : [ "用户端-认证" ]
       },
       "put" : {
-        "operationId" : "updateProfile",
+        "operationId" : "clientAuthUpdateProfile",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5224,7 +5385,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -5239,7 +5400,7 @@
     },
     "/client/auth/register" : {
       "post" : {
-        "operationId" : "register",
+        "operationId" : "clientAuthRegister",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5253,7 +5414,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultLoginVo"
                 }
@@ -5268,11 +5429,11 @@
     },
     "/client/catalog/departments" : {
       "get" : {
-        "operationId" : "departments",
+        "operationId" : "clientCatalogDepartments",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultListDepartmentVo"
                 }
@@ -5287,19 +5448,50 @@
     },
     "/client/catalog/doctors" : {
       "get" : {
-        "operationId" : "doctors",
+        "operationId" : "clientCatalogDoctors",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "departmentId",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/DoctorQuery"
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultDoctorVo"
                 }
@@ -5314,7 +5506,7 @@
     },
     "/client/catalog/doctors/{id}" : {
       "get" : {
-        "operationId" : "doctorDetail",
+        "operationId" : "clientCatalogDoctorDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5327,7 +5519,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultDoctorVo"
                 }
@@ -5342,7 +5534,7 @@
     },
     "/client/catalog/doctors/{id}/reviews" : {
       "get" : {
-        "operationId" : "doctorReviews",
+        "operationId" : "clientCatalogDoctorReviews",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5353,16 +5545,25 @@
           }
         }, {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultReviewVo"
                 }
@@ -5377,7 +5578,7 @@
     },
     "/client/catalog/doctors/{id}/schedules" : {
       "get" : {
-        "operationId" : "doctorSchedules",
+        "operationId" : "clientCatalogDoctorSchedules",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5406,7 +5607,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultListScheduleVo"
                 }
@@ -5421,11 +5622,11 @@
     },
     "/client/catalog/home" : {
       "get" : {
-        "operationId" : "home",
+        "operationId" : "clientCatalogHome",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultHomeVo"
                 }
@@ -5440,13 +5641,22 @@
     },
     "/client/catalog/notices" : {
       "get" : {
-        "operationId" : "notices",
+        "operationId" : "clientCatalogNotices",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         }, {
           "in" : "query",
@@ -5466,7 +5676,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultNoticeVo"
                 }
@@ -5481,7 +5691,7 @@
     },
     "/client/catalog/notices/{id}" : {
       "get" : {
-        "operationId" : "noticeDetail",
+        "operationId" : "clientCatalogNoticeDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5494,7 +5704,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultNoticeVo"
                 }
@@ -5509,19 +5719,35 @@
     },
     "/client/consult/sessions" : {
       "get" : {
-        "operationId" : "sessions",
+        "operationId" : "clientConsultSessions",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "status",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ConsultQuery"
+            "$ref" : "#/components/schemas/ConsultSessionStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultConsultSessionVo"
                 }
@@ -5534,7 +5760,7 @@
         "tags" : [ "用户端-图文问诊" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "clientConsultCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5548,7 +5774,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultConsultSessionVo"
                 }
@@ -5563,7 +5789,7 @@
     },
     "/client/consult/sessions/{id}" : {
       "get" : {
-        "operationId" : "detail_3",
+        "operationId" : "clientConsultDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5576,7 +5802,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultConsultSessionVo"
                 }
@@ -5591,11 +5817,11 @@
     },
     "/client/consult/unread" : {
       "get" : {
-        "operationId" : "unread",
+        "operationId" : "clientConsultUnread",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultLong"
                 }
@@ -5610,7 +5836,7 @@
     },
     "/client/consult/{id}/close" : {
       "post" : {
-        "operationId" : "close",
+        "operationId" : "clientConsultClose",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5623,7 +5849,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -5638,7 +5864,7 @@
     },
     "/client/consult/{id}/messages" : {
       "get" : {
-        "operationId" : "messages",
+        "operationId" : "clientConsultMessages",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5649,16 +5875,34 @@
           }
         }, {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "beforeId",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ConsultMessageQuery"
+            "format" : "int64",
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultConsultMessageVo"
                 }
@@ -5673,11 +5917,11 @@
     },
     "/client/pet" : {
       "get" : {
-        "operationId" : "list",
+        "operationId" : "clientPetList",
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultListPetVo"
                 }
@@ -5690,7 +5934,7 @@
         "tags" : [ "用户端-宠物档案" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "clientPetCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5704,7 +5948,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPetVo"
                 }
@@ -5719,7 +5963,7 @@
     },
     "/client/pet/{id}" : {
       "delete" : {
-        "operationId" : "remove",
+        "operationId" : "clientPetRemove",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5732,7 +5976,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -5745,7 +5989,7 @@
         "tags" : [ "用户端-宠物档案" ]
       },
       "put" : {
-        "operationId" : "update",
+        "operationId" : "clientPetUpdate",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5768,7 +6012,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EmptyResult"
                 }
@@ -5783,19 +6027,28 @@
     },
     "/client/record/page" : {
       "get" : {
-        "operationId" : "page",
+        "operationId" : "clientRecordPage",
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "pageNum",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           }
         } ],
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultPageResultMedicalRecordVo"
                 }
@@ -5810,7 +6063,7 @@
     },
     "/client/record/{id}" : {
       "get" : {
-        "operationId" : "detail_2",
+        "operationId" : "clientRecordDetail",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5823,7 +6076,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultMedicalRecordVo"
                 }
@@ -5838,7 +6091,7 @@
     },
     "/client/review" : {
       "post" : {
-        "operationId" : "submit",
+        "operationId" : "clientReviewSubmit",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5852,7 +6105,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultReviewVo"
                 }
@@ -5867,10 +6120,10 @@
     },
     "/common/upload" : {
       "post" : {
-        "operationId" : "upload",
+        "operationId" : "commonUploadUpload",
         "requestBody" : {
           "content" : {
-            "application/json" : {
+            "multipart/form-data" : {
               "schema" : {
                 "properties" : {
                   "file" : {
@@ -5887,7 +6140,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultUploadVo"
                 }

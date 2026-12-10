@@ -134,8 +134,8 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
-            <el-button link :type="row.status === 1 ? 'danger' : 'success'" size="small" @click="toggle(row)">
+            <el-button link type="primary" size="small" @click="openDetail(row as UserVo)">详情</el-button>
+            <el-button link :type="row.status === 1 ? 'danger' : 'success'" size="small" @click="toggle(row as UserVo)">
               {{ row.status === 1 ? '禁用' : '恢复' }}
             </el-button>
           </template>

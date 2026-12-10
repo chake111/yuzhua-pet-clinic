@@ -90,6 +90,10 @@ class ConsultServiceTest {
         service = new ConsultService(messageMapper, consultPush, petService, petMapper, doctorMapper, sysUserMapper,
                 txManager, new FileStorageService(new com.yuzhua.props.AppProperties()));
         ReflectionTestUtils.setField(service, "baseMapper", sessionMapper);
+        when(messageMapper.insert(any(ConsultMessage.class))).thenAnswer(inv -> {
+            ((ConsultMessage) inv.getArgument(0)).setId(900L);
+            return 1;
+        });
     }
 
     @AfterEach
@@ -352,6 +356,8 @@ class ConsultServiceTest {
         ConsultMessage msg = new ConsultMessage();
         msg.setId(77L);
         msg.setSessionId(55L);
+        msg.setSenderId(10L);
+        msg.setSenderRole(ConsultSenderRole.USER);
         msg.setMsgType(ConsultMsgType.IMAGE);
         msg.setContent("/api/uploads/x.png");
         msg.setCreateTime(LocalDateTime.now());

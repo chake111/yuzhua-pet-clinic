@@ -1,32 +1,13 @@
-export interface SchedulePeriodItem {
-  period: number
-  startTime?: string
-  endTime?: string
-  totalNum?: number
-}
+import type { ScheduleVo, Schema } from '../api/types.ts'
 
-export interface ScheduleSlotSummary {
-  id?: number
+export type SchedulePeriodItem = Pick<Schema<'PeriodTemplate'>, 'period'> & Partial<Schema<'PeriodTemplate'>>
+type ScheduleSlotSummary = Partial<ScheduleVo>
+type BatchScheduleDraft = Partial<Omit<Schema<'ScheduleBatchForm'>, 'doctorId' | 'overrideTotalNum' | 'weekDays' | 'periods'>> & {
   doctorId?: number | null
-  doctorAvailable?: boolean
-  status?: number
-  totalNum?: number
-  remainNum?: number
-  refNum?: number
-  workDate?: string
-  period?: number
-  startTime?: string
-  endTime?: string
-}
-
-export interface BatchScheduleDraft {
-  doctorId?: number | null
-  startDate?: string
-  endDate?: string
   weekDays: readonly number[]
-  overrideTotalNum?: number | null
   periods: readonly SchedulePeriodItem[]
 }
+type ScheduleEditDraft = Omit<Schema<'ScheduleEditForm'>, 'doctorId'> & { doctorId: number | null }
 
 const PERIOD_TIMES: Record<number, readonly [string, string]> = {
   1: ['08:30:00', '12:00:00'],
@@ -67,7 +48,7 @@ export function getPeriodError(slot: SchedulePeriodItem, periodLabel: string): s
   return ''
 }
 
-export function samePeriodTime(a: SchedulePeriodItem & { period: number }, b: ScheduleSlotSummary): boolean {
+export function samePeriodTime(a: SchedulePeriodItem, b: ScheduleSlotSummary): boolean {
   return a.period === b.period && a.startTime === b.startTime && a.endTime === b.endTime
 }
 
@@ -113,21 +94,7 @@ export function nextAvailablePeriod(periods: readonly { period: number }[]): num
   return [1, 2, 3].find((period) => !used.has(period)) ?? null
 }
 
-export function buildScheduleUpdatePayload(form: {
-  doctorId: number | null
-  workDate: string
-  period: number
-  startTime: string
-  endTime: string
-  totalNum: number
-}): {
-  doctorId: number | null
-  workDate: string
-  period: number
-  startTime: string
-  endTime: string
-  totalNum: number
-} {
+export function buildScheduleUpdatePayload(form: ScheduleEditDraft): ScheduleEditDraft {
   // 原因: 编辑契约不含 status，省略该字段避免误导调用方以为弹窗可改状态
   return {
     doctorId: form.doctorId,

@@ -8,7 +8,7 @@ import {
   getPeriodRange,
   isPeriodRangeValid,
   nextAvailablePeriod
-} from '../src/utils/scheduleFormRules.ts'
+} from '../src/domain/scheduleFormRules.ts'
 import {
   canSubmitPayment,
   computePayDeadlineMs,
@@ -16,7 +16,7 @@ import {
   isPayExpired,
   parsePayDeadlineMs,
   remainingPaySeconds
-} from '../src/utils/paymentDeadline.ts'
+} from '../src/domain/paymentDeadline.ts'
 import { pbtOptions } from './helpers/pbt.mjs'
 
 const pad2 = (n) => String(n).padStart(2, '0')

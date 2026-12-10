@@ -161,7 +161,7 @@ export function isTargetSourceFile(filePath, lang) {
     return true
   }
   if (lang === 'ts') {
-    if (!/^frontend\/src\/(?:utils|stores|api)\/.*\.ts$/.test(p)) return false
+    if (!/^frontend\/src\/(?:utils|stores|api|domain|realtime|composables)\/.*\.ts$/.test(p)) return false
     if (p.endsWith('.d.ts')) return false
     if (p === 'frontend/src/api/types.ts') return false
     return true

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -10,7 +11,7 @@ import { appointmentPage, cancelAppointment, payAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/utils/paymentDeadline'
+import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/domain/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
 type OrderTabKey = 'all' | 'pending' | 'accepted' | 'finished' | 'closed'
@@ -175,9 +176,6 @@ onBeforeUnmount(() => {
                 <el-button size="small" @click="cancel(o)">取消</el-button>
                 <el-button size="small" type="primary" :loading="payingId === o.id" :disabled="!canPay(o, now) || (payingId !== null && payingId !== o.id)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
               </template>
-              <router-link v-if="o.sessionId && o.status !== 3" :to="`/consult/${o.sessionId}`" custom v-slot="{ href, navigate }">
-                <el-button tag="a" :href="href" size="small" @click="navigate">去问诊</el-button>
-              </router-link>
               <router-link v-if="o.recordId" :to="`/record/${o.recordId}`" custom v-slot="{ href, navigate }">
                 <el-button tag="a" :href="href" size="small" @click="navigate">病历</el-button>
               </router-link>
@@ -190,11 +188,11 @@ onBeforeUnmount(() => {
           <p class="pc-muted ct">下单于 {{ toDateTime(o.createTime) }}</p>
         </article>
 
-        <el-empty v-if="phase === 'empty'" description="还没有预约记录">
+        <EmptyState v-if="phase === 'empty'" description="还没有预约记录">
           <router-link to="/doctors" custom v-slot="{ href, navigate }">
             <el-button tag="a" :href="href" type="primary" @click="navigate">去找医生</el-button>
           </router-link>
-        </el-empty>
+        </EmptyState>
       </template>
     </div>
 

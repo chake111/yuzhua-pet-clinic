@@ -8,7 +8,7 @@ import { createNotice, noticeDetail, noticePage, noticeStatus, removeNotice, upd
 import { NOTICE_STATUS, NOTICE_TYPE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import { buildNoticePayload, validateNoticeDraft } from '@/utils/noticeDraftRules'
+import { buildNoticePayload, validateNoticeDraft } from '@/domain/noticeDraftRules'
 import ImageUpload from '@/components/ImageUpload.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -208,12 +208,12 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="row.status !== 1" link type="success" size="small" @click="setStatus(row, 1)">发布</el-button>
-            <el-button v-if="row.status === 1" link type="warning" size="small" @click="setStatus(row, 2)">下架</el-button>
-            <el-button v-if="row.status === 1" link size="small" @click="setStatus(row, 0)">转草稿</el-button>
-            <el-button link size="small" @click="toggleTop(row)">{{ row.topFlag === 1 ? '取消置顶' : '置顶' }}</el-button>
-            <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
+            <el-button link type="primary" size="small" @click="openEdit(row as NoticeVo)">编辑</el-button>
+            <el-button v-if="row.status !== 1" link type="success" size="small" @click="setStatus(row as NoticeVo, 1)">发布</el-button>
+            <el-button v-if="row.status === 1" link type="warning" size="small" @click="setStatus(row as NoticeVo, 2)">下架</el-button>
+            <el-button v-if="row.status === 1" link size="small" @click="setStatus(row as NoticeVo, 0)">转草稿</el-button>
+            <el-button link size="small" @click="toggleTop(row as NoticeVo)">{{ row.topFlag === 1 ? '取消置顶' : '置顶' }}</el-button>
+            <el-button link type="danger" size="small" @click="del(row as NoticeVo)">删除</el-button>
           </template>
         </el-table-column>
         </el-table>

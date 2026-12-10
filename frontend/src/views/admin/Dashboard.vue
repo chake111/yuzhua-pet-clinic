@@ -28,6 +28,7 @@ function loadEcharts(): Promise<EChartsModule> {
 </script>
 
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DashboardVo, Schema } from '@/api/types'
@@ -309,7 +310,7 @@ onBeforeUnmount(() => {
               <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
-            <el-empty v-if="!vo.trend?.length" description="该时段暂无统计数据" />
+            <EmptyState v-if="!vo.trend?.length" size="compact" description="该时段暂无统计数据" />
           </section>
           <section class="pc-card chart">
             <h3>预约状态分布</h3>
@@ -318,7 +319,7 @@ onBeforeUnmount(() => {
               <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
-            <el-empty v-if="!vo.statusDist?.length" description="该时段暂无统计数据" />
+            <EmptyState v-if="!vo.statusDist?.length" size="compact" description="该时段暂无统计数据" />
           </section>
           <section class="pc-card chart">
             <h3>科室预约量</h3>
@@ -327,7 +328,7 @@ onBeforeUnmount(() => {
               <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
-            <el-empty v-if="!vo.deptDist?.length" description="该时段暂无统计数据" />
+            <EmptyState v-if="!vo.deptDist?.length" size="compact" description="该时段暂无统计数据" />
           </section>
           <section class="pc-card chart">
             <h3>医生接诊量排行</h3>
@@ -336,7 +337,7 @@ onBeforeUnmount(() => {
               <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
-            <el-empty v-if="!vo.topDoctors?.length" description="该时段暂无统计数据" />
+            <EmptyState v-if="!vo.topDoctors?.length" size="compact" description="该时段暂无统计数据" />
           </section>
         </div>
       </template>
@@ -382,6 +383,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .pending-item { display: flex; align-items: center; gap: 16px; font-size: 14px; }
 .pending-item b { font-size: 24px; font-variant-numeric: tabular-nums; }
 .chart { min-width: 0; }
+.chart > .el-empty { min-height: 260px; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 650px) { .kpis { grid-template-columns: minmax(0, 1fr); } .pending-item { flex-wrap: wrap; } }
 .archive-summary { margin: 0 0 4px; font-size: 13px; }

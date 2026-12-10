@@ -5,7 +5,6 @@ import {
   parseClinicTimestamp,
   weekdayLabel
 } from './clinicTime.ts'
-import { canSubmitPayment } from './paymentDeadline.ts'
 
 export function toDate(v: string | number | Date | null | undefined): string {
   return formatClinicDateTime(v, 'date')
@@ -48,13 +47,6 @@ export function since(v: string | number | Date | null | undefined): string {
 export function money(v: number | string | null | undefined): string {
   const n = Number(v ?? 0)
   return `¥ ${n.toFixed(2)}`
-}
-
-export function canPay(
-  row: { status?: number; payStatus?: number; payDeadline?: string | null } | null | undefined,
-  now = Date.now()
-): boolean {
-  return canSubmitPayment(row, now)
 }
 
 export function maskPhone(v: string | null | undefined): string {

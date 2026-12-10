@@ -207,10 +207,10 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
 
     public static PetVo toVo(Pet p, @Nullable SysUser owner) {
         return new PetVo(
-                p.getId(),
-                p.getUserId(),
-                p.getName(),
-                p.getSpecies(),
+                Objects.requireNonNull(p.getId()),
+                Objects.requireNonNull(p.getUserId()),
+                Objects.requireNonNull(p.getName()),
+                Objects.requireNonNull(p.getSpecies()),
                 p.getBreed(),
                 p.getGender(),
                 p.getBirthday(),

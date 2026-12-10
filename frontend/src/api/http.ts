@@ -251,6 +251,14 @@ export function put<P extends PathsWithMethod<'put'>>(
   return request('put', path, { ...cfg, data })
 }
 
+export function patch<P extends PathsWithMethod<'patch'>>(
+  path: P,
+  data: RequestBody<P, 'patch'>,
+  cfg?: Omit<RequestOptions<P, 'patch'>, 'data'>
+): Promise<ResponseData<P, 'patch'>> {
+  return request('patch', path, { ...cfg, data })
+}
+
 /**
  * 发起 DELETE 请求并解包 ApiResult.data。
  *

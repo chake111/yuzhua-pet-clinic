@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
-import { ConsultSocket, isServerFrame } from '../src/utils/consultSocket.ts'
+import { ConsultSocket, isServerFrame } from '../src/realtime/consultSocket.ts'
 
 const originalWebSocketDesc = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket')
 const originalLocationDesc = Object.getOwnPropertyDescriptor(globalThis, 'location')
