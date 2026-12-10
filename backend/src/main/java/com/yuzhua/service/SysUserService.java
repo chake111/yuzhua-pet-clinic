@@ -35,6 +35,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
     private final JwtUtils jwtUtils;
     private final PetService petService;
     private final AppointmentService appointmentService;
+    private final FileStorageService fileStorage;
 
     /** 校验账号与手机号唯一后创建用户端账号（初始令牌版本为 1）并签发登录令牌。 */
     @Transactional
@@ -85,7 +86,10 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         return toVo(u);
     }
 
+    /** 用户归属取自登录态，头像使用本站上传目录的单图地址。保存原手机号时排除本人。 */
+    @Transactional
     public void updateProfile(AuthDto.UpdateProfile req) {
+        fileStorage.validateSingleUploadUrl(req.avatar());
         String phone = emptyToNull(req.phone());
         if (phone != null && exists(Wrappers.<SysUser>lambdaQuery()
                 .eq(SysUser::getPhone, phone).ne(SysUser::getId, UserContext.requireId()))) {
@@ -118,6 +122,8 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 .eq(SysUser::getId, u.getId()));
     }
 
+    /** 停用保留账号资料和业务归属，允许后台恢复原账号。鉴权守卫读取账号状态决定是否放行。 */
+    @Transactional
     public void changeStatus(Long userId, EnableStatus status) {
         if (getById(userId) == null) {
             throw BizException.notFound("用户");

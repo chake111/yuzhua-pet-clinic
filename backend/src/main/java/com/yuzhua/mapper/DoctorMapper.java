@@ -2,8 +2,15 @@ package com.yuzhua.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.yuzhua.entity.Doctor;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.jspecify.annotations.Nullable;
 
 public interface DoctorMapper extends BaseMapper<Doctor> {
+
+    /** 删除与评分重算在调用方事务内共用此行锁。医生不存在或已删除时返回 null。 */
+    @Select("SELECT * FROM doctor WHERE id = #{doctorId} AND deleted = 0 FOR UPDATE")
+    @Nullable Doctor selectByIdForUpdate(@Param("doctorId") Long doctorId);
 
     @org.apache.ibatis.annotations.Update("UPDATE doctor SET appointment_count = appointment_count + 1 WHERE id = #{doctorId}")
     int incrementAppointmentCount(@org.apache.ibatis.annotations.Param("doctorId") Long doctorId);

@@ -1,6 +1,7 @@
 package com.yuzhua.websocket;
 
 import com.yuzhua.common.BizException;
+import com.yuzhua.common.TraceIdFilter;
 import com.yuzhua.consult.ws.ConsultWsClientFrame;
 import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.domain.enums.ConsultMsgType;
@@ -17,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -112,11 +114,15 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     /**
-     * 建连初始化：以全局 256 未鉴权连接上限和 10s 超时窗口登记待鉴权门控，
+     * 建连初始化：以全局 256 未鉴权连接上限和默认 10s 超时窗口登记待鉴权门控，
      * 超限立即以 {@code POLICY_VIOLATION} 关闭；鉴权通过前不注册在线连接表亦不标医生上线。
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
+        TraceIdFilter.runWithTraceId(() -> registerPendingAuth(session));
+    }
+
+    private void registerPendingAuth(WebSocketSession session) {
         if (pendingCount.incrementAndGet() > MAX_UNAUTHENTICATED_SESSIONS) {
             pendingCount.decrementAndGet();
             closeWithStatus(session, CloseStatus.POLICY_VIOLATION.withReason("too many pending sessions"));
@@ -133,32 +139,37 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     /**
-     * 入站文本帧总入口：未鉴权会话仅接受首帧 {@code AUTH}；已鉴权会话先经
-     * {@link AccountGuard} 核验账号状态，再按 JsonNode 归一化并反序列化密封帧穷尽分发。
+     * 每次入站处理使用独立追踪号，使验活、解析与业务日志可以关联。回调退出时还原线程的追踪上下文。
      */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        TraceIdFilter.runWithTraceId(() -> processMessage(session, message.getPayload()));
+    }
+
+    private void processMessage(WebSocketSession session, String payload) {
         Conn conn = conn(session);
         if (conn == null) {
-            handleUnauthenticatedMessage(session, message.getPayload());
+            handleUnauthenticatedMessage(session, payload);
             return;
         }
         if (!accountGuard.active(conn.getUser())) {
-            err(conn, "账号状态或权限已变化，请重新登录");
             WebSocketSession ws = conn.getWs();
             if (ws != null) {
                 closeWithStatus(ws, CloseStatus.POLICY_VIOLATION.withReason("account disabled"));
             }
             return;
         }
-        ConsultWsClientFrame frame = parseInboundFrame(conn, message.getPayload());
+        ConsultWsClientFrame frame = parseInboundFrame(conn, payload);
         if (frame == null) {
             return;
         }
-        runAs(conn.getUser(), () -> dispatch(conn, frame));
+        runAs(conn, () -> dispatch(conn, frame));
     }
 
-    /** 停机清理：取消所有待鉴权超时任务并立即关闭超时调度线程池。 */
+    /**
+     * 停机时持待鉴权对象的锁写入 CLOSED，让随后取得同一把锁的超时任务直接退出。
+     * 清空待鉴权映射后重置对应计数，再关闭调度线程池。已鉴权连接由 WebSocket 的关闭回调清理。
+     */
     @Override
     public void destroy() {
         for (PendingAuth pending : pendingAuths.values()) {
@@ -250,7 +261,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         if (stale != null) {
             closeQuietly(stale);
         }
-        runAs(user, () -> {
+        runAs(conn, () -> {
             Long doctorId = user.getDoctorId();
             if (user.isDoctor() && doctorId != null) {
                 consultService.markDoctorOnline(doctorId, true);
@@ -369,7 +380,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
                 }
             }
             case ConsultWsClientFrame.ReadFrame(Long sessionId) -> read(conn, sessionId);
-            case ConsultWsClientFrame.PingFrame() -> writeControl(conn, new ConsultWsServerFrame.PongFrame());
+            case ConsultWsClientFrame.PingFrame() -> consultPush.sendVerified(conn, new ConsultWsServerFrame.PongFrame());
         }
     }
 
@@ -380,6 +391,10 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
      */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        TraceIdFilter.runWithTraceId(() -> unregister(session));
+    }
+
+    private void unregister(WebSocketSession session) {
         PendingAuth pending = pendingAuths.get(session.getId());
         if (pending != null) {
             boolean wasPending;
@@ -417,7 +432,8 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     private void subscribe(Conn conn, Long sessionId) {
-        join(conn, sessionId);
+        consultService.requireMember(sessionId);
+        ensureJoined(conn, sessionId);
         List<ConsultMessageVo> recent = consultService.recent(sessionId, RECENT_HISTORY_LIMIT);
         write(conn, sessionId, new ConsultWsServerFrame.HistoryFrame(sessionId, recent));
         boolean doctorOnline = registry.inRoom(sessionId).stream().anyMatch(c -> c.getUser().isDoctor());
@@ -426,20 +442,21 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
 
     private void chat(Conn conn, Long sessionId, @Nullable ConsultMsgType msgType,
                       @Nullable String content, @Nullable String requestId) {
-        // 原因: 本类 `join` 先经 `requireMember` 验权再入房，`send` 持会话锁再核验状态，不信任客户端房间状态
-        join(conn, sessionId);
-        // 原因: 未读计数不看对方是否在线，避免推送丢帧后红点永久漏记
         ConsultMessageVo msg = consultService.send(sessionId, msgType, content);
-        broadcast(sessionId, new ConsultWsServerFrame.MsgFrame(msg), null);
+        ensureJoined(conn, sessionId);
+        var frame = new ConsultWsServerFrame.MsgFrame(msg);
+        consultPush.sendVerified(conn, frame);
+        broadcast(sessionId, frame, conn.getKey());
         if (requestId != null) {
-            write(conn, sessionId, new ConsultWsServerFrame.AckFrame(sessionId, requestId, msg));
+            consultPush.sendVerified(conn, new ConsultWsServerFrame.AckFrame(sessionId, requestId, msg));
         }
     }
 
     private void read(Conn conn, Long sessionId) {
-        join(conn, sessionId);
-        List<Long> ids = consultService.markRead(sessionId);
-        broadcastRead(conn, sessionId, ids);
+        consultService.markRead(sessionId, ids -> {
+            ensureJoined(conn, sessionId);
+            broadcastRead(conn, sessionId, ids);
+        });
     }
 
     private void broadcastRead(Conn conn, Long sessionId, List<Long> ids) {
@@ -456,8 +473,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         }
     }
 
-    private void join(Conn conn, Long sessionId) {
-        consultService.requireMember(sessionId);
+    private void ensureJoined(Conn conn, Long sessionId) {
         if (conn.getRooms().contains(sessionId)) {
             return;
         }
@@ -471,7 +487,11 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         List<Conn> targets = registry.inRoom(roomId);
         for (Conn c : targets) {
             if (exceptKey == null || !exceptKey.equals(c.getKey())) {
-                write(c, roomId, payload);
+                try {
+                    write(c, roomId, payload);
+                } catch (DataAccessException e) {
+                    log.warn("问诊广播资格校验失败 sessionId={} receiver={}", roomId, c.getKey(), e);
+                }
             }
         }
     }
@@ -509,23 +529,18 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         }
     }
 
-    private void runAs(LoginUser user, Runnable body) {
-        UserContext.set(user);
+    private void runAs(Conn conn, Runnable body) {
+        UserContext.set(conn.getUser());
         try {
             body.run();
         } catch (BizException e) {
-            err(connOf(user), e.getMessage());
+            err(conn, e.getMessage());
         } catch (Exception e) {
-            log.error("WebSocket 处理异常 key={}", user.getId(), e);
-            err(connOf(user), "服务处理失败，请稍后重试");
+            log.error("WebSocket 处理异常 key={}", conn.getKey(), e);
+            err(conn, "服务处理失败，请稍后重试");
         } finally {
             UserContext.clear();
         }
-    }
-
-    private Conn connOf(LoginUser user) {
-        Conn cur = registry.find(ConsultSocketRegistry.keyOf(user));
-        return cur == null ? new Conn(ConsultSocketRegistry.keyOf(user), user, null) : cur;
     }
 
     private static @Nullable Conn conn(WebSocketSession session) {

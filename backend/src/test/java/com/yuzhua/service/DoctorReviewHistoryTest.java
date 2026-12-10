@@ -84,7 +84,7 @@ class DoctorReviewHistoryTest {
                             holder.petBatchCalled = true;
                         }
                         return List.of();
-                    }));
+                    }), new FileStorageService(new com.yuzhua.props.AppProperties()));
             this.holder = holder;
         }
 

@@ -1,7 +1,10 @@
 package com.yuzhua.it;
 
 import com.yuzhua.consult.ws.ConsultWsServerFrame;
+import com.yuzhua.domain.enums.ConsultMsgType;
 import com.yuzhua.domain.enums.ConsultSessionStatus;
+import com.yuzhua.security.UserContext;
+import com.yuzhua.service.ConsultService;
 import com.yuzhua.websocket.ConsultPush;
 import com.yuzhua.websocket.ConsultSocketRegistry;
 import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -29,10 +33,15 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,8 +57,11 @@ class ConsultWebSocketIT extends MySqlITSupport {
     @Autowired
     private ConsultSocketRegistry registry;
 
-    @Autowired
+    @MockitoSpyBean
     private ConsultPush consultPush;
+
+    @Autowired
+    private ConsultService consultService;
 
     private final List<WebSocketSession> openedSessions = new ArrayList<>();
 
@@ -164,6 +176,53 @@ class ConsultWebSocketIT extends MySqlITSupport {
         JsonNode pushedMsg = doctor.handler.awaitFrame(f -> "MSG".equals(typeOf(f)));
         assertThat(pushedMsg.get("message").get("sessionId").asLong()).isEqualTo(SESSION_ID);
         assertThat(pushedMsg.get("message").get("content").asString()).isEqualTo("猫咪发烧了");
+    }
+
+    @Test
+    void oneReadCompletesInitialMessagesAndLeavesAnInterleavedSendUnread() throws Exception {
+        seedDoctorAndActiveSession();
+        jdbc.batchUpdate("""
+                INSERT INTO consult_message (id, session_id, sender_id, sender_role, content)
+                VALUES (?, ?, ?, 'USER', 'initial message')
+                """, IntStream.rangeClosed(1, 501)
+                .mapToObj(id -> new Object[]{id, SESSION_ID, IT_USER_ID}).toList());
+        jdbc.update("UPDATE consult_session SET doctor_unread = 501 WHERE id = ?", SESSION_ID);
+
+        var interleaved = new AtomicBoolean();
+        doAnswer(invocation -> {
+            if (interleaved.compareAndSet(false, true)) {
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM consult_message WHERE is_read = 1",
+                        Integer.class)).isEqualTo(500);
+                Conn owner = invocation.getArgument(0);
+                var reader = UserContext.require();
+                try {
+                    UserContext.set(owner.getUser());
+                    consultService.send(SESSION_ID, ConsultMsgType.TEXT, "interleaved message");
+                } finally {
+                    UserContext.set(reader);
+                }
+            }
+            return invocation.callRealMethod();
+        }).when(consultPush).send(any(), eq(SESSION_ID), any(ConsultWsServerFrame.ReadReceiptFrame.class));
+
+        WsPeer owner = connect(loginToken(mockMvc, "ituser"), SESSION_ID);
+        WsPeer doctor = connect(loginAdminToken(mockMvc, "itdoc"), SESSION_ID);
+        owner.handler.awaitFrame(frame -> "HISTORY".equals(typeOf(frame)));
+        doctor.handler.awaitFrame(frame -> "HISTORY".equals(typeOf(frame)));
+        doctor.session.sendMessage(new TextMessage("{\"type\":\"READ\",\"sessionId\":" + SESSION_ID + "}"));
+
+        List<Long> readIds = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            JsonNode receipt = owner.handler.awaitFrame(frame -> "READ".equals(typeOf(frame)));
+            receipt.path("readMessageIds").forEach(id -> readIds.add(id.asLong()));
+        }
+        assertThat(readIds).containsExactlyElementsOf(IntStream.rangeClosed(1, 501).mapToObj(id -> (long) id).toList());
+        assertThat(jdbc.queryForObject("SELECT is_read FROM consult_message WHERE id = 501", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT is_read FROM consult_message WHERE content = 'interleaved message'",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT doctor_unread FROM consult_session WHERE id = ?", Integer.class,
+                SESSION_ID)).isEqualTo(1);
     }
 
     @Test

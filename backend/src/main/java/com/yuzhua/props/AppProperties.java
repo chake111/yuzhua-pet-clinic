@@ -17,6 +17,7 @@ import java.util.List;
 public class AppProperties {
 
     private Jwt jwt = new Jwt();
+    @Valid
     private Upload upload = new Upload();
     @Valid
     private Scheduler scheduler = new Scheduler();
@@ -40,6 +41,8 @@ public class AppProperties {
         private String dir = "./uploads";
         private String urlPrefix = "/api/uploads";
         private long maxSizeBytes = 5 * 1024 * 1024;
+        @Min(0)
+        private long minFreeBytes = 512L * 1024 * 1024;
     }
 
     @Data

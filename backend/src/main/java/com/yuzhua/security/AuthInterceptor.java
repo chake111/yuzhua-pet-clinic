@@ -20,10 +20,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 鉴权拦截器。校验 JWT、区分两套登录体系，并回查账号状态。
+ * 隔离用户端与后台两套登录体系。
  *
- * 回查 status 是为了补 JWT 无状态的老洞：管理员禁用某账号后，
- * 其手上未过期的 token 应立即失效。代价是每请求两次索引查询，本项目量级下可接受。
+ * 受保护请求签名通过后仍需回查账号状态和令牌版本，使停用与改密作用于已经签发的令牌。
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -41,27 +40,29 @@ public class AuthInterceptor implements HandlerInterceptor {
      */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+        String method = request.getMethod();
+        if ("OPTIONS".equals(method) || !(handler instanceof HandlerMethod hm)) {
             return true;
         }
-        if (handler instanceof HandlerMethod hm && findPublicEndpoint(hm) != null) {
-            return true;
+        PublicEndpoint publicEndpoint = findPublicEndpoint(hm);
+        if (publicEndpoint != null) {
+            if ("GET".equals(method) || "HEAD".equals(method) || publicEndpoint.allowMutation()) {
+                return true;
+            }
+            reject(response, 403, "当前请求方式无权匿名访问");
+            return false;
         }
 
         // 原因: getRequestURI() 含 contextPath（/api），剥离前缀后才能按 /admin/ /client/ 判定
         String path = request.getRequestURI().substring(request.getContextPath().length());
 
         boolean needAdmin = path.startsWith("/admin/");
-        boolean needProtected = needAdmin || path.startsWith("/client/") || path.startsWith("/common/");
 
         // 原因: REST 仅认请求头 token，避免 ?token= 落入访问日志与浏览器历史
         String token = jwtUtils.strip(request.getHeader(props.getJwt().getHeader()));
         if (token == null || token.isBlank()) {
-            if (needProtected) {
-                reject(response, 401, "请先登录");
-                return false;
-            }
-            return true;
+            reject(response, 401, "请先登录");
+            return false;
         }
 
         LoginUser user = jwtUtils.parse(token);
@@ -70,7 +71,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        String scopeDeny = checkTokenScope(path, needAdmin, user);
+        String scopeDeny = checkTokenScope(path, user);
         if (scopeDeny != null) {
             reject(response, 403, scopeDeny);
             return false;
@@ -81,7 +82,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        String deny = checkRole(handler, user, needAdmin);
+        String deny = checkRole(hm, user, needAdmin);
         if (deny != null) {
             reject(response, 403, deny);
             return false;
@@ -91,14 +92,14 @@ public class AuthInterceptor implements HandlerInterceptor {
         return true;
     }
 
-    private @Nullable String checkTokenScope(String path, boolean needAdmin, LoginUser user) {
-        if (needAdmin && user.getTyp() != TokenType.ADMIN) {
-            return "无权访问后台";
+    private @Nullable String checkTokenScope(String path, LoginUser user) {
+        if (path.startsWith("/admin/")) {
+            return user.getTyp() == TokenType.ADMIN ? null : "无权访问后台";
         }
-        if (path.startsWith("/client/") && user.getTyp() != TokenType.CLIENT) {
-            return "请使用用户端账号访问";
+        if (path.startsWith("/client/")) {
+            return user.getTyp() == TokenType.CLIENT ? null : "请使用用户端账号访问";
         }
-        return null;
+        return path.startsWith("/common/") ? null : "当前路径不允许访问";
     }
 
     private @Nullable PublicEndpoint findPublicEndpoint(HandlerMethod hm) {
@@ -111,11 +112,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         }).orElse(null);
     }
 
-    private @Nullable String checkRole(Object handler, LoginUser user, boolean needAdmin) {
-        if (!(handler instanceof HandlerMethod hm)) {
-            // 原因: 非 HandlerMethod（如后台未知路径交由 ResourceHandler 触发业务 404）不拦截为 403
-            return null;
-        }
+    private @Nullable String checkRole(HandlerMethod hm, LoginUser user, boolean needAdmin) {
         RequireRole ann = hm.getMethodAnnotation(RequireRole.class);
         if (ann == null) {
             ann = hm.getBeanType().getAnnotation(RequireRole.class);

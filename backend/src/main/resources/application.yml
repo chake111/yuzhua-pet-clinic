@@ -100,6 +100,7 @@ yuzhua:
     # 注册静态映射时要剥掉 context-path 那一段，见 WebMvcConfig#resourcePattern
     url-prefix: /api/uploads
     max-size-bytes: 5242880
+    min-free-bytes: 536870912
   # 未支付订单超过该分钟数自动取消并回滚号源
   pay-timeout-minutes: 30
   scheduler:

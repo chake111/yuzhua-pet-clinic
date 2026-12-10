@@ -134,6 +134,8 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         removeById(id);
     }
 
+    /** 停用科室从启用列表下架，关联医生和既有诊疗记录继续保留原科室归属。 */
+    @Transactional
     public void changeStatus(Long id, @Nullable EnableStatus status) {
         requireStatus(status);
         require(id);

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.yuzhua.common.BizException;
 import com.yuzhua.domain.enums.AppointmentStatus;
 import com.yuzhua.domain.enums.NoticeStatus;
 import com.yuzhua.domain.enums.NoticeType;
@@ -18,6 +19,7 @@ import com.yuzhua.entity.Notice;
 import com.yuzhua.entity.Pet;
 import com.yuzhua.mapper.DepartmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
+import com.yuzhua.mapper.NoticeMapper;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
@@ -27,6 +29,7 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.Serializable;
 import java.lang.reflect.Proxy;
@@ -38,6 +41,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -98,6 +102,10 @@ class WriteSemanticsTest {
         Notice current;
         Notice saved;
 
+        NoticeSvc() {
+            super(new FileStorageService(new com.yuzhua.props.AppProperties()));
+        }
+
         @Override
         public boolean save(Notice row) {
             saved = row;
@@ -150,6 +158,14 @@ class WriteSemanticsTest {
     }
 
     @Test
+    void noticeRemoveRejectsMissingNoticeBeforeDeleting() {
+        NoticeService service = new NoticeService(new FileStorageService(new com.yuzhua.props.AppProperties()));
+        ReflectionTestUtils.setField(service, "baseMapper",
+                mapper(NoticeMapper.class, name -> name.equals("deleteById") ? 0 : null));
+        assertEquals(404, assertThrows(BizException.class, () -> service.remove(99L)).getCode());
+    }
+
+    @Test
     void noticeEditPreservesPublishMetadata() {
         asAdmin();
         NoticeSvc s = new NoticeSvc();
@@ -190,7 +206,7 @@ class WriteSemanticsTest {
         Wrapper<Pet> updated;
 
         PetSvc() {
-            super(mapper(SysUserMapper.class, name -> null));
+            super(mapper(SysUserMapper.class, name -> null), new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
         @Override
@@ -304,7 +320,8 @@ class WriteSemanticsTest {
         Appointment appointment;
 
         ApptService() {
-            super(null, null, null, null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null, null, null,
+                    new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
         @Override
@@ -322,7 +339,8 @@ class WriteSemanticsTest {
             super(appointmentService,
                     mapper(DoctorMapper.class, name -> null),
                     mapper(PetMapper.class, name -> List.of()),
-                    mapper(DepartmentMapper.class, name -> null));
+                    mapper(DepartmentMapper.class, name -> null),
+                    new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
         @Override

@@ -44,6 +44,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -127,6 +128,33 @@ public class OpenApiContractTest {
 
         Set<String> responseSchemas = collectResponseSchemas(root);
         assertThat(responseSchemas).contains("DoctorVo", "HomeVo", "ReviewVo", "UserVo");
+        assertNoSensitiveResponseFields(schemas, responseSchemas);
+        for (String pubSchema : collectReachableSchemas(schemas, Set.of("DoctorVo", "HomeVo"))) {
+            assertThat(schemas.path(pubSchema).path("properties").has("phone"))
+                    .as("public schema " + pubSchema + " must not expose phone")
+                    .isFalse();
+        }
+        assertThat(schemas.path("ReviewVo").path("properties").has("userId")).isFalse();
+        assertThat(schemas.path("UserVo").path("properties").has("phone")).isTrue();
+    }
+
+    @Test
+    void sensitiveFieldsInReachableResponseSchemasFailTheGate() {
+        for (String field : List.of("password", "tokenVersion")) {
+            ObjectNode root = mapper.createObjectNode();
+            root.putObject("paths").putObject("/client/test").putObject("get").putObject("responses")
+                    .putObject("200").putObject("content").putObject("application/json").putObject("schema")
+                    .put("$ref", "#/components/schemas/ResultFixture");
+            ObjectNode schemas = root.putObject("components").putObject("schemas");
+            schemas.putObject("ResultFixture").putObject("properties").putObject("data")
+                    .put("$ref", "#/components/schemas/NestedFixture");
+            schemas.putObject("NestedFixture").putObject("properties").putObject(field).put("type", "string");
+            assertThatThrownBy(() -> assertNoSensitiveResponseFields(schemas, collectResponseSchemas(root)))
+                    .isInstanceOf(AssertionError.class).hasMessageContaining("must not expose " + field);
+        }
+    }
+
+    private static void assertNoSensitiveResponseFields(JsonNode schemas, Set<String> responseSchemas) {
         for (String schemaName : responseSchemas) {
             JsonNode props = schemas.path(schemaName).path("properties");
             for (String banned : List.of("password", "tokenVersion", "deleted", "idemKey")) {
@@ -135,13 +163,6 @@ public class OpenApiContractTest {
                         .isFalse();
             }
         }
-        for (String pubSchema : collectReachableSchemas(schemas, Set.of("DoctorVo", "HomeVo"))) {
-            assertThat(schemas.path(pubSchema).path("properties").has("phone"))
-                    .as("public schema " + pubSchema + " must not expose phone")
-                    .isFalse();
-        }
-        assertThat(schemas.path("ReviewVo").path("properties").has("userId")).isFalse();
-        assertThat(schemas.path("UserVo").path("properties").has("phone")).isTrue();
     }
 
     private static void assertUnionAndSubframes(JsonNode schemas, String unionName, List<String> frameNames) {

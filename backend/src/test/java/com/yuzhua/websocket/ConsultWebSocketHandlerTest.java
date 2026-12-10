@@ -19,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -42,11 +43,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ConsultWebSocketHandlerTest {
@@ -58,6 +62,7 @@ class ConsultWebSocketHandlerTest {
     private ConsultService consultService;
     private ConsultSocketRegistry registry;
     private AccountGuard accountGuard;
+    private ConsultDeliveryGuard deliveryGuard;
     private JwtUtils jwtUtils;
     private ConsultWebSocketHandler handler;
     private List<String> sentPayloads;
@@ -76,7 +81,7 @@ class ConsultWebSocketHandlerTest {
         AppProperties props = new AppProperties();
         props.getJwt().setSecret(TEST_SECRET);
         jwtUtils = new JwtUtils(props);
-        ConsultDeliveryGuard deliveryGuard = mock(ConsultDeliveryGuard.class);
+        deliveryGuard = mock(ConsultDeliveryGuard.class);
         when(deliveryGuard.checkAccount(any())).thenReturn(ConsultDeliveryGuard.Decision.OK);
         when(deliveryGuard.checkBusiness(any(), any())).thenReturn(ConsultDeliveryGuard.Decision.OK);
         ConsultPush push = new ConsultPush(registry, deliveryGuard, mapper);
@@ -131,6 +136,7 @@ class ConsultWebSocketHandlerTest {
         when(consultService.send(12L, ConsultMsgType.TEXT, "你好")).thenAnswer(inv -> {
             assertThat(UserContext.get()).isNotNull();
             assertThat(UserContext.get().getId()).isEqualTo(7L);
+            assertThat(registry.inRoom(12L)).isEmpty();
             return saved;
         });
 
@@ -152,9 +158,12 @@ class ConsultWebSocketHandlerTest {
 
     @Test
     void lowercasePingAndStringSessionSubscribeWorkAndServerFramesRespectNonNull() throws Exception {
+        clearInvocations(accountGuard, deliveryGuard);
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"ping\"}"));
         JsonNode pong = mapper.readTree(sentPayloads.get(0));
         assertEquals("PONG", pong.get("type").asString());
+        verify(accountGuard).active(any());
+        verifyNoInteractions(deliveryGuard);
 
         sentPayloads.clear();
         when(consultService.recent(15L, 20)).thenReturn(List.of());
@@ -215,7 +224,7 @@ class ConsultWebSocketHandlerTest {
 
         docPayloads.clear();
         sentPayloads.clear();
-        when(consultService.markRead(16L)).thenReturn(List.of(101L));
+        replyWithReadIds(16L, List.of(101L));
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":16}"));
         assertEquals("READ", mapper.readTree(docPayloads.get(0)).get("type").asString());
 
@@ -230,7 +239,7 @@ class ConsultWebSocketHandlerTest {
         when(accountGuard.active(any())).thenReturn(false);
         sentPayloads.clear();
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"PING\"}"));
-        assertEquals("ERROR", mapper.readTree(sentPayloads.get(0)).get("type").asString());
+        assertThat(sentPayloads).isEmpty();
         verify(wsSession).close(CloseStatus.POLICY_VIOLATION.withReason("account disabled"));
     }
 
@@ -299,19 +308,59 @@ class ConsultWebSocketHandlerTest {
         establishAndAuth(handler, docWs, jwtUtils.create(docUser), 30L);
 
         docPayloads.clear();
-        when(consultService.markRead(30L)).thenReturn(List.of());
+        replyWithReadIds(30L, List.of());
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":30}"));
-        verify(consultService, org.mockito.Mockito.times(2)).requireMember(30L);
+        verify(consultService).requireMember(30L);
         assertThat(docPayloads).hasSize(1);
         assertThat(mapper.readTree(docPayloads.get(0)).get("readMessageIds")).isEmpty();
 
         docPayloads.clear();
         List<Long> bulkIds = LongStream.rangeClosed(1L, 205L).boxed().toList();
-        when(consultService.markRead(30L)).thenReturn(bulkIds);
+        replyWithReadIds(30L, bulkIds);
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":30}"));
         assertThat(docPayloads).hasSize(2);
         assertThat(mapper.readTree(docPayloads.get(0)).get("readMessageIds")).hasSize(200);
         assertThat(mapper.readTree(docPayloads.get(1)).get("readMessageIds")).hasSize(5);
+    }
+
+    private void replyWithReadIds(long sessionId, List<Long> ids) {
+        doAnswer(invocation -> {
+            java.util.function.Consumer<List<Long>> afterBatch = invocation.getArgument(1);
+            afterBatch.accept(ids);
+            return null;
+        }).when(consultService).markRead(eq(sessionId), any());
+    }
+
+    @Test
+    void readContinuesAfterPresenceAndReceiptDeliveryChecksFail() throws Exception {
+        when(consultService.recent(30L, 20)).thenReturn(List.of());
+        handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"SUBSCRIBE\",\"sessionId\":30}"));
+        sentPayloads.clear();
+
+        LoginUser doctor = new LoginUser(88L, "doc1", "王医生", null, TokenType.ADMIN, UserRole.DOCTOR, 1L, 1, null);
+        when(accountGuard.active(argThat(u -> u != null && Long.valueOf(88L).equals(u.getId())))).thenReturn(true);
+        List<String> doctorPayloads = new ArrayList<>();
+        WebSocketSession doctorWs = mockSession(doctorPayloads);
+        establishAndAuth(handler, doctorWs, jwtUtils.create(doctor), null);
+        doctorPayloads.clear();
+
+        when(deliveryGuard.checkBusiness(any(), eq(30L)))
+                .thenThrow(new DataAccessResourceFailureException("presence check unavailable"),
+                        new DataAccessResourceFailureException("receipt check unavailable"))
+                .thenReturn(ConsultDeliveryGuard.Decision.OK);
+        doAnswer(invocation -> {
+            java.util.function.Consumer<List<Long>> afterBatch = invocation.getArgument(1);
+            assertThat(registry.find(ConsultSocketRegistry.keyOf(doctor)).getRooms()).doesNotContain(30L);
+            afterBatch.accept(List.of(101L));
+            afterBatch.accept(List.of(102L));
+            return null;
+        }).when(consultService).markRead(eq(30L), any());
+
+        handler.handleTextMessage(doctorWs, new TextMessage("{\"type\":\"READ\",\"sessionId\":30}"));
+
+        assertThat(doctorPayloads).isEmpty();
+        assertThat(sentPayloads).hasSize(1);
+        assertThat(mapper.readTree(sentPayloads.getFirst()).path("readMessageIds").get(0).asLong()).isEqualTo(102L);
     }
 
     @Test
@@ -324,6 +373,22 @@ class ConsultWebSocketHandlerTest {
 
         assertThat(mapper.readTree(sentPayloads.get(0)).get("msg").asString()).isEqualTo("无权访问");
         assertThat(mapper.readTree(sentPayloads.get(1)).get("msg").asString()).isEqualTo("服务处理失败，请稍后重试");
+        assertThat(UserContext.get()).isNull();
+    }
+
+    @Test
+    void failingOldFrameCannotSendAnErrorToTheReplacementConnection() throws Exception {
+        List<String> replacementPayloads = new ArrayList<>();
+        WebSocketSession replacement = mockSession(replacementPayloads);
+        when(consultService.recent(31L, 20)).thenAnswer(invocation -> {
+            establishAndAuth(handler, replacement, clientToken, null);
+            throw new BizException("旧连接处理失败");
+        });
+
+        handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"SUBSCRIBE\",\"sessionId\":31}"));
+
+        assertThat(replacementPayloads).hasSize(1);
+        assertEquals("READY", mapper.readTree(replacementPayloads.getFirst()).path("type").asString());
         assertThat(UserContext.get()).isNull();
     }
 

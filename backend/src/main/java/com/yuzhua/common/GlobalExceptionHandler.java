@@ -1,6 +1,7 @@
 package com.yuzhua.common;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -24,10 +25,15 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final int LAST_SERVER_ERROR_STATUS = 599;
+
     @ExceptionHandler(BizException.class)
-    public EmptyResult handleBiz(BizException e) {
+    public EmptyResult handleBiz(BizException e, HttpServletResponse response) {
         String msg = e.getMessage() == null ? "操作失败" : e.getMessage();
         log.warn("业务异常: {}", msg);
+        if (e.getCode() >= HttpServletResponse.SC_INTERNAL_SERVER_ERROR && e.getCode() <= LAST_SERVER_ERROR_STATUS) {
+            response.setStatus(e.getCode());
+        }
         return EmptyResult.fail(e.getCode(), msg);
     }
 
@@ -93,7 +99,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public EmptyResult handleOther(HttpServletRequest request, Exception e) {
+    public EmptyResult handleOther(HttpServletRequest request, HttpServletResponse response, Exception e) {
+        response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         String traceId = TraceIdFilter.current();
         log.error("系统异常 traceId={} method={} uri={}", traceId, request.getMethod(),
                 request.getRequestURI(), e);

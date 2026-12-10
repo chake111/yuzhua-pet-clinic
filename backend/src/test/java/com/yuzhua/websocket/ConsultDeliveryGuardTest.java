@@ -21,6 +21,15 @@ import static org.mockito.Mockito.when;
 
 class ConsultDeliveryGuardTest {
 
+    @Test
+    void deliveryChecksSuspendTheCallerWithoutOpeningAnotherTransaction() {
+        var checks = java.util.Arrays.stream(ConsultDeliveryGuard.class.getDeclaredMethods())
+                .filter(method -> method.getName().startsWith("check")).toList();
+        assertThat(checks).hasSize(3).allSatisfy(method ->
+                assertThat(method.getAnnotation(org.springframework.transaction.annotation.Transactional.class).propagation())
+                        .isEqualTo(org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED));
+    }
+
     private AccountGuard accountGuard;
     private ConsultSessionMapper sessionMapper;
     private ConsultDeliveryGuard guard;

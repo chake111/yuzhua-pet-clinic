@@ -34,6 +34,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     private static final int MAX_PET_AGE_MONTH = 360;
 
     private final SysUserMapper sysUserMapper;
+    private final FileStorageService fileStorage;
 
     public List<PetVo> listMine() {
         return list(Wrappers.<Pet>lambdaQuery()
@@ -62,6 +63,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         pet.setIsNeutered(form.getIsNeutered());
         pet.setVaccineStatus(form.getVaccineStatus());
         pet.setDewormFlag(form.getDewormFlag());
+        fileStorage.validateSingleUploadUrl(form.getAvatar());
         pet.setAvatar(form.getAvatar());
         pet.setAllergy(form.getAllergy());
         pet.setMedicalHistory(form.getMedicalHistory());
@@ -151,6 +153,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         row.setIsNeutered(form.getIsNeutered());
         row.setVaccineStatus(form.getVaccineStatus());
         row.setDewormFlag(form.getDewormFlag());
+        fileStorage.validateSingleUploadUrl(form.getAvatar());
         row.setAvatar(form.getAvatar());
         row.setAllergy(form.getAllergy());
         row.setMedicalHistory(form.getMedicalHistory());

@@ -69,6 +69,11 @@ test('路径参数进行 URI 编码并忽略 null/undefined 占位符', async ()
   assert.equal(fetchCalls[0].url, '/api/client/appointments/a%2Fb%3Fc%3D1%26d%3D%202')
   assert.equal(fetchCalls[0].init.method, 'GET')
   assert.equal(fetchCalls[0].init.credentials, 'same-origin')
+
+  for (const id of [null, undefined]) {
+    await request('get', '/client/appointments/{id}', { path: { id } })
+    assert.equal(fetchCalls.at(-1).url, '/api/client/appointments/{id}')
+  }
 })
 
 test('查询参数序列化数组与原始值，忽略 null/undefined，并兼容已有 ? 分隔符', async () => {
@@ -85,6 +90,7 @@ test('查询参数序列化数组与原始值，忽略 null/undefined，并兼�
     fetchCalls[0].url,
     '/api/client/doctors?deptId=12&active=true&keyword=%E7%8C%AB&tags=%E5%86%85%E7%A7%91&tags=%E5%A4%96%E7%A7%91'
   )
+  assert.equal(fetchCalls[0].init.method, 'GET')
 
   await request('get', '/client/doctors?fixed=1', { params: { page: 2 } })
   assert.equal(fetchCalls[1].url, '/api/client/doctors?fixed=1&page=2')
@@ -105,6 +111,8 @@ test('按 /admin 前缀与 cfg.kind 选择令牌作用域，无令牌时不附�
 
   await post('/common/upload', undefined, { kind: 'admin' })
   assert.equal(fetchCalls[2].init.headers.Authorization, 'Bearer admin-tok')
+  assert.equal(fetchCalls[2].init.body, undefined)
+  assert.equal('Content-Type' in fetchCalls[2].init.headers, false)
 
   await get('/admin/profile', undefined, { kind: 'client' })
   assert.equal(fetchCalls[3].init.headers.Authorization, 'Bearer client-tok')
@@ -124,6 +132,7 @@ test('FormData 主动删除大小写 Content-Type，JSON/字符串/GET 请求体
   assert.equal('Content-Type' in fetchCalls[0].init.headers, false)
   assert.equal(fetchCalls[0].init.headers['Idempotency-Key'], 'idem-upper')
   assert.equal(fetchCalls[0].init.body, fd)
+  assert.equal(fetchCalls[0].init.method, 'POST')
 
   await put('/admin/notices/{id}', fd, {
     path: { id: 7 },
@@ -132,6 +141,7 @@ test('FormData 主动删除大小写 Content-Type，JSON/字符串/GET 请求体
   assert.equal('content-type' in fetchCalls[1].init.headers, false)
   assert.equal(fetchCalls[1].init.headers['Idempotency-Key'], 'idem-lower')
   assert.equal(fetchCalls[1].init.body, fd)
+  assert.equal(fetchCalls[1].init.method, 'PUT')
 
   await post('/client/appointments', { scheduleId: 10 }, {
     headers: { 'Idempotency-Key': 'idem-json' }
@@ -161,6 +171,13 @@ test('FormData 主动删除大小写 Content-Type，JSON/字符串/GET 请求体
   assert.equal(fetchCalls[6].init.method, 'POST')
   assert.ok(fetchCalls[6].init.body instanceof FormData)
   assert.equal(fetchCalls[6].init.body.get('file'), file)
+
+  await post('/client/appointments', null)
+  assert.equal(fetchCalls.at(-1).init.body, undefined)
+  assert.equal('Content-Type' in fetchCalls.at(-1).init.headers, false)
+
+  await post('/client/appointments', '{"raw":2}', { headers: { 'Content-Type': 'text/plain' } })
+  assert.equal(fetchCalls.at(-1).init.headers['Content-Type'], 'text/plain')
 })
 
 test('真实 AbortController 超时中止请求并在完成或失败时清理定时器', async () => {
@@ -215,6 +232,24 @@ test('真实 AbortController 超时中止请求并在完成或失败时清理定
     assert.deepEqual(res, { ok: true })
     assert.equal(cleared.length >= 2, true)
     assert.equal(toastText, '')
+
+    const connectionError = new Error('socket closed')
+    currentFetchImpl = async () => { throw connectionError }
+    await assert.rejects(() => get('/client/home'), (err) => err === connectionError)
+    assert.equal(toastText, '连接失败，请稍后重试')
+    assert.equal(fetchCalls.at(-1).init.signal.aborted, false)
+
+    toastText = ''
+    currentFetchImpl = () => Promise.reject('connection reset')
+    await assert.rejects(
+      () => get('/client/home', undefined, { silent: true }),
+      (err) => err instanceof Error && err.message === 'connection reset'
+    )
+    assert.equal(toastText, '')
+
+    currentFetchImpl = async () => { throw new Error('network timeout') }
+    await assert.rejects(() => get('/client/home'), /timeout of 20000ms exceeded/)
+    assert.equal(toastText, '请求超时，请稍后重试')
   } finally {
     globalThis.setTimeout = realSetTimeout
     globalThis.clearTimeout = realClearTimeout
@@ -274,9 +309,29 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
   }
 
   try {
-    currentFetchImpl = async () => jsonResponse({ code: 500 }, 500)
-    await assert.rejects(() => get('/client/home'), /HTTP 500/)
+    currentFetchImpl = async () => jsonResponse({ code: 503, msg: '存储空间不足' }, 503)
+    await assert.rejects(() => get('/client/home'), (err) => err.code === 503 && err.message === '存储空间不足')
+    assert.equal(toastText, '存储空间不足')
+
+    currentFetchImpl = async () => jsonResponse({ code: 200, msg: 'HTTP 响应未成功' }, 502)
+    await assert.rejects(() => get('/client/home'), (err) => err.code === 200 && err.message === 'HTTP 响应未成功')
+
+    currentFetchImpl = async () => jsonResponse({ code: 502, msg: 123 }, 502)
+    await assert.rejects(
+      () => get('/client/home', undefined, { silent: true }),
+      (err) => err.code === 502 && err.message === '业务失败'
+    )
+
+    toastText = ''
+    currentFetchImpl = async () => new Response('<html>gateway error</html>', { status: 502 })
+    await assert.rejects(() => get('/client/home'), (err) => err.code === 502)
     assert.equal(toastText, '连接失败，请稍后重试')
+    toastText = ''
+    await assert.rejects(
+      () => get('/client/home', undefined, { silent: true }),
+      (err) => err.code === 502 && err.message === '连接失败，请稍后重试'
+    )
+    assert.equal(toastText, '')
 
     toastText = ''
     currentFetchImpl = async () => jsonResponse({ code: 400, msg: '时段已满' })
@@ -294,18 +349,41 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
     )
     assert.equal(toastText, '')
 
-    currentFetchImpl = async () => jsonResponse(null, 200)
+    currentFetchImpl = async () => new Response(null, { status: 204 })
     assert.equal(await get('/client/home'), undefined)
 
+    currentFetchImpl = async () => jsonResponse({ code: 200, data: null })
+    assert.equal(await get('/client/home'), null)
+
+    currentFetchImpl = async () => new Response(null, { status: 200 })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
+
+    currentFetchImpl = async () => new Response('null', { status: 200 })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
+
     currentFetchImpl = async () => jsonResponse(123, 200)
-    assert.equal(await get('/client/home'), undefined)
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
+
+    currentFetchImpl = async () => new Response('{"code":1e400}', { status: 200 })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
 
     currentFetchImpl = async () => jsonResponse({ code: 200, data: 0 }, 200)
     assert.equal(await get('/client/home'), 0)
 
     currentFetchImpl = async () => jsonResponse({ data: { list: [1, 2] } }, 200)
-    assert.deepEqual(await get('/client/home'), { list: [1, 2] })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
   } finally {
     globalThis.setTimeout = realSetTimeout
   }
+})
+
+test('非 2xx 的业务 401 清理令牌并重登', async () => {
+  storageMap.set('yuzhua_client_token', 'expired-token')
+  currentFetchImpl = async () => jsonResponse({ code: 401, msg: '会话过期' }, 401)
+  await assert.rejects(
+    () => get('/client/profile', undefined, { silent: true }),
+    (err) => err.code === 401 && err.message === '会话过期'
+  )
+  assert.equal(storageMap.has('yuzhua_client_token'), false)
+  assert.deepEqual(replaceCalls, ['/login?redirect=%2Fappointments%3Ftab%3Dall'])
 })

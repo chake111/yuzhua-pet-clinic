@@ -44,6 +44,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
@@ -84,6 +85,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     private final MedicalRecordMapper recordMapper;
     private final AppProperties props;
     private final PlatformTransactionManager txManager;
+    private final FileStorageService fileStorage;
 
     public AppointmentVo create(AppointmentForm req) {
         return create(req, null);
@@ -211,6 +213,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         a.setStartTime(sch.getStartTime());
         a.setEndTime(sch.getEndTime());
         a.setSymptom(Objects.requireNonNull(req.symptom()).trim());
+        fileStorage.validateUploadUrls(req.images());
         a.setImages(blankToNull(req.images()));
         DoctorService.requireFee(doctor.getConsultationFee());
         a.setAmount(doctor.getConsultationFee());
@@ -417,9 +420,9 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
 
     /**
      * 先锁预约行（不存在抛 404），供病历首次落库等下游写入在同一临界区内判空与插库（锁顺序：预约在前）；
-     * 默认传播为 {@code REQUIRED}，调用方必须在已开启的外层 {@code @Transactional} 事务内调用，否则方法返回即提交并释放行锁。
+     * 必须加入调用方事务，保证预约行锁持续到首次落库或修订提交。
      */
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public Appointment lockForWrite(Long id) {
         return lockForUpdate(id);
     }

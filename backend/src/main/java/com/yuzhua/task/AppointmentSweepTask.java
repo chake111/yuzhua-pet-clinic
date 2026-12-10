@@ -1,5 +1,6 @@
 package com.yuzhua.task;
 
+import com.yuzhua.common.TraceIdFilter;
 import com.yuzhua.props.AppProperties;
 import com.yuzhua.service.AppointmentService;
 import lombok.RequiredArgsConstructor;
@@ -28,16 +29,16 @@ public class AppointmentSweepTask {
     /** 按固定延迟清扫超时未支付订单并释放号源；单笔失败不影响同批后续订单。 */
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void expireUnpaid() {
-        withLease("appointment.expire-unpaid", () ->
-                sweep("未支付超时", appointmentService.unpaidOverdueIds(), appointmentService::expireOne));
+        TraceIdFilter.runWithTraceId(() -> withLease("appointment.expire-unpaid", () ->
+                sweep("未支付超时", appointmentService.unpaidOverdueIds(), appointmentService::expireOne)));
     }
 
     /** 每日 00:30 及应用就绪后将过就诊日仍待接诊的已支付订单标为未到诊（不退号不退款）。 */
     @Scheduled(cron = "0 30 0 * * ?")
     @EventListener(ApplicationReadyEvent.class)
     public void markMissed() {
-        withLease("appointment.mark-missed", () ->
-                sweep("未到诊标记", appointmentService.staleVisitIds(), appointmentService::markMissedOne));
+        TraceIdFilter.runWithTraceId(() -> withLease("appointment.mark-missed", () ->
+                sweep("未到诊标记", appointmentService.staleVisitIds(), appointmentService::markMissedOne)));
     }
 
     private void withLease(String name, Runnable action) {

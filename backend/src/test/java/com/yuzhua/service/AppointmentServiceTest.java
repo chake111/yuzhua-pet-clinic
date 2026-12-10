@@ -119,7 +119,8 @@ class AppointmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new AppointmentService(petService, petMapper, doctorMapper, departmentMapper,
-                scheduleMapper, sysUserMapper, sessionMapper, recordMapper, props, txManager);
+                scheduleMapper, sysUserMapper, sessionMapper, recordMapper, props, txManager,
+                new FileStorageService(props));
         ReflectionTestUtils.setField(service, "baseMapper", appointmentMapper);
 
         // TransactionTemplate 只要求事务管理器返回一个状态对象，提交/回滚在 mock 上是空操作

@@ -48,6 +48,37 @@ class FileStorageServiceTest {
     }
 
     @Test
+    void createsUploadBaseBeforeCheckingTheRequiredSpace() {
+        Path base = tempDir.resolve("uploads");
+        props.getUpload().setDir(base.toString());
+        props.getUpload().setMinFreeBytes(100);
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", PNG_BYTES);
+        FileStorageService limited = new FileStorageService(props, target -> {
+            assertThat(target).isEqualTo(base).isDirectory();
+            return 99 + PNG_BYTES.length;
+        });
+        assertThat(catchThrowable(() -> limited.store(file))).isInstanceOfSatisfying(BizException.class,
+                exception -> assertThat(exception.getCode()).isEqualTo(503));
+        assertThat(new FileStorageService(props, target -> 100 + PNG_BYTES.length).store(file)).endsWith(".png");
+    }
+
+    @Test
+    void validatesSingleAndMultipleUrlsUnderTheConfiguredPrefix() {
+        props.getUpload().setUrlPrefix("/api/images");
+        String valid = "/api/images/seed/one.jpg";
+        service.validateUploadUrls(valid + ",/api/images/seed/two.png");
+        service.validateSingleUploadUrl(valid);
+        for (String invalid : List.of(valid + "," + valid, "/api/uploads/a.png", "/api/images/../a.png",
+                "/api/images/%2e/a.png", valid + "?x=1", valid + "#anchor", valid + " ", "https://example.com/a.png")) {
+            assertThat(catchThrowable(() -> service.validateSingleUploadUrl(invalid))).isInstanceOf(BizException.class);
+        }
+        for (String invalid : List.of(valid + ",https://example.com/a.png", valid + ", " + valid,
+                valid + ",," + valid, valid + ",")) {
+            assertThat(catchThrowable(() -> service.validateUploadUrls(invalid))).isInstanceOf(BizException.class);
+        }
+    }
+
+    @Test
     void storesAllSupportedImageMagicHeadersAndExactSizeLimit() throws IOException {
         record Sample(String filename, byte[] bytes, String expectedExt) {
         }

@@ -22,6 +22,15 @@ class AppPropertiesValidationTest {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Test
+    void uploadMinimumFreeBytesMustNotBeNegative() {
+        AppProperties props = new AppProperties();
+        assertThat(props.getUpload().getMinFreeBytes()).isEqualTo(512L * 1024 * 1024);
+        props.getUpload().setMinFreeBytes(-1);
+        assertThat(validator.validate(props)).extracting(v -> v.getPropertyPath().toString())
+                .containsExactly("upload.minFreeBytes");
+    }
+
+    @Test
     void leaseSecondsMustBePositive() {
         AppProperties props = new AppProperties();
 

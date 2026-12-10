@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -90,6 +91,7 @@ export function parseJacocoXml(xmlText) {
       const fileName = attrs.name || ''
       const rel = currentPkg ? `${currentPkg}/${fileName}` : fileName
       currentSource = `backend/src/main/java/${normalizePath(rel)}`
+      if (!coverage.has(currentSource)) coverage.set(currentSource, new Map())
     } else if (tag.startsWith('<line') && currentSource) {
       const attrs = parseXmlAttrs(tag)
       const nr = Number(attrs.nr)
@@ -126,6 +128,7 @@ export function parseLcov(lcovText, { prefix = 'frontend/' } = {}) {
     if (!line) continue
     if (line.startsWith('SF:')) {
       currentFile = normalizeLcovFile(line.slice(3), prefix)
+      if (!coverage.has(currentFile)) coverage.set(currentFile, new Map())
       continue
     }
     if (line === 'end_of_record') {
@@ -154,7 +157,7 @@ export function isTargetSourceFile(filePath, lang) {
   if (lang === 'java') {
     if (!p.startsWith('backend/src/main/java/') || !p.endsWith('.java')) return false
     if (p.endsWith('/package-info.java')) return false
-    if (/^backend\/src\/main\/java\/com\/yuzhua\/(?:vo|dto|entity|props|config)\//.test(p)) return false
+    if (/^backend\/src\/main\/java\/com\/yuzhua\/(?:vo|dto|entity|props)\//.test(p)) return false
     return true
   }
   if (lang === 'ts') {
@@ -166,32 +169,59 @@ export function isTargetSourceFile(filePath, lang) {
   throw new Error(`Unsupported --lang: ${lang}`)
 }
 
-export function evaluateDiffCoverage({ diffMap, coverageMap, lang, min = 80 }) {
+function untrackedLines(source, lang, changedLines) {
+  if (source === undefined) return changedLines
+  let executable = source
+  if (lang === 'ts') {
+    try {
+      executable = stripTypeScriptTypes(source, { mode: 'strip' })
+    } catch {
+      return changedLines
+    }
+  }
+  const lines = executable.split(/\r?\n/)
+  return changedLines.filter((line) => {
+    const value = lines[line - 1]?.trim()
+    return value && !/^(?:\/\/|\/\*|\*\s|\*\/)/.test(value) && !/^(?:;|export\s*\{\s*\}\s*;?)$/.test(value)
+  })
+}
+
+function javaBytecodeLines(repoDir, file) {
+  const relativeClass = file.slice('backend/src/main/java/'.length, -'.java'.length)
+  const basename = path.basename(relativeClass)
+  const dir = path.join(repoDir, 'backend/target/classes', path.dirname(relativeClass))
+  if (!fs.existsSync(path.join(dir, basename + '.class'))) return undefined
+  const classes = fs.readdirSync(dir)
+    .filter((name) => name === basename + '.class' || (name.startsWith(basename + '$') && name.endsWith('.class')))
+    .map((name) => path.join(dir, name))
+  const javap = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', 'javap') : 'javap'
+  const output = execFileSync(javap, ['-p', '-c', '-l', ...classes], { encoding: 'utf8' })
+  const lines = new Set([...output.matchAll(/^\s*line (\d+): \d+$/gm)].map((match) => Number(match[1])))
+  if (lines.size || !/^\s*\d+:\s+\w+/m.test(output)) return lines
+  return undefined
+}
+
+export function evaluateDiffCoverage({ diffMap, coverageMap, lang, min = 80, readSource, readBytecodeLines }) {
   const files = []
   let totalExecutable = 0
   let totalCovered = 0
 
   for (const filePath of [...diffMap.keys()].sort()) {
     if (!isTargetSourceFile(filePath, lang)) continue
-    const changedLines = diffMap.get(filePath)
+    const changedLines = [...diffMap.get(filePath)].sort((a, b) => a - b)
     const fileCov = coverageMap.get(filePath)
-    if (!changedLines || !fileCov) continue
-
-    const executableLines = []
-    const uncoveredLines = []
-    let covered = 0
-
-    for (const ln of [...changedLines].sort((a, b) => a - b)) {
-      if (!fileCov.has(ln)) continue
-      executableLines.push(ln)
-      if (fileCov.get(ln)) {
-        covered += 1
-      } else {
-        uncoveredLines.push(ln)
-      }
+    const bytecodeLines = !fileCov && lang === 'java' ? readBytecodeLines?.(filePath) : undefined
+    let executableLines
+    if (fileCov || bytecodeLines) {
+      const knownLines = fileCov ?? bytecodeLines
+      executableLines = changedLines.filter((line) => knownLines.has(line))
+    } else {
+      executableLines = untrackedLines(readSource?.(filePath), lang, changedLines)
     }
 
     if (executableLines.length === 0) continue
+    const uncoveredLines = executableLines.filter((line) => !fileCov?.get(line))
+    const covered = executableLines.length - uncoveredLines.length
     totalExecutable += executableLines.length
     totalCovered += covered
     files.push({
@@ -200,11 +230,12 @@ export function evaluateDiffCoverage({ diffMap, coverageMap, lang, min = 80 }) {
       covered,
       coveragePct: (covered / executableLines.length) * 100,
       uncoveredLines,
+      untracked: !fileCov,
     })
   }
 
   const coveragePct = totalExecutable === 0 ? 100 : (totalCovered / totalExecutable) * 100
-  const passed = totalExecutable === 0 || coveragePct >= min
+  const passed = coveragePct >= min && files.every((file) => !file.untracked)
 
   return { lang, min, totalExecutable, totalCovered, coveragePct, passed, files }
 }
@@ -247,13 +278,14 @@ export function formatReport(report) {
   if (report.totalExecutable === 0) {
     return `[diff-coverage] PASS (lang=${report.lang}): 0 executable diff lines (short-circuit)`
   }
-  const op = report.passed ? '>=' : '<'
+  const op = report.coveragePct >= report.min ? '>=' : '<'
   const lines = [
     `[diff-coverage] ${report.passed ? 'PASS' : 'FAIL'} (lang=${report.lang}): ${report.totalCovered}/${report.totalExecutable} (${report.coveragePct.toFixed(2)}% ${op} ${report.min}%)`,
   ]
   for (const f of report.files) {
     const uncovered = f.uncoveredLines.length > 0 ? ` | uncovered: ${f.uncoveredLines.join(',')}` : ''
-    lines.push(`  - ${f.file}: ${f.covered}/${f.executable} (${f.coveragePct.toFixed(2)}%)${uncovered}`)
+    const marker = f.untracked ? 'UNTRACKED_IN_COVERAGE: ' : ''
+    lines.push(`  - ${marker}${f.file}: ${f.covered}/${f.executable} (${f.coveragePct.toFixed(2)}%)${uncovered}`)
   }
   return lines.join('\n')
 }
@@ -288,7 +320,14 @@ function main() {
   const diffMap = parseDiffAddedLines(diffText)
   const rawCoverage = fs.readFileSync(reportFile, 'utf8')
   const coverageMap = opts.lang === 'java' ? parseJacocoXml(rawCoverage) : parseLcov(rawCoverage)
-  const report = evaluateDiffCoverage({ diffMap, coverageMap, lang: opts.lang, min: opts.min })
+  const report = evaluateDiffCoverage({
+    diffMap,
+    coverageMap,
+    lang: opts.lang,
+    min: opts.min,
+    readSource: (file) => fs.readFileSync(path.join(repoDir, file), 'utf8'),
+    readBytecodeLines: (file) => javaBytecodeLines(repoDir, file)
+  })
 
   console.log(formatReport(report))
   if (!report.passed) {

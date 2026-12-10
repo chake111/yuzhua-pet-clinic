@@ -1,10 +1,16 @@
 package com.yuzhua.it;
 
+import com.yuzhua.common.EmptyResult;
 import com.yuzhua.contract.OpenApiContractTest;
+import io.swagger.v3.oas.annotations.Hidden;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 不加 @AutoConfigureMetrics 时连 PrometheusMeterRegistry 都不会创建，端点必然 404。
  */
 @AutoConfigureMetrics
+@Import(ObservabilityIT.FailureConfig.class)
 class ObservabilityIT extends MySqlITSupport {
 
     @LocalServerPort
@@ -32,6 +39,35 @@ class ObservabilityIT extends MySqlITSupport {
         return RestTestClient.bindToServer()
                 .baseUrl("http://localhost:" + port + "/api")
                 .build();
+    }
+
+    @Test
+    void uncaughtFailureIsRecordedAsHttp500() throws Exception {
+        String token = loginToken(mockMvc, "ituser");
+        rest().get().uri("/client/__test/boom")
+                .header(authHeaderName(), bearer(token))
+                .exchange()
+                .expectStatus().is5xxServerError()
+                .expectBody()
+                .jsonPath("$.code").isEqualTo(500);
+        String metrics = rest().get().uri("/actuator/prometheus").exchange()
+                .expectStatus().isOk().expectBody(String.class).returnResult().getResponseBody();
+        assertThat(metrics).containsPattern(
+                "http_server_requests_seconds_count\\{[^\\n]*status=\"500\"[^\\n]*uri=\"/client/__test/boom\"[^\\n]*");
+    }
+
+    @TestConfiguration
+    @Import(FailureController.class)
+    static class FailureConfig {
+    }
+
+    @Hidden
+    @RestController
+    static class FailureController {
+        @GetMapping("/client/__test/boom")
+        public EmptyResult boom() {
+            throw new IllegalStateException("controlled observability test failure");
+        }
     }
 
     @Test
@@ -112,6 +148,11 @@ class ObservabilityIT extends MySqlITSupport {
                 .expectBody(String.class)
                 .returnResult().getResponseBody();
         assertThat(home).contains("\"code\":200");
+
+        rest().get().uri("/admin/nonexistent").exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.code").isEqualTo(404);
+        rest().get().uri("/admin/stats/dashboard").exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.code").isEqualTo(401);
 
         String adminToken = loginAdminToken(mockMvc, "itadmin");
         String notFound = rest().get().uri("/admin/nonexistent")

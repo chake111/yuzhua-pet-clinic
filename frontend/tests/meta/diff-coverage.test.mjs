@@ -173,7 +173,7 @@ test('Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判
   assert.deepEqual(failReport.files[0]?.uncoveredLines, [14])
 })
 
-test('零可执行增量行（纯 record VO、dto/entity/props/config、package-info、Vue/文档或删除行）短路 PASS', () => {
+test('零可执行增量行（纯 record VO、dto/entity/props、package-info、Vue/文档或删除行）短路 PASS', () => {
   const diffNonExec = [
     'diff --git a/backend/src/main/java/com/yuzhua/vo/DoctorVo.java b/backend/src/main/java/com/yuzhua/vo/DoctorVo.java',
     '+++ b/backend/src/main/java/com/yuzhua/vo/DoctorVo.java',
@@ -187,9 +187,6 @@ test('零可执行增量行（纯 record VO、dto/entity/props/config、package-
     'diff --git a/backend/src/main/java/com/yuzhua/props/AppProperties.java b/backend/src/main/java/com/yuzhua/props/AppProperties.java',
     '+++ b/backend/src/main/java/com/yuzhua/props/AppProperties.java',
     '@@ -14,0 +15 @@',
-    'diff --git a/backend/src/main/java/com/yuzhua/config/OpenApiConfig.java b/backend/src/main/java/com/yuzhua/config/OpenApiConfig.java',
-    '+++ b/backend/src/main/java/com/yuzhua/config/OpenApiConfig.java',
-    '@@ -19,0 +20 @@',
     'diff --git a/backend/src/main/java/com/yuzhua/service/package-info.java b/backend/src/main/java/com/yuzhua/service/package-info.java',
     '+++ b/backend/src/main/java/com/yuzhua/service/package-info.java',
     '@@ -1,0 +1 @@',
@@ -207,6 +204,35 @@ test('零可执行增量行（纯 record VO、dto/entity/props/config、package-
   assert.equal(report.passed, true)
   assert.equal(report.totalExecutable, 0)
   assert.match(formatReport(report), /0 executable diff lines/)
+})
+
+test('缺失覆盖率记录的业务文件失败，已报告的 config 文件纳入覆盖率', () => {
+  const config = 'backend/src/main/java/com/yuzhua/config/OpenApiConfig.java'
+  const missing = 'backend/src/main/java/com/yuzhua/service/NewService.java'
+  const report = evaluateDiffCoverage({
+    diffMap: new Map([[config, new Set([20])], [missing, new Set([1, 2])]]),
+    coverageMap: parseJacocoXml(SAMPLE_JACOCO),
+    lang: 'java'
+  })
+  assert.equal(report.passed, false)
+  assert.equal(report.totalExecutable, 3)
+  assert.match(formatReport(report), /UNTRACKED_IN_COVERAGE.*NewService\.java/)
+})
+
+test('TS 缺失覆盖率时，纯类型通过，可执行行触发拦截', () => {
+  const typesFile = 'frontend/src/utils/newTypes.ts'
+  const logicFile = 'frontend/src/utils/newLogic.ts'
+  const diffMap = new Map([[typesFile, new Set([1])], [logicFile, new Set([2])]])
+  const sources = new Map([
+    [typesFile, 'export type State = { code: number }\n'],
+    [logicFile, 'export type State = { code: number }\nexport const code = 2\n']
+  ])
+  const report = evaluateDiffCoverage({
+    diffMap, coverageMap: new Map(), lang: 'ts', readSource: (file) => sources.get(file)
+  })
+  assert.equal(report.passed, false)
+  assert.deepEqual(report.files.map((entry) => entry.file), [logicFile])
+  assert.deepEqual(report.files[0]?.uncoveredLines, [2])
 })
 
 test('CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)', () => {

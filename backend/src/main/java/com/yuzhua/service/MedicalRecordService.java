@@ -50,6 +50,7 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
     private final DoctorMapper doctorMapper;
     private final PetMapper petMapper;
     private final DepartmentMapper departmentMapper;
+    private final FileStorageService fileStorage;
 
     /** 先锁预约行再查改病历，仅接诊医生可写且仅允许已接诊/已完成状态（R7），防止并发双写或未到院开方。 */
     @Transactional
@@ -76,6 +77,7 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
         r.setTreatment(req.getTreatment());
         r.setAdvice(req.getAdvice());
         r.setNextVisitDate(req.getNextVisitDate());
+        fileStorage.validateUploadUrls(req.getImages());
         r.setImages(req.getImages());
         r.setVisitDate(a.getAppointmentDate() == null ? LocalDate.now() : a.getAppointmentDate());
         if (exist == null) {

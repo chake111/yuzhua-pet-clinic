@@ -40,9 +40,41 @@ jobs:
       - name: 校验 Compose 配置
         run: docker compose config --quiet
 
-      - name: 构建并启动，验证健康和种子数据
+      - name: 判断是否触发构建与浏览器 E2E
+        id: e2e-filter
+        run: node .github/scripts/should-run-compose.mjs
+
+      - name: 配置 Buildx
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: 构建后端镜像
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          tags: yuzhua-backend:local
+          load: true
+          cache-from: type=gha,scope=yuzhua-backend
+          cache-to: type=gha,mode=max,scope=yuzhua-backend
+
+      - name: 构建前端镜像
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./deploy/web/Dockerfile
+          tags: yuzhua-web:local
+          load: true
+          build-args: VITE_DEMO_PASSWORD=123456
+          cache-from: type=gha,scope=yuzhua-web
+          cache-to: type=gha,mode=max,scope=yuzhua-web
+
+      - name: 启动并验证健康和种子数据
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
         run: |
-          docker compose up -d --build --wait --wait-timeout 360
+          docker compose up -d --no-build --wait --wait-timeout 360
           curl -fsS http://127.0.0.1:8088/api/actuator/health
           curl -fsS -o /dev/null http://127.0.0.1:8088/api/uploads/seed/doctor-01.jpg
           curl -fsS -o /dev/null http://127.0.0.1:8088/api/uploads/seed/doctor-13.jpg
@@ -50,6 +82,7 @@ jobs:
           curl -fsS -o /dev/null http://127.0.0.1:8088/healthz
 
       - name: 校验就绪、指标端点与 nginx 拦截
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
         run: |
           # 先打一次业务接口，确保 http.server.requests 有样本
           curl -fsS -o /dev/null http://127.0.0.1:8088/api/client/catalog/home
@@ -58,22 +91,6 @@ jobs:
             "curl -fsS http://127.0.0.1:8081/api/actuator/prometheus | grep -q '^http_server_requests_seconds'"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/actuator/metrics)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/actuator/prometheus)" = "404"
-
-      - name: 判断是否触发浏览器 E2E 回归
-        id: e2e-filter
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "run_e2e=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base_ref="${{ github.base_ref }}"
-          changed=$(git diff --name-only "origin/${base_ref}...HEAD")
-          if printf '%s\n' "$changed" | grep -qE '^(frontend/|deploy/|compose\.yaml$|sql/|contracts/|backend/src/main/java/com/yuzhua/(controller|websocket|service|vo|dto)/)'; then
-            echo "run_e2e=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run_e2e=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: 初始化 Playwright 浏览器
         if: steps.e2e-filter.outputs.run_e2e == 'true'
@@ -88,13 +105,13 @@ jobs:
           --api-url http://127.0.0.1:8088/api
 
       - name: 失败时收集容器日志与调试产物
-        if: failure()
+        if: failure() && steps.e2e-filter.outputs.run_e2e == 'true'
         run: |
           mkdir -p output/playwright
           docker compose logs --tail=200 | tee output/playwright/docker-compose.log
 
       - name: 失败时上传 Playwright 与容器日志产物
-        if: failure()
+        if: failure() && steps.e2e-filter.outputs.run_e2e == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: docker-e2e-failure-artifacts
@@ -102,5 +119,5 @@ jobs:
           if-no-files-found: ignore
 
       - name: 清理
-        if: always()
+        if: always() && steps.e2e-filter.outputs.run_e2e == 'true'
         run: docker compose down -v

@@ -38,7 +38,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: yuzhua-backend:local
+    image: ${YUZHUA_BACKEND_IMAGE:-yuzhua-backend:local}
     restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/yuzhua?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true"
@@ -70,7 +70,7 @@ services:
       dockerfile: deploy/web/Dockerfile
       args:
         VITE_DEMO_PASSWORD: ${YUZHUA_DEMO_PASSWORD:-123456}
-    image: yuzhua-web:local
+    image: ${YUZHUA_WEB_IMAGE:-yuzhua-web:local}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8088:8080"
