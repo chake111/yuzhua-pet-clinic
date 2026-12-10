@@ -16,11 +16,9 @@ scan:
     - backend/src/test/java/com/yuzhua/security/JwtTokenVersionTest.java
     - backend/src/test/java/com/yuzhua/security/AuthInterceptorTest.java
     - .github/workflows/docker.yml
-    - .github/workflows/scheduled-quality.yml
     - tools/load/run-load.sh
     - tools/load/run-steady.sh
     - tools/load/fixture.sql
-    - tools/qa_env.py
     - compose.yaml
 
 vulnerability:

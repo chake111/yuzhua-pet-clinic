@@ -41,6 +41,8 @@ backend/src/main/resources/application-prod.yml
 .workbuddy/
 .stryker-tmp/
 reports/mutation/
+/frontend/coverage/
+/frontend/reports/mutation/
 output/test-metrics/
 output/playwright/
 output/test-audit/

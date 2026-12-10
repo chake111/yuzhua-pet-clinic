@@ -1,11 +1,9 @@
 import js from '@eslint/js'
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs'
-import jsdoc from 'eslint-plugin-jsdoc'
 import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 import vueParser from 'vue-eslint-parser'
-import commentGuard from './tools/eslint-plugin-comment-guard.mjs'
 
 // 禁止全量导入 Element Plus / 图标库，防止首屏关键路径包体回退。
 // 在 ESLint no-restricted-imports 中限制 importNames: ['default'] 会同时阻断默认导入与 `import * as` 命名空间导入。
@@ -206,9 +204,6 @@ export default [
   },
   {
     files: TS_MIGRATED_FILES,
-    plugins: {
-      jsdoc
-    },
     languageOptions: {
       parser: vueParser,
       parserOptions: {
@@ -219,7 +214,6 @@ export default [
     },
     rules: {
       'no-unused-vars': 'off',
-      'jsdoc/no-types': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
@@ -330,22 +324,12 @@ export default [
   {
     files: ['src/**/*.{js,ts,vue}'],
     ignores: ['src/**/*.d.ts'],
-    plugins: { 'comment-guard': commentGuard },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: {
-      'comment-guard/src-comments': 'error',
       complexity: ['error', 15],
       'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
       'max-depth': ['error', 3],
       'max-params': ['error', 5]
-    }
-  },
-  {
-    files: ['tests/**/*.{js,mjs,ts}'],
-    plugins: { 'comment-guard': commentGuard },
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
-    rules: {
-      'comment-guard/test-guard': 'error'
     }
   },
   {

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { launchBrowser, withFailureTrace } from './lib/playwright-launch.mjs'
 
 const OUT_DIR = 'output/playwright/main-flow-20261021'
@@ -21,18 +20,10 @@ function readFlag(argv, name) {
 }
 
 function parseOptions(argv) {
-  if (argv.includes('--standalone')) {
-    const base = (readFlag(argv, '--base-url') || process.env.MAIN_FLOW_URL || 'http://127.0.0.1:8088').replace(/\/+$/, '')
-    const apiBase = (readFlag(argv, '--api-url') || `${base}/api`).replace(/\/+$/, '')
-    return { standalone: true, base, apiBase }
-  }
-  const configPath = readFlag(argv, '--config')
-  if (!configPath) throw new Error('必须提供 --config <path> 或 --standalone')
-  const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
-  execFileSync(process.env.PYTHON || 'python', ['tools/qa_env.py', 'instance', '--config', configPath], { stdio: 'inherit' })
-  const base = process.env.MAIN_FLOW_URL || 'http://127.0.0.1:5197'
-  assert.equal(base, 'http://127.0.0.1:5197')
-  return { standalone: false, base, apiBase: cfg.api.replace(/\/+$/, '') }
+  if (!argv.includes('--standalone')) throw new Error('必须提供 --standalone')
+  const base = (readFlag(argv, '--base-url') || process.env.MAIN_FLOW_URL || 'http://127.0.0.1:8088').replace(/\/+$/, '')
+  const apiBase = (readFlag(argv, '--api-url') || `${base}/api`).replace(/\/+$/, '')
+  return { base, apiBase }
 }
 
 function shanghaiDate(offsetDays = 0) {
@@ -76,14 +67,8 @@ function pickOpenSlot(occupied, start) {
   return null
 }
 
-async function ensureSchedule(api, standalone) {
+async function ensureSchedule(api) {
   const today = shanghaiDate(0)
-  if (!standalone) {
-    const schedules = await api('zhangsan', 'GET', '/client/catalog/doctors/1/schedules')
-    const sch = schedules.find((s) => s.status === 1 && s.remainNum > 0 && s.workDate > today)
-    if (sch) return sch
-    return createScheduleSlot(api, shanghaiDate(3), 3)
-  }
   const end = shanghaiDate(6)
   const adminPage = await api('admin', 'GET', `/admin/schedule/page?doctorId=1&start=${today}&end=${end}&pageNum=1&pageSize=50`)
   const occupied = new Set((adminPage?.records || []).map((r) => `${r.workDate}:${r.period}`))
@@ -231,7 +216,7 @@ async function main() {
   }
   const petName = '浏览器测试' + Date.now().toString(36)
   await api('zhangsan', 'POST', '/client/pet', { name: petName, species: '猫' })
-  const sch = await ensureSchedule(api, opts.standalone)
+  const sch = await ensureSchedule(api)
 
   const { browser } = await launchBrowser()
   const owner = await browser.newContext({ viewport: { width: 1365, height: 900 } })

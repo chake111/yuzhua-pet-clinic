@@ -9,8 +9,6 @@ on:
       - 'tools/**'
       - 'deploy/demo/agent-notes.md'
       - 'deploy/demo/agent-shots/**'
-      - '.pr_agent.toml'
-      - 'commitlint.config.cjs'
       - 'LICENSE'
       - '.gitignore'
       - 'backend/src/test/**'
