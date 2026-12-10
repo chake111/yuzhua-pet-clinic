@@ -172,9 +172,9 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
 
     private static DepartmentVo toVo(Department d) {
         return new DepartmentVo(
-                d.getId(),
-                d.getName(),
-                d.getCode(),
+                Objects.requireNonNull(d.getId()),
+                Objects.requireNonNull(d.getName()),
+                Objects.requireNonNull(d.getCode()),
                 d.getIcon(),
                 d.getDescription(),
                 d.getSort(),

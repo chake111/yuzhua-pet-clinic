@@ -26,7 +26,6 @@ interface RailStep {
 }
 
 type OrderNoticeAction =
-  | { kind: 'link'; to: string; label: string }
   | { kind: 'action'; onClick: () => void; label: string }
 
 interface OrderNotice {
@@ -202,8 +201,7 @@ const notice = computed<OrderNotice | null>(() => {
   if (o.status === 1) {
     return {
       tone: 'quiet',
-      body: o.sessionId ? '医生已接诊，可以在就诊室查看进展。' : '医生已接诊，请配合完成本次诊疗。',
-      action: o.sessionId ? { kind: 'link', label: '进入就诊室', to: `/consult/${o.sessionId}` } : null
+      body: '医生已接诊，请配合完成本次诊疗。'
     }
   }
   if (o.status === 2 && o.isReviewed !== 1) {
@@ -229,16 +227,7 @@ const ops = computed<OrderOp[]>(() => {
   const o = order.value
   if (!o) return []
   const list: OrderOp[] = []
-  if (o.status === 0) {
-    if (o.sessionId) {
-      list.push({
-        label: '进入图文问诊',
-        kind: needPay.value ? 'secondary' : 'primary',
-        to: `/consult/${o.sessionId}`
-      })
-    }
-  } else if (o.status === 1) {
-    // 原因: 就诊中的进入就诊室动作已放在上方 notice 说明条内，页尾不重复展示
+  if (o.status === 1) {
     if (o.recordId) list.push({ label: '查看病历', kind: 'secondary', to: `/record/${o.recordId}` })
   } else if (o.status === 2) {
     // 原因: 病历卡片已提供查看病历入口，页尾动作区仅保留主操作评价/再次预约
@@ -398,8 +387,7 @@ onBeforeUnmount(() => {
       <p v-if="notice" class="notice" :class="`t-${notice.tone}`">
         <b v-if="notice.lead">{{ notice.lead }}</b>
         <span>{{ notice.body }}<template v-if="notice.cd"> 剩余 <span class="cd">{{ countdown }}</span>。</template></span>
-        <router-link v-if="notice.action?.kind === 'link'" :to="notice.action.to" class="notice-link">{{ notice.action.label }}</router-link>
-        <button v-else-if="notice.action?.kind === 'action'" type="button" class="notice-link" @click="notice.action.onClick()">{{ notice.action.label }}</button>
+        <button v-if="notice.action?.kind === 'action'" type="button" class="notice-link" @click="notice.action.onClick()">{{ notice.action.label }}</button>
       </p>
 
       <h2 class="sec">就诊信息</h2>

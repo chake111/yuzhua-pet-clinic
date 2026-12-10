@@ -1,4 +1,4 @@
-import { del, get, post, put } from './http'
+import { del, get, patch, post, put } from './http.ts'
 import type { QueryParams, RequestBody, Schema } from './types'
 
 export const login = (d: RequestBody<'/admin/auth/login', 'post'>) => post('/admin/auth/login', d)
@@ -32,7 +32,7 @@ export const updateDoctor = (id: number, d: RequestBody<'/admin/doctor/{id}', 'p
   put('/admin/doctor/{id}', d, { path: { id } })
 export const removeDoctor = (id: number) => del('/admin/doctor/{id}', { path: { id } })
 export const toggleDoctor = (id: number, status: Schema<'EnableStatus'>) =>
-  put('/admin/doctor/{id}/status', undefined, { path: { id }, params: { status } })
+  patch('/admin/doctor/{id}/status', { status }, { path: { id } })
 export const refreshDoctorStats = (id: number) =>
   put('/admin/doctor/{id}/refresh-stats', undefined, { path: { id } })
 export const departmentList = () => get('/admin/department/list')
@@ -43,7 +43,7 @@ export const updateDepartment = (id: number, d: RequestBody<'/admin/department/{
   put('/admin/department/{id}', d, { path: { id } })
 export const removeDepartment = (id: number) => del('/admin/department/{id}', { path: { id } })
 export const toggleDepartment = (id: number, status: Schema<'EnableStatus'>) =>
-  put('/admin/department/{id}/status', undefined, { path: { id }, params: { status } })
+  patch('/admin/department/{id}/status', { status }, { path: { id } })
 
 export const recordPage = (params?: QueryParams<'/admin/record/page', 'get'>) => get('/admin/record/page', params)
 export const recordDetail = (id: number) => get('/admin/record/{id}', undefined, { path: { id } })
@@ -56,7 +56,7 @@ export const reviewPage = (params?: QueryParams<'/admin/review/page', 'get'>) =>
 export const replyReview = (id: number, d: RequestBody<'/admin/review/{id}/reply', 'post'>) =>
   post('/admin/review/{id}/reply', d, { path: { id } })
 export const reviewStatus = (id: number, status: Schema<'EnableStatus'>) =>
-  put('/admin/review/{id}/status', undefined, { path: { id }, params: { status } })
+  patch('/admin/review/{id}/status', { status }, { path: { id } })
 
 export const noticePage = (params?: QueryParams<'/admin/notice/page', 'get'>) => get('/admin/notice/page', params)
 export const noticeDetail = (id: number) => get('/admin/notice/{id}', undefined, { path: { id } })
@@ -64,13 +64,13 @@ export const createNotice = (d: RequestBody<'/admin/notice', 'post'>) => post('/
 export const updateNotice = (id: number, d: RequestBody<'/admin/notice/{id}', 'put'>) =>
   put('/admin/notice/{id}', d, { path: { id } })
 export const noticeStatus = (id: number, status: Schema<'NoticeStatus'>) =>
-  put('/admin/notice/{id}/status', undefined, { path: { id }, params: { status } })
+  patch('/admin/notice/{id}/status', { status }, { path: { id } })
 export const removeNotice = (id: number) => del('/admin/notice/{id}', { path: { id } })
 
 export const userPage = (params?: QueryParams<'/admin/user/page', 'get'>) => get('/admin/user/page', params)
 export const userDetail = (id: number) => get('/admin/user/{id}', undefined, { path: { id } })
 export const userStatus = (id: number, status: Schema<'EnableStatus'>) =>
-  put('/admin/user/{id}/status', undefined, { path: { id }, params: { status } })
+  patch('/admin/user/{id}/status', { status }, { path: { id } })
 
 export const petPage = (params?: QueryParams<'/admin/pet/page', 'get'>) => get('/admin/pet/page', params)
 export const updatePet = (id: number, d: RequestBody<'/admin/pet/{id}', 'put'>) =>
@@ -88,6 +88,6 @@ export const consultUnread = () => get('/admin/consult/unread', undefined, { sil
 export const consultMessages = (id: number, params?: QueryParams<'/admin/consult/{id}/messages', 'get'>) =>
   get('/admin/consult/{id}/messages', params, { path: { id } })
 export const hideConsultMessage = (msgId: number, hidden: number, reason?: string) =>
-  put('/admin/consult/message/{msgId}/hidden', undefined, { path: { msgId }, params: { hidden, reason } })
+  patch('/admin/consult/message/{msgId}/hidden', { hidden, reason }, { path: { msgId } })
 export const moderateConsult = (id: number, moderateStatus: Schema<'ConsultModerationStatus'>, reason?: string) =>
-  put('/admin/consult/{id}/moderate', undefined, { path: { id }, params: { moderateStatus, reason } })
+  patch('/admin/consult/{id}/moderate', { moderateStatus, reason }, { path: { id } })

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.socket.CloseStatus;
@@ -42,7 +43,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -252,10 +253,12 @@ class ConsultWebSocketIT extends MySqlITSupport {
         assertThat(doctor.handler.awaitFrame(f -> "HISTORY".equals(typeOf(f))).get("sessionId").asLong()).isEqualTo(SESSION_ID);
         assertThat(registry.inRoom(SESSION_ID)).hasSize(2);
 
-        mockMvc.perform(put("/admin/consult/{id}/moderate", SESSION_ID)
+        mockMvc.perform(patch("/admin/consult/{id}/moderate", SESSION_ID)
                         .header(authHeaderName(), bearer(adminToken))
-                        .param("moderateStatus", "VIOLATION")
-                        .param("reason", "违规测试"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"moderateStatus":2,"reason":"违规测试"}
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 

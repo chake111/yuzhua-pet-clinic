@@ -7,14 +7,14 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 public record ConsultMessageVo(
-        @Nullable Long id,
-        @Nullable Long sessionId,
-        @Nullable Long senderId,
-        @Nullable ConsultSenderRole senderRole,
+        Long id,
+        Long sessionId,
+        Long senderId,
+        ConsultSenderRole senderRole,
         @Nullable String senderName,
         @Nullable String senderAvatar,
-        @Nullable ConsultMsgType msgType,
-        @Nullable String content,
+        ConsultMsgType msgType,
+        String content,
         @Nullable Integer isRead,
         @Nullable Integer hidden,
         @Nullable String hiddenReason,

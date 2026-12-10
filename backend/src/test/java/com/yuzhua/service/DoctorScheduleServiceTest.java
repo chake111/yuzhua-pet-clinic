@@ -715,6 +715,7 @@ class DoctorScheduleServiceTest {
 
         @Override
         public boolean save(DoctorSchedule row) {
+            row.setId(100L);
             saveCalls++;
             saved = row;
             return true;

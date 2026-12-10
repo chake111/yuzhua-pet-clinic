@@ -128,6 +128,7 @@ class DoctorReviewHistoryTest {
         r.setAppointmentId(11L);
         r.setUserId(1L);
         r.setDoctorId(5L);
+        r.setDepartmentId(1L);
         r.setRating(5);
         r.setIsAnonymous(0);
         return r;

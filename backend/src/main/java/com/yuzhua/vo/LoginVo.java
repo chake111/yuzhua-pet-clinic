@@ -6,13 +6,13 @@ import org.jspecify.annotations.Nullable;
 
 public record LoginVo(
         @Nullable String token,
-        @Nullable Long id,
-        @Nullable String username,
+        Long id,
+        String username,
         @Nullable String name,
         @Nullable String avatar,
         @Nullable String phone,
         @Nullable String email,
-        @Nullable TokenType typ,
+        TokenType typ,
         @Nullable UserRole role,
         @Nullable Long doctorId,
         @Nullable String doctorName,

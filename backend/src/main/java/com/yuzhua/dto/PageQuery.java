@@ -2,8 +2,10 @@ package com.yuzhua.dto;
 
 import lombok.Data;
 import org.jspecify.annotations.Nullable;
+import org.springdoc.core.annotations.ParameterObject;
 
 @Data
+@ParameterObject
 public class PageQuery {
 
     private @Nullable Integer pageNum = 1;

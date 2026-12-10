@@ -208,12 +208,12 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="row.status !== 1" link type="success" size="small" @click="setStatus(row, 1)">发布</el-button>
-            <el-button v-if="row.status === 1" link type="warning" size="small" @click="setStatus(row, 2)">下架</el-button>
-            <el-button v-if="row.status === 1" link size="small" @click="setStatus(row, 0)">转草稿</el-button>
-            <el-button link size="small" @click="toggleTop(row)">{{ row.topFlag === 1 ? '取消置顶' : '置顶' }}</el-button>
-            <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
+            <el-button link type="primary" size="small" @click="openEdit(row as NoticeVo)">编辑</el-button>
+            <el-button v-if="row.status !== 1" link type="success" size="small" @click="setStatus(row as NoticeVo, 1)">发布</el-button>
+            <el-button v-if="row.status === 1" link type="warning" size="small" @click="setStatus(row as NoticeVo, 2)">下架</el-button>
+            <el-button v-if="row.status === 1" link size="small" @click="setStatus(row as NoticeVo, 0)">转草稿</el-button>
+            <el-button link size="small" @click="toggleTop(row as NoticeVo)">{{ row.topFlag === 1 ? '取消置顶' : '置顶' }}</el-button>
+            <el-button link type="danger" size="small" @click="del(row as NoticeVo)">删除</el-button>
           </template>
         </el-table-column>
         </el-table>

@@ -13,15 +13,15 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 public record AppointmentVo(
-        @Nullable Long id,
-        @Nullable String orderNo,
-        @Nullable Long userId,
-        @Nullable Long petId,
-        @Nullable Long doctorId,
-        @Nullable Long departmentId,
+        Long id,
+        String orderNo,
+        Long userId,
+        Long petId,
+        Long doctorId,
+        Long departmentId,
         @Nullable Long scheduleId,
         @Nullable ConsultType consultType,
-        @Nullable LocalDate appointmentDate,
+        LocalDate appointmentDate,
         @Nullable SchedulePeriod period,
         @Nullable LocalTime startTime,
         @Nullable LocalTime endTime,
@@ -49,7 +49,6 @@ public record AppointmentVo(
         @Nullable String doctorAvatar,
         @Nullable String departmentName,
         @Nullable LocalDateTime payDeadline,
-        @Nullable Long sessionId,
         @Nullable Long recordId,
         @Nullable String userNickname,
         @Nullable String userPhone

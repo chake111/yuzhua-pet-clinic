@@ -9,7 +9,8 @@ import com.yuzhua.common.BizException;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.domain.enums.EnableStatus;
 import com.yuzhua.dto.DoctorForm;
-import com.yuzhua.dto.DoctorQuery;
+import com.yuzhua.dto.AdminDoctorQuery;
+import com.yuzhua.dto.ClientDoctorQuery;
 import com.yuzhua.entity.AdminUser;
 import com.yuzhua.entity.Appointment;
 import com.yuzhua.entity.ConsultSession;
@@ -38,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -57,17 +59,22 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     private final DoctorPresenceGateway socketRegistry;
     private final FileStorageService fileStorage;
 
-    public PageResult<DoctorVo> pageVo(DoctorQuery q, boolean visibleOnly) {
+    public PageResult<DoctorVo> pageVisible(ClientDoctorQuery query) {
+        return pageVo(query, EnableStatus.ENABLED);
+    }
+
+    public PageResult<DoctorVo> pageForAdmin(AdminDoctorQuery query) {
+        return pageVo(query, query.getStatus());
+    }
+
+    private PageResult<DoctorVo> pageVo(ClientDoctorQuery q, @Nullable EnableStatus status) {
         LambdaQueryWrapper<Doctor> qw = Wrappers.<Doctor>lambdaQuery()
                 .eq(q.getDepartmentId() != null, Doctor::getDepartmentId, q.getDepartmentId())
-                .eq(q.getStatus() != null, Doctor::getStatus, q.getStatus())
+                .eq(status != null, Doctor::getStatus, status)
                 .and(q.getKeyword() != null && !q.getKeyword().isBlank(), w -> w
                         .like(Doctor::getName, q.getKeyword())
                         .or().like(Doctor::getSpecialty, q.getKeyword())
                         .or().like(Doctor::getTitle, q.getKeyword()));
-        if (visibleOnly) {
-            qw.eq(Doctor::getStatus, EnableStatus.ENABLED);
-        }
         applySort(qw, q.getSort());
 
         Page<Doctor> page = page(new Page<>(q.getPageNum(), q.getPageSize()), qw);
@@ -87,13 +94,13 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         Doctor d = require(id);
         Department dept = d.getDepartmentId() == null ? null : departmentMapper.selectById(d.getDepartmentId());
         return new AdminDoctorDetailVo(
-                d.getId(),
-                d.getName(),
+                Objects.requireNonNull(d.getId()),
+                Objects.requireNonNull(d.getName()),
                 d.getAvatar(),
                 d.getGender(),
                 d.getPhone(),
                 d.getTitle(),
-                d.getDepartmentId(),
+                Objects.requireNonNull(d.getDepartmentId()),
                 d.getSpecialty(),
                 d.getIntroduction(),
                 d.getWorkYears(),
@@ -288,12 +295,12 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     private static DoctorVo toVo(Doctor d, Map<Long, Department> dict) {
         Department dept = dict.get(d.getDepartmentId());
         return new DoctorVo(
-                d.getId(),
-                d.getName(),
+                Objects.requireNonNull(d.getId()),
+                Objects.requireNonNull(d.getName()),
                 d.getAvatar(),
                 d.getGender(),
                 d.getTitle(),
-                d.getDepartmentId(),
+                Objects.requireNonNull(d.getDepartmentId()),
                 d.getSpecialty(),
                 d.getIntroduction(),
                 d.getWorkYears(),

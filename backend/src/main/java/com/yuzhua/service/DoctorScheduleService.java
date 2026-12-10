@@ -10,6 +10,7 @@ import com.yuzhua.common.PageResult;
 import com.yuzhua.domain.enums.AppointmentStatus;
 import com.yuzhua.domain.enums.EnableStatus;
 import com.yuzhua.domain.enums.SchedulePeriod;
+import com.yuzhua.domain.policy.SchedulePolicy;
 import com.yuzhua.dto.PageQuery;
 import com.yuzhua.dto.ScheduleBatchForm;
 import com.yuzhua.dto.ScheduleEditForm;
@@ -46,13 +47,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
 
     private static final int DEFAULT_BOOKABLE_DAYS = 7;
     private static final int MAX_BOOKABLE_DAYS = 30;
-    private static final int MAX_BATCH_DAYS = 90;
-    private static final int MORNING_START_HOUR = 8;
-    private static final int MORNING_END_HOUR = 12;
-    private static final int AFTERNOON_START_HOUR = 13;
-    private static final int AFTERNOON_END_HOUR = 18;
-    private static final int EVENING_START_HOUR = 18;
-    private static final int EVENING_END_HOUR = 22;
 
     private final DoctorMapper doctorMapper;
     private final AppointmentMapper appointmentMapper;
@@ -99,7 +93,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     public ScheduleVo create(ScheduleForm req) {
         requireSchedulable(req.doctorId());
         checkSlotSanity(req.workDate(), req.startTime(), req.endTime());
-        checkPeriodTime(req.period(), req.startTime(), req.endTime());
+        SchedulePolicy.validateTimeRange(req.period(), req.startTime(), req.endTime());
         if (exists(Wrappers.<DoctorSchedule>lambdaQuery()
                 .eq(DoctorSchedule::getDoctorId, req.doctorId())
                 .eq(DoctorSchedule::getWorkDate, req.workDate())
@@ -160,8 +154,8 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
             }
             checkDateNotPast(req.workDate());
         }
-        checkTimeOrder(req.startTime(), req.endTime());
-        checkPeriod(req.period());
+        SchedulePolicy.validateTimeOrder(req.startTime(), req.endTime());
+        SchedulePolicy.validatePeriod(req.period());
         boolean sameSlot = isSameSlot(cur, req);
         if (!sameSlot && existsSlot(id, req)) {
             throw new BizException("该医生在这一天的这个时段已经排过班了");
@@ -169,7 +163,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         boolean movesAttribution = !sameSlot || isTimeChanged(cur, req);
         validateAttributionAndDoctor(id, req.doctorId(), movesAttribution);
         if (!Objects.equals(cur.getPeriod(), req.period()) || isTimeChanged(cur, req)) {
-            checkPeriodTime(req.period(), req.startTime(), req.endTime());
+            SchedulePolicy.validateTimeRange(req.period(), req.startTime(), req.endTime());
         }
     }
 
@@ -223,10 +217,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         Set<Integer> weekDays = Set.copyOf(Objects.requireNonNull(req.weekDays()));
         List<DoctorSchedule> pending = new ArrayList<>();
         int skipped = 0;
-        for (LocalDate d = startDate; !d.isAfter(endDate); d = d.plusDays(1)) {
-            if (d.isBefore(LocalDate.now()) || !weekDays.contains(d.getDayOfWeek().getValue())) {
-                continue;
-            }
+        for (LocalDate d : SchedulePolicy.expandBatchDates(startDate, endDate, weekDays, LocalDate.now())) {
             for (ScheduleBatchForm.PeriodTemplate t : templates) {
                 if (exists(Wrappers.<DoctorSchedule>lambdaQuery()
                         .eq(DoctorSchedule::getDoctorId, req.doctorId())
@@ -245,17 +236,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     }
 
     private void validateBatchRequest(ScheduleBatchForm req) {
-        LocalDate startDate = req.startDate();
-        LocalDate endDate = req.endDate();
-        if (startDate == null || endDate == null) {
-            throw new BizException("请选择开始和结束日期");
-        }
-        if (startDate.isAfter(endDate)) {
-            throw new BizException("开始日期不能晚于结束日期");
-        }
-        if (endDate.toEpochDay() - startDate.toEpochDay() + 1 > MAX_BATCH_DAYS) {
-            throw new BizException("一次最多批量排 90 天");
-        }
+        SchedulePolicy.assertBatchLimit(req.startDate(), req.endDate());
         List<ScheduleBatchForm.PeriodTemplate> templates = req.periods();
         List<Integer> weekDays = req.weekDays();
         if (templates == null || templates.isEmpty() || weekDays == null || weekDays.isEmpty()) {
@@ -263,7 +244,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         }
         Set<SchedulePeriod> periods = new HashSet<>();
         for (ScheduleBatchForm.PeriodTemplate t : templates) {
-            checkPeriodTime(t.period(), t.startTime(), t.endTime());
+            SchedulePolicy.validateTimeRange(t.period(), t.startTime(), t.endTime());
             if (t.period() != null && !periods.add(t.period())) {
                 throw new BizException("每个时段只能配置一次");
             }
@@ -368,55 +349,17 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         }
     }
 
-    private void checkPeriod(@Nullable SchedulePeriod period) {
-        if (period == null) {
-            throw new BizException("时段只能是 1 上午 / 2 下午 / 3 夜间");
-        }
-    }
-
     private void checkSlotSanity(@Nullable LocalDate workDate, @Nullable LocalTime start, @Nullable LocalTime end) {
         if (workDate == null) {
             throw new BizException("请选择排班日期");
         }
         checkDateNotPast(workDate);
-        checkTimeOrder(start, end);
-    }
-
-    private void checkPeriodTime(@Nullable SchedulePeriod period, @Nullable LocalTime start, @Nullable LocalTime end) {
-        checkPeriod(period);
-        checkTimeOrder(start, end);
-        SchedulePeriod p = Objects.requireNonNull(period);
-        LocalTime s = Objects.requireNonNull(start);
-        LocalTime e = Objects.requireNonNull(end);
-        LocalTime min = LocalTime.of(switch (p) {
-            case MORNING -> MORNING_START_HOUR;
-            case AFTERNOON -> AFTERNOON_START_HOUR;
-            case EVENING -> EVENING_START_HOUR;
-        }, 0);
-        LocalTime max = LocalTime.of(switch (p) {
-            case MORNING -> MORNING_END_HOUR;
-            case AFTERNOON -> AFTERNOON_END_HOUR;
-            case EVENING -> EVENING_END_HOUR;
-        }, 0);
-        if (s.isBefore(min) || e.isAfter(max)) {
-            String label = switch (p) {
-                case MORNING -> "上午";
-                case AFTERNOON -> "下午";
-                case EVENING -> "夜间";
-            };
-            throw new BizException(label + "排班时间须在 " + min + "–" + max + " 内");
-        }
+        SchedulePolicy.validateTimeOrder(start, end);
     }
 
     private void checkDateNotPast(LocalDate workDate) {
         if (workDate.isBefore(LocalDate.now())) {
             throw new BizException("不能给过去的日期排班");
-        }
-    }
-
-    private void checkTimeOrder(@Nullable LocalTime start, @Nullable LocalTime end) {
-        if (start == null || end == null || !start.isBefore(end)) {
-            throw new BizException("结束时间必须晚于开始时间");
         }
     }
 
@@ -442,12 +385,12 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         Doctor d = s.getDoctorId() == null ? null : doctorDict.get(s.getDoctorId());
         Department dept = d == null || d.getDepartmentId() == null ? null : deptDict.get(d.getDepartmentId());
         return new ScheduleVo(
-                s.getId(),
-                s.getDoctorId(),
-                s.getWorkDate(),
-                s.getPeriod(),
-                s.getStartTime(),
-                s.getEndTime(),
+                Objects.requireNonNull(s.getId()),
+                Objects.requireNonNull(s.getDoctorId()),
+                Objects.requireNonNull(s.getWorkDate()),
+                Objects.requireNonNull(s.getPeriod()),
+                Objects.requireNonNull(s.getStartTime()),
+                Objects.requireNonNull(s.getEndTime()),
                 s.getTotalNum(),
                 s.getRemainNum(),
                 s.getLastQueueNo(),
