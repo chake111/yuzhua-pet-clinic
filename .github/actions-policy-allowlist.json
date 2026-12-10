@@ -1,15 +1,4 @@
 {
   "schemaVersion": 1,
-  "policies": [
-    {
-      "workflow_path": ".github/workflows/comment-quality-gate.yml",
-      "policy_id": 27597,
-      "allowed_events": ["pull_request_target", "schedule"]
-    },
-    {
-      "workflow_path": ".github/workflows/localize-dependabot.yml",
-      "policy_id": 27605,
-      "allowed_events": ["pull_request_target"]
-    }
-  ]
+  "policies": []
 }

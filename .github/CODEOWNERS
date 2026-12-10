@@ -1,32 +1,45 @@
-# 受保护的护栏、构建、门禁测试与配置路径必须由人类维护者审批
-/.github/workflows/** @chake111
-/.github/actions/setup-playwright/** @chake111
-/.github/scripts/** @chake111
-/.github/scripts/lib/llm-client.mjs @chake111
-/.github/CODEOWNERS @chake111
-/.guardrails/** @chake111
-/.guardrails/mutation-policy.json @chake111
-/.guardrails/mutation-baseline.json @chake111
-/.trivy.yaml @chake111
-/.trivyignore.yaml @chake111
-/backend/pom.xml @chake111
-/backend/config/checkstyle/** @chake111
+# 1. 安全、错误信封、配置与运行资源
+/backend/Dockerfile @chake111
 /backend/lombok.config @chake111
+/backend/config/** @chake111
+/backend/src/main/resources/** @chake111
+/backend/src/main/java/com/yuzhua/security/** @chake111
+/backend/src/main/java/com/yuzhua/config/** @chake111
+/backend/src/main/java/com/yuzhua/common/GlobalExceptionHandler.java @chake111
+/backend/src/main/java/com/yuzhua/consult/ws/** @chake111
+/backend/src/main/java/com/yuzhua/websocket/** @chake111
+/frontend/index.html @chake111
+/frontend/src/api/http.ts @chake111
+
+# 2. 对外契约与表结构
+/contracts/openapi.json @chake111
+/sql/** @chake111
+
+# 3. 核心测试、前端元测试、门禁与构建依赖
+/backend/pom.xml @chake111
+/backend/src/test/java/com/yuzhua/security/** @chake111
 /backend/src/test/java/com/yuzhua/arch/** @chake111
 /backend/src/test/java/com/yuzhua/contract/** @chake111
-/frontend/eslint.config.js @chake111
-/frontend/tools/eslint-plugin-comment-guard.mjs @chake111
-/frontend/tsconfig*.json @chake111
-/frontend/knip.json @chake111
-/frontend/stryker.config.mjs @chake111
-/frontend/tests/meta/** @chake111
-/frontend/tests/mutation-policy.test.mjs @chake111
-/frontend/tests/collect-test-metrics.test.mjs @chake111
+/backend/src/test/java/com/yuzhua/it/** @chake111
+/.github/** @chake111
+/.guardrails/** @chake111
+/.trivy* @chake111
+/.jscpd.json @chake111
+/package.json @chake111
+/package-lock.json @chake111
+/tools/** @chake111
+/frontend/tools/** @chake111
 /frontend/package.json @chake111
 /frontend/package-lock.json @chake111
-/tools/check-issue-refs.mjs @chake111
-/tools/check-diff-coverage.mjs @chake111
-/tools/comment-audit-baseline.mjs @chake111
-/tools/run-incremental-mutation.mjs @chake111
-/tools/collect-test-metrics.mjs @chake111
-/.jscpd.json @chake111
+/frontend/eslint.config.js @chake111
+/frontend/vite.config.ts @chake111
+/frontend/stryker.config.mjs @chake111
+/frontend/knip.json @chake111
+/frontend/tsconfig*.json @chake111
+/frontend/tests/meta/** @chake111
+/frontend/tests/mutation-policy.test.mjs @chake111
+/frontend/tests/payment-ticket.browser.mjs @chake111
+
+# 4. 编排与发布
+/compose.yaml @chake111
+/deploy/** @chake111

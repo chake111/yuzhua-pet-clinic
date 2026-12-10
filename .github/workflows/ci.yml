@@ -54,28 +54,9 @@ jobs:
         working-directory: .
         run: node tools/check-diff-coverage.mjs --lang java --jacoco backend/target/site/jacoco/jacoco.xml --base "$DIFF_BASE" --min 80
 
-      - name: 后端 PIT 增量变异测试
+      - name: 后端核心 PIT 变异门禁
         working-directory: .
-        run: >-
-          node tools/run-incremental-mutation.mjs
-          --lang java
-          --scope pr
-          --base "$DIFF_BASE"
-          --policy .guardrails/mutation-policy.json
-          --baseline .guardrails/mutation-baseline.json
-          --mode "${{ vars.MUTATION_GATE_MODE || 'advisory' }}"
-          --report-out output/test-metrics/java-mutation.json
-
-      - name: 汇总后端测试指标
-        if: always()
-        working-directory: .
-        run: >-
-          node tools/collect-test-metrics.mjs
-          --lang java
-          --out-dir output/test-metrics
-          --summary-out "$GITHUB_STEP_SUMMARY"
-          --policy .guardrails/mutation-policy.json
-          --baseline .guardrails/mutation-baseline.json
+        run: node tools/run-incremental-mutation.mjs --lang java --mode enforce
 
   frontend:
     name: frontend
@@ -101,79 +82,19 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
-      - name: 契约一致校验
-        run: npm run api:check
+      - name: 前端校验、构建与包体预算
+        run: npm run verify
 
-      - name: 严格类型检查
-        run: npm run typecheck
-
-      - name: 静态检查
-        run: npm run lint
-
-      - name: 样式护栏
-        run: npm run style-guard
-
-      - name: 死代码检查
-        run: npm run deadcode
-
-      - name: 单元测试、覆盖率与 JUnit 报告
-        run: |
-          mkdir -p coverage ../output/test-metrics
-          node --test --experimental-test-coverage \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
-            --test-reporter=junit --test-reporter-destination=../output/test-metrics/frontend-junit.xml \
-            "--test-coverage-include=tools/style-guard/index.mjs" \
-            "--test-coverage-include=src/utils/**/*.ts" \
-            "--test-coverage-include=src/stores/**/*.ts" \
-            "--test-coverage-include=src/api/**/*.ts" \
-            "tests/*.test.mjs" "tests/meta/*.test.mjs"
-          node -e '
-            const fs = require("fs");
-            const lcov = fs.readFileSync("coverage/lcov.info", "utf8");
-            const targets = ["tools/style-guard/index.mjs", "src/utils/tableDensity.ts"];
-            let cur = "", lf = 0, lh = 0, brf = 0, brh = 0, fnf = 0, fnh = 0;
-            const seen = new Set();
-            for (const line of lcov.split(/\r?\n/)) {
-              if (line.startsWith("SF:")) cur = line.slice(3).replace(/\\/g, "/");
-              else if (line === "end_of_record") cur = "";
-              else if (targets.some((t) => cur.endsWith(t))) {
-                seen.add(targets.find((t) => cur.endsWith(t)));
-                if (line.startsWith("LF:")) lf += Number(line.slice(3));
-                else if (line.startsWith("LH:")) lh += Number(line.slice(3));
-                else if (line.startsWith("BRF:")) brf += Number(line.slice(4));
-                else if (line.startsWith("BRH:")) brh += Number(line.slice(4));
-                else if (line.startsWith("FNF:")) fnf += Number(line.slice(4));
-                else if (line.startsWith("FNH:")) fnh += Number(line.slice(4));
-              }
-            }
-            const pct = (h, f) => (f === 0 ? 100 : (h / f) * 100);
-            const lp = pct(lh, lf), bp = pct(brh, brf), fp = pct(fnh, fnf);
-            console.log(`Core coverage: lines=${lp.toFixed(2)}% branches=${bp.toFixed(2)}% funcs=${fp.toFixed(2)}%`);
-            if (seen.size < targets.length || lp < 95 || bp < 95 || fp < 95) process.exit(1);
-          '
+      - name: 生成前端覆盖率报告
+        run: npm run test:lcov-report
 
       - name: 前端增量覆盖率门禁
         working-directory: .
         run: node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base "$DIFF_BASE" --min 80
 
-      - name: 前端 Stryker 增量变异测试
+      - name: 前端核心 Stryker 变异门禁
         working-directory: .
-        run: >-
-          node tools/run-incremental-mutation.mjs
-          --lang ts
-          --scope pr
-          --base "$DIFF_BASE"
-          --policy .guardrails/mutation-policy.json
-          --baseline .guardrails/mutation-baseline.json
-          --mode "${{ vars.MUTATION_GATE_MODE || 'advisory' }}"
-          --report-out output/test-metrics/ts-mutation.json
-
-      - name: 构建
-        run: npm run build
-
-      - name: 包体预算门禁
-        run: npm run bundle-budget
+        run: node tools/run-incremental-mutation.mjs --lang ts --mode enforce
 
       - name: 初始化 Playwright 浏览器
         uses: ./.github/actions/setup-playwright
@@ -207,44 +128,22 @@ jobs:
           path: output/playwright/
           if-no-files-found: ignore
 
-      - name: 安装并测试门禁脚本
+      - name: 测试门禁与回滚脚本
         working-directory: .
         run: |
-          npm ci --prefix .github/scripts --ignore-scripts
           node --test .github/scripts/*.test.mjs
           node .github/scripts/check-workflow-policy.mjs
           node .github/scripts/check-deploy-contract.mjs
           node .github/scripts/check-deploy-image-sync.mjs --self-test
           python3 .github/scripts/deploy-release.test.py
 
-      - name: 汇总前端测试指标
-        if: always()
-        working-directory: .
-        run: >-
-          node tools/collect-test-metrics.mjs
-          --lang ts
-          --out-dir output/test-metrics
-          --summary-out "$GITHUB_STEP_SUMMARY"
-          --policy .guardrails/mutation-policy.json
-          --baseline .guardrails/mutation-baseline.json
-
-  cross-stack-quality:
-    name: cross-stack-quality
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: 检出代码
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 安装 Node.js 22.x
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22.x'
-
-      - name: 全仓注释基线机检
-        run: node tools/comment-audit-baseline.mjs --strict
-
       - name: 跨端重复代码检测
+        working-directory: .
         run: npx --yes jscpd
+
+      - name: 汇总前端门禁与控制面路径
+        if: always() && github.event_name == 'pull_request'
+        working-directory: .
+        env:
+          FRONTEND_STATUS: ${{ job.status }}
+        run: node .github/scripts/control-plane-summary.mjs

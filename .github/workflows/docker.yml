@@ -71,6 +71,28 @@ jobs:
           cache-from: type=gha,scope=yuzhua-web
           cache-to: type=gha,mode=max,scope=yuzhua-web
 
+      - name: 扫描后端镜像
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: yuzhua-backend:local
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: 扫描前端镜像
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: yuzhua-web:local
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+
       - name: 启动并验证健康和种子数据
         if: steps.e2e-filter.outputs.run_e2e == 'true'
         run: |

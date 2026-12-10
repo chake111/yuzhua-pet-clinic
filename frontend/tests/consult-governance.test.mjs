@@ -8,7 +8,7 @@ import {
 } from '../src/utils/consultPanelState.ts'
 import { buildPreviewPayload, normalizeGalleryImages } from '../src/utils/imageGalleryState.ts'
 
-function panel(kind = 'client', previewOwner = null, doc = null, closed = false) {
+function panel(kind = 'client', previewOwner = null, doc = null, closed = false, overrides = {}) {
   let reads = 0
   let attempts = 0
   let writable = true
@@ -34,7 +34,8 @@ function panel(kind = 'client', previewOwner = null, doc = null, closed = false)
     openImageViewer: viewer.openImageViewer,
     closeImageViewerFor: viewer.closeImageViewerFor,
     toDateTime,
-    getDoc: () => doc ?? undefined
+    getDoc: () => doc ?? undefined,
+    ...overrides
   })
 
   ctrl.mount()
@@ -353,4 +354,184 @@ test('已有消息时重连或终态保留消息，零消息进入终态不显�
       'none'
     )
   }
+})
+
+test('已读回执只接受当前会话的对侧角色与完整有效批次', () => {
+  const p = panel()
+  const own = { ...image(2), senderRole: 'USER', isRead: 0 }
+  history(p, [{ ...image(1), isRead: 0 }, own])
+  const receipt = { type: 'READ', sessionId: 9, role: 'DOCTOR' }
+  for (const invalid of [
+    { sessionId: 10, readMessageIds: [2] },
+    { sessionId: undefined, readMessageIds: [2] },
+    { role: 'USER', readMessageIds: [2] },
+    { readMessageIds: '2' },
+    ...[0, 1.5, '3', Number.MAX_SAFE_INTEGER + 1].map((id) => ({ readMessageIds: [2, id] })),
+    { readMessageIds: [...Array(201).keys()].map((id) => id + 2) },
+  ]) {
+    p.onFrame({ ...receipt, ...invalid })
+    assert.equal(p.rows.value[1].isRead, 0)
+  }
+  p.onFrame({ ...receipt, readMessageIds: [...Array(200).keys()].map((id) => id + 1) })
+  assert.deepEqual(p.rows.value.map((row) => row.isRead), [0, 1])
+
+  p.onState('connect')
+  history(p, [own])
+  assert.equal(p.rows.value[0].isRead, 1)
+  p.openConsult()
+  history(p, [own])
+  assert.equal(p.rows.value[0].isRead, 0)
+})
+
+test('会话历史分页按最早 ID 查询，恢复滚动锚点并防止重叠请求', async () => {
+  const requests = []
+  const anchors = []
+  const { promise, resolve } = Promise.withResolvers()
+  const p = panel('client', null, null, false, {
+    fetchMessages: (...args) => { requests.push(args); return promise },
+    getScrollMetrics: () => ({ height: 630, top: 21 }),
+    restoreScrollAnchor: (...args) => anchors.push(args),
+  })
+  await p.loadEarlier()
+  assert.deepEqual(requests, [])
+
+  history(p, Array.from({ length: 20 }, (_, i) => image(i + 10)))
+  assert.equal(p.hasMore.value, true)
+  const first = p.loadEarlier()
+  assert.equal(p.loadingMore.value, true)
+  await p.loadEarlier()
+  assert.deepEqual(requests, [[9, { pageNum: 1, pageSize: 20, beforeId: 10 }]])
+
+  resolve({ records: [image(9), image(8)], total: 2 })
+  await first
+  assert.deepEqual(p.rows.value.slice(0, 3).map((msg) => msg.id), [8, 9, 10])
+  assert.deepEqual(anchors, [[630, 21]])
+  assert.equal(p.hasMore.value, false)
+  assert.equal(p.loadingMore.value, false)
+  await p.loadEarlier()
+  assert.equal(requests.length, 1)
+})
+
+test('历史分页失败保留游标，重连后丢弃上一连接的响应', async () => {
+  const { promise, resolve } = Promise.withResolvers()
+  const anchors = []
+  let calls = 0
+  const p = panel('client', null, null, false, {
+    fetchMessages: async () => {
+      if (++calls === 1) throw new Error('分页失败')
+      return promise
+    },
+    restoreScrollAnchor: (...args) => anchors.push(args),
+  })
+  const current = Array.from({ length: 20 }, (_, i) => image(i + 10))
+  history(p, current)
+  await p.loadEarlier()
+  assert.equal(p.rows.value[0].id, 10)
+  assert.equal(p.hasMore.value, true)
+  assert.equal(p.loadingMore.value, false)
+
+  const pending = p.loadEarlier()
+  p.onState('connect')
+  assert.equal(p.loadingMore.value, false)
+  history(p, [image(40)])
+  resolve({ records: [image(9)], total: 2 })
+  await pending
+  assert.deepEqual(p.rows.value.map((msg) => msg.id), [40])
+  assert.deepEqual(anchors, [])
+})
+
+test('消息按会话过滤，已结束帧保留最后一条消息和事件 payload', () => {
+  const p = panel()
+  const otherSession = { ...image(40), sessionId: 10 }
+  p.onFrame({ type: 'MSG', sessionId: 9, message: otherSession })
+  p.onFrame({ type: 'MSG', sessionId: 10, message: image(41) })
+  p.onFrame({ type: 'MSG', sessionId: 9, message: null })
+  const own = { ...image(42), senderRole: 'USER' }
+  p.onFrame({ type: 'MSG', sessionId: 9, message: own })
+  history(p, [])
+  assert.deepEqual(p.rows.value.map((msg) => msg.id), [42])
+  assert.equal(p.reads(), 1)
+
+  p.onFrame({ type: 'MSG', sessionId: 9, message: { ...own, id: 43 } })
+  assert.equal(p.reads(), 1)
+  const state = { type: 'SESSION', sessionId: 9, status: 1 }
+  p.onFrame(state)
+  assert.equal(p.serverClosed.value, false)
+  const ended = { ...state, status: 2, message: image(44) }
+  p.onFrame(ended)
+  assert.equal(p.serverClosed.value, true)
+  assert.deepEqual(p.rows.value.map((msg) => msg.id), [42, 43, 44])
+  assert.deepEqual(p.events, [['statusChanged', state], ['statusChanged', ended]])
+})
+
+test('问诊预览仅收集图片，使用发件人和会话归属展示说明', () => {
+  const calls = []
+  const owner = resolvePreviewOwner('admin', 9)
+  const p = panel('admin', owner, null, false, {
+    toDateTime: (value) => `时间(${value})`,
+    openImageViewer: (...args) => calls.push(args),
+  })
+  assert.equal(owner, 'admin:consult:9')
+  history(p, [
+    { ...image(1), senderName: '', createTime: '10:00' },
+    { ...image(2), msgType: 'TEXT', content: '文字' },
+    { ...image(3), senderRole: 'USER', senderName: '张三', createTime: '10:02' },
+    { ...image(4), senderRole: 'USER', createTime: '10:03' },
+  ])
+  p.openShot(image(2))
+  p.openShot(image(99))
+  assert.deepEqual(calls, [])
+  p.openShot(image(3))
+  assert.deepEqual(calls, [[['/test-1.png', '/test-3.png', '/test-4.png'], 1, {
+    title: '问诊患部照片',
+    owner,
+    captions: ['我 发送于 时间(10:00)', '张三 发送于 时间(10:02)', '医生 发送于 时间(10:03)'],
+  }]])
+})
+
+test('切换会话复位旧连接与视图状态，随后只连接新会话', () => {
+  let sessionId = 9
+  const connections = []
+  const closed = []
+  const preview = []
+  const owner = resolvePreviewOwner('client', 9)
+  const p = panel('client', owner, null, false, {
+    getProps: () => ({ sessionId, kind: 'client', previewOwner: owner, closed: false }),
+    closeImageViewerFor: (id) => preview.push(id),
+    createSocket: ({ kind }) => {
+      const slot = connections.length
+      return {
+        connect: (id) => connections.push([kind, id]),
+        close: () => closed.push(slot),
+        read: () => true,
+      }
+    },
+  })
+  p.onState('open')
+  history(p, Array.from({ length: 20 }, (_, i) => image(i + 1)))
+  p.onFrame({ type: 'PRESENCE', sessionId: 9, doctorOnline: true })
+  p.onFrame({ type: 'SESSION', sessionId: 9, status: 2 })
+  p.draft.value = '旧草稿'
+  p.suggestOpen.value = true
+  p.suggestNote.value = '旧建议'
+  sessionId = 10
+  p.openConsult()
+  assert.deepEqual(closed, [0])
+  assert.deepEqual(connections, [['client', 9], ['client', 10]])
+  assert.deepEqual(preview, [owner, owner])
+  assert.equal(p.serverClosed.value, false)
+  assert.equal(p.online.value, false)
+  assert.equal(p.hasMore.value, false)
+  assert.equal(p.historyReady.value, false)
+  assert.equal(p.state.value, 'connect')
+  assert.equal(p.draft.value, '')
+  assert.equal(p.suggestOpen.value, false)
+  assert.equal(p.suggestNote.value, '')
+  assert.deepEqual(p.rows.value, [])
+
+  sessionId = 0
+  p.openConsult()
+  assert.deepEqual(closed, [0, 1])
+  assert.equal(connections.length, 2)
+  assert.equal(p.getSock(), null)
 })

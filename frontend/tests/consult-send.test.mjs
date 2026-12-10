@@ -41,7 +41,7 @@ class FakeWebSocket {
   close() {}
 }
 
-function panel(kind = 'client') {
+function panel(kind = 'client', overrides = {}) {
   const ctrl = createConsultPanelController({
     getProps: () => ({
       sessionId: 9,
@@ -62,7 +62,8 @@ function panel(kind = 'client') {
     createSocket: () => new FakeSocket(),
     openImageViewer: viewer.openImageViewer,
     closeImageViewerFor: viewer.closeImageViewerFor,
-    toDateTime: (v) => v || ''
+    toDateTime: (v) => v || '',
+    ...overrides
   })
   ctrl.openConsult()
   ctrl.onFrame({ type: 'HISTORY', sessionId: 9, messages: [] })
@@ -205,4 +206,80 @@ test('连接断开时待确认的发送全部拒绝', async () => {
   ws.onclose({})
   await assert.rejects(pending, /连接已断开/)
   socket.close()
+})
+
+test('未同步或已关闭时拦截文字发送，保留待发送草稿', async () => {
+  const p = panel()
+  const sends = []
+  behaviour = async (...args) => sends.push(args)
+  p.onState('connect')
+  p.draft.value = '复诊时间'
+  await p.send()
+  assert.deepEqual(toasts.at(-1), ['warning', '会话尚未就绪，请稍后重试；连接已终止时请刷新页面'])
+  p.onFrame({ type: 'HISTORY', sessionId: 9, messages: [] })
+  p.onFrame({ type: 'SESSION', sessionId: 9, status: 2 })
+  await p.send()
+  assert.deepEqual(toasts.at(-1), ['warning', '问诊已结束'])
+  assert.deepEqual(sends, [])
+  assert.equal(p.draft.value, '复诊时间')
+})
+
+test('重连会废弃上传中的图片，同一张图不会进入新连接', async () => {
+  const { promise, resolve } = Promise.withResolvers()
+  const uploads = []
+  const sends = []
+  behaviour = async (...args) => sends.push(args)
+  const p = panel('admin', {
+    uploadFile: (...args) => { uploads.push(args); return promise },
+  })
+  const file = new File(['image'], 'pet.png', { type: 'image/png' })
+  await p.sendImageFile()
+  const pending = p.sendImageFile(file)
+  assert.equal(p.sendingImage.value, true)
+  await p.sendImageFile(file)
+  assert.deepEqual(uploads, [[file, 'admin']])
+
+  p.openConsult()
+  p.onFrame({ type: 'HISTORY', sessionId: 9, messages: [] })
+  resolve({ url: '/api/uploads/pet.png' })
+  await pending
+  assert.equal(p.sendingImage.value, false)
+  assert.deepEqual(sends, [])
+})
+
+test('同步错误终止初始化，已同步的业务错误保留会话', () => {
+  const p = panel()
+  const frame = { type: 'ERROR', sessionId: 9 }
+  p.onFrame(frame)
+  assert.deepEqual(toasts.at(-1), ['error', '发送失败'])
+  assert.equal(p.historyReady.value, true)
+  p.onState('connect')
+  p.onFrame(frame)
+  assert.deepEqual(toasts.at(-1), ['error', '会话同步失败，请刷新页面重试'])
+  assert.equal(p.state.value, 'sync-failed')
+  assert.equal(p.getSock(), null)
+})
+
+test('上传失败由请求层提示，结束会话后传完的图片不会发送', async () => {
+  const { promise, resolve } = Promise.withResolvers()
+  const file = new File(['image'], 'pet.png', { type: 'image/png' })
+  let calls = 0
+  const sends = []
+  behaviour = async (...args) => sends.push(args)
+  const p = panel('client', {
+    uploadFile: async () => {
+      if (++calls === 1) throw new Error('上传失败')
+      return promise
+    },
+  })
+  await p.sendImageFile(file)
+  assert.equal(p.sendingImage.value, false)
+  assert.deepEqual(toasts, [])
+
+  const pending = p.sendImageFile(file)
+  p.onFrame({ type: 'SESSION', sessionId: 9, status: 2 })
+  resolve({ url: '/api/uploads/pet.png' })
+  await pending
+  assert.equal(p.sendingImage.value, false)
+  assert.deepEqual(sends, [])
 })
