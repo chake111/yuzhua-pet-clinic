@@ -241,7 +241,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         removeById(id);
     }
 
-    /** 事务内重算医生评分、评价数与已完成接诊数。 */
+    /** 用医生行锁串行化统计重算与评价写入，避免并发聚合交叉覆盖。 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void refreshStats(Long doctorId) {
         baseMapper.selectByIdForUpdate(doctorId);

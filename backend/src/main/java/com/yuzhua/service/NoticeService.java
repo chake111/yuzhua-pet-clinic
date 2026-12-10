@@ -141,7 +141,7 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         updateById(row);
     }
 
-    /** 在一次事务内校验公告状态并写入首次发布时间。 */
+    /** 首次发布写入发布时间和发布人，之后的上下架保留原发布信息。 */
     @Transactional
     public void changeStatus(Long id, @Nullable NoticeStatus status) {
         if (status == null) {
@@ -158,7 +158,7 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
                 .eq(Notice::getId, id));
     }
 
-    /** 限定删除已存在的公告，详情和删除属于同一次事务。 */
+    /** 逻辑删除保留公告的发布时间和发布人。后台删除已失效的公告时返回业务 404。 */
     @Transactional
     public void remove(Long id) {
         require(id);

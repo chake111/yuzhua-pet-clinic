@@ -328,6 +328,21 @@ class ConsultServiceTest {
     }
 
     @Test
+    void emptyReadAndExactlyOneFullBatchEachCommitOnce() {
+        when(sessionMapper.selectByIdForUpdate(54L)).thenReturn(session(54L, 10L, 20L, ConsultSessionStatus.ACTIVE));
+        asDoctor(20L);
+        List<Long> fullBatch = java.util.stream.LongStream.rangeClosed(1, 500).boxed().toList();
+        when(messageMapper.latestUnreadPeerId(54L, ConsultSenderRole.USER)).thenReturn(null, 500L);
+        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.USER, 0, 500, 500)).thenReturn(fullBatch);
+        when(messageMapper.markPeerRead(54L, ConsultSenderRole.USER, fullBatch)).thenReturn(500);
+
+        assertThat(service.markRead(54L)).isEmpty();
+        assertThat(service.markRead(54L)).containsExactlyElementsOf(fullBatch);
+        verify(sessionMapper, org.mockito.Mockito.times(2)).selectByIdForUpdate(54L);
+        verify(txManager, org.mockito.Mockito.times(2)).commit(any());
+    }
+
+    @Test
     void changeMessageHiddenAndModerateEnforceValidationAndPushFrames() {
         asAdmin();
         assertThat(catchThrowable(() -> service.changeMessageHidden(1L, 9, "bad")))

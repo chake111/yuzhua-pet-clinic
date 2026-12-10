@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 public interface DoctorMapper extends BaseMapper<Doctor> {
 
-    /** 锁定未删除的医生行，调用方须持有事务。 */
+    /** 删除与评分重算在调用方事务内共用此行锁。医生不存在或已删除时返回 null。 */
     @Select("SELECT * FROM doctor WHERE id = #{doctorId} AND deleted = 0 FOR UPDATE")
     @Nullable Doctor selectByIdForUpdate(@Param("doctorId") Long doctorId);
 

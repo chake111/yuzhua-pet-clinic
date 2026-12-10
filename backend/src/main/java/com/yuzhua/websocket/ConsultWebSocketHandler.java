@@ -113,7 +113,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     /**
-     * 建连初始化：以全局 256 未鉴权连接上限和 10s 超时窗口登记待鉴权门控，
+     * 建连初始化：以全局 256 未鉴权连接上限和默认 10s 超时窗口登记待鉴权门控，
      * 超限立即以 {@code POLICY_VIOLATION} 关闭；鉴权通过前不注册在线连接表亦不标医生上线。
      */
     @Override
@@ -138,8 +138,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     /**
-     * 入站文本帧总入口：未鉴权会话仅接受首帧 {@code AUTH}；已鉴权会话先经
-     * {@link AccountGuard} 核验账号状态，再按 JsonNode 归一化并反序列化密封帧穷尽分发。
+     * 每帧使用独立追踪号关联验活、业务处理和推送日志。解析失败由解析器发出错误帧，随后结束本帧处理。
      */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
@@ -439,7 +438,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
 
     private void chat(Conn conn, Long sessionId, @Nullable ConsultMsgType msgType,
                       @Nullable String content, @Nullable String requestId) {
-        // 原因: 未读计数不看对方是否在线，避免推送丢帧后红点永久漏记
         ConsultMessageVo msg = consultService.send(sessionId, msgType, content);
         ensureJoined(conn, sessionId);
         var frame = new ConsultWsServerFrame.MsgFrame(msg);

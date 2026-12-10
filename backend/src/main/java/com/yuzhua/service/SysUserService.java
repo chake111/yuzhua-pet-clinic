@@ -86,7 +86,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         return toVo(u);
     }
 
-    /** 事务内校验账号及手机号，再更新本人资料。 */
+    /** 用户归属取自登录态，头像使用本站上传目录的单图地址。保存原手机号时排除本人。 */
     @Transactional
     public void updateProfile(AuthDto.UpdateProfile req) {
         fileStorage.validateSingleUploadUrl(req.avatar());
@@ -122,7 +122,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 .eq(SysUser::getId, u.getId()));
     }
 
-    /** 事务内校验账号，再更新状态与令牌版本。 */
+    /** 停用后账号守卫立即拒绝既有令牌。恢复启用后，版本匹配且仍在有效期内的令牌可继续使用。 */
     @Transactional
     public void changeStatus(Long userId, EnableStatus status) {
         if (getById(userId) == null) {

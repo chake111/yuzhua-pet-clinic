@@ -155,7 +155,7 @@ function rejectBusinessError(code: number, msg: string | undefined, kind: AuthKi
     clearToken(kind)
     const target = kind === 'admin' ? '/admin/login' : '/login'
     if (location.pathname !== target) {
-      // 原因: 整页跳转而非路由跳转，可同步清空内存中的登录态
+      // 原因: 整页跳转清空内存登录态，替换历史记录使返回键绕开失效页面。
       location.replace(`${target}?redirect=${encodeURIComponent(location.pathname + location.search)}`)
     }
   } else if (action.type === 'notify') {

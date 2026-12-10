@@ -43,11 +43,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ConsultWebSocketHandlerTest {
@@ -59,6 +61,7 @@ class ConsultWebSocketHandlerTest {
     private ConsultService consultService;
     private ConsultSocketRegistry registry;
     private AccountGuard accountGuard;
+    private ConsultDeliveryGuard deliveryGuard;
     private JwtUtils jwtUtils;
     private ConsultWebSocketHandler handler;
     private List<String> sentPayloads;
@@ -77,7 +80,7 @@ class ConsultWebSocketHandlerTest {
         AppProperties props = new AppProperties();
         props.getJwt().setSecret(TEST_SECRET);
         jwtUtils = new JwtUtils(props);
-        ConsultDeliveryGuard deliveryGuard = mock(ConsultDeliveryGuard.class);
+        deliveryGuard = mock(ConsultDeliveryGuard.class);
         when(deliveryGuard.checkAccount(any())).thenReturn(ConsultDeliveryGuard.Decision.OK);
         when(deliveryGuard.checkBusiness(any(), any())).thenReturn(ConsultDeliveryGuard.Decision.OK);
         ConsultPush push = new ConsultPush(registry, deliveryGuard, mapper);
@@ -154,9 +157,12 @@ class ConsultWebSocketHandlerTest {
 
     @Test
     void lowercasePingAndStringSessionSubscribeWorkAndServerFramesRespectNonNull() throws Exception {
+        clearInvocations(accountGuard, deliveryGuard);
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"ping\"}"));
         JsonNode pong = mapper.readTree(sentPayloads.get(0));
         assertEquals("PONG", pong.get("type").asString());
+        verify(accountGuard).active(any());
+        verifyNoInteractions(deliveryGuard);
 
         sentPayloads.clear();
         when(consultService.recent(15L, 20)).thenReturn(List.of());
@@ -334,6 +340,22 @@ class ConsultWebSocketHandlerTest {
 
         assertThat(mapper.readTree(sentPayloads.get(0)).get("msg").asString()).isEqualTo("无权访问");
         assertThat(mapper.readTree(sentPayloads.get(1)).get("msg").asString()).isEqualTo("服务处理失败，请稍后重试");
+        assertThat(UserContext.get()).isNull();
+    }
+
+    @Test
+    void failingOldFrameCannotSendAnErrorToTheReplacementConnection() throws Exception {
+        List<String> replacementPayloads = new ArrayList<>();
+        WebSocketSession replacement = mockSession(replacementPayloads);
+        when(consultService.recent(31L, 20)).thenAnswer(invocation -> {
+            establishAndAuth(handler, replacement, clientToken, null);
+            throw new BizException("旧连接处理失败");
+        });
+
+        handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"SUBSCRIBE\",\"sessionId\":31}"));
+
+        assertThat(replacementPayloads).hasSize(1);
+        assertEquals("READY", mapper.readTree(replacementPayloads.getFirst()).path("type").asString());
         assertThat(UserContext.get()).isNull();
     }
 
