@@ -108,6 +108,7 @@ class WriteSemanticsTest {
 
         @Override
         public boolean save(Notice row) {
+            row.setId(100L);
             saved = row;
             return true;
         }
@@ -211,6 +212,7 @@ class WriteSemanticsTest {
 
         @Override
         public boolean save(Pet row) {
+            row.setId(100L);
             saved = row;
             return true;
         }
@@ -320,7 +322,7 @@ class WriteSemanticsTest {
         Appointment appointment;
 
         ApptService() {
-            super(null, null, null, null, null, null, null, null, null, null,
+            super(null, null, null, null, null, null, null, null, null,
                     new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
@@ -364,7 +366,7 @@ class WriteSemanticsTest {
 
         @Override
         public MedicalRecord getById(Serializable id) {
-            return saved == null ? current : saved;
+            return current == null ? saved : current;
         }
     }
 
@@ -378,6 +380,21 @@ class WriteSemanticsTest {
         a.setDepartmentId(1L);
         a.setAppointmentDate(LocalDate.of(2026, 10, 1));
         return a;
+    }
+
+    private static MedicalRecord storedRecord() {
+        Appointment a = acceptedAppointment();
+        MedicalRecord row = new MedicalRecord();
+        row.setId(7L);
+        row.setRecordNo("MR7");
+        row.setAppointmentId(a.getId());
+        row.setUserId(a.getUserId());
+        row.setPetId(a.getPetId());
+        row.setDoctorId(a.getDoctorId());
+        row.setDepartmentId(a.getDepartmentId());
+        row.setVisitDate(a.getAppointmentDate());
+        row.setDiagnosis("初诊");
+        return row;
     }
 
     static MedicalRecordForm recordForm() {
@@ -419,9 +436,7 @@ class WriteSemanticsTest {
         ApptService appt = new ApptService();
         appt.appointment = acceptedAppointment();
         RecordSvc s = new RecordSvc(appt);
-        s.current = new MedicalRecord();
-        s.current.setId(7L);
-        s.current.setAppointmentId(11L);
+        s.current = storedRecord();
         s.current.setNextVisitDate(LocalDate.of(2026, 10, 8));
 
         MedicalRecordForm form = recordForm();
@@ -451,9 +466,7 @@ class WriteSemanticsTest {
         ApptService appt = new ApptService();
         appt.appointment = acceptedAppointment();
         RecordSvc s = new RecordSvc(appt);
-        s.current = new MedicalRecord();
-        s.current.setId(7L);
-        s.current.setAppointmentId(11L);
+        s.current = storedRecord();
 
         MedicalRecordForm form = new MedicalRecordForm();
         form.setDiagnosis("继续观察");

@@ -335,8 +335,8 @@ public class OpenApiConfig {
                         result.put(cls.getSimpleName(), cls);
                     }
                 }
-            } catch (Exception ignored) {
-                // 原因: 仅索引当前类路径可加载的契约模型
+            } catch (Exception e) {
+                throw new IllegalStateException("无法加载 OpenAPI 契约模型：" + pattern, e);
             }
         }
         return result;

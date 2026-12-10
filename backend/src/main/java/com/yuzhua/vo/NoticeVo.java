@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 public record NoticeVo(
-        @Nullable Long id,
-        @Nullable String title,
+        Long id,
+        String title,
         @Nullable String cover,
         @Nullable String summary,
         @Nullable String content,

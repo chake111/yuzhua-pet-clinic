@@ -3,7 +3,10 @@
   "tier1Floor": 70,
   "java": {
     "tier1": [
-      "backend/src/main/java/com/yuzhua/security/AuthInterceptor.java"
+      "backend/src/main/java/com/yuzhua/security/AuthInterceptor.java",
+      "backend/src/main/java/com/yuzhua/domain/policy/AppointmentPolicy.java",
+      "backend/src/main/java/com/yuzhua/domain/policy/ConsultPolicy.java",
+      "backend/src/main/java/com/yuzhua/domain/policy/SchedulePolicy.java"
     ]
   },
   "ts": {

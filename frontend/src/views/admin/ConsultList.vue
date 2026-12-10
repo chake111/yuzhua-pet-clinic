@@ -113,7 +113,7 @@ onMounted(() => { void load() })
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button v-if="row.status === 0" link type="primary" size="small"
-                       :loading="busyId === row.id" @click="accept(row)">接诊</el-button>
+                       :loading="busyId === row.id" @click="accept(row as ConsultSessionVo)">接诊</el-button>
             <router-link :to="`/admin/consult/${row.id}`" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">进入会话</el-button>
             </router-link>

@@ -138,11 +138,11 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link :type="row.status === 1 ? 'warning' : 'success'" size="small" @click="toggle(row)">
+            <el-button link type="primary" size="small" @click="openEdit(row as DepartmentVo)">编辑</el-button>
+            <el-button link :type="row.status === 1 ? 'warning' : 'success'" size="small" @click="toggle(row as DepartmentVo)">
               {{ row.status === 1 ? '停用' : '启用' }}
             </el-button>
-            <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
+            <el-button link type="danger" size="small" @click="del(row as DepartmentVo)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>

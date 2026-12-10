@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -200,8 +201,8 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
 
     private static NoticeVo toVo(Notice n) {
         return new NoticeVo(
-                n.getId(),
-                n.getTitle(),
+                Objects.requireNonNull(n.getId()),
+                Objects.requireNonNull(n.getTitle()),
                 n.getCover(),
                 n.getSummary(),
                 n.getContent(),

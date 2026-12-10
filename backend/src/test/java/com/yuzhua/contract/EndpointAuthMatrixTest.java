@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.servlet.HandlerExecutionChain;
@@ -49,7 +50,7 @@ class EndpointAuthMatrixTest {
             POST /admin/auth/login PUBLIC_MUTATION
             PUT /admin/auth/password STAFF_ANY
             GET /admin/auth/profile STAFF_ANY
-            PUT /admin/consult/message/{msgId}/hidden ADMIN_ONLY
+            PATCH /admin/consult/message/{msgId}/hidden ADMIN_ONLY
             GET /admin/consult/page ADMIN_ONLY
             GET /admin/consult/sessions DOCTOR_ONLY
             GET /admin/consult/sessions/{id} DOCTOR_ONLY
@@ -57,38 +58,36 @@ class EndpointAuthMatrixTest {
             POST /admin/consult/{id}/accept DOCTOR_ONLY
             POST /admin/consult/{id}/close DOCTOR_ONLY
             GET /admin/consult/{id}/messages STAFF_ANY
-            PUT /admin/consult/{id}/moderate ADMIN_ONLY
-            POST /admin/consult/{id}/read DOCTOR_ONLY
+            PATCH /admin/consult/{id}/moderate ADMIN_ONLY
             POST /admin/department ADMIN_ONLY
             GET /admin/department/list STAFF_ANY
             GET /admin/department/page STAFF_ANY
             DELETE /admin/department/{id} ADMIN_ONLY
             PUT /admin/department/{id} ADMIN_ONLY
-            PUT /admin/department/{id}/status ADMIN_ONLY
+            PATCH /admin/department/{id}/status ADMIN_ONLY
             POST /admin/doctor ADMIN_ONLY
             GET /admin/doctor/page STAFF_ANY
             DELETE /admin/doctor/{id} ADMIN_ONLY
             GET /admin/doctor/{id} ADMIN_ONLY
             PUT /admin/doctor/{id} ADMIN_ONLY
             PUT /admin/doctor/{id}/refresh-stats ADMIN_ONLY
-            PUT /admin/doctor/{id}/status ADMIN_ONLY
+            PATCH /admin/doctor/{id}/status ADMIN_ONLY
             POST /admin/notice ADMIN_ONLY
             GET /admin/notice/page ADMIN_ONLY
             DELETE /admin/notice/{id} ADMIN_ONLY
             GET /admin/notice/{id} ADMIN_ONLY
             PUT /admin/notice/{id} ADMIN_ONLY
-            PUT /admin/notice/{id}/status ADMIN_ONLY
+            PATCH /admin/notice/{id}/status ADMIN_ONLY
             GET /admin/pet/page ADMIN_ONLY
             DELETE /admin/pet/{id} ADMIN_ONLY
             PUT /admin/pet/{id} ADMIN_ONLY
             GET /admin/record/appointment/{appointmentId} STAFF_ANY
             POST /admin/record/appointment/{appointmentId} DOCTOR_ONLY
             GET /admin/record/page STAFF_ANY
-            DELETE /admin/record/{id} STAFF_ANY
             GET /admin/record/{id} STAFF_ANY
             GET /admin/review/page STAFF_ANY
             POST /admin/review/{id}/reply STAFF_ANY
-            PUT /admin/review/{id}/status ADMIN_ONLY
+            PATCH /admin/review/{id}/status ADMIN_ONLY
             POST /admin/schedule ADMIN_ONLY
             POST /admin/schedule/batch ADMIN_ONLY
             GET /admin/schedule/page STAFF_ANY
@@ -99,7 +98,7 @@ class EndpointAuthMatrixTest {
             GET /admin/stats/dashboard STAFF_ANY
             GET /admin/user/page ADMIN_ONLY
             GET /admin/user/{id} ADMIN_ONLY
-            PUT /admin/user/{id}/status ADMIN_ONLY
+            PATCH /admin/user/{id}/status ADMIN_ONLY
             POST /client/appointment CLIENT_ONLY
             GET /client/appointment/page CLIENT_ONLY
             GET /client/appointment/{id} CLIENT_ONLY
@@ -159,7 +158,7 @@ class EndpointAuthMatrixTest {
             }
         });
         List<String> expected = MATRIX.lines().toList();
-        assertThat(expected).hasSize(92);
+        assertThat(expected).hasSize(90);
         assertThat(registered).containsExactlyInAnyOrderElementsOf(expected.stream()
                 .map(row -> row.substring(0, row.lastIndexOf(' '))).toList());
 
@@ -175,6 +174,9 @@ class EndpointAuthMatrixTest {
     private void verifyRequest(String method, String path, Policy policy, Identity identity) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(method, "/api" + path.replaceAll("\\{[^}]+}", "1"));
         request.setContextPath("/api");
+        if (path.equals("/common/upload")) {
+            request.setContentType(MediaType.MULTIPART_FORM_DATA_VALUE);
+        }
         if (identity != Identity.ANONYMOUS) {
             UserRole role = identity == Identity.CLIENT ? UserRole.USER : UserRole.valueOf(identity.name());
             LoginUser user = new LoginUser(1L, identity.name(), identity.name(), null,

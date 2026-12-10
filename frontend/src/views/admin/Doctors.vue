@@ -303,12 +303,12 @@ onBeforeUnmount(() => observer?.disconnect())
         </el-table-column>
         <el-table-column label="操作" width="210" :fixed="pinActions ? 'right' : false">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link size="small" @click="toggle(row)">
+            <el-button link type="primary" size="small" @click="openEdit(row as DoctorVo)">编辑</el-button>
+            <el-button link size="small" @click="toggle(row as DoctorVo)">
               {{ row.status === 1 ? '停诊' : '出诊' }}
             </el-button>
-            <el-button link size="small" @click="refresh(row)">更新统计</el-button>
-            <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
+            <el-button link size="small" @click="refresh(row as DoctorVo)">更新统计</el-button>
+            <el-button link type="danger" size="small" @click="del(row as DoctorVo)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>

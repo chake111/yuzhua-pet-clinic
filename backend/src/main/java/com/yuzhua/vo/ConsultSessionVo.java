@@ -7,12 +7,12 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 public record ConsultSessionVo(
-        @Nullable Long id,
+        Long id,
         @Nullable Long appointmentId,
-        @Nullable Long userId,
-        @Nullable Long doctorId,
-        @Nullable Long petId,
-        @Nullable String symptom,
+        Long userId,
+        Long doctorId,
+        Long petId,
+        String symptom,
         @Nullable String images,
         @Nullable String summary,
         @Nullable ConsultSessionStatus status,

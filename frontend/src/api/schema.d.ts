@@ -12,7 +12,7 @@ export interface paths {
             cookie?: never;
         };
         /** 订单分页（医生账号自动限定为本人） */
-        get: operations["page_11"];
+        get: operations["adminAppointmentPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29,7 +29,7 @@ export interface paths {
             cookie?: never;
         };
         /** 订单详情（含患者联系方式） */
-        get: operations["detail_8"];
+        get: operations["adminAppointmentDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -48,7 +48,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 接诊：待接诊 + 已支付才能开始（仅医生账号，R4） */
-        post: operations["accept_1"];
+        post: operations["adminAppointmentAccept"];
         delete?: never;
         options?: never;
         head?: never;
@@ -65,7 +65,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 代患者取消（号源退回） */
-        post: operations["cancel_1"];
+        post: operations["adminAppointmentCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -82,7 +82,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 结束问诊（仅医生账号，R4） */
-        post: operations["finish"];
+        post: operations["adminAppointmentFinish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -99,7 +99,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 后台登录 */
-        post: operations["login_1"];
+        post: operations["adminAuthLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -115,7 +115,7 @@ export interface paths {
         };
         get?: never;
         /** 修改密码 */
-        put: operations["changePassword_1"];
+        put: operations["adminAuthChangePassword"];
         post?: never;
         delete?: never;
         options?: never;
@@ -131,7 +131,7 @@ export interface paths {
             cookie?: never;
         };
         /** 当前登录账号 */
-        get: operations["profile_1"];
+        get: operations["adminAuthProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -148,13 +148,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 屏蔽 / 恢复一条消息（仅管理员；被屏蔽内容对参与方不可见，审计视图仍可见） */
-        put: operations["hideMessage"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 屏蔽 / 恢复一条消息（仅管理员；被屏蔽内容对参与方不可见，审计视图仍可见） */
+        patch: operations["adminConsultHideMessage"];
         trace?: never;
     };
     "/admin/consult/page": {
@@ -165,7 +165,7 @@ export interface paths {
             cookie?: never;
         };
         /** 全部会话分页（管理员只读 + 处置视图） */
-        get: operations["page_10"];
+        get: operations["adminConsultPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -182,7 +182,7 @@ export interface paths {
             cookie?: never;
         };
         /** 我接诊的会话列表（医生） */
-        get: operations["sessions_1"];
+        get: operations["adminConsultSessions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -199,7 +199,7 @@ export interface paths {
             cookie?: never;
         };
         /** 问诊会话详情（医生） */
-        get: operations["detail_7"];
+        get: operations["adminConsultDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -216,7 +216,7 @@ export interface paths {
             cookie?: never;
         };
         /** 有未读的会话数（医生） */
-        get: operations["unread_1"];
+        get: operations["adminConsultUnread"];
         put?: never;
         post?: never;
         delete?: never;
@@ -235,7 +235,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 接诊：待接诊会话转为进行中 */
-        post: operations["accept"];
+        post: operations["adminConsultAccept"];
         delete?: never;
         options?: never;
         head?: never;
@@ -252,7 +252,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 结束问诊，可附一段问诊小结（线上只建议、确诊要面诊） */
-        post: operations["close_1"];
+        post: operations["adminConsultClose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -267,7 +267,7 @@ export interface paths {
             cookie?: never;
         };
         /** 会话历史消息，新→旧分页（医生走参与方校验；管理员只读） */
-        get: operations["messages_1"];
+        get: operations["adminConsultMessages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -284,30 +284,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 处置会话：1 无效关闭 2 违规屏蔽，0 撤销（仅管理员；非 0 会连带关闭会话） */
-        put: operations["moderate"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/consult/{id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 标记已读（医生） */
-        post: operations["read"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        /** 处置会话：1 无效关闭 2 违规屏蔽，0 撤销（仅管理员；非 0 会连带关闭会话） */
+        patch: operations["adminConsultModerate"];
         trace?: never;
     };
     "/admin/department": {
@@ -320,7 +303,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 新增科室 */
-        post: operations["create_6"];
+        post: operations["adminDepartmentCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -334,8 +317,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 全部科室（下拉选项用） */
-        get: operations["list_1"];
+        /** 已启用科室（下拉选项用） */
+        get: operations["adminDepartmentList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -352,7 +335,7 @@ export interface paths {
             cookie?: never;
         };
         /** 科室分页 */
-        get: operations["page_9"];
+        get: operations["adminDepartmentPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -370,10 +353,10 @@ export interface paths {
         };
         get?: never;
         /** 修改科室 */
-        put: operations["update_5"];
+        put: operations["adminDepartmentUpdate"];
         post?: never;
         /** 删除科室（有医生挂靠时会被拒绝） */
-        delete: operations["remove_5"];
+        delete: operations["adminDepartmentRemove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -387,13 +370,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 启用/停用科室。status: 0 停用 1 启用 */
-        put: operations["changeStatus_4"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 启用/停用科室。status: 0 停用 1 启用 */
+        patch: operations["adminDepartmentChangeStatus"];
         trace?: never;
     };
     "/admin/doctor": {
@@ -406,7 +389,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 新增医生 */
-        post: operations["create_5"];
+        post: operations["adminDoctorCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -421,7 +404,7 @@ export interface paths {
             cookie?: never;
         };
         /** 医生分页（含停诊的） */
-        get: operations["page_8"];
+        get: operations["adminDoctorPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -438,12 +421,12 @@ export interface paths {
             cookie?: never;
         };
         /** 医生详情（编辑表单用，含手机号） */
-        get: operations["detail_1"];
+        get: operations["adminDoctorDetail"];
         /** 修改医生（评分/接诊量/在线状态由系统维护，不在请求表单里） */
-        put: operations["update_4"];
+        put: operations["adminDoctorUpdate"];
         post?: never;
         /** 删除医生 */
-        delete: operations["remove_4"];
+        delete: operations["adminDoctorRemove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -458,7 +441,7 @@ export interface paths {
         };
         get?: never;
         /** 重算该医生的评分与接诊量（评价数据被直接改过后可手工触发） */
-        put: operations["refreshStats"];
+        put: operations["adminDoctorRefreshStats"];
         post?: never;
         delete?: never;
         options?: never;
@@ -474,13 +457,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 停诊/恢复出诊。status: 0 停诊 1 正常 */
-        put: operations["changeStatus_3"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 停诊/恢复出诊。status: 0 停诊 1 正常 */
+        patch: operations["adminDoctorChangeStatus"];
         trace?: never;
     };
     "/admin/notice": {
@@ -493,7 +476,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 新增公告。不传 status 时按草稿保存 */
-        post: operations["create_4"];
+        post: operations["adminNoticeCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -508,7 +491,7 @@ export interface paths {
             cookie?: never;
         };
         /** 公告分页。status: 0 草稿 1 已发布 2 已下架 */
-        get: operations["page_7"];
+        get: operations["adminNoticePage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -525,12 +508,12 @@ export interface paths {
             cookie?: never;
         };
         /** 公告详情 */
-        get: operations["detail"];
+        get: operations["adminNoticeDetail"];
         /** 修改公告 */
-        put: operations["update_3"];
+        put: operations["adminNoticeUpdate"];
         post?: never;
         /** 删除公告 */
-        delete: operations["remove_3"];
+        delete: operations["adminNoticeRemove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -544,13 +527,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 发布 / 下架 / 转草稿 */
-        put: operations["changeStatus_2"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 发布 / 下架 / 转草稿 */
+        patch: operations["adminNoticeChangeStatus"];
         trace?: never;
     };
     "/admin/pet/page": {
@@ -561,7 +544,7 @@ export interface paths {
             cookie?: never;
         };
         /** 宠物分页（宠物名/主人昵称/手机号） */
-        get: operations["page_6"];
+        get: operations["adminPetPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -579,10 +562,10 @@ export interface paths {
         };
         get?: never;
         /** 修改宠物档案（纠正明显错误，归属不变） */
-        put: operations["update_2"];
+        put: operations["adminPetUpdate"];
         post?: never;
         /** 删除宠物档案（处理重复录入；历史预约里冗余了宠物名，不受影响） */
-        delete: operations["remove_2"];
+        delete: operations["adminPetRemove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -596,10 +579,10 @@ export interface paths {
             cookie?: never;
         };
         /** 某张预约单上的病历，未写则为空 */
-        get: operations["ofAppointment"];
+        get: operations["adminRecordOfAppointment"];
         put?: never;
         /** 书写 / 修订病历（诊断结论必填，仅医生账号，R4） */
-        post: operations["save"];
+        post: operations["adminRecordSave"];
         delete?: never;
         options?: never;
         head?: never;
@@ -614,7 +597,7 @@ export interface paths {
             cookie?: never;
         };
         /** 病历分页（医生账号自动限定为本人） */
-        get: operations["page_5"];
+        get: operations["adminRecordPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -631,11 +614,10 @@ export interface paths {
             cookie?: never;
         };
         /** 病历详情 */
-        get: operations["detail_6"];
+        get: operations["adminRecordDetail"];
         put?: never;
         post?: never;
-        /** 删除病历（已关闭：后台不得删除诊疗记录） */
-        delete: operations["remove_6"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -649,7 +631,7 @@ export interface paths {
             cookie?: never;
         };
         /** 评价分页（医生账号自动限定为本人） */
-        get: operations["page_4"];
+        get: operations["adminReviewPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -668,7 +650,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 回复评价 */
-        post: operations["reply"];
+        post: operations["adminReviewReply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -683,13 +665,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 显示 / 隐藏评价（仅管理员，会重算医生评分） */
-        put: operations["changeStatus_1"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 显示 / 隐藏评价（仅管理员，会重算医生评分） */
+        patch: operations["adminReviewChangeStatus"];
         trace?: never;
     };
     "/admin/schedule": {
@@ -702,7 +684,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 单条排班 */
-        post: operations["create_3"];
+        post: operations["adminScheduleCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -719,7 +701,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 按星期模板批量排班 */
-        post: operations["batch"];
+        post: operations["adminScheduleBatch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -734,7 +716,7 @@ export interface paths {
             cookie?: never;
         };
         /** 排班分页 */
-        get: operations["page_3"];
+        get: operations["adminSchedulePage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -752,10 +734,10 @@ export interface paths {
         };
         get?: never;
         /** 修改排班（不含停诊状态，停诊/恢复请用 /stop 与 /resume） */
-        put: operations["update_1"];
+        put: operations["adminScheduleUpdate"];
         post?: never;
         /** 删除排班 */
-        delete: operations["remove_1"];
+        delete: operations["adminScheduleRemove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -770,7 +752,7 @@ export interface paths {
         };
         get?: never;
         /** 恢复排班出诊状态，保留当前号源余量 */
-        put: operations["resume"];
+        put: operations["adminScheduleResume"];
         post?: never;
         delete?: never;
         options?: never;
@@ -787,7 +769,7 @@ export interface paths {
         };
         get?: never;
         /** 停诊：关号但保留已成交预约 */
-        put: operations["stop"];
+        put: operations["adminScheduleStop"];
         post?: never;
         delete?: never;
         options?: never;
@@ -803,7 +785,7 @@ export interface paths {
             cookie?: never;
         };
         /** 看板汇总：数字卡片 + ECharts 图表数据 */
-        get: operations["dashboard"];
+        get: operations["adminStatsDashboard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -820,7 +802,7 @@ export interface paths {
             cookie?: never;
         };
         /** 用户分页（昵称/手机号/账号、状态） */
-        get: operations["page_2"];
+        get: operations["adminUserPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -837,7 +819,7 @@ export interface paths {
             cookie?: never;
         };
         /** 用户详情：账号 + 宠物档案 + 最近预约 */
-        get: operations["detail_5"];
+        get: operations["adminUserDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -854,13 +836,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 禁用/恢复账号。status: 0 禁用 1 正常 */
-        put: operations["changeStatus"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 禁用/恢复账号。status: 0 禁用 1 正常 */
+        patch: operations["adminUserChangeStatus"];
         trace?: never;
     };
     "/client/appointment": {
@@ -876,7 +858,7 @@ export interface paths {
          * 下单预约（占用号源，30 分钟内需支付）
          * @description 可选请求头 Idempotency-Key（8–64 字符，仅限字母数字与 . _ : -）；同一用户携带同一个键重放时返回原单，不重复占号
          */
-        post: operations["create_2"];
+        post: operations["clientAppointmentCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -891,7 +873,7 @@ export interface paths {
             cookie?: never;
         };
         /** 我的预约分页 */
-        get: operations["page_1"];
+        get: operations["clientAppointmentPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -908,7 +890,7 @@ export interface paths {
             cookie?: never;
         };
         /** 预约详情 */
-        get: operations["detail_4"];
+        get: operations["clientAppointmentDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -927,7 +909,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 取消预约（号源退回池子，已支付则标记退款） */
-        post: operations["cancel"];
+        post: operations["clientAppointmentCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -944,7 +926,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 模拟支付 */
-        post: operations["pay"];
+        post: operations["clientAppointmentPay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -959,7 +941,7 @@ export interface paths {
             cookie?: never;
         };
         /** 这次预约的病历（医生未写则为空） */
-        get: operations["record"];
+        get: operations["clientAppointmentRecord"];
         put?: never;
         post?: never;
         delete?: never;
@@ -978,7 +960,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 登录 */
-        post: operations["login"];
+        post: operations["clientAuthLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -994,7 +976,7 @@ export interface paths {
         };
         get?: never;
         /** 修改密码 */
-        put: operations["changePassword"];
+        put: operations["clientAuthChangePassword"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1010,9 +992,9 @@ export interface paths {
             cookie?: never;
         };
         /** 当前登录用户资料 */
-        get: operations["profile"];
+        get: operations["clientAuthProfile"];
         /** 修改资料 */
-        put: operations["updateProfile"];
+        put: operations["clientAuthUpdateProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1030,7 +1012,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 注册（成功即登录，直接返回 token） */
-        post: operations["register"];
+        post: operations["clientAuthRegister"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1045,7 +1027,7 @@ export interface paths {
             cookie?: never;
         };
         /** 科室列表 */
-        get: operations["departments"];
+        get: operations["clientCatalogDepartments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1062,7 +1044,7 @@ export interface paths {
             cookie?: never;
         };
         /** 医生列表（按科室/关键词筛选、排序、分页） */
-        get: operations["doctors"];
+        get: operations["clientCatalogDoctors"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1079,7 +1061,7 @@ export interface paths {
             cookie?: never;
         };
         /** 医生详情 */
-        get: operations["doctorDetail"];
+        get: operations["clientCatalogDoctorDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1096,7 +1078,7 @@ export interface paths {
             cookie?: never;
         };
         /** 医生收到的评价 */
-        get: operations["doctorReviews"];
+        get: operations["clientCatalogDoctorReviews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1113,7 +1095,7 @@ export interface paths {
             cookie?: never;
         };
         /** 医生可约号源。from 默认今天，days 默认 7 天、最多 30 天 */
-        get: operations["doctorSchedules"];
+        get: operations["clientCatalogDoctorSchedules"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1130,7 +1112,7 @@ export interface paths {
             cookie?: never;
         };
         /** 首页聚合：科室导航 + 推荐医生 + 最新公告 */
-        get: operations["home"];
+        get: operations["clientCatalogHome"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1147,7 +1129,7 @@ export interface paths {
             cookie?: never;
         };
         /** 公告/科普列表。type: 1 公告 2 活动 3 养宠科普 */
-        get: operations["notices"];
+        get: operations["clientCatalogNotices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1164,7 +1146,7 @@ export interface paths {
             cookie?: never;
         };
         /** 公告/科普详情（累加阅读量） */
-        get: operations["noticeDetail"];
+        get: operations["clientCatalogNoticeDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1181,10 +1163,10 @@ export interface paths {
             cookie?: never;
         };
         /** 我的问诊会话（按最后一条消息时间倒序） */
-        get: operations["sessions"];
+        get: operations["clientConsultSessions"];
         put?: never;
         /** 发起图文问诊（免费，选宠物 + 描述症状直建会话） */
-        post: operations["create_1"];
+        post: operations["clientConsultCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1199,7 +1181,7 @@ export interface paths {
             cookie?: never;
         };
         /** 问诊会话详情 */
-        get: operations["detail_3"];
+        get: operations["clientConsultDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1216,7 +1198,7 @@ export interface paths {
             cookie?: never;
         };
         /** 有未读的会话数，用于导航栏红点 */
-        get: operations["unread"];
+        get: operations["clientConsultUnread"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1235,7 +1217,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 关闭会话（仅限还没被医生接诊的） */
-        post: operations["close"];
+        post: operations["clientConsultClose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1250,7 +1232,7 @@ export interface paths {
             cookie?: never;
         };
         /** 会话历史消息，新→旧分页 */
-        get: operations["messages"];
+        get: operations["clientConsultMessages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1267,10 +1249,10 @@ export interface paths {
             cookie?: never;
         };
         /** 我的宠物列表 */
-        get: operations["list"];
+        get: operations["clientPetList"];
         put?: never;
         /** 新增宠物 */
-        post: operations["create"];
+        post: operations["clientPetCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1286,10 +1268,10 @@ export interface paths {
         };
         get?: never;
         /** 修改宠物 */
-        put: operations["update"];
+        put: operations["clientPetUpdate"];
         post?: never;
         /** 删除宠物 */
-        delete: operations["remove"];
+        delete: operations["clientPetRemove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1303,7 +1285,7 @@ export interface paths {
             cookie?: never;
         };
         /** 我的病历分页 */
-        get: operations["page"];
+        get: operations["clientRecordPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1320,7 +1302,7 @@ export interface paths {
             cookie?: never;
         };
         /** 病历详情（含宠物与医生名字） */
-        get: operations["detail_2"];
+        get: operations["clientRecordDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1339,7 +1321,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 提交评价（仅已完成的预约，一单一评） */
-        post: operations["submit"];
+        post: operations["clientReviewSubmit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1356,7 +1338,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 上传单张图片，返回可访问 URL */
-        post: operations["upload"];
+        post: operations["commonUploadUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1387,14 +1369,14 @@ export interface components {
             createTime?: string;
             departmentIcon?: string;
             /** Format: int64 */
-            departmentId?: number;
+            departmentId: number;
             departmentName?: string;
             /** Format: int32 */
             gender?: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             introduction?: string;
-            name?: string;
+            name: string;
             /** Format: int32 */
             onlineStatus?: number;
             phone?: string;
@@ -1409,6 +1391,19 @@ export interface components {
             /** Format: int32 */
             workYears?: number;
         };
+        AdminProfileVo: {
+            avatar?: string;
+            departmentName?: string;
+            /** Format: int64 */
+            doctorId?: number;
+            doctorName?: string;
+            /** Format: int64 */
+            id: number;
+            name?: string;
+            role?: components["schemas"]["UserRole"];
+            typ: components["schemas"]["TokenType"];
+            username: string;
+        };
         /** @enum {string} */
         AdminRole: "ADMIN" | "DOCTOR";
         AppointmentForm: {
@@ -1421,24 +1416,6 @@ export interface components {
             scheduleId: number;
             symptom: string;
         };
-        AppointmentQuery: {
-            /** Format: date */
-            day?: string;
-            /** Format: int64 */
-            doctorId?: number;
-            /** Format: date */
-            end?: string;
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            payStatus?: components["schemas"]["PayStatus"];
-            /** Format: date */
-            start?: string;
-            status?: components["schemas"]["AppointmentStatus"];
-            /** Format: int64 */
-            userId?: number;
-        };
         /**
          * Format: int32
          * @enum {integer}
@@ -1449,7 +1426,7 @@ export interface components {
             acceptTime?: string;
             amount?: number;
             /** Format: date */
-            appointmentDate?: string;
+            appointmentDate: string;
             cancelBy?: components["schemas"]["CancelSource"];
             cancelReason?: string;
             /** Format: date-time */
@@ -1458,11 +1435,11 @@ export interface components {
             /** Format: date-time */
             createTime?: string;
             /** Format: int64 */
-            departmentId?: number;
+            departmentId: number;
             departmentName?: string;
             doctorAvatar?: string;
             /** Format: int64 */
-            doctorId?: number;
+            doctorId: number;
             doctorName?: string;
             doctorTitle?: string;
             /** Format: time-local */
@@ -1470,11 +1447,11 @@ export interface components {
             /** Format: date-time */
             finishTime?: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             images?: string;
             /** Format: int32 */
             isReviewed?: number;
-            orderNo?: string;
+            orderNo: string;
             /** Format: date-time */
             payDeadline?: string;
             payStatus?: components["schemas"]["PayStatus"];
@@ -1485,7 +1462,7 @@ export interface components {
             petAvatar?: string;
             petBreed?: string;
             /** Format: int64 */
-            petId?: number;
+            petId: number;
             petName?: string;
             petSpecies?: string;
             /** Format: int32 */
@@ -1494,14 +1471,12 @@ export interface components {
             recordId?: number;
             /** Format: int64 */
             scheduleId?: number;
-            /** Format: int64 */
-            sessionId?: number;
             /** Format: time-local */
             startTime?: string;
             status?: components["schemas"]["AppointmentStatus"];
             symptom?: string;
             /** Format: int64 */
-            userId?: number;
+            userId: number;
             userNickname?: string;
             userPhone?: string;
         };
@@ -1547,16 +1522,8 @@ export interface components {
             petId: number;
             symptom: string;
         };
-        ConsultMessageQuery: {
-            /** Format: int64 */
-            beforeId?: number;
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-        };
         ConsultMessageVo: {
-            content?: string;
+            content: string;
             /** Format: date-time */
             createTime?: string;
             /** Format: int32 */
@@ -1567,17 +1534,21 @@ export interface components {
             /** Format: date-time */
             hiddenTime?: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
             isRead?: number;
-            msgType?: components["schemas"]["ConsultMsgType"];
+            msgType: components["schemas"]["ConsultMsgType"];
             senderAvatar?: string;
             /** Format: int64 */
-            senderId?: number;
+            senderId: number;
             senderName?: string;
-            senderRole?: components["schemas"]["ConsultSenderRole"];
+            senderRole: components["schemas"]["ConsultSenderRole"];
             /** Format: int64 */
-            sessionId?: number;
+            sessionId: number;
+        };
+        ConsultModerateForm: {
+            moderateStatus: components["schemas"]["ConsultModerationStatus"];
+            reason?: string;
         };
         /**
          * Format: int32
@@ -1586,14 +1557,6 @@ export interface components {
         ConsultModerationStatus: 0 | 1 | 2;
         /** @enum {string} */
         ConsultMsgType: "TEXT" | "IMAGE" | "SUGGEST" | "SYSTEM";
-        ConsultQuery: {
-            moderateStatus?: components["schemas"]["ConsultModerationStatus"];
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            status?: components["schemas"]["ConsultSessionStatus"];
-        };
         /** @enum {string} */
         ConsultSenderRole: "USER" | "DOCTOR" | "SYSTEM";
         /**
@@ -1608,14 +1571,14 @@ export interface components {
             createTime?: string;
             doctorAvatar?: string;
             /** Format: int64 */
-            doctorId?: number;
+            doctorId: number;
             doctorName?: string;
             /** Format: int32 */
             doctorUnread?: number;
             /** Format: date-time */
             endTime?: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             images?: string;
             lastMessage?: string;
             /** Format: date-time */
@@ -1629,15 +1592,15 @@ export interface components {
             /** Format: int32 */
             myUnread?: number;
             /** Format: int64 */
-            petId?: number;
+            petId: number;
             petName?: string;
             /** Format: date-time */
             startTime?: string;
             status?: components["schemas"]["ConsultSessionStatus"];
             summary?: string;
-            symptom?: string;
+            symptom: string;
             /** Format: int64 */
-            userId?: number;
+            userId: number;
             userNickname?: string;
             userPhone?: string;
             /** Format: int32 */
@@ -1695,14 +1658,14 @@ export interface components {
             status?: components["schemas"]["EnableStatus"];
         };
         DepartmentVo: {
-            code?: string;
+            code: string;
             /** Format: date-time */
             createTime?: string;
             description?: string;
             icon?: string;
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
             /** Format: int32 */
             sort?: number;
             status?: components["schemas"]["EnableStatus"];
@@ -1725,17 +1688,6 @@ export interface components {
             /** Format: int32 */
             workYears?: number;
         };
-        DoctorQuery: {
-            /** Format: int64 */
-            departmentId?: number;
-            keyword?: string;
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
-            status?: components["schemas"]["EnableStatus"];
-        };
         DoctorVo: {
             /** Format: int32 */
             appointmentCount?: number;
@@ -1745,14 +1697,14 @@ export interface components {
             createTime?: string;
             departmentIcon?: string;
             /** Format: int64 */
-            departmentId?: number;
+            departmentId: number;
             departmentName?: string;
             /** Format: int32 */
             gender?: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             introduction?: string;
-            name?: string;
+            name: string;
             /** Format: int32 */
             onlineStatus?: number;
             rating?: number;
@@ -1776,6 +1728,9 @@ export interface components {
          * @enum {integer}
          */
         EnableStatus: 0 | 1;
+        EnableStatusUpdateForm: {
+            status: components["schemas"]["EnableStatus"];
+        };
         ErrorFrame: {
             msg: string;
             requestId?: string;
@@ -1812,13 +1767,13 @@ export interface components {
             doctorName?: string;
             email?: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             name?: string;
             phone?: string;
             role?: components["schemas"]["UserRole"];
             token?: string;
-            typ?: components["schemas"]["TokenType"];
-            username?: string;
+            typ: components["schemas"]["TokenType"];
+            username: string;
         };
         MedicalRecordForm: {
             advice?: string;
@@ -1834,37 +1789,42 @@ export interface components {
         MedicalRecordVo: {
             advice?: string;
             /** Format: int64 */
-            appointmentId?: number;
+            appointmentId: number;
             chiefComplaint?: string;
             /** Format: date-time */
             createTime?: string;
             /** Format: int64 */
-            departmentId?: number;
+            departmentId: number;
             departmentName?: string;
-            diagnosis?: string;
+            diagnosis: string;
             /** Format: int64 */
-            doctorId?: number;
+            doctorId: number;
             doctorName?: string;
             doctorTitle?: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             images?: string;
             /** Format: date */
             nextVisitDate?: string;
             petAvatar?: string;
             petBreed?: string;
             /** Format: int64 */
-            petId?: number;
+            petId: number;
             petName?: string;
             petSpecies?: string;
             physicalExam?: string;
             prescription?: string;
-            recordNo?: string;
+            recordNo: string;
             treatment?: string;
             /** Format: int64 */
-            userId?: number;
+            userId: number;
             /** Format: date */
-            visitDate?: string;
+            visitDate: string;
+        };
+        MessageHiddenForm: {
+            /** Format: int32 */
+            hidden: number;
+            reason?: string;
         };
         MessageVisibilityFrame: {
             /** Format: int32 */
@@ -1918,6 +1878,9 @@ export interface components {
          * @enum {integer}
          */
         NoticeStatus: 0 | 1 | 2;
+        NoticeStatusUpdateForm: {
+            status: components["schemas"]["NoticeStatus"];
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -1929,14 +1892,14 @@ export interface components {
             /** Format: date-time */
             createTime?: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
             publishBy?: number;
             /** Format: date-time */
             publishTime?: string;
             status?: components["schemas"]["NoticeStatus"];
             summary?: string;
-            title?: string;
+            title: string;
             /** Format: int32 */
             topFlag?: number;
             type?: components["schemas"]["NoticeType"];
@@ -1948,12 +1911,6 @@ export interface components {
             code: number;
             data?: components["schemas"]["MedicalRecordVo"];
             msg: string;
-        };
-        PageQuery: {
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
         };
         PageResultAppointmentVo: {
             /** Format: int64 */
@@ -2113,13 +2070,6 @@ export interface components {
             vaccineStatus?: number;
             weight?: number | null;
         };
-        PetQuery: {
-            keyword?: string;
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-        };
         PetVo: {
             /** Format: int32 */
             ageMonth?: number;
@@ -2136,15 +2086,15 @@ export interface components {
             /** Format: int32 */
             gender?: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
             isNeutered?: number;
             medicalHistory?: string;
-            name?: string;
+            name: string;
             remark?: string;
-            species?: string;
+            species: string;
             /** Format: int64 */
-            userId?: number;
+            userId: number;
             userNickname?: string;
             userPhone?: string;
             /** Format: int32 */
@@ -2203,17 +2153,6 @@ export interface components {
              */
             type: "READY";
         };
-        RecordQuery: {
-            /** Format: int64 */
-            doctorId?: number;
-            keyword?: string;
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            /** Format: int64 */
-            petId?: number;
-        };
         Register: {
             email?: string;
             /** Format: int32 */
@@ -2230,6 +2169,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["AdminDoctorDetailVo"];
+            msg: string;
+        };
+        ResultAdminProfileVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["AdminProfileVo"];
             msg: string;
         };
         ResultAppointmentVo: {
@@ -2437,22 +2382,22 @@ export interface components {
             /** Format: date */
             appointmentDate?: string;
             /** Format: int64 */
-            appointmentId?: number;
+            appointmentId: number;
             /** Format: int32 */
             attitudeScore?: number;
             content?: string;
             /** Format: date-time */
             createTime?: string;
             /** Format: int64 */
-            departmentId?: number;
+            departmentId: number;
             /** Format: int64 */
-            doctorId?: number;
+            doctorId: number;
             doctorName?: string;
             doctorTitle?: string;
             /** Format: int32 */
             effectScore?: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             images?: string;
             /** Format: int32 */
             isAnonymous?: number;
@@ -2528,27 +2473,27 @@ export interface components {
             doctorAvailable?: boolean;
             doctorAvatar?: string;
             /** Format: int64 */
-            doctorId?: number;
+            doctorId: number;
             doctorName?: string;
             doctorTitle?: string;
             /** Format: time-local */
-            endTime?: string;
+            endTime: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
             lastQueueNo?: number;
-            period?: components["schemas"]["SchedulePeriod"];
+            period: components["schemas"]["SchedulePeriod"];
             /** Format: int64 */
             refNum?: number;
             /** Format: int32 */
             remainNum?: number;
             /** Format: time-local */
-            startTime?: string;
+            startTime: string;
             status?: components["schemas"]["EnableStatus"];
             /** Format: int32 */
             totalNum?: number;
             /** Format: date */
-            workDate?: string;
+            workDate: string;
         };
         SessionFrame: {
             message?: components["schemas"]["ConsultMessageVo"];
@@ -2596,14 +2541,6 @@ export interface components {
             pets: components["schemas"]["PetVo"][];
             user: components["schemas"]["UserVo"];
         };
-        UserQuery: {
-            keyword?: string;
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            status?: components["schemas"]["EnableStatus"];
-        };
         /** @enum {string} */
         UserRole: "USER" | "ADMIN" | "DOCTOR";
         UserVo: {
@@ -2618,14 +2555,14 @@ export interface components {
             /** Format: int32 */
             gender?: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date-time */
             lastLoginTime?: string;
             nickname?: string;
             phone?: string;
             remark?: string;
             status?: components["schemas"]["EnableStatus"];
-            username?: string;
+            username: string;
         };
     };
     responses: never;
@@ -2636,10 +2573,18 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    page_11: {
+    adminAppointmentPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["AppointmentQuery"];
+            query?: {
+                doctorId?: number | null;
+                userId?: number | null;
+                status?: components["schemas"]["AppointmentStatus"];
+                payStatus?: components["schemas"]["PayStatus"];
+                start?: string | null;
+                end?: string | null;
+                day?: string | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -2653,12 +2598,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultAppointmentVo"];
+                    "application/json": components["schemas"]["ResultPageResultAppointmentVo"];
                 };
             };
         };
     };
-    detail_8: {
+    adminAppointmentDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -2675,12 +2620,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultAppointmentVo"];
+                    "application/json": components["schemas"]["ResultAppointmentVo"];
                 };
             };
         };
     };
-    accept_1: {
+    adminAppointmentAccept: {
         parameters: {
             query?: never;
             header?: never;
@@ -2697,12 +2642,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    cancel_1: {
+    adminAppointmentCancel: {
         parameters: {
             query?: never;
             header?: never;
@@ -2723,12 +2668,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    finish: {
+    adminAppointmentFinish: {
         parameters: {
             query?: never;
             header?: never;
@@ -2745,12 +2690,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    login_1: {
+    adminAuthLogin: {
         parameters: {
             query?: never;
             header?: never;
@@ -2769,12 +2714,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultLoginVo"];
+                    "application/json": components["schemas"]["ResultLoginVo"];
                 };
             };
         };
     };
-    changePassword_1: {
+    adminAuthChangePassword: {
         parameters: {
             query?: never;
             header?: never;
@@ -2793,12 +2738,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    profile_1: {
+    adminAuthProfile: {
         parameters: {
             query?: never;
             header?: never;
@@ -2813,24 +2758,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultLoginVo"];
+                    "application/json": components["schemas"]["ResultAdminProfileVo"];
                 };
             };
         };
     };
-    hideMessage: {
+    adminConsultHideMessage: {
         parameters: {
-            query: {
-                hidden: number;
-                reason?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 msgId: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageHiddenForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -2838,15 +2784,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    page_10: {
+    adminConsultPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["ConsultQuery"];
+            query?: {
+                moderateStatus?: components["schemas"]["ConsultModerationStatus"];
+                status?: components["schemas"]["ConsultSessionStatus"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -2860,15 +2809,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultConsultSessionVo"];
+                    "application/json": components["schemas"]["ResultPageResultConsultSessionVo"];
                 };
             };
         };
     };
-    sessions_1: {
+    adminConsultSessions: {
         parameters: {
-            query: {
-                query: components["schemas"]["ConsultQuery"];
+            query?: {
+                status?: components["schemas"]["ConsultSessionStatus"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -2882,12 +2833,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultConsultSessionVo"];
+                    "application/json": components["schemas"]["ResultPageResultConsultSessionVo"];
                 };
             };
         };
     };
-    detail_7: {
+    adminConsultDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -2904,12 +2855,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultConsultSessionVo"];
+                    "application/json": components["schemas"]["ResultConsultSessionVo"];
                 };
             };
         };
     };
-    unread_1: {
+    adminConsultUnread: {
         parameters: {
             query?: never;
             header?: never;
@@ -2924,12 +2875,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultLong"];
+                    "application/json": components["schemas"]["ResultLong"];
                 };
             };
         };
     };
-    accept: {
+    adminConsultAccept: {
         parameters: {
             query?: never;
             header?: never;
@@ -2946,12 +2897,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    close_1: {
+    adminConsultClose: {
         parameters: {
             query?: never;
             header?: never;
@@ -2972,15 +2923,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    messages_1: {
+    adminConsultMessages: {
         parameters: {
-            query: {
-                query: components["schemas"]["ConsultMessageQuery"];
+            query?: {
+                beforeId?: number | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path: {
@@ -2996,37 +2949,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultConsultMessageVo"];
+                    "application/json": components["schemas"]["ResultPageResultConsultMessageVo"];
                 };
             };
         };
     };
-    moderate: {
-        parameters: {
-            query: {
-                moderateStatus: components["schemas"]["ConsultModerationStatus"];
-                reason?: string | null;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EmptyResult"];
-                };
-            };
-        };
-    };
-    read: {
+    adminConsultModerate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3035,7 +2963,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsultModerateForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3043,12 +2975,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    create_6: {
+    adminDepartmentCreate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3067,12 +2999,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultDepartmentVo"];
+                    "application/json": components["schemas"]["ResultDepartmentVo"];
                 };
             };
         };
     };
-    list_1: {
+    adminDepartmentList: {
         parameters: {
             query?: never;
             header?: never;
@@ -3087,15 +3019,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultListDepartmentVo"];
+                    "application/json": components["schemas"]["ResultListDepartmentVo"];
                 };
             };
         };
     };
-    page_9: {
+    adminDepartmentPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["PageQuery"];
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
                 keyword?: string | null;
             };
             header?: never;
@@ -3110,12 +3043,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultDepartmentVo"];
+                    "application/json": components["schemas"]["ResultPageResultDepartmentVo"];
                 };
             };
         };
     };
-    update_5: {
+    adminDepartmentUpdate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3136,12 +3069,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    remove_5: {
+    adminDepartmentRemove: {
         parameters: {
             query?: never;
             header?: never;
@@ -3158,23 +3091,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    changeStatus_4: {
+    adminDepartmentChangeStatus: {
         parameters: {
-            query: {
-                status: components["schemas"]["EnableStatus"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableStatusUpdateForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3182,12 +3117,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    create_5: {
+    adminDoctorCreate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3206,15 +3141,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultDoctorVo"];
+                    "application/json": components["schemas"]["ResultDoctorVo"];
                 };
             };
         };
     };
-    page_8: {
+    adminDoctorPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["DoctorQuery"];
+            query?: {
+                status?: components["schemas"]["EnableStatus"];
+                departmentId?: number | null;
+                keyword?: string | null;
+                sort?: string | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -3228,12 +3168,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultDoctorVo"];
+                    "application/json": components["schemas"]["ResultPageResultDoctorVo"];
                 };
             };
         };
     };
-    detail_1: {
+    adminDoctorDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -3250,12 +3190,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultAdminDoctorDetailVo"];
+                    "application/json": components["schemas"]["ResultAdminDoctorDetailVo"];
                 };
             };
         };
     };
-    update_4: {
+    adminDoctorUpdate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3276,12 +3216,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    remove_4: {
+    adminDoctorRemove: {
         parameters: {
             query?: never;
             header?: never;
@@ -3298,12 +3238,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    refreshStats: {
+    adminDoctorRefreshStats: {
         parameters: {
             query?: never;
             header?: never;
@@ -3320,23 +3260,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    changeStatus_3: {
+    adminDoctorChangeStatus: {
         parameters: {
-            query: {
-                status: components["schemas"]["EnableStatus"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableStatusUpdateForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3344,12 +3286,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    create_4: {
+    adminNoticeCreate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3368,15 +3310,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultNoticeVo"];
+                    "application/json": components["schemas"]["ResultNoticeVo"];
                 };
             };
         };
     };
-    page_7: {
+    adminNoticePage: {
         parameters: {
-            query: {
-                query: components["schemas"]["PageQuery"];
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
                 status?: components["schemas"]["NoticeStatus"];
                 type?: components["schemas"]["NoticeType"];
                 keyword?: string | null;
@@ -3393,12 +3336,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultNoticeVo"];
+                    "application/json": components["schemas"]["ResultPageResultNoticeVo"];
                 };
             };
         };
     };
-    detail: {
+    adminNoticeDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -3415,12 +3358,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultNoticeVo"];
+                    "application/json": components["schemas"]["ResultNoticeVo"];
                 };
             };
         };
     };
-    update_3: {
+    adminNoticeUpdate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3441,12 +3384,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    remove_3: {
+    adminNoticeRemove: {
         parameters: {
             query?: never;
             header?: never;
@@ -3463,23 +3406,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    changeStatus_2: {
+    adminNoticeChangeStatus: {
         parameters: {
-            query: {
-                status: components["schemas"]["NoticeStatus"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeStatusUpdateForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3487,15 +3432,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    page_6: {
+    adminPetPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["PetQuery"];
+            query?: {
+                keyword?: string | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -3509,12 +3456,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultPetVo"];
+                    "application/json": components["schemas"]["ResultPageResultPetVo"];
                 };
             };
         };
     };
-    update_2: {
+    adminPetUpdate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3535,12 +3482,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    remove_2: {
+    adminPetRemove: {
         parameters: {
             query?: never;
             header?: never;
@@ -3557,12 +3504,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    ofAppointment: {
+    adminRecordOfAppointment: {
         parameters: {
             query?: never;
             header?: never;
@@ -3579,12 +3526,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["OptionalResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["OptionalResultMedicalRecordVo"];
                 };
             };
         };
     };
-    save: {
+    adminRecordSave: {
         parameters: {
             query?: never;
             header?: never;
@@ -3605,15 +3552,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["ResultMedicalRecordVo"];
                 };
             };
         };
     };
-    page_5: {
+    adminRecordPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["RecordQuery"];
+            query?: {
+                doctorId?: number | null;
+                petId?: number | null;
+                keyword?: string | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -3627,12 +3578,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["ResultPageResultMedicalRecordVo"];
                 };
             };
         };
     };
-    detail_6: {
+    adminRecordDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -3649,39 +3600,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["ResultMedicalRecordVo"];
                 };
             };
         };
     };
-    remove_6: {
+    adminReviewPage: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EmptyResult"];
-                };
-            };
-        };
-    };
-    page_4: {
-        parameters: {
-            query: {
+            query?: {
                 doctorId?: number | null;
                 status?: components["schemas"]["EnableStatus"];
-                query: components["schemas"]["PageQuery"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -3695,12 +3625,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultReviewVo"];
+                    "application/json": components["schemas"]["ResultPageResultReviewVo"];
                 };
             };
         };
     };
-    reply: {
+    adminReviewReply: {
         parameters: {
             query?: never;
             header?: never;
@@ -3721,23 +3651,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    changeStatus_1: {
+    adminReviewChangeStatus: {
         parameters: {
-            query: {
-                status: components["schemas"]["EnableStatus"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableStatusUpdateForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3745,12 +3677,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    create_3: {
+    adminScheduleCreate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3769,12 +3701,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultScheduleVo"];
+                    "application/json": components["schemas"]["ResultScheduleVo"];
                 };
             };
         };
     };
-    batch: {
+    adminScheduleBatch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3793,19 +3725,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultScheduleBatchSummaryVo"];
+                    "application/json": components["schemas"]["ResultScheduleBatchSummaryVo"];
                 };
             };
         };
     };
-    page_3: {
+    adminSchedulePage: {
         parameters: {
-            query: {
+            query?: {
                 doctorId?: number | null;
                 start?: string | null;
                 end?: string | null;
                 status?: components["schemas"]["EnableStatus"];
-                query: components["schemas"]["PageQuery"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -3819,12 +3752,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultScheduleVo"];
+                    "application/json": components["schemas"]["ResultPageResultScheduleVo"];
                 };
             };
         };
     };
-    update_1: {
+    adminScheduleUpdate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3845,12 +3778,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    remove_1: {
+    adminScheduleRemove: {
         parameters: {
             query?: never;
             header?: never;
@@ -3867,12 +3800,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    resume: {
+    adminScheduleResume: {
         parameters: {
             query?: never;
             header?: never;
@@ -3889,12 +3822,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    stop: {
+    adminScheduleStop: {
         parameters: {
             query?: never;
             header?: never;
@@ -3911,12 +3844,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    dashboard: {
+    adminStatsDashboard: {
         parameters: {
             query?: {
                 days?: number | null;
@@ -3933,15 +3866,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultDashboardVo"];
+                    "application/json": components["schemas"]["ResultDashboardVo"];
                 };
             };
         };
     };
-    page_2: {
+    adminUserPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["UserQuery"];
+            query?: {
+                keyword?: string | null;
+                status?: components["schemas"]["EnableStatus"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -3955,12 +3891,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultUserVo"];
+                    "application/json": components["schemas"]["ResultPageResultUserVo"];
                 };
             };
         };
     };
-    detail_5: {
+    adminUserDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -3977,23 +3913,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultUserDetailVo"];
+                    "application/json": components["schemas"]["ResultUserDetailVo"];
                 };
             };
         };
     };
-    changeStatus: {
+    adminUserChangeStatus: {
         parameters: {
-            query: {
-                status: components["schemas"]["EnableStatus"];
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableStatusUpdateForm"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -4001,12 +3939,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    create_2: {
+    clientAppointmentCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -4027,16 +3965,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultAppointmentVo"];
+                    "application/json": components["schemas"]["ResultAppointmentVo"];
                 };
             };
         };
     };
-    page_1: {
+    clientAppointmentPage: {
         parameters: {
-            query: {
+            query?: {
                 status?: components["schemas"]["AppointmentStatus"];
-                query: components["schemas"]["PageQuery"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -4050,12 +3989,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultAppointmentVo"];
+                    "application/json": components["schemas"]["ResultPageResultAppointmentVo"];
                 };
             };
         };
     };
-    detail_4: {
+    clientAppointmentDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -4072,12 +4011,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultAppointmentVo"];
+                    "application/json": components["schemas"]["ResultAppointmentVo"];
                 };
             };
         };
     };
-    cancel: {
+    clientAppointmentCancel: {
         parameters: {
             query?: never;
             header?: never;
@@ -4098,12 +4037,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    pay: {
+    clientAppointmentPay: {
         parameters: {
             query?: never;
             header?: never;
@@ -4120,12 +4059,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultAppointmentVo"];
+                    "application/json": components["schemas"]["ResultAppointmentVo"];
                 };
             };
         };
     };
-    record: {
+    clientAppointmentRecord: {
         parameters: {
             query?: never;
             header?: never;
@@ -4142,12 +4081,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["OptionalResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["OptionalResultMedicalRecordVo"];
                 };
             };
         };
     };
-    login: {
+    clientAuthLogin: {
         parameters: {
             query?: never;
             header?: never;
@@ -4166,12 +4105,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultLoginVo"];
+                    "application/json": components["schemas"]["ResultLoginVo"];
                 };
             };
         };
     };
-    changePassword: {
+    clientAuthChangePassword: {
         parameters: {
             query?: never;
             header?: never;
@@ -4190,12 +4129,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    profile: {
+    clientAuthProfile: {
         parameters: {
             query?: never;
             header?: never;
@@ -4210,12 +4149,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultUserVo"];
+                    "application/json": components["schemas"]["ResultUserVo"];
                 };
             };
         };
     };
-    updateProfile: {
+    clientAuthUpdateProfile: {
         parameters: {
             query?: never;
             header?: never;
@@ -4234,12 +4173,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    register: {
+    clientAuthRegister: {
         parameters: {
             query?: never;
             header?: never;
@@ -4258,12 +4197,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultLoginVo"];
+                    "application/json": components["schemas"]["ResultLoginVo"];
                 };
             };
         };
     };
-    departments: {
+    clientCatalogDepartments: {
         parameters: {
             query?: never;
             header?: never;
@@ -4278,15 +4217,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultListDepartmentVo"];
+                    "application/json": components["schemas"]["ResultListDepartmentVo"];
                 };
             };
         };
     };
-    doctors: {
+    clientCatalogDoctors: {
         parameters: {
-            query: {
-                query: components["schemas"]["DoctorQuery"];
+            query?: {
+                departmentId?: number | null;
+                keyword?: string | null;
+                sort?: string | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -4300,12 +4243,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultDoctorVo"];
+                    "application/json": components["schemas"]["ResultPageResultDoctorVo"];
                 };
             };
         };
     };
-    doctorDetail: {
+    clientCatalogDoctorDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -4322,15 +4265,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultDoctorVo"];
+                    "application/json": components["schemas"]["ResultDoctorVo"];
                 };
             };
         };
     };
-    doctorReviews: {
+    clientCatalogDoctorReviews: {
         parameters: {
-            query: {
-                query: components["schemas"]["PageQuery"];
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path: {
@@ -4346,12 +4290,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultReviewVo"];
+                    "application/json": components["schemas"]["ResultPageResultReviewVo"];
                 };
             };
         };
     };
-    doctorSchedules: {
+    clientCatalogDoctorSchedules: {
         parameters: {
             query?: {
                 from?: string | null;
@@ -4371,12 +4315,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultListScheduleVo"];
+                    "application/json": components["schemas"]["ResultListScheduleVo"];
                 };
             };
         };
     };
-    home: {
+    clientCatalogHome: {
         parameters: {
             query?: never;
             header?: never;
@@ -4391,15 +4335,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultHomeVo"];
+                    "application/json": components["schemas"]["ResultHomeVo"];
                 };
             };
         };
     };
-    notices: {
+    clientCatalogNotices: {
         parameters: {
-            query: {
-                query: components["schemas"]["PageQuery"];
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
                 type?: components["schemas"]["NoticeType"];
                 keyword?: string | null;
             };
@@ -4415,12 +4360,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultNoticeVo"];
+                    "application/json": components["schemas"]["ResultPageResultNoticeVo"];
                 };
             };
         };
     };
-    noticeDetail: {
+    clientCatalogNoticeDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -4437,15 +4382,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultNoticeVo"];
+                    "application/json": components["schemas"]["ResultNoticeVo"];
                 };
             };
         };
     };
-    sessions: {
+    clientConsultSessions: {
         parameters: {
-            query: {
-                query: components["schemas"]["ConsultQuery"];
+            query?: {
+                status?: components["schemas"]["ConsultSessionStatus"];
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -4459,12 +4406,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultConsultSessionVo"];
+                    "application/json": components["schemas"]["ResultPageResultConsultSessionVo"];
                 };
             };
         };
     };
-    create_1: {
+    clientConsultCreate: {
         parameters: {
             query?: never;
             header?: never;
@@ -4483,12 +4430,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultConsultSessionVo"];
+                    "application/json": components["schemas"]["ResultConsultSessionVo"];
                 };
             };
         };
     };
-    detail_3: {
+    clientConsultDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -4505,12 +4452,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultConsultSessionVo"];
+                    "application/json": components["schemas"]["ResultConsultSessionVo"];
                 };
             };
         };
     };
-    unread: {
+    clientConsultUnread: {
         parameters: {
             query?: never;
             header?: never;
@@ -4525,12 +4472,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultLong"];
+                    "application/json": components["schemas"]["ResultLong"];
                 };
             };
         };
     };
-    close: {
+    clientConsultClose: {
         parameters: {
             query?: never;
             header?: never;
@@ -4547,15 +4494,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    messages: {
+    clientConsultMessages: {
         parameters: {
-            query: {
-                query: components["schemas"]["ConsultMessageQuery"];
+            query?: {
+                beforeId?: number | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path: {
@@ -4571,12 +4520,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultConsultMessageVo"];
+                    "application/json": components["schemas"]["ResultPageResultConsultMessageVo"];
                 };
             };
         };
     };
-    list: {
+    clientPetList: {
         parameters: {
             query?: never;
             header?: never;
@@ -4591,12 +4540,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultListPetVo"];
+                    "application/json": components["schemas"]["ResultListPetVo"];
                 };
             };
         };
     };
-    create: {
+    clientPetCreate: {
         parameters: {
             query?: never;
             header?: never;
@@ -4615,12 +4564,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPetVo"];
+                    "application/json": components["schemas"]["ResultPetVo"];
                 };
             };
         };
     };
-    update: {
+    clientPetUpdate: {
         parameters: {
             query?: never;
             header?: never;
@@ -4641,12 +4590,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    remove: {
+    clientPetRemove: {
         parameters: {
             query?: never;
             header?: never;
@@ -4663,15 +4612,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["EmptyResult"];
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
     };
-    page: {
+    clientRecordPage: {
         parameters: {
-            query: {
-                query: components["schemas"]["PageQuery"];
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
             };
             header?: never;
             path?: never;
@@ -4685,12 +4635,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultPageResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["ResultPageResultMedicalRecordVo"];
                 };
             };
         };
     };
-    detail_2: {
+    clientRecordDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -4707,12 +4657,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultMedicalRecordVo"];
+                    "application/json": components["schemas"]["ResultMedicalRecordVo"];
                 };
             };
         };
     };
-    submit: {
+    clientReviewSubmit: {
         parameters: {
             query?: never;
             header?: never;
@@ -4731,12 +4681,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultReviewVo"];
+                    "application/json": components["schemas"]["ResultReviewVo"];
                 };
             };
         };
     };
-    upload: {
+    commonUploadUpload: {
         parameters: {
             query?: never;
             header?: never;
@@ -4745,7 +4695,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
+                "multipart/form-data": {
                     /** Format: binary */
                     file: string;
                 };
@@ -4758,7 +4708,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ResultUploadVo"];
+                    "application/json": components["schemas"]["ResultUploadVo"];
                 };
             };
         };

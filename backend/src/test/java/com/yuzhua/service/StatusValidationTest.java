@@ -92,6 +92,7 @@ class StatusValidationTest {
 
         @Override
         public boolean save(Department row) {
+            row.setId(100L);
             saved = row;
             return true;
         }
@@ -201,6 +202,7 @@ class StatusValidationTest {
 
         @Override
         public boolean save(Doctor row) {
+            row.setId(100L);
             saved = row;
             return true;
         }

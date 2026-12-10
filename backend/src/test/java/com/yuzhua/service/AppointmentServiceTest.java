@@ -19,7 +19,6 @@ import com.yuzhua.dto.AppointmentForm;
 import com.yuzhua.dto.AppointmentQuery;
 import com.yuzhua.dto.PageQuery;
 import com.yuzhua.entity.Appointment;
-import com.yuzhua.entity.ConsultSession;
 import com.yuzhua.entity.Department;
 import com.yuzhua.entity.Doctor;
 import com.yuzhua.entity.DoctorSchedule;
@@ -27,7 +26,6 @@ import com.yuzhua.entity.MedicalRecord;
 import com.yuzhua.entity.Pet;
 import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.AppointmentMapper;
-import com.yuzhua.mapper.ConsultSessionMapper;
 import com.yuzhua.mapper.DepartmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.mapper.DoctorScheduleMapper;
@@ -97,8 +95,6 @@ class AppointmentServiceTest {
     @Mock
     private SysUserMapper sysUserMapper;
     @Mock
-    private ConsultSessionMapper sessionMapper;
-    @Mock
     private MedicalRecordMapper recordMapper;
     @Mock
     private AppProperties props;
@@ -111,7 +107,7 @@ class AppointmentServiceTest {
     static void initTableInfo() {
         MybatisConfiguration configuration = new MybatisConfiguration();
         for (Class<?> type : List.of(Appointment.class, DoctorSchedule.class, Doctor.class,
-                Department.class, SysUser.class, ConsultSession.class, MedicalRecord.class)) {
+                Department.class, SysUser.class, MedicalRecord.class)) {
             TableInfoHelper.initTableInfo(new MapperBuilderAssistant(configuration, "test"), type);
         }
     }
@@ -119,7 +115,7 @@ class AppointmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new AppointmentService(petService, petMapper, doctorMapper, departmentMapper,
-                scheduleMapper, sysUserMapper, sessionMapper, recordMapper, props, txManager,
+                scheduleMapper, sysUserMapper, recordMapper, props, txManager,
                 new FileStorageService(props));
         ReflectionTestUtils.setField(service, "baseMapper", appointmentMapper);
 
@@ -127,14 +123,16 @@ class AppointmentServiceTest {
         when(txManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         when(props.getPayTimeoutMinutes()).thenReturn(30);
         when(petService.requireOwned(any())).thenReturn(pet(1L, 7L));
-        when(appointmentMapper.insert(any(Appointment.class))).thenReturn(1);
+        when(appointmentMapper.insert(any(Appointment.class))).thenAnswer(inv -> {
+            ((Appointment) inv.getArgument(0)).setId(100L);
+            return 1;
+        });
         when(appointmentMapper.update(any(), any())).thenReturn(1);
         when(appointmentMapper.selectCount(any())).thenReturn(0L);
         when(scheduleMapper.tryOccupy(any())).thenReturn(1);
         when(scheduleMapper.selectLastQueueNoForUpdate(any())).thenReturn(1);
         when(petMapper.selectHistoryDisplay(anyCollection())).thenReturn(List.of());
         when(sysUserMapper.selectBatchIds(anyCollection())).thenReturn(List.of());
-        when(sessionMapper.selectList(any())).thenReturn(List.of());
         when(recordMapper.selectList(any())).thenReturn(List.of());
     }
 
@@ -719,6 +717,7 @@ class AppointmentServiceTest {
     private static Appointment pendingAppointment(long id, long userId) {
         Appointment appointment = new Appointment();
         appointment.setId(id);
+        appointment.setOrderNo("A" + id);
         appointment.setUserId(userId);
         appointment.setPetId(1L);
         appointment.setDoctorId(2L);

@@ -6,4 +6,4 @@
 
 代码依据：`ConsultService.create/send`、`frontend/src/components/ConsultPanel.vue`。
 
-当前 `sql/01_schema.sql` 仍有 `consult_session.appointment_id` 与对应唯一索引，`AppointmentVo` 仍有 `sessionId`；删除原文“这些字段已删除”的断言。这些遗留声明不证明新建会话依赖预约，也不作为本次规则清理的数据库迁移任务。
+Stage 2 移除了 `AppointmentVo.sessionId`。当前 `sql/01_schema.sql` 保留 `consult_session.appointment_id` 与对应唯一索引，以兼容旧数据。

@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
@@ -46,6 +47,8 @@ import java.util.TreeMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Tag("meta")
@@ -66,6 +69,7 @@ public class OpenApiContractTest {
             "ReadyFrame", "HistoryFrame", "MsgFrame", "AckFrame", "ReadReceiptFrame",
             "PresenceFrame", "SessionFrame", "MessageVisibilityFrame", "ModerationFrame",
             "ErrorFrame", "PongFrame");
+    private static final Set<String> WRITE_METHODS = Set.of("post", "put", "patch", "delete");
 
     @org.springframework.beans.factory.annotation.Autowired
     private MockMvc mockMvc;
@@ -100,9 +104,31 @@ public class OpenApiContractTest {
         assertThat(normalized).isEqualTo(committed);
     }
 
+    @Test
+    void patchOperationsBindJsonAndRejectMissingFieldsEvenWithQueryParameters() throws Exception {
+        Map<String, String> bodies = Map.of(
+                "/admin/consult/message/1/hidden", "{\"hidden\":0}",
+                "/admin/consult/1/moderate", "{\"moderateStatus\":2,\"reason\":\"违规\"}",
+                "/admin/department/1/status", "{\"status\":0}",
+                "/admin/doctor/1/status", "{\"status\":1}",
+                "/admin/notice/1/status", "{\"status\":2}",
+                "/admin/review/1/status", "{\"status\":0}",
+                "/admin/user/1/status", "{\"status\":1}");
+        for (Map.Entry<String, String> request : bodies.entrySet()) {
+            mockMvc.perform(patch(request.getKey()).contentType(MediaType.APPLICATION_JSON).content(request.getValue()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(200));
+            mockMvc.perform(patch(request.getKey()).contentType(MediaType.APPLICATION_JSON).content("{}")
+                            .queryParam("status", "1").queryParam("hidden", "0").queryParam("moderateStatus", "2"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(400));
+        }
+    }
+
     private void assertContractInvariants(JsonNode root) {
         assertThat(root.path("openapi").asString()).isEqualTo("3.1.0");
         assertThat(root.path("servers").get(0).path("url").asString()).isEqualTo("/api");
+        assertOperationMetadata(root.path("paths"));
 
         JsonNode schemas = root.path("components").path("schemas");
         for (String vo : List.of("HomeVo", "DashboardVo", "DailyTrendItemVo", "StatusCountVo",
@@ -136,6 +162,25 @@ public class OpenApiContractTest {
         }
         assertThat(schemas.path("ReviewVo").path("properties").has("userId")).isFalse();
         assertThat(schemas.path("UserVo").path("properties").has("phone")).isTrue();
+    }
+
+    private static void assertOperationMetadata(JsonNode paths) {
+        Set<String> ids = new HashSet<>();
+        paths.properties().forEach(path -> path.getValue().properties().forEach(entry -> {
+            String method = entry.getKey();
+            if (!method.equals("get") && !WRITE_METHODS.contains(method)) {
+                return;
+            }
+            String context = method + " " + path.getKey();
+            JsonNode operation = entry.getValue();
+            String id = operation.path("operationId").asString();
+            assertThat(id).as(context).isNotBlank().doesNotMatch(".*_\\d+$");
+            assertThat(ids.add(id)).as("duplicate operationId %s for %s", id, context).isTrue();
+            if (WRITE_METHODS.contains(method)) {
+                assertThat(operation.path("parameters")).as(context)
+                        .noneMatch(parameter -> parameter.path("in").asString().equals("query"));
+            }
+        }));
     }
 
     @Test

@@ -13,11 +13,12 @@ import com.yuzhua.domain.enums.ConsultType;
 import com.yuzhua.domain.enums.EnableStatus;
 import com.yuzhua.domain.enums.PayStatus;
 import com.yuzhua.props.AppProperties;
+import com.yuzhua.domain.policy.AppointmentPolicy;
+import com.yuzhua.domain.policy.SchedulePolicy;
 import com.yuzhua.dto.AppointmentForm;
 import com.yuzhua.dto.AppointmentQuery;
 import com.yuzhua.dto.PageQuery;
 import com.yuzhua.entity.Appointment;
-import com.yuzhua.entity.ConsultSession;
 import com.yuzhua.entity.Department;
 import com.yuzhua.entity.Doctor;
 import com.yuzhua.entity.DoctorSchedule;
@@ -25,7 +26,6 @@ import com.yuzhua.entity.MedicalRecord;
 import com.yuzhua.entity.Pet;
 import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.AppointmentMapper;
-import com.yuzhua.mapper.ConsultSessionMapper;
 import com.yuzhua.mapper.DepartmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.mapper.DoctorScheduleMapper;
@@ -60,7 +60,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -71,7 +70,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     private static final DateTimeFormatter NO_STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
 
     // 原因: 限定幂等键为 8-64 位 [A-Za-z0-9._:-] 字符集，入口即拒超长或特殊字符避免落库截断及排序规则差异导致异常重放
-    private static final Pattern IDEM_KEY = Pattern.compile("[A-Za-z0-9._:-]{8,64}");
     private static final long IDEM_RETRY_DELAY_MS = 20L;
     private static final int ORDER_NO_RANDOM_BOUND = 100_000_000;
 
@@ -81,7 +79,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     private final DepartmentMapper departmentMapper;
     private final DoctorScheduleMapper scheduleMapper;
     private final SysUserMapper sysUserMapper;
-    private final ConsultSessionMapper sessionMapper;
     private final MedicalRecordMapper recordMapper;
     private final AppProperties props;
     private final PlatformTransactionManager txManager;
@@ -92,7 +89,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     public AppointmentVo create(AppointmentForm req, @Nullable String idemKey) {
-        String key = normalizeIdemKey(idemKey);
+        String key = AppointmentPolicy.validateIdempotencyKey(idemKey);
         // 原因: 仅键非空时提前取当前用户，无键路径延续 petService.requireOwned 的 401/404 校验顺序
         Long userId = key == null ? null : UserContext.requireId();
         if (key != null && userId != null) {
@@ -227,13 +224,11 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     @Transactional
     public AppointmentVo pay(Long id) {
         Appointment a = lockOwned(id);
-        if (a.getStatus() != AppointmentStatus.PENDING) {
-            throw new BizException("当前状态不能支付");
-        }
+        AppointmentPolicy.assertCanPay(a.getStatus());
         if (a.getPayStatus() == PayStatus.PAID) {
             return detailOf(a, false);
         }
-        if (isPayExpired(a)) {
+        if (AppointmentPolicy.isPayExpired(a.getCreateTime(), LocalDateTime.now(), props.getPayTimeoutMinutes())) {
             throw new BizException("订单已超过 " + props.getPayTimeoutMinutes() + " 分钟未支付，请重新预约");
         }
         // 原因: 取一次当前时刻用于落库与响应回填，保持 payTime 一致
@@ -270,12 +265,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
 
     private void cancelLocked(Appointment a, @Nullable String reason, CancelSource by) {
         requireVisitNotOverdue(a);
-        if (a.getStatus() == AppointmentStatus.CANCELLED) {
-            throw new BizException("该预约已取消");
-        }
-        if (a.getStatus() != AppointmentStatus.PENDING) {
-            throw new BizException("已进入接诊流程，无法取消，请联系前台处理");
-        }
+        AppointmentPolicy.assertCanCancel(a.getStatus());
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.CANCELLED)
                 .set(Appointment::getCancelReason, reason)
@@ -303,12 +293,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Appointment a = lockForUpdate(id);
         requireDoctorMayTouch(a);
         requireVisitNotOverdue(a);
-        if (a.getStatus() != AppointmentStatus.PENDING) {
-            throw new BizException("只有待接诊的预约可以接诊");
-        }
-        if (a.getPayStatus() != PayStatus.PAID) {
-            throw new BizException("患者尚未支付，不能开始接诊");
-        }
+        AppointmentPolicy.assertCanAccept(a.getStatus(), a.getPayStatus());
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.ACCEPTED)
                 .set(Appointment::getAcceptTime, LocalDateTime.now())
@@ -328,9 +313,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     public void finish(Long id) {
         Appointment a = lockForUpdate(id);
         requireDoctorMayTouch(a);
-        if (a.getStatus() != AppointmentStatus.ACCEPTED) {
-            throw new BizException("请先接诊再结束");
-        }
+        AppointmentPolicy.assertCanFinish(a.getStatus());
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.FINISHED)
                 .set(Appointment::getFinishTime, LocalDateTime.now())
@@ -455,7 +438,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Appointment a = baseMapper.selectByIdForUpdate(id);
         if (a == null || a.getStatus() != AppointmentStatus.PENDING
                 || a.getPayStatus() != PayStatus.UNPAID
-                || !isPayExpired(a)) {
+                || !AppointmentPolicy.isPayExpired(a.getCreateTime(), LocalDateTime.now(), props.getPayTimeoutMinutes())) {
             return false;
         }
         cancelLocked(a, "超过 " + props.getPayTimeoutMinutes() + " 分钟未支付，系统自动取消", CancelSource.SYSTEM);
@@ -484,17 +467,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 .eq(Appointment::getId, id)
                 .eq(Appointment::getStatus, AppointmentStatus.PENDING)
                 .eq(Appointment::getPayStatus, PayStatus.PAID)) > 0;
-    }
-
-    private static @Nullable String normalizeIdemKey(@Nullable String idemKey) {
-        if (idemKey == null || idemKey.isBlank()) {
-            return null;
-        }
-        String key = idemKey.trim();
-        if (!IDEM_KEY.matcher(key).matches()) {
-            throw new BizException("幂等键格式不正确");
-        }
-        return key;
     }
 
     private AppointmentVo replayOf(Appointment existing, AppointmentForm req) {
@@ -530,9 +502,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     private void requireVisitNotOverdue(Appointment a) {
-        if (a.getStatus() == AppointmentStatus.PENDING
-                && a.getPayStatus() == PayStatus.PAID
-                && a.getAppointmentDate() != null && a.getAppointmentDate().isBefore(LocalDate.now())) {
+        if (AppointmentPolicy.isVisitOverdue(a.getStatus(), a.getPayStatus(), a.getAppointmentDate(), LocalDate.now())) {
             Long id = a.getId();
             if (id != null) {
                 markMissedOne(id);
@@ -566,17 +536,9 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         if (workDate.isBefore(today)) {
             throw new BizException("该时段已过期");
         }
-        if (workDate.isEqual(today) && LocalTime.now().isAfter(endTime)) {
+        if (!SchedulePolicy.isSlotBookable(workDate, endTime, today, LocalTime.now())) {
             throw new BizException("该时段的门诊已经结束，请改约其他时间");
         }
-    }
-
-    private boolean isPayExpired(Appointment a) {
-        if (a.getCreateTime() == null) {
-            return false;
-        }
-        LocalDateTime deadline = a.getCreateTime().plusMinutes(props.getPayTimeoutMinutes());
-        return !LocalDateTime.now().isBefore(deadline);
     }
 
     private String nextOrderNo() {
@@ -619,14 +581,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 BatchLookup.ids(rows, Appointment::getUserId), SysUser::getId)
                 : Map.of();
         Set<Long> orderIds = BatchLookup.ids(rows, Appointment::getId);
-        Map<Long, Long> sessionIds = new HashMap<>();
-        sessionMapper.selectList(Wrappers.<ConsultSession>lambdaQuery()
-                        .in(ConsultSession::getAppointmentId, orderIds))
-                .forEach(s -> {
-                    if (s.getAppointmentId() != null && s.getId() != null) {
-                        sessionIds.putIfAbsent(s.getAppointmentId(), s.getId());
-                    }
-                });
         Map<Long, Long> recordIds = new HashMap<>();
         recordMapper.selectList(Wrappers.<MedicalRecord>lambdaQuery()
                         .in(MedicalRecord::getAppointmentId, orderIds))
@@ -635,7 +589,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                         recordIds.putIfAbsent(r.getAppointmentId(), r.getId());
                     }
                 });
-        return new VoLookup(pets, doctors, depts, users, sessionIds, recordIds);
+        return new VoLookup(pets, doctors, depts, users, recordIds);
     }
 
     private AppointmentVo toVo(Appointment a, VoLookup lookup, boolean withPatient) {
@@ -647,15 +601,15 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Department dept = lookup.depts().get(a.getDepartmentId());
         SysUser u = withPatient ? lookup.users().get(a.getUserId()) : null;
         return new AppointmentVo(
-                a.getId(),
-                a.getOrderNo(),
-                a.getUserId(),
-                a.getPetId(),
-                a.getDoctorId(),
-                a.getDepartmentId(),
+                Objects.requireNonNull(a.getId()),
+                Objects.requireNonNull(a.getOrderNo()),
+                Objects.requireNonNull(a.getUserId()),
+                Objects.requireNonNull(a.getPetId()),
+                Objects.requireNonNull(a.getDoctorId()),
+                Objects.requireNonNull(a.getDepartmentId()),
                 a.getScheduleId(),
                 a.getConsultType(),
-                a.getAppointmentDate(),
+                Objects.requireNonNull(a.getAppointmentDate()),
                 a.getPeriod(),
                 a.getStartTime(),
                 a.getEndTime(),
@@ -683,7 +637,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 d == null ? null : d.getAvatar(),
                 dept == null ? null : dept.getName(),
                 payDeadline,
-                lookup.sessionIds().get(a.getId()),
                 lookup.recordIds().get(a.getId()),
                 u == null ? null : u.getNickname(),
                 u == null ? null : u.getPhone()
@@ -695,7 +648,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
             Map<Long, Doctor> doctors,
             Map<Long, Department> depts,
             Map<Long, SysUser> users,
-            Map<Long, Long> sessionIds,
             Map<Long, Long> recordIds) {
     }
 

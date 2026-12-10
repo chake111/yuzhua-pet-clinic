@@ -290,10 +290,10 @@ onMounted(() => {
                   {{ row.recordId ? '查看病历' : '写病历' }}
                 </el-button>
               </router-link>
-              <router-link :to="detailLocation(row)" custom v-slot="{ href, navigate }">
+              <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
                 <el-button tag="a" :href="href" link @click="navigate">详情</el-button>
               </router-link>
-              <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row)">取消</el-button>
+              <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
             </div>
           </article>
         </section>
@@ -315,7 +315,7 @@ onMounted(() => {
           <span v-else-if="phase === 'empty'">没有符合条件的预约单</span>
         </template>
         <el-table-column label="宠物 / 预约单号" min-width="190">
-          <template #default="{ row }"><div class="cell-stack"><b>{{ row.petName }} <span class="pc-muted">{{ row.petSpecies }}</span></b><router-link class="link" :to="detailLocation(row)">{{ row.orderNo }}</router-link></div></template>
+          <template #default="{ row }"><div class="cell-stack"><b>{{ row.petName }} <span class="pc-muted">{{ row.petSpecies }}</span></b><router-link class="link" :to="detailLocation(row as AppointmentVo)">{{ row.orderNo }}</router-link></div></template>
         </el-table-column>
         <el-table-column label="宠物主人" min-width="130">
           <template #default="{ row }"><div class="cell-stack"><span>{{ row.userNickname }}</span><span class="pc-muted">{{ row.userPhone }}</span></div></template>
@@ -337,10 +337,10 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
-            <router-link :to="detailLocation(row)" custom v-slot="{ href, navigate }">
+            <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
             </router-link>
-            <el-button v-if="row.status === 0" link type="danger" size="small" @click="doCancel(row)">取消</el-button>
+            <el-button v-if="row.status === 0" link type="danger" size="small" @click="doCancel(row as AppointmentVo)">取消</el-button>
           </template>
         </el-table-column>
       </el-table>

@@ -43,10 +43,6 @@ class SysUserServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private JwtUtils jwtUtils;
-    @Mock
-    private PetService petService;
-    @Mock
-    private AppointmentService appointmentService;
 
     private SysUserService service;
 
@@ -57,7 +53,7 @@ class SysUserServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SysUserService(passwordEncoder, jwtUtils, petService, appointmentService,
+        service = new SysUserService(passwordEncoder, jwtUtils,
                 org.mockito.Mockito.mock(FileStorageService.class));
         ReflectionTestUtils.setField(service, "baseMapper", sysUserMapper);
     }
