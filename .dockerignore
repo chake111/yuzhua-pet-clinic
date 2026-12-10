@@ -17,6 +17,7 @@ frontend/node_modules/
 frontend/dist/
 frontend/tests/
 frontend/tools/*
+!frontend/tools/entry-boundary-check.mjs
 !frontend/tools/postbuild-assets.mjs
 frontend/.env*
 .env

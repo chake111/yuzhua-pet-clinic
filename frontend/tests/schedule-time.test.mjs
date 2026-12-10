@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { slotEnded } from '../src/utils/format.ts'
-import { groupSlotsByDate, localNow } from '../src/utils/schedule.ts'
+import { groupSlotsByDate, localNow } from '../src/domain/schedule.ts'
 
 test('localNow 在午夜 00:05 Asia/Shanghai 不返回 24:xx 且跨时区一致', () => {
   const midnightPlus5 = new Date('2026-10-16T16:05:00Z')

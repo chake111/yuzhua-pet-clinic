@@ -10,7 +10,7 @@ import { appointmentPage, cancelAppointment, payAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/utils/paymentDeadline'
+import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/domain/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
 type OrderTabKey = 'all' | 'pending' | 'accepted' | 'finished' | 'closed'

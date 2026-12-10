@@ -8,7 +8,7 @@ import { createNotice, noticeDetail, noticePage, noticeStatus, removeNotice, upd
 import { NOTICE_STATUS, NOTICE_TYPE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
-import { buildNoticePayload, validateNoticeDraft } from '@/utils/noticeDraftRules'
+import { buildNoticePayload, validateNoticeDraft } from '@/domain/noticeDraftRules'
 import ImageUpload from '@/components/ImageUpload.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'

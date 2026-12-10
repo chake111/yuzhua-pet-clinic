@@ -34,32 +34,6 @@ const MSGBOX_PATH = {
   message: '请从 @/utils/messageBox 导入 ElMessageBox，确保样式按需加载与中文按钮默认文案生效'
 }
 
-const ENTRY_CRITICAL_PATHS = [
-  {
-    name: 'element-plus',
-    message: '首屏关键路径禁止导入 element-plus（提示请用 @/utils/toast，控件请用原生 HTML + entry-el.css）'
-  },
-  {
-    name: '@element-plus/icons-vue',
-    message: '首屏关键路径禁止导入 @element-plus/icons-vue（请用 @/components/EntryIcon.vue）'
-  },
-  {
-    name: 'echarts',
-    message: '首屏关键路径禁止导入 echarts，图表须随异步路由懒加载'
-  },
-  {
-    name: 'axios',
-    message: 'src/api/http 已改为原生 fetch，禁止重新引入 axios'
-  }
-]
-
-const ENTRY_CRITICAL_PATTERNS = [
-  {
-    group: ['element-plus/*', 'echarts/*'],
-    message: '首屏关键路径禁止导入 element-plus 或 echarts 子模块'
-  }
-]
-
 const HTTP_PATTERNS = [
   {
     group: ['@/api/http*', '**/api/http*'],
@@ -141,30 +115,29 @@ const UTILS_PATTERNS = [
   }
 ]
 
+const UI_LAYER_PATTERNS = {
+  group: ['vue', 'vue/**', 'element-plus', 'element-plus/**', '@element-plus/icons-vue', '@element-plus/icons-vue/**',
+    '@/views/**', '**/views/**', '@/components/**', '**/components/**', '@/layouts/**', '**/layouts/**'],
+  message: '领域与实时模块禁止依赖框架或界面模块'
+}
+
+const DOMAIN_PATTERNS = [UI_LAYER_PATTERNS, {
+  group: ['@/api/**', '**/api/**'],
+  allowTypeImports: true,
+  message: '领域模块只可导入 API 契约类型'
+}, {
+  group: ['@/stores/**', '**/stores/**'],
+  message: '领域模块禁止依赖应用状态'
+}]
+
+const REALTIME_PATTERNS = [UI_LAYER_PATTERNS, {
+  group: ['@/api/user*', '**/api/user*', '@/api/admin*', '**/api/admin*'],
+  message: '实时模块禁止依赖端专属 API'
+}]
+
 function restrictImports(paths, patterns = []) {
   return ['error', patterns.length ? { paths, patterns } : { paths }]
 }
-
-const ENTRY_CLIENT_VIEWS = ['src/views/client/Home.vue', 'src/views/client/Login.vue']
-const ENTRY_ADMIN_VIEWS = ['src/views/admin/Login.vue']
-const ENTRY_COMPONENTS = [
-  'src/components/LoginForm.vue',
-  'src/components/LoginScene.vue',
-  'src/components/DoctorCard.vue',
-  'src/components/DoctorCardSkeleton.vue',
-  'src/components/LoadFailure.vue',
-  'src/components/DeptIcon.vue',
-  'src/components/StatusChip.vue',
-  'src/components/EntryIcon.vue',
-  'src/components/RouteProgressBar.vue'
-]
-const ENTRY_OTHER = [
-  'src/main.ts',
-  'src/App.vue',
-  'src/router/index.ts',
-  'src/api/http.ts',
-  'src/layouts/ClientLayout.vue'
-]
 
 const TS_MIGRATED_VUE_FILES = ['src/**/*.vue']
 const TS_MIGRATED_FILES = ['src/**/*.ts', 'vite.config.ts', ...TS_MIGRATED_VUE_FILES]
@@ -251,14 +224,8 @@ export default [
     }
   },
   {
-    files: ['src/utils/toast.ts', 'src/utils/routeProgress.ts', 'src/utils/loadingPhase.ts'],
-    rules: {
-      'no-restricted-imports': restrictImports(ENTRY_CRITICAL_PATHS, [...ENTRY_CRITICAL_PATTERNS, ...UTILS_PATTERNS])
-    }
-  },
-  {
     files: ['src/utils/**/*.{js,ts}'],
-    ignores: ['src/utils/messageBox.ts', 'src/utils/toast.ts', 'src/utils/routeProgress.ts', 'src/utils/loadingPhase.ts'],
+    ignores: ['src/utils/messageBox.ts'],
     rules: {
       'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], UTILS_PATTERNS)
     }
@@ -271,54 +238,32 @@ export default [
   },
   {
     files: ['src/views/client/**/*.{js,ts,vue}'],
-    ignores: ENTRY_CLIENT_VIEWS,
     rules: {
       'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], [...HTTP_PATTERNS, ...CLIENT_ISOLATION_PATTERNS])
     }
   },
   {
-    files: ENTRY_CLIENT_VIEWS,
-    rules: {
-      'no-restricted-imports': restrictImports(
-        ENTRY_CRITICAL_PATHS,
-        [...ENTRY_CRITICAL_PATTERNS, ...HTTP_PATTERNS, ...CLIENT_ISOLATION_PATTERNS]
-      )
-    }
-  },
-  {
     files: ['src/views/admin/**/*.{js,ts,vue}'],
-    ignores: ENTRY_ADMIN_VIEWS,
     rules: {
       'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], [...HTTP_PATTERNS, ...ADMIN_ISOLATION_PATTERNS])
     }
   },
   {
-    files: ENTRY_ADMIN_VIEWS,
-    rules: {
-      'no-restricted-imports': restrictImports(
-        ENTRY_CRITICAL_PATHS,
-        [...ENTRY_CRITICAL_PATTERNS, ...HTTP_PATTERNS, ...ADMIN_ISOLATION_PATTERNS]
-      )
-    }
-  },
-  {
     files: ['src/components/**/*.{js,ts,vue}'],
-    ignores: ENTRY_COMPONENTS,
     rules: {
       'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], COMPONENT_PATTERNS)
     }
   },
   {
-    // 原因: 首屏与通用组件交集文件须同时受首屏体积禁导与组件跨端边界约束
-    files: ENTRY_COMPONENTS,
+    files: ['src/domain/**/*.ts'],
     rules: {
-      'no-restricted-imports': restrictImports(ENTRY_CRITICAL_PATHS, [...ENTRY_CRITICAL_PATTERNS, ...COMPONENT_PATTERNS])
+      'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], DOMAIN_PATTERNS)
     }
   },
   {
-    files: ENTRY_OTHER,
+    files: ['src/realtime/**/*.ts'],
     rules: {
-      'no-restricted-imports': restrictImports(ENTRY_CRITICAL_PATHS, ENTRY_CRITICAL_PATTERNS)
+      'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH], REALTIME_PATTERNS)
     }
   },
   {

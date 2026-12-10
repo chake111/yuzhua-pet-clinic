@@ -10,7 +10,6 @@ import {
   weekdayLabel
 } from '../src/utils/clinicTime.ts'
 import {
-  canPay,
   dayLabel,
   maskPhone,
   money,
@@ -28,32 +27,30 @@ import {
   isPayExpired,
   needPayment,
   remainingPaySeconds
-} from '../src/utils/paymentDeadline.ts'
+} from '../src/domain/paymentDeadline.ts'
 import {
   createConsultPanelController,
   prependConsultRecords
-} from '../src/utils/consultPanelState.ts'
+} from '../src/domain/consultPanelState.ts'
 import {
   isCreateStatusOptionDisabled,
   isDoctorStoppedForSchedule,
   resolveScheduleSlotState
-} from '../src/utils/scheduleFormRules.ts'
-import { buildNoticePayload, validateNoticeDraft } from '../src/utils/noticeDraftRules.ts'
+} from '../src/domain/scheduleFormRules.ts'
+import { buildNoticePayload, validateNoticeDraft } from '../src/domain/noticeDraftRules.ts'
 
 test('支付倒计时与超时判定边界', () => {
   const pending = { status: 0, payStatus: 0, payDeadline: '2026-10-16 12:00:00' }
   const deadline = new Date('2026-10-16T12:00:00+08:00').getTime()
 
-  assert.equal(canPay(pending, deadline - 1), true)
-  assert.equal(canPay(pending, deadline), false)
-  assert.equal(canPay({ ...pending, payStatus: 1 }, deadline - 1), false)
-  assert.equal(canPay({ ...pending, payDeadline: null }, deadline - 1), false)
 
   assert.equal(needPayment(pending), true)
   assert.equal(needPayment(null), false)
   assert.equal(needPayment({ status: 1, payStatus: 0 }), false)
   assert.equal(canSubmitPayment(pending, deadline - 1), true)
   assert.equal(canSubmitPayment(pending, deadline), false)
+  assert.equal(canSubmitPayment({ ...pending, payStatus: 1 }, deadline - 1), false)
+  assert.equal(canSubmitPayment({ ...pending, payDeadline: null }, deadline - 1), false)
   assert.equal(canSubmitPayment({ ...pending, payDeadline: 'invalid' }, deadline - 1), false)
   assert.equal(isPayExpired(pending, deadline - 1), false)
   assert.equal(isPayExpired(pending, deadline), true)

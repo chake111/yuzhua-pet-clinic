@@ -3,6 +3,7 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "allowJs": true,
     "types": ["node"],
     "strict": true,
     "noUncheckedIndexedAccess": true,

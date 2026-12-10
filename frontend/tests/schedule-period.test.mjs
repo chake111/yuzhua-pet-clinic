@@ -12,7 +12,7 @@ import {
   nextAvailablePeriod,
   samePeriodTime,
   validateBatchTemplates
-} from '../src/utils/scheduleFormRules.ts'
+} from '../src/domain/scheduleFormRules.ts'
 
 const resolveLabel = (period) => ['', '上午', '下午', '夜间'][period] || ''
 

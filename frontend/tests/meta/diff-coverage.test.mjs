@@ -21,10 +21,17 @@ const SCRIPT_PATH = path.join(REPO_ROOT, 'tools', 'check-diff-coverage.mjs')
 const {
   evaluateDiffCoverage,
   formatReport,
+  isTargetSourceFile,
   parseDiffAddedLines,
   parseJacocoXml,
   parseLcov
 } = await import(pathToFileURL(SCRIPT_PATH).href)
+
+test('前端新增分层和既有状态层都纳入增量覆盖率', () => {
+  for (const layer of ['domain', 'realtime', 'composables', 'stores']) {
+    assert.equal(isTargetSourceFile('frontend/src/' + layer + '/logic.ts', 'ts'), true, layer)
+  }
+})
 
 const SAMPLE_JACOCO = `<?xml version="1.0" encoding="UTF-8"?>
 <report name="yuzhua-backend">
@@ -66,7 +73,7 @@ const SAMPLE_JACOCO = `<?xml version="1.0" encoding="UTF-8"?>
 
 const SAMPLE_LCOV = [
   'TN:',
-  'SF:src\\utils\\paymentDeadline.ts',
+  'SF:src\\domain\\paymentDeadline.ts',
   'DA:10,2',
   'DA:11,2',
   'DA:12,1',
@@ -134,8 +141,8 @@ test('JaCoCo XML：新增可执行行 >= 80% 时 PASS，< 80% 时 FAIL 并列明
 test('Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判定 >= 80% 与 < 80%', () => {
   const coverageMap = parseLcov(SAMPLE_LCOV)
   const diffPass = [
-    'diff --git a/frontend/src/utils/paymentDeadline.ts b/frontend/src/utils/paymentDeadline.ts',
-    '+++ b/frontend/src/utils/paymentDeadline.ts',
+    'diff --git a/frontend/src/domain/paymentDeadline.ts b/frontend/src/domain/paymentDeadline.ts',
+    '+++ b/frontend/src/domain/paymentDeadline.ts',
     '@@ -9,0 +10,5 @@',
     'diff --git a/frontend/src/api/types.ts b/frontend/src/api/types.ts',
     '+++ b/frontend/src/api/types.ts',
@@ -157,8 +164,8 @@ test('Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判
   assert.equal(passReport.files.length, 1)
 
   const diffFail = [
-    'diff --git a/frontend/src/utils/paymentDeadline.ts b/frontend/src/utils/paymentDeadline.ts',
-    '+++ b/frontend/src/utils/paymentDeadline.ts',
+    'diff --git a/frontend/src/domain/paymentDeadline.ts b/frontend/src/domain/paymentDeadline.ts',
+    '+++ b/frontend/src/domain/paymentDeadline.ts',
     '@@ -12,0 +13,2 @@'
   ].join('\n')
 

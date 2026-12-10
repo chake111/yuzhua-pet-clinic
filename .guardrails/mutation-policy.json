@@ -11,8 +11,9 @@
   },
   "ts": {
     "tier1": [
-      "frontend/src/utils/paymentDeadline.ts",
-      "frontend/src/utils/consultPanelState.ts"
+      "frontend/src/domain/paymentDeadline.ts",
+      "frontend/src/domain/consultPanelState.ts",
+      "frontend/src/domain/appointmentViewState.ts"
     ]
   }
 }

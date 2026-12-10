@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatPetHealthSummary, hasRealAllergy } from '../src/utils/allergy.ts'
+import { formatPetHealthSummary, hasRealAllergy } from '../src/domain/allergy.ts'
 
 test('空值、空白与纯标点不判定为真实过敏', () => {
   for (const raw of [null, undefined, '', '   ', '\t\n　', '。', '、，；！']) {
