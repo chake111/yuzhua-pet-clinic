@@ -17,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 账号被停用、令牌到期、角色/医生绑定变化后，静默保持的旧连接仍会收到业务内容。
  * 所以在真正写帧之前按接收方再查一次数据库。
  *
- * 推送在 afterCommit 时仍可能绑定已提交的事务资源。临时挂起资源，
- * 用独立的短查询读取提交后的账号和会话状态。
+ * 推送在 afterCommit 时仍可能绑定已提交的事务资源。
+ * {@link Propagation#NOT_SUPPORTED} 挂起这些资源，让准入查询读取已提交的账号和会话状态。
  * 依赖方向固定为 ConsultService → ConsultPush → ConsultDeliveryGuard → AccountGuard/Mapper，
  * 本类不反向依赖 Service，避免与 ConsultService 形成循环。
  */
