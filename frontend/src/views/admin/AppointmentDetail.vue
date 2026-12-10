@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -166,7 +167,7 @@ onMounted(() => { void load() })
           <el-button v-if="canFinish" @click="act('finish')">结束就诊</el-button>
         </div>
       </template>
-      <el-empty v-else description="暂无预约详情" />
+      <EmptyState v-else description="暂无预约详情" />
     </article>
   </div>
 </template>

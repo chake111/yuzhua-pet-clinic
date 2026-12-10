@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -114,11 +115,11 @@ onMounted(() => {
         <ChatSkeleton v-else-if="!session && loading" shell kind="admin" />
         <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
                       :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
-        <el-empty v-else description="找不到这个会话，或它不属于你">
+        <EmptyState v-else description="找不到这个会话，或它不属于你">
           <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
             <el-button tag="a" :href="href" type="primary" @click="navigate">返回列表</el-button>
           </router-link>
-        </el-empty>
+        </EmptyState>
       </section>
       <el-drawer v-if="session" v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"
                  :size="phone ? 'auto' : '400px'" :style="phone ? { maxHeight: '80dvh', borderRadius: '16px 16px 0 0' } : {}">

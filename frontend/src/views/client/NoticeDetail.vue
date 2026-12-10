@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -73,7 +74,7 @@ onMounted(() => {
           </router-link>
         </div>
       </template>
-      <el-empty v-else description="暂无公告内容" />
+      <EmptyState v-else description="暂无公告内容" />
     </div>
   </div>
 </template>

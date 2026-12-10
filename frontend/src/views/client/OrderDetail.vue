@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -479,7 +480,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <el-empty v-else-if="phase === 'empty'" description="暂无预约信息" />
+    <EmptyState v-else-if="phase === 'empty'" description="暂无预约信息" />
   </div>
 </template>
 

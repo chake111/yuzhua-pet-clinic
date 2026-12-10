@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -83,11 +84,11 @@ onMounted(() => {
           <el-icon class="arrow"><ArrowRight /></el-icon>
         </router-link>
 
-        <el-empty v-if="phase === 'empty'" description="暂无问诊会话">
+        <EmptyState v-if="phase === 'empty'" description="暂无问诊会话">
           <template #description>
             <p class="pc-muted">选择医生，即可发起免费图文问诊</p>
           </template>
-        </el-empty>
+        </EmptyState>
       </template>
     </div>
     <el-pagination v-if="total > 20" v-model:current-page="pageNum" :page-size="20" :total="total"

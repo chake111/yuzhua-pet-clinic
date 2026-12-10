@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -140,7 +141,7 @@ onMounted(() => {
 
         <PetForm v-model="petOpen" @saved="loadPets(true)" />
       </template>
-      <el-empty v-else description="暂无医生信息" />
+      <EmptyState v-else description="暂无医生信息" />
     </div>
   </div>
 </template>

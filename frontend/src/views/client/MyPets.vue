@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -134,9 +135,9 @@ onMounted(() => {
           </footer>
         </article>
 
-        <el-empty v-if="phase === 'empty'" description="还没有宠物档案">
+        <EmptyState v-if="phase === 'empty'" description="还没有宠物档案">
           <el-button type="primary" @click="add">添加第一只宠物</el-button>
-        </el-empty>
+        </EmptyState>
       </template>
     </div>
 

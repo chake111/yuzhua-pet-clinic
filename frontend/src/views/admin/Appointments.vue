@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { type LocationQueryRaw, type LocationQueryValue, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -297,10 +298,10 @@ onMounted(() => {
             </div>
           </article>
         </section>
-        <el-empty v-if="phase === 'empty'" :description="emptyText">
+        <EmptyState v-if="phase === 'empty'" :description="emptyText">
           <el-button v-if="isTodayOnly()" type="primary" @click="showWeek">查看未来 7 天</el-button>
           <el-button v-else @click="reset">回到今天</el-button>
-        </el-empty>
+        </EmptyState>
       </div>
       <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager"

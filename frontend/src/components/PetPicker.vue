@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { Plus, Select } from '@element-plus/icons-vue'
 import { PET_GENDER, text } from '@/utils/dict'
 import type { PetVo } from '@/api/types'
@@ -57,9 +58,9 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
       </span>
     </label>
   </div>
-  <el-empty v-else :image-size="60" description="还没有宠物档案，先添加一只">
+  <EmptyState v-else size="compact" description="还没有宠物档案，先添加一只">
     <el-button type="primary" plain @click="$emit('add')">添加宠物</el-button>
-  </el-empty>
+  </EmptyState>
 </template>
 
 <style scoped>
