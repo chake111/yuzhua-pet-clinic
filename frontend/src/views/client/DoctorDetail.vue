@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -235,7 +236,7 @@ async function load(): Promise<void> {
             </div>
           </Transition>
         </template>
-        <el-empty v-else description="近期暂无可预约时段" />
+        <EmptyState v-else description="近期暂无可预约时段" />
       </div>
 
       <div class="sec">
@@ -288,7 +289,7 @@ async function load(): Promise<void> {
         </router-link>
       </div>
     </template>
-    <el-empty v-else-if="phase === 'empty'" description="暂无医生信息" />
+    <EmptyState v-else-if="phase === 'empty'" description="暂无医生信息" />
   </div>
 </template>
 

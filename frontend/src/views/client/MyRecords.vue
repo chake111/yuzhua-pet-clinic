@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -70,11 +71,11 @@ onMounted(() => {
           </div>
         </div>
 
-        <el-empty v-if="phase === 'empty'" description="还没有病历记录">
+        <EmptyState v-if="phase === 'empty'" description="还没有病历记录">
           <router-link to="/doctors" custom v-slot="{ href, navigate }">
             <el-button tag="a" :href="href" type="primary" @click="navigate">去预约</el-button>
           </router-link>
-        </el-empty>
+        </EmptyState>
       </template>
     </div>
 

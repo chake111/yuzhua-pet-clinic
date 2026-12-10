@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -281,7 +282,7 @@ async function load(): Promise<void> {
         <span class="sk sk-area" />
       </div>
     </div>
-    <el-empty v-else-if="phase === 'empty'" description="暂无医生信息" />
+    <EmptyState v-else-if="phase === 'empty'" description="暂无医生信息" />
     <template v-else-if="doctor">
 
     <section class="who">
@@ -324,11 +325,11 @@ async function load(): Promise<void> {
           </div>
         </Transition>
       </div>
-      <el-empty v-else :image-size="60" description="该医生近 7 天暂无排班">
+      <EmptyState v-else size="compact" description="该医生近 7 天暂无排班">
         <router-link to="/doctors" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" @click="navigate">换一位医生</el-button>
         </router-link>
-      </el-empty>
+      </EmptyState>
       <p v-if="errors.scheduleId" id="booking-slot-error" class="field-error" role="alert">{{ errors.scheduleId }}</p>
     </section>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -209,7 +210,7 @@ onMounted(() => {
         </article>
 
         <div v-if="phase === 'empty'" class="pc-card empty-card">
-          <el-empty description="还没有收到评价" />
+          <EmptyState description="还没有收到评价" />
         </div>
       </template>
     </div>

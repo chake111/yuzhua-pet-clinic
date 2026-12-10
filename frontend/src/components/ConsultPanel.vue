@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
@@ -184,7 +185,7 @@ onBeforeUnmount(() => ctrl.unmount())
       </template>
 
       <ChatSkeleton v-if="emptyView === 'skeleton'" />
-      <el-empty v-else-if="emptyView === 'empty'" :image-size="60"
+      <EmptyState v-else-if="emptyView === 'empty'" size="compact"
                 :description="kind === 'client' ? '还没有消息，先说说宠物的情况' : (closed ? '暂无聊天记录' : '暂无消息，可先查看病情资料')" />
     </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
@@ -260,7 +261,7 @@ onMounted(() => { void load() })
             </div>
           </div>
           <template v-else>
-            <el-empty v-if="!msgs.length" description="还没有消息" :image-size="72" />
+            <EmptyState v-if="!msgs.length" description="还没有消息" size="compact" />
             <div v-for="m in msgs" :key="m.id" class="msg" :class="[(m.senderRole || '').toLowerCase(), { hidden: m.hidden === 1 }]">
               <div class="meta">
                 <b>{{ m.senderRole === 'SYSTEM' ? '系统' : (m.senderName || roleName(m)) }}</b>

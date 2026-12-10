@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import type { ScheduleVo, Schema } from '@/api/types'
 import { schedulePage } from '@/api/admin'
@@ -115,7 +116,7 @@ onBeforeUnmount(() => {
               </li>
             </ul>
           </section>
-          <el-empty v-if="phase === 'empty'" description="没有符合条件的排班" />
+          <EmptyState v-if="phase === 'empty'" description="没有符合条件的排班" />
         </div>
         <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                        :total="total" layout="prev, pager, next" :pager-count="5" background small class="pager" @current-change="load" />

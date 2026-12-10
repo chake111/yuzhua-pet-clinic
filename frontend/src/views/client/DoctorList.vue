@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -108,7 +109,7 @@ onMounted(() => {
       <DoctorCardSkeleton v-if="phase === 'initial'" />
       <template v-else-if="phase !== 'failed'">
         <DoctorCard v-for="d in list" :key="d.id" :doctor="d" />
-        <el-empty v-if="phase === 'empty'" description="没有符合条件的医生，换个科室或关键词试试" />
+        <EmptyState v-if="phase === 'empty'" description="没有符合条件的医生，换个科室或关键词试试" />
       </template>
     </div>
 

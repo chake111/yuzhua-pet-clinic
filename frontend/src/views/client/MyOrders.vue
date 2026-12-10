@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -187,11 +188,11 @@ onBeforeUnmount(() => {
           <p class="pc-muted ct">下单于 {{ toDateTime(o.createTime) }}</p>
         </article>
 
-        <el-empty v-if="phase === 'empty'" description="还没有预约记录">
+        <EmptyState v-if="phase === 'empty'" description="还没有预约记录">
           <router-link to="/doctors" custom v-slot="{ href, navigate }">
             <el-button tag="a" :href="href" type="primary" @click="navigate">去找医生</el-button>
           </router-link>
-        </el-empty>
+        </EmptyState>
       </template>
     </div>
 
