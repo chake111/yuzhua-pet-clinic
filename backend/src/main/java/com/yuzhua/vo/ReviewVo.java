@@ -7,10 +7,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record ReviewVo(
-        @Nullable Long id,
-        @Nullable Long appointmentId,
-        @Nullable Long doctorId,
-        @Nullable Long departmentId,
+        Long id,
+        Long appointmentId,
+        Long doctorId,
+        Long departmentId,
         @Nullable Integer rating,
         @Nullable Integer attitudeScore,
         @Nullable Integer effectScore,

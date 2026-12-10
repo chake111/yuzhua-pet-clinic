@@ -18,6 +18,7 @@ import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.security.JwtUtils;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
+import com.yuzhua.vo.AdminProfileVo;
 import com.yuzhua.vo.LoginVo;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
@@ -201,8 +202,8 @@ class AdminUserServiceTest {
         admin.setStatus(EnableStatus.ENABLED);
         when(adminUserMapper.selectById(5L)).thenReturn(admin);
 
-        LoginVo vo = service.current();
-        assertThat(vo.token()).isNull();
+        AdminProfileVo vo = service.current();
+        assertThat(vo.typ()).isEqualTo(TokenType.ADMIN);
         assertThat(vo.id()).isEqualTo(5L);
         assertThat(vo.name()).isEqualTo("张管理");
         assertThat(vo.avatar()).isEqualTo("/api/uploads/a.png");

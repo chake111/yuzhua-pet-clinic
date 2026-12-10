@@ -6,9 +6,9 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 public record DepartmentVo(
-        @Nullable Long id,
-        @Nullable String name,
-        @Nullable String code,
+        Long id,
+        String name,
+        String code,
         @Nullable String icon,
         @Nullable String description,
         @Nullable Integer sort,

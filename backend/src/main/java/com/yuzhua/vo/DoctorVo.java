@@ -7,12 +7,12 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record DoctorVo(
-        @Nullable Long id,
-        @Nullable String name,
+        Long id,
+        String name,
         @Nullable String avatar,
         @Nullable Integer gender,
         @Nullable String title,
-        @Nullable Long departmentId,
+        Long departmentId,
         @Nullable String specialty,
         @Nullable String introduction,
         @Nullable Integer workYears,

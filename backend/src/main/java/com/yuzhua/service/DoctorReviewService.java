@@ -203,10 +203,10 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         String userNickname = masked ? "匿名用户" : (u == null ? null : u.getNickname());
         String userAvatar = masked ? null : (u == null ? null : u.getAvatar());
         return new ReviewVo(
-                r.getId(),
-                r.getAppointmentId(),
-                r.getDoctorId(),
-                r.getDepartmentId(),
+                Objects.requireNonNull(r.getId()),
+                Objects.requireNonNull(r.getAppointmentId()),
+                Objects.requireNonNull(r.getDoctorId()),
+                Objects.requireNonNull(r.getDepartmentId()),
                 r.getRating(),
                 r.getAttitudeScore(),
                 r.getEffectScore(),

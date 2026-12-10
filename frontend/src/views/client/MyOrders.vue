@@ -175,9 +175,6 @@ onBeforeUnmount(() => {
                 <el-button size="small" @click="cancel(o)">取消</el-button>
                 <el-button size="small" type="primary" :loading="payingId === o.id" :disabled="!canPay(o, now) || (payingId !== null && payingId !== o.id)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
               </template>
-              <router-link v-if="o.sessionId && o.status !== 3" :to="`/consult/${o.sessionId}`" custom v-slot="{ href, navigate }">
-                <el-button tag="a" :href="href" size="small" @click="navigate">去问诊</el-button>
-              </router-link>
               <router-link v-if="o.recordId" :to="`/record/${o.recordId}`" custom v-slot="{ href, navigate }">
                 <el-button tag="a" :href="href" size="small" @click="navigate">病历</el-button>
               </router-link>

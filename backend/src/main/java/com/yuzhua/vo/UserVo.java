@@ -7,8 +7,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record UserVo(
-        @Nullable Long id,
-        @Nullable String username,
+        Long id,
+        String username,
         @Nullable String nickname,
         @Nullable String avatar,
         @Nullable String phone,

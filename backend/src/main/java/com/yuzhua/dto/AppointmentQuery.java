@@ -6,11 +6,13 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.jspecify.annotations.Nullable;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springdoc.core.annotations.ParameterObject;
 
 import java.time.LocalDate;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@ParameterObject
 public class AppointmentQuery extends PageQuery {
 
     private @Nullable Long doctorId;

@@ -302,13 +302,13 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">调整</el-button>
+            <el-button link type="primary" size="small" @click="openEdit(row as ScheduleVo)">调整</el-button>
             <el-button link :type="row.status === 1 ? 'warning' : 'success'" size="small"
                        :disabled="isScheduleSlotDisabled(row)"
-                       :title="isScheduleSlotDisabled(row) ? '请先恢复医生出诊' : ''" @click="toggleStop(row)">
+                       :title="isScheduleSlotDisabled(row) ? '请先恢复医生出诊' : ''" @click="toggleStop(row as ScheduleVo)">
               {{ row.status === 1 ? '停诊' : '恢复' }}
             </el-button>
-            <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
+            <el-button link type="danger" size="small" @click="del(row as ScheduleVo)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>

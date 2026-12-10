@@ -17,7 +17,6 @@ import com.yuzhua.security.JwtUtils;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.LoginVo;
-import com.yuzhua.vo.UserDetailVo;
 import com.yuzhua.vo.UserVo;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -33,8 +33,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
 
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
-    private final PetService petService;
-    private final AppointmentService appointmentService;
     private final FileStorageService fileStorage;
 
     /** 校验账号与手机号唯一后创建用户端账号（初始令牌版本为 1）并签发登录令牌。 */
@@ -145,18 +143,12 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         return PageResult.of(page, page.getRecords().stream().map(SysUserService::toVo).toList());
     }
 
-    private static final int DETAIL_APPOINTMENT_LIMIT = 20;
-
-    public UserDetailVo detailForAdmin(Long userId) {
-        SysUser u = getById(userId);
-        if (u == null) {
+    public UserVo findForAdmin(Long userId) {
+        SysUser user = getById(userId);
+        if (user == null) {
             throw BizException.notFound("用户");
         }
-        return new UserDetailVo(
-                toVo(u),
-                petService.listByUser(userId),
-                appointmentService.listByUserForAdmin(userId, DETAIL_APPOINTMENT_LIMIT)
-        );
+        return toVo(user);
     }
 
     private LoginVo issueToken(SysUser u) {
@@ -171,8 +163,8 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
 
         return new LoginVo(
                 jwtUtils.create(lu),
-                u.getId(),
-                u.getUsername(),
+                Objects.requireNonNull(u.getId()),
+                Objects.requireNonNull(u.getUsername()),
                 u.getNickname(),
                 u.getAvatar(),
                 u.getPhone(),
@@ -187,8 +179,8 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
 
     private static UserVo toVo(SysUser u) {
         return new UserVo(
-                u.getId(),
-                u.getUsername(),
+                Objects.requireNonNull(u.getId()),
+                Objects.requireNonNull(u.getUsername()),
                 u.getNickname(),
                 u.getAvatar(),
                 u.getPhone(),

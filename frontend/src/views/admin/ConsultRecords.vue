@@ -217,9 +217,9 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openRoom(row)">查看记录</el-button>
+            <el-button link type="primary" size="small" @click="openRoom(row as ConsultSessionVo)">查看记录</el-button>
             <template v-if="store.isAdmin">
-              <el-dropdown v-if="!row.moderateStatus" trigger="click" @command="(v) => moderate(row, v)">
+              <el-dropdown v-if="!row.moderateStatus" trigger="click" @command="(v) => moderate(row as ConsultSessionVo, v)">
                 <el-button link type="warning" size="small">处置<el-icon><ArrowDown /></el-icon></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
@@ -228,7 +228,7 @@ onMounted(() => { void load() })
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
-              <el-button v-else link type="success" size="small" @click="moderate(row, 0)">撤销处置</el-button>
+              <el-button v-else link type="success" size="small" @click="moderate(row as ConsultSessionVo, 0)">撤销处置</el-button>
             </template>
           </template>
         </el-table-column>

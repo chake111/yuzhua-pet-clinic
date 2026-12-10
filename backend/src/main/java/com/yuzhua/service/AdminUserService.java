@@ -16,6 +16,7 @@ import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.security.JwtUtils;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
+import com.yuzhua.vo.AdminProfileVo;
 import com.yuzhua.vo.LoginVo;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -52,12 +54,12 @@ public class AdminUserService extends ServiceImpl<AdminUserMapper, AdminUser> {
         return issueToken(a);
     }
 
-    public LoginVo current() {
+    public AdminProfileVo current() {
         AdminUser a = getById(UserContext.requireId());
         if (a == null) {
             throw new BizException(401, "账号不存在");
         }
-        return toLoginVo(null, a, doctorOf(a));
+        return toProfile(a, doctorOf(a));
     }
 
     /** 校验当前登录账号与原密码后，同一条 {@code UPDATE} 写入新密码并递增 {@code token_version}，使此前签发的后台令牌在 {@code AccountGuard} 立即失效。 */
@@ -85,24 +87,24 @@ public class AdminUserService extends ServiceImpl<AdminUserMapper, AdminUser> {
         lu.setDoctorId(a.getDoctorId());
         lu.setTokenVersion(a.getTokenVersion());
 
-        return toLoginVo(jwtUtils.create(lu), a, d);
+        AdminProfileVo profile = toProfile(a, d);
+        return new LoginVo(jwtUtils.create(lu), profile.id(), profile.username(), profile.name(), profile.avatar(),
+                a.getPhone(), a.getEmail(), profile.typ(), profile.role(), profile.doctorId(), profile.doctorName(),
+                profile.departmentName());
     }
 
-    private LoginVo toLoginVo(@Nullable String token, AdminUser a, @Nullable Doctor d) {
+    private AdminProfileVo toProfile(AdminUser a, @Nullable Doctor d) {
         String doctorName = d == null ? null : d.getName();
         String departmentName = null;
         if (d != null) {
             Department dep = departmentMapper.selectById(d.getDepartmentId());
             departmentName = dep == null ? null : dep.getName();
         }
-        return new LoginVo(
-                token,
-                a.getId(),
-                a.getUsername(),
+        return new AdminProfileVo(
+                Objects.requireNonNull(a.getId()),
+                Objects.requireNonNull(a.getUsername()),
                 a.getRealName(),
                 avatarOf(a, d),
-                a.getPhone(),
-                a.getEmail(),
                 TokenType.ADMIN,
                 a.getRole() == null ? null : UserRole.fromCode(a.getRole().code()),
                 a.getDoctorId(),

@@ -113,7 +113,10 @@ class DoctorReviewServiceTest {
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("评价过");
 
-        when(reviewMapper.insert(any(DoctorReview.class))).thenReturn(1);
+        when(reviewMapper.insert(any(DoctorReview.class))).thenAnswer(inv -> {
+            ((DoctorReview) inv.getArgument(0)).setId(7L);
+            return 1;
+        });
         ReviewVo vo = service.submit(new ReviewForm(11L, 5, null, null, " ", " ", 1));
         assertThat(vo.attitudeScore()).isEqualTo(5);
         assertThat(vo.effectScore()).isEqualTo(5);

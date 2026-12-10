@@ -68,7 +68,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addMapping("/**")
                 // 原因: 显式传入空数组覆写 Spring 默认通配，空配置时仅同源可写且不再下发 allowCredentials
                 .allowedOrigins(props.getSecurity().getAllowedOrigins().toArray(String[]::new))
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 // 原因: 跨域直连调试时暴露追踪号给浏览器脚本，同源 nginx 代理不受此限制
                 .exposedHeaders("Authorization", "X-Trace-Id")

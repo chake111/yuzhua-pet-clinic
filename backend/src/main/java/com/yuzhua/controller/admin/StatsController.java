@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,13 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "管理后台-数据统计")
 @RestController
-@RequestMapping("/admin/stats")
+@RequestMapping(value = "/admin/stats", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
 public class StatsController {
 
     private final StatsService statsService;
 
-    @Operation(summary = "看板汇总：数字卡片 + ECharts 图表数据")
+    @Operation(operationId = "adminStatsDashboard", summary = "看板汇总：数字卡片 + ECharts 图表数据")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
     @GetMapping("/dashboard")
     public Result<DashboardVo> dashboard(@RequestParam(required = false) @Nullable Integer days) {

@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,14 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "用户端-预约问诊")
 @RestController
-@RequestMapping("/client/appointment")
+@RequestMapping(value = "/client/appointment", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final MedicalRecordService recordService;
 
-    @Operation(summary = "下单预约（占用号源，30 分钟内需支付）",
+    @Operation(operationId = "clientAppointmentCreate", summary = "下单预约（占用号源，30 分钟内需支付）",
             description = "可选请求头 Idempotency-Key（8–64 字符，仅限字母数字与 . _ : -）；"
                     + "同一用户携带同一个键重放时返回原单，不重复占号")
     @PostMapping
@@ -44,33 +45,33 @@ public class AppointmentController {
         return Result.ok("预约成功，请在有效期内支付", appointmentService.create(req, idemKey));
     }
 
-    @Operation(summary = "模拟支付")
+    @Operation(operationId = "clientAppointmentPay", summary = "模拟支付")
     @PostMapping("/{id}/pay")
     public Result<AppointmentVo> pay(@PathVariable Long id) {
         return Result.ok("支付成功", appointmentService.pay(id));
     }
 
-    @Operation(summary = "取消预约（号源退回池子，已支付则标记退款）")
+    @Operation(operationId = "clientAppointmentCancel", summary = "取消预约（号源退回池子，已支付则标记退款）")
     @PostMapping("/{id}/cancel")
     public EmptyResult cancel(@PathVariable Long id, @RequestBody(required = false) @Valid @Nullable CancelForm req) {
         appointmentService.cancelByUser(id, req == null ? null : req.reason());
         return EmptyResult.ok("已取消，号源已退回");
     }
 
-    @Operation(summary = "我的预约分页")
+    @Operation(operationId = "clientAppointmentPage", summary = "我的预约分页")
     @GetMapping("/page")
     public Result<PageResult<AppointmentVo>> page(@RequestParam(required = false) @Nullable AppointmentStatus status,
                                                   PageQuery query) {
         return Result.ok(appointmentService.pageMine(status, query));
     }
 
-    @Operation(summary = "预约详情")
+    @Operation(operationId = "clientAppointmentDetail", summary = "预约详情")
     @GetMapping("/{id}")
     public Result<AppointmentVo> detail(@PathVariable Long id) {
         return Result.ok(appointmentService.detail(id));
     }
 
-    @Operation(summary = "这次预约的病历（医生未写则为空）")
+    @Operation(operationId = "clientAppointmentRecord", summary = "这次预约的病历（医生未写则为空）")
     @GetMapping("/{id}/record")
     public OptionalResult<MedicalRecordVo> record(@PathVariable Long id) {
         return OptionalResult.of(recordService.ofAppointmentForOwner(id));

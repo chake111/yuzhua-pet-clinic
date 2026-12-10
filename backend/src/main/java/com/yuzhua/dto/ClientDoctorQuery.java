@@ -1,13 +1,14 @@
 package com.yuzhua.dto;
 
-import com.yuzhua.domain.enums.EnableStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.jspecify.annotations.Nullable;
+import org.springdoc.core.annotations.ParameterObject;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class DoctorQuery extends PageQuery {
+@ParameterObject
+public class ClientDoctorQuery extends PageQuery {
 
     private @Nullable Long departmentId;
 
@@ -15,5 +16,4 @@ public class DoctorQuery extends PageQuery {
 
     private @Nullable String sort;
 
-    private @Nullable EnableStatus status;
 }

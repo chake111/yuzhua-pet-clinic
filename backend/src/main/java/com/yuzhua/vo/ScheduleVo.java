@@ -10,12 +10,12 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 public record ScheduleVo(
-        @Nullable Long id,
-        @Nullable Long doctorId,
-        @Nullable LocalDate workDate,
-        @Nullable SchedulePeriod period,
-        @Nullable LocalTime startTime,
-        @Nullable LocalTime endTime,
+        Long id,
+        Long doctorId,
+        LocalDate workDate,
+        SchedulePeriod period,
+        LocalTime startTime,
+        LocalTime endTime,
         @Nullable Integer totalNum,
         @Nullable Integer remainNum,
         @Nullable Integer lastQueueNo,
