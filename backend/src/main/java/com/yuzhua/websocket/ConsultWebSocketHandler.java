@@ -138,7 +138,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     /**
-     * 每帧使用独立追踪号关联验活、业务处理和推送日志。解析失败由解析器发出错误帧，随后结束本帧处理。
+     * 每次入站处理使用独立追踪号，使验活、解析与业务日志可以关联。回调退出时还原线程的追踪上下文。
      */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
@@ -165,7 +165,10 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         runAs(conn, () -> dispatch(conn, frame));
     }
 
-    /** 停机清理：取消所有待鉴权超时任务并立即关闭超时调度线程池。 */
+    /**
+     * 停机时持待鉴权对象的锁写入 CLOSED，让随后取得同一把锁的超时任务直接退出。
+     * 清空待鉴权映射后重置对应计数，再关闭调度线程池。已鉴权连接由 WebSocket 的关闭回调清理。
+     */
     @Override
     public void destroy() {
         for (PendingAuth pending : pendingAuths.values()) {

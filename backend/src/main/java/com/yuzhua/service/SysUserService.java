@@ -122,7 +122,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 .eq(SysUser::getId, u.getId()));
     }
 
-    /** 停用后账号守卫立即拒绝既有令牌。恢复启用后，版本匹配且仍在有效期内的令牌可继续使用。 */
+    /** 账号守卫按数据库当前状态判定访问权限。停用改变可用状态，改密通过递增令牌版本撤销旧令牌。 */
     @Transactional
     public void changeStatus(Long userId, EnableStatus status) {
         if (getById(userId) == null) {

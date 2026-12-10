@@ -20,10 +20,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 鉴权拦截器。校验 JWT、区分两套登录体系，并回查账号状态。
+ * 隔离用户端与后台两套登录体系。
  *
- * 回查 status 是为了补 JWT 无状态的老洞：管理员禁用某账号后，
- * 其手上未过期的 token 应立即失效。代价是每请求两次索引查询，本项目量级下可接受。
+ * 受保护请求签名通过后仍需回查账号状态和令牌版本，使停用与改密作用于已经签发的令牌。
  */
 @Slf4j
 @RequiredArgsConstructor

@@ -73,7 +73,7 @@ public class ConsultDeliveryGuard {
         return s != null && isMember(receiver, s) ? Decision.OK : Decision.SESSION_DENIED;
     }
 
-    /** 控制帧（READY / PONG / 普通 ERROR）：只核对账号与令牌 */
+    /** 控制帧没有会话目标。按连接绑定的身份回查账号状态和版本，并检查令牌有效期。 */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkAccount(LoginUser receiver) {
         return accountGuard.active(receiver) ? Decision.OK : Decision.ACCOUNT_INVALID;
