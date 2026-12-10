@@ -170,6 +170,20 @@ class ReleaseTest(unittest.TestCase):
         self.assertFalse((self.deploy / ".release-snapshots/pending").exists())
         self.assertEqual((self.deploy / "compose.yaml").read_bytes(), self.base_compose)
 
+    def test_rollback_stops_before_pulling_or_replacing_files_when_candidate_manifest_is_missing(self):
+        candidate = self.stage(1, "b")
+        self.phase("activate", candidate)
+        snapshots = self.deploy / ".release-snapshots"
+        (snapshots / f"switch-{candidate[1]}" / "candidate-manifest.json").unlink()
+        pulled = self.state / "pulled"
+        previous_pulls = pulled.read_bytes()
+
+        self.phase("rollback", candidate, success=False)
+
+        self.assertEqual(pulled.read_bytes(), previous_pulls)
+        self.assert_version("b")
+        self.assertTrue((snapshots / "pending").exists())
+
     def test_first_smoke_failure_then_failure_after_a_successful_release(self):
         failed = self.stage(1, "b")
         (self.state / "fail-smoke").write_text(refs("b")[0].split("@")[1])
@@ -191,6 +205,7 @@ class ReleaseTest(unittest.TestCase):
         failed_again = self.stage(3, "c")
         (self.state / "fail-up").write_text(refs("c")[0])
         self.phase("activate", failed_again, success=False)
+        (self.deploy / ".release-snapshots" / f"switch-{failed_again[1]}" / "candidate-paths").unlink()
         (self.state / "pulled").unlink()
         self.phase("rollback", failed_again)
         self.assert_version("b")

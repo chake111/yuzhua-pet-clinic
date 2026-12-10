@@ -352,6 +352,9 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
     currentFetchImpl = async () => new Response(null, { status: 204 })
     assert.equal(await get('/client/home'), undefined)
 
+    currentFetchImpl = async () => jsonResponse({ code: 200, data: null })
+    assert.equal(await get('/client/home'), null)
+
     currentFetchImpl = async () => new Response(null, { status: 200 })
     await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
 

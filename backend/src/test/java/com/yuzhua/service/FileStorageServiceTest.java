@@ -72,8 +72,10 @@ class FileStorageServiceTest {
                 "/api/images/%2e/a.png", valid + "?x=1", valid + "#anchor", valid + " ", "https://example.com/a.png")) {
             assertThat(catchThrowable(() -> service.validateSingleUploadUrl(invalid))).isInstanceOf(BizException.class);
         }
-        assertThat(catchThrowable(() -> service.validateUploadUrls(valid + ",https://example.com/a.png")))
-                .isInstanceOf(BizException.class);
+        for (String invalid : List.of(valid + ",https://example.com/a.png", valid + ", " + valid,
+                valid + ",," + valid, valid + ",")) {
+            assertThat(catchThrowable(() -> service.validateUploadUrls(invalid))).isInstanceOf(BizException.class);
+        }
     }
 
     @Test

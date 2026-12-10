@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -486,7 +487,11 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         List<Conn> targets = registry.inRoom(roomId);
         for (Conn c : targets) {
             if (exceptKey == null || !exceptKey.equals(c.getKey())) {
-                write(c, roomId, payload);
+                try {
+                    write(c, roomId, payload);
+                } catch (DataAccessException e) {
+                    log.warn("问诊广播资格校验失败 sessionId={} receiver={}", roomId, c.getKey(), e);
+                }
             }
         }
     }

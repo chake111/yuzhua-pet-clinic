@@ -149,6 +149,11 @@ class ObservabilityIT extends MySqlITSupport {
                 .returnResult().getResponseBody();
         assertThat(home).contains("\"code\":200");
 
+        rest().get().uri("/admin/nonexistent").exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.code").isEqualTo(404);
+        rest().get().uri("/admin/stats/dashboard").exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.code").isEqualTo(401);
+
         String adminToken = loginAdminToken(mockMvc, "itadmin");
         String notFound = rest().get().uri("/admin/nonexistent")
                 .header(authHeaderName(), bearer(adminToken))

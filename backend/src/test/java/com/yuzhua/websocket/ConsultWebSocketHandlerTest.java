@@ -19,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -328,6 +329,38 @@ class ConsultWebSocketHandlerTest {
             afterBatch.accept(ids);
             return null;
         }).when(consultService).markRead(eq(sessionId), any());
+    }
+
+    @Test
+    void readContinuesAfterPresenceAndReceiptDeliveryChecksFail() throws Exception {
+        when(consultService.recent(30L, 20)).thenReturn(List.of());
+        handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"SUBSCRIBE\",\"sessionId\":30}"));
+        sentPayloads.clear();
+
+        LoginUser doctor = new LoginUser(88L, "doc1", "王医生", null, TokenType.ADMIN, UserRole.DOCTOR, 1L, 1, null);
+        when(accountGuard.active(argThat(u -> u != null && Long.valueOf(88L).equals(u.getId())))).thenReturn(true);
+        List<String> doctorPayloads = new ArrayList<>();
+        WebSocketSession doctorWs = mockSession(doctorPayloads);
+        establishAndAuth(handler, doctorWs, jwtUtils.create(doctor), null);
+        doctorPayloads.clear();
+
+        when(deliveryGuard.checkBusiness(any(), eq(30L)))
+                .thenThrow(new DataAccessResourceFailureException("presence check unavailable"),
+                        new DataAccessResourceFailureException("receipt check unavailable"))
+                .thenReturn(ConsultDeliveryGuard.Decision.OK);
+        doAnswer(invocation -> {
+            java.util.function.Consumer<List<Long>> afterBatch = invocation.getArgument(1);
+            assertThat(registry.find(ConsultSocketRegistry.keyOf(doctor)).getRooms()).doesNotContain(30L);
+            afterBatch.accept(List.of(101L));
+            afterBatch.accept(List.of(102L));
+            return null;
+        }).when(consultService).markRead(eq(30L), any());
+
+        handler.handleTextMessage(doctorWs, new TextMessage("{\"type\":\"READ\",\"sessionId\":30}"));
+
+        assertThat(doctorPayloads).isEmpty();
+        assertThat(sentPayloads).hasSize(1);
+        assertThat(mapper.readTree(sentPayloads.getFirst()).path("readMessageIds").get(0).asLong()).isEqualTo(102L);
     }
 
     @Test

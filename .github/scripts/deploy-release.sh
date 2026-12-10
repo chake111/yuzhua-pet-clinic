@@ -192,12 +192,17 @@ rollback() {
         rm -f -- "$marker"
         return
     fi
+    local candidate_manifest="$saved/candidate-manifest.json"
+    if [[ ! -f $candidate_manifest || ! -r $candidate_manifest ]]; then
+        printf 'Cannot roll back without the saved candidate manifest: %s\n' "$candidate_manifest" >&2
+        return 1
+    fi
     verify_manifest "$baseline" "$baseline/.deploy-manifest.json"
+    manifest_paths "$baseline/.deploy-manifest.json" > "$saved/restore-paths"
+    manifest_paths "$candidate_manifest" > "$saved/candidate-paths"
     load_refs "$baseline/refs"
     docker pull "$backend_ref" >&2
     docker pull "$web_ref" >&2
-    manifest_paths "$baseline/.deploy-manifest.json" > "$saved/restore-paths"
-    manifest_paths "$saved/candidate-manifest.json" > "$saved/candidate-paths"
     remove_managed "$saved/candidate-paths"
     remove_managed "$saved/restore-paths"
     copy_managed "$baseline" . "$saved/restore-paths"
