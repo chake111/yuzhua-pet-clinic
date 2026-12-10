@@ -23,6 +23,11 @@ on:
   pull_request:
 `
 
+test('部署已有镜像时由发布解析结果决定是否进入生产审批', () => {
+  const deploy = fs.readFileSync(new URL('../workflows/deploy.yml', import.meta.url), 'utf8')
+  assert.match(deploy, /\n  deploy:\r?\n(?:    [^\r\n]+\r?\n)*?    needs: resolve\r?\n    if: \$\{\{ !cancelled\(\) && needs\.resolve\.result == 'success' \}\}/)
+})
+
 function workflow(filePath, content) {
   return { path: filePath, content }
 }
