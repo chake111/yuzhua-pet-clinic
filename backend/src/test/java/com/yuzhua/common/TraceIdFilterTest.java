@@ -10,9 +10,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -108,5 +110,24 @@ class TraceIdFilterTest {
         }
         assertNotNull(response.getHeader(TraceIdFilter.HEADER));
         assertNull(MDC.get(TraceIdFilter.MDC_KEY));
+    }
+
+    @Test
+    void nestedWorkRestoresTheCallerTraceAfterAnException() {
+        TraceIdFilter.runWithTraceId(() -> {
+            String outer = TraceIdFilter.current();
+            assertNotNull(outer);
+            assertTrue(outer.matches("[0-9a-f]{32}"));
+            assertThrows(IllegalStateException.class, () -> TraceIdFilter.runWithTraceId(() -> {
+                String nested = TraceIdFilter.current();
+                assertNotNull(nested);
+                assertNotEquals(outer, nested);
+                throw new IllegalStateException("controlled failure");
+            }));
+            assertEquals(outer, TraceIdFilter.current());
+        });
+        assertNull(TraceIdFilter.current());
+        var context = MDC.getCopyOfContextMap();
+        assertFalse(context != null && context.containsKey(TraceIdFilter.MDC_KEY));
     }
 }

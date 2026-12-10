@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -131,6 +132,7 @@ class ConsultWebSocketHandlerTest {
         when(consultService.send(12L, ConsultMsgType.TEXT, "你好")).thenAnswer(inv -> {
             assertThat(UserContext.get()).isNotNull();
             assertThat(UserContext.get().getId()).isEqualTo(7L);
+            assertThat(registry.inRoom(12L)).isEmpty();
             return saved;
         });
 
@@ -215,7 +217,7 @@ class ConsultWebSocketHandlerTest {
 
         docPayloads.clear();
         sentPayloads.clear();
-        when(consultService.markRead(16L)).thenReturn(List.of(101L));
+        replyWithReadIds(16L, List.of(101L));
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":16}"));
         assertEquals("READ", mapper.readTree(docPayloads.get(0)).get("type").asString());
 
@@ -230,7 +232,7 @@ class ConsultWebSocketHandlerTest {
         when(accountGuard.active(any())).thenReturn(false);
         sentPayloads.clear();
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"PING\"}"));
-        assertEquals("ERROR", mapper.readTree(sentPayloads.get(0)).get("type").asString());
+        assertThat(sentPayloads).isEmpty();
         verify(wsSession).close(CloseStatus.POLICY_VIOLATION.withReason("account disabled"));
     }
 
@@ -299,19 +301,27 @@ class ConsultWebSocketHandlerTest {
         establishAndAuth(handler, docWs, jwtUtils.create(docUser), 30L);
 
         docPayloads.clear();
-        when(consultService.markRead(30L)).thenReturn(List.of());
+        replyWithReadIds(30L, List.of());
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":30}"));
-        verify(consultService, org.mockito.Mockito.times(2)).requireMember(30L);
+        verify(consultService).requireMember(30L);
         assertThat(docPayloads).hasSize(1);
         assertThat(mapper.readTree(docPayloads.get(0)).get("readMessageIds")).isEmpty();
 
         docPayloads.clear();
         List<Long> bulkIds = LongStream.rangeClosed(1L, 205L).boxed().toList();
-        when(consultService.markRead(30L)).thenReturn(bulkIds);
+        replyWithReadIds(30L, bulkIds);
         handler.handleTextMessage(wsSession, new TextMessage("{\"type\":\"READ\",\"sessionId\":30}"));
         assertThat(docPayloads).hasSize(2);
         assertThat(mapper.readTree(docPayloads.get(0)).get("readMessageIds")).hasSize(200);
         assertThat(mapper.readTree(docPayloads.get(1)).get("readMessageIds")).hasSize(5);
+    }
+
+    private void replyWithReadIds(long sessionId, List<Long> ids) {
+        doAnswer(invocation -> {
+            java.util.function.Consumer<List<Long>> afterBatch = invocation.getArgument(1);
+            afterBatch.accept(ids);
+            return null;
+        }).when(consultService).markRead(eq(sessionId), any());
     }
 
     @Test

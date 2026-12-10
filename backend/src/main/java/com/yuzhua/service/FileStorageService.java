@@ -2,9 +2,10 @@ package com.yuzhua.service;
 
 import com.yuzhua.common.BizException;
 import com.yuzhua.props.AppProperties;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -19,10 +20,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class FileStorageService {
 
     private static final Set<String> ALLOWED_EXT = Set.of("jpg", "jpeg", "png", "gif", "webp");
@@ -34,8 +35,25 @@ public class FileStorageService {
     private static final int JPEG_SOI_0 = 0xff;
     private static final int JPEG_SOI_1 = 0xd8;
     private static final int WEBP_TAG_OFFSET = 8;
+    private static final Pattern UPLOAD_PATH = Pattern.compile("[A-Za-z0-9_/-][A-Za-z0-9_./-]*");
 
     private final AppProperties props;
+    private final UsableSpace usableSpace;
+
+    @Autowired
+    public FileStorageService(AppProperties props) {
+        this(props, base -> Files.getFileStore(base).getUsableSpace());
+    }
+
+    FileStorageService(AppProperties props, UsableSpace usableSpace) {
+        this.props = props;
+        this.usableSpace = usableSpace;
+    }
+
+    @FunctionalInterface
+    interface UsableSpace {
+        long of(Path base) throws IOException;
+    }
 
     public String store(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -58,6 +76,10 @@ public class FileStorageService {
         String filename = UUID.randomUUID().toString().replace("-", "") + "." + ext;
 
         try {
+            Files.createDirectories(base);
+            if (usableSpace.of(base) - file.getSize() < props.getUpload().getMinFreeBytes()) {
+                throw new BizException(HttpStatus.SERVICE_UNAVAILABLE.value(), "上传空间不足，请稍后重试");
+            }
             Files.createDirectories(targetDir);
             file.transferTo(targetDir.resolve(filename));
         } catch (IOException e) {
@@ -65,6 +87,32 @@ public class FileStorageService {
             throw new BizException(500, "文件上传失败，请重试");
         }
         return props.getUpload().getUrlPrefix() + "/" + subDir + "/" + filename;
+    }
+
+    public void validateSingleUploadUrl(@Nullable String url) {
+        if (url != null && !url.isBlank()) {
+            requireUploadUrl(url);
+        }
+    }
+
+    public void validateUploadUrls(@Nullable String urls) {
+        if (urls != null && !urls.isBlank()) {
+            for (String url : urls.split(",", -1)) {
+                requireUploadUrl(url);
+            }
+        }
+    }
+
+    private void requireUploadUrl(String url) {
+        String prefix = props.getUpload().getUrlPrefix() + "/";
+        if (url.startsWith(prefix)) {
+            String path = url.substring(prefix.length());
+            if (UPLOAD_PATH.matcher(path).matches() && !path.startsWith("/") && !path.endsWith("/")
+                    && !path.contains("//") && !path.contains("..")) {
+                return;
+            }
+        }
+        throw new BizException("请选择已上传的图片");
     }
 
     private void requireImageHeader(MultipartFile file, String ext) {

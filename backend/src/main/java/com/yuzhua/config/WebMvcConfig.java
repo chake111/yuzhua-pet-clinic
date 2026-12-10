@@ -48,8 +48,14 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(authInterceptor())
-                .addPathPatterns("/admin/**", "/client/**", "/common/**");
+        var registration = registry.addInterceptor(authInterceptor())
+                .addPathPatterns("/**")
+                .excludePathPatterns("/error", "/actuator/health/**", "/actuator/prometheus",
+                        "/actuator/metrics/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/ws/**");
+        String uploads = resourcePattern();
+        if (!uploads.isEmpty()) {
+            registration.excludePathPatterns(uploads + "/**");
+        }
     }
 
     @Override

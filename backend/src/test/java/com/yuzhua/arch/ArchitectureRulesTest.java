@@ -23,9 +23,12 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.yuzhua.common.ApiResult;
+import com.yuzhua.fixturea.CycleA;
+import com.yuzhua.fixtureb.CycleB;
 import com.yuzhua.security.PublicEndpoint;
 import com.yuzhua.security.RequireRole;
 import com.yuzhua.task.SchedulerLease;
+import com.yuzhua.vo.fixtures.EntityLeak;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.jspecify.annotations.NullMarked;
@@ -49,6 +52,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -82,6 +86,7 @@ class ArchitectureRulesTest {
         for (ArchRule rule : java.util.List.of(noEntityLeak, noControllerMapperAccess, noReverseModelDeps)) {
             rule.check(PROD_CLASSES);
         }
+        assertThrows(AssertionError.class, () -> noEntityLeak.check(new ClassFileImporter().importClasses(EntityLeak.class)));
     }
 
     @Test
@@ -158,6 +163,8 @@ class ArchitectureRulesTest {
     void arch07_topLevelPackagesAreFreeOfCycles() {
         ArchRule rule = slices().matching("com.yuzhua.(*)..").should().beFreeOfCycles();
         rule.check(PROD_CLASSES);
+        JavaClasses fixture = new ClassFileImporter().importClasses(CycleA.class, CycleB.class);
+        assertThrows(AssertionError.class, () -> rule.check(fixture));
     }
 
     @Test
@@ -173,19 +180,31 @@ class ArchitectureRulesTest {
         for (ArchRule rule : List.of(scheduledRule, controllerRule, apiResultRule)) {
             rule.check(PROD_CLASSES);
         }
+        JavaClasses fixture = new ClassFileImporter().importClasses(
+                UnleasedTaskFixture.class, IllegalAllowMutationControllerFixture.class);
+        for (ArchRule rule : List.of(scheduledRule, controllerRule, apiResultRule)) {
+            assertThrows(AssertionError.class, () -> rule.check(fixture));
+        }
     }
 
     @Test
-    void arch09_everyProductionPackageHasNullMarkedPackageInfo() throws ClassNotFoundException {
+    void arch09_everyProductionPackageHasNullMarkedPackageInfo() {
+        requireNullMarkedPackages(PROD_CLASSES);
+        assertThrows(AssertionError.class, () ->
+                requireNullMarkedPackages(new ClassFileImporter().importClasses(CycleA.class)));
+    }
+
+    private static void requireNullMarkedPackages(JavaClasses classes) {
         Set<String> packages = new TreeSet<>();
-        for (JavaClass clazz : PROD_CLASSES) {
+        for (JavaClass clazz : classes) {
             if (!"package-info".equals(clazz.getSimpleName())) {
                 packages.add(clazz.getPackageName());
             }
         }
         assertTrue(!packages.isEmpty(), "expected production packages");
         for (String pkg : packages) {
-            Class<?> pkgInfo = Class.forName(pkg + ".package-info");
+            Class<?> pkgInfo = assertDoesNotThrow(() -> Class.forName(pkg + ".package-info"),
+                    "missing package-info: " + pkg);
             assertTrue(pkgInfo.isAnnotationPresent(NullMarked.class),
                     "package missing @NullMarked package-info: " + pkg);
         }
@@ -197,6 +216,14 @@ class ArchitectureRulesTest {
                 .and(annotatedAsRequestHandler())
                 .should().beAnnotatedWith(Operation.class);
         rule.check(PROD_CLASSES);
+        assertThrows(AssertionError.class, () -> rule.check(new ClassFileImporter()
+                .importClasses(IllegalAllowMutationControllerFixture.class)));
+    }
+
+    static class UnleasedTaskFixture {
+        @Scheduled(fixedDelay = 1000)
+        public void run() {
+        }
     }
 
     @Test
@@ -216,6 +243,8 @@ class ArchitectureRulesTest {
                 IllegalAllowMutationControllerFixture.class);
         assertThrows(AssertionError.class, () ->
                 arch06PublicMutationRule().check(illegalMutationFixture));
+        JavaClasses publicWriteFixture = new ClassFileImporter().importClasses(PublicReadWriteControllerFixture.class);
+        assertThrows(AssertionError.class, () -> arch06PublicMutationRule().check(publicWriteFixture));
     }
 
     private static ArchRule arch06AdminRoleRule() {
@@ -260,16 +289,22 @@ class ArchitectureRulesTest {
         return new ArchCondition<>("restrict @PublicEndpoint(allowMutation=true) to login/register") {
             @Override
             public void check(JavaMethod method, ConditionEvents events) {
-                boolean methodMut = method.isAnnotatedWith(PublicEndpoint.class)
-                        && method.getAnnotationOfType(PublicEndpoint.class).allowMutation();
-                boolean classMut = method.getOwner().isAnnotatedWith(PublicEndpoint.class)
-                        && method.getOwner().getAnnotationOfType(PublicEndpoint.class).allowMutation();
-                if (methodMut || classMut) {
+                if (!method.isAnnotatedWith(PublicEndpoint.class)
+                        && !method.getOwner().isAnnotatedWith(PublicEndpoint.class)) {
+                    return;
+                }
+                PublicEndpoint endpoint = method.isAnnotatedWith(PublicEndpoint.class)
+                        ? method.getAnnotationOfType(PublicEndpoint.class)
+                        : method.getOwner().getAnnotationOfType(PublicEndpoint.class);
+                if (endpoint.allowMutation()) {
                     String key = method.getOwner().getName() + "." + method.getName();
                     if (!allowed.contains(key)) {
                         events.add(SimpleConditionEvent.violated(method,
                                 "unexpected @PublicEndpoint(allowMutation=true) on " + key));
                     }
+                } else if (!method.isAnnotatedWith(GetMapping.class)) {
+                    events.add(SimpleConditionEvent.violated(method,
+                            "@PublicEndpoint without allowMutation requires @GetMapping: " + method.getFullName()));
                 }
             }
         };
@@ -415,6 +450,15 @@ class ArchitectureRulesTest {
     @RestController
     static class IllegalAllowMutationControllerFixture {
         @PublicEndpoint(allowMutation = true)
+        @PostMapping("/client/fixture")
+        public String mutate() {
+            return "ok";
+        }
+    }
+
+    @RestController
+    @PublicEndpoint
+    static class PublicReadWriteControllerFixture {
         @PostMapping("/client/fixture")
         public String mutate() {
             return "ok";

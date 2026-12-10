@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+phase=$1
+release_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+[[ $release_id =~ ^[0-9]+-[0-9]+$ ]]
+incoming="/tmp/yuzhua-release-$release_id"
+key="$RUNNER_TEMP/yuzhua-deploy-key"
+known_hosts="$RUNNER_TEMP/yuzhua-known-hosts"
+target="$SSH_USER@$SSH_HOST"
+options=(-i "$key" -o UserKnownHostsFile="$known_hosts" -o StrictHostKeyChecking=yes
+    -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10)
+ssh_command=(ssh "${options[@]}" "$target")
+remote_config=$(printf '%q' "$incoming/.docker")
+remote_env=$(printf 'export DEPLOY_PATH=%q IMAGE_TAG=%q DOCKER_CONFIG=%s' "$DEPLOY_PATH" "$IMAGE_TAG" "$remote_config")
+
+if [[ $phase == activate ]]; then
+    "${ssh_command[@]}" "umask 077; mkdir -p -- '$incoming/.docker'"
+    scp "${options[@]}" \
+        "$RUNNER_TEMP/yuzhua-release"/{bundle.tgz,paths,compose.sha256,manifest.json,refs} \
+        .github/scripts/{deploy-release.sh,deploy-sync.sh} "$target:$incoming/"
+    printf '%s\n' "$GHCR_PULL_TOKEN" |
+        "${ssh_command[@]}" "$remote_env; docker login ghcr.io -u chake111 --password-stdin"
+fi
+if [[ $phase == cleanup ]]; then
+    trap 'rm -f -- "$key" "$known_hosts"' EXIT
+    if [[ -f $key ]]; then
+        "${ssh_command[@]}" "if test -d '$incoming'; then \
+            DOCKER_CONFIG=$remote_config docker logout ghcr.io; rm -rf -- '$incoming'; fi"
+    fi
+elif [[ $phase != rollback || -f $key ]]; then
+    "${ssh_command[@]}" "if test -f '$incoming/deploy-release.sh'; then \
+        $remote_env; bash '$incoming/deploy-release.sh' '$phase' '$incoming' '$release_id'; \
+        else test '$phase' = rollback; fi"
+fi

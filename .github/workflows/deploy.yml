@@ -23,17 +23,12 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Existing image tag (full commit SHA) to redeploy. Leave empty to build and deploy the current commit.
+        description: Full commit SHA of a successful main build. Leave empty to build the current main commit.
         required: false
         type: string
 
 permissions:
   contents: read
-  packages: write
-
-concurrency:
-  group: production-deploy
-  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -41,55 +36,14 @@ env:
   WEB_IMAGE: ghcr.io/chake111/yuzhua-web
 
 jobs:
-  preflight:
-    name: preflight
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    environment: production
-    steps:
-      - name: Check secrets and target directory
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
-        run: |
-          set -euo pipefail
-          missing=()
-          for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH GHCR_PULL_TOKEN; do
-            if [ -z "${!name:-}" ]; then
-              missing+=("$name")
-            fi
-          done
-          if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing required production secrets: ${missing[*]}"
-            exit 1
-          fi
-          mkdir -p "$HOME/.ssh"
-          chmod 700 "$HOME/.ssh"
-          umask 077
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/deploy_key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
-          printf '%s' "$DEPLOY_PATH" | ssh -i "$HOME/.ssh/deploy_key" \
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            -o IdentitiesOnly=yes \
-            -o BatchMode=yes \
-            -o ConnectTimeout=10 \
-            "${SSH_USER}@${SSH_HOST}" \
-            'p=$(cat); test -d "$p" || { echo "DEPLOY_PATH is not a directory" >&2; exit 1; }; test -f "$p/compose.yaml" || { echo "compose.yaml not found in DEPLOY_PATH" >&2; exit 1; }'
-
   build:
     name: build-and-push
-    needs: preflight
-    if: github.event_name == 'push' || inputs.image_tag == ''
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.image_tag == '')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
-      image_tag: ${{ steps.meta.outputs.image_tag }}
+      attempt: ${{ github.run_attempt }}
+      artifact_id: ${{ steps.release.outputs.artifact-id }}
     permissions:
       contents: read
       packages: write
@@ -110,6 +64,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build and push backend
+        id: backend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./backend
@@ -119,6 +74,7 @@ jobs:
           cache-from: type=gha,scope=yuzhua-backend
           cache-to: type=gha,mode=max,scope=yuzhua-backend
       - name: Build and push web
+        id: web
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -128,183 +84,138 @@ jobs:
           build-args: VITE_DEMO_PASSWORD=${{ vars.DEMO_PASSWORD }}
           cache-from: type=gha,scope=yuzhua-web
           cache-to: type=gha,mode=max,scope=yuzhua-web
+      - name: Write digest manifest
+        env:
+          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ $BACKEND_DIGEST =~ ^sha256:[0-9a-f]{64}$ && $WEB_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
+          jq -n --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg backend "$BACKEND_DIGEST" --arg web "$WEB_DIGEST" \
+            '{commit: $commit, run_id: $run, run_attempt: $attempt, backend: $backend, web: $web}' \
+            > "$RUNNER_TEMP/release.json"
+      - name: Upload digest manifest
+        id: release
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release.json
+          if-no-files-found: error
+
+
+  resolve:
+    name: resolve-release
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !cancelled() &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.image_tag != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+      backend: ${{ steps.release.outputs.backend }}
+      web: ${{ steps.release.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify build identity and digest manifest
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+          BUILD_ATTEMPT: ${{ needs.build.outputs.attempt }}
+          BUILD_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: bash .github/scripts/select-release.sh "$RUNNER_TEMP"
 
   deploy:
     name: deploy
-    needs: [preflight, build]
-    if: >-
-      !cancelled() &&
-      needs.preflight.result == 'success' &&
-      (
-        needs.build.result == 'success' ||
-        (
-          needs.build.result == 'skipped' &&
-          github.event_name == 'workflow_dispatch' &&
-          inputs.image_tag != ''
-        )
-      )
+    needs: resolve
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
     environment:
       name: production
       url: https://yuzhua-petclinic.top/demo
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      IMAGE_TAG: ${{ needs.resolve.outputs.commit }}
     steps:
-      - name: Resolve image tag
-        id: meta
+      - name: Check production secrets and deployment directory
         env:
-          INPUT_TAG: ${{ inputs.image_tag }}
-          BUILD_TAG: ${{ needs.build.outputs.image_tag }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
           set -euo pipefail
-          tag="${INPUT_TAG:-$BUILD_TAG}"
-          if [ "${#tag}" -ne 40 ] || [ -n "${tag//[0-9a-f]/}" ]; then
-            echo "::error::image_tag must be a full 40-character commit SHA, got: $tag"
-            exit 1
-          fi
-          echo "image_tag=$tag" >> "$GITHUB_OUTPUT"
+          for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH GHCR_PULL_TOKEN; do
+            if [[ -z ${!name:-} ]]; then
+              echo "::error::Missing production secret $name"; exit 1
+            fi
+          done
+          [[ $DEPLOY_PATH == /* ]]
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/yuzhua-deploy-key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/yuzhua-known-hosts"
+          target_path=$(printf '%q' "$DEPLOY_PATH")
+          ssh -i "$RUNNER_TEMP/yuzhua-deploy-key" -o UserKnownHostsFile="$RUNNER_TEMP/yuzhua-known-hosts" \
+            -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            "$SSH_USER@$SSH_HOST" "test -f $target_path/compose.yaml && test -f $target_path/.env"
 
-      - name: Check out deployment source
+      - name: Check out release tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.meta.outputs.image_tag }}
+          persist-credentials: false
+      - name: Check out deployment source at the verified commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          path: candidate
           persist-credentials: false
 
       - name: Prepare deploy bundle
+        working-directory: candidate
         env:
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+          BACKEND_DIGEST: ${{ needs.resolve.outputs.backend }}
+          WEB_DIGEST: ${{ needs.resolve.outputs.web }}
         run: |
           set -euo pipefail
-          node <<'NODE'
-          const fs = require('node:fs')
-          const path = require('node:path')
-          const crypto = require('node:crypto')
-          const bundle = JSON.parse(fs.readFileSync('deploy/deploy-bundle.json', 'utf8'))
-          if (bundle.schemaVersion !== 1 || !Array.isArray(bundle.paths) || bundle.paths.length === 0) {
-            throw new Error('invalid deploy bundle manifest')
-          }
-          for (const rel of bundle.paths) {
-            if (path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..') || rel.includes('\0') || rel.includes(' ')) {
-              throw new Error(`unsafe bundle path: ${rel}`)
-            }
-            if (!fs.existsSync(rel)) throw new Error(`bundle path missing: ${rel}`)
-          }
-          fs.writeFileSync('/tmp/yuzhua-deploy-paths.txt', `${bundle.paths.join('\n')}\n`)
-          const digest = crypto.createHash('sha256').update(fs.readFileSync('compose.yaml')).digest('hex')
-          fs.writeFileSync('/tmp/yuzhua-compose.sha256', `${digest}\n`)
-          const manifest = {
-            commit: process.env.IMAGE_TAG,
-            schemaVersion: 1,
-            paths: bundle.paths,
-            composeSha256: digest,
-            syncedAt: new Date().toISOString(),
-          }
-          fs.writeFileSync('/tmp/yuzhua-deploy-manifest.json', `${JSON.stringify(manifest, null, 2)}\n`)
-          NODE
-          tar --force-local -czf /tmp/yuzhua-deploy-bundle.tgz -T /tmp/yuzhua-deploy-paths.txt
+          bundle="$RUNNER_TEMP/yuzhua-release"
+          mkdir -p "$bundle"
+          jq -e -r '
+            select(.schemaVersion == 1 and (.paths | type == "array") and (.paths | index("compose.yaml")))
+            | .paths[]
+            | if test("^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$") and
+                 (startswith(".") | not) and (split("/") | any(. == "." or . == "..") | not)
+              then . else error("invalid deploy path") end
+          ' deploy/deploy-bundle.json > "$bundle/paths"
+          sha256sum compose.yaml | cut -d ' ' -f1 > "$bundle/compose.sha256"
+          jq --arg commit "$IMAGE_TAG" --arg sha "$(cat "$bundle/compose.sha256")" \
+            '. + {commit: $commit, composeSha256: $sha, syncedAt: (now | todate)}' \
+            deploy/deploy-bundle.json > "$bundle/manifest.json"
+          tar --force-local -czf "$bundle/bundle.tgz" -T "$bundle/paths"
+          printf 'YUZHUA_BACKEND_IMAGE=%s@%s\nYUZHUA_WEB_IMAGE=%s@%s\n' \
+            "$BACKEND_IMAGE" "$BACKEND_DIGEST" "$WEB_IMAGE" "$WEB_DIGEST" > "$bundle/refs"
 
-      - name: Deploy over SSH
+      - name: Activate candidate and compare running image IDs
         env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
-          BACKEND_IMAGE: ${{ env.BACKEND_IMAGE }}
-          WEB_IMAGE: ${{ env.WEB_IMAGE }}
         run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.ssh"
-          chmod 700 "$HOME/.ssh"
-          umask 077
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/deploy_key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
-          SSH_OPTS=(-i "$HOME/.ssh/deploy_key" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o IdentitiesOnly=yes -o BatchMode=yes)
-          SSH=(ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}")
-          SCP=(scp "${SSH_OPTS[@]}")
-          case "$DEPLOY_PATH" in
-            /*) ;;
-            *) echo "::error::DEPLOY_PATH must be an absolute path"; exit 1 ;;
-          esac
-          remote_env="export DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH") IMAGE_TAG=$(printf '%q' "$IMAGE_TAG") BACKEND_IMAGE=$(printf '%q' "$BACKEND_IMAGE") WEB_IMAGE=$(printf '%q' "$WEB_IMAGE")"
+          status=0
+          report="$RUNNER_TEMP/yuzhua-image-sync.json"
+          bash .github/scripts/ssh-release.sh activate > "$report" || status=$?
+          if [[ -s $report ]]; then node .github/scripts/check-deploy-image-sync.mjs "$report"; fi
+          exit "$status"
 
-          "${SCP[@]}" \
-            /tmp/yuzhua-deploy-bundle.tgz \
-            /tmp/yuzhua-deploy-paths.txt \
-            /tmp/yuzhua-compose.sha256 \
-            /tmp/yuzhua-deploy-manifest.json \
-            .github/scripts/deploy-sync.sh \
-            "${SSH_USER}@${SSH_HOST}:/tmp/"
 
-          trap '"${SSH[@]}" "docker logout ghcr.io" || true' EXIT
-          printf '%s\n' "$GHCR_PULL_TOKEN" | "${SSH[@]}" "docker login ghcr.io -u chake111 --password-stdin"
-
-          "${SSH[@]}" "$remote_env; bash /tmp/deploy-sync.sh /tmp/yuzhua-deploy-bundle.tgz /tmp/yuzhua-deploy-paths.txt /tmp/yuzhua-compose.sha256 /tmp/yuzhua-deploy-manifest.json \"\$IMAGE_TAG\""
-
-          read -r -d '' REMOTE_DEPLOY <<'REMOTE' || true
-          exec 3>&1 1>&2
-          set -euo pipefail
-          cd "$DEPLOY_PATH"
-          diagnose() {
-            echo '::group::deploy diagnostics'
-            docker compose ps || true
-            for svc in $(docker compose ps --services 2>/dev/null || true); do
-              cid=$(docker compose ps -q "$svc" 2>/dev/null || true)
-              [ -n "$cid" ] || continue
-              echo "--- $svc ($cid) health ---"
-              docker inspect --format '{{json .State.Health}}' "$cid" 2>&1 || true
-              echo "--- $svc logs (tail 200) ---"
-              docker logs --tail 200 "$cid" 2>&1 || true
-            done
-            echo '--- compose sha256 ---'
-            sha256sum compose.yaml 2>&1 || true
-            echo '--- .deploy-manifest.json ---'
-            cat .deploy-manifest.json 2>&1 || true
-            echo '::endgroup::'
-          }
-          trap diagnose ERR
-          container_image() {
-            local svc=$1 cid
-            cid=$(docker compose ps -q "$svc" 2>/dev/null || true)
-            [ -n "$cid" ] || return 0
-            docker inspect --format '{{.Image}}' "$cid" 2>/dev/null || true
-          }
-          docker pull "${BACKEND_IMAGE}:${IMAGE_TAG}"
-          docker pull "${WEB_IMAGE}:${IMAGE_TAG}"
-          docker tag "${BACKEND_IMAGE}:${IMAGE_TAG}" yuzhua-backend:local
-          docker tag "${WEB_IMAGE}:${IMAGE_TAG}" yuzhua-web:local
-          docker compose up -d --no-build --wait --wait-timeout 360
-
-          report=""
-          for svc in backend web; do
-            expected=$(docker image inspect --format '{{.Id}}' "yuzhua-${svc}:local" 2>/dev/null || true)
-            actual=$(container_image "$svc")
-            if [ "$expected" != "$actual" ]; then
-              echo "::warning::image drift on ${svc}: expected=${expected:-<none>} actual=${actual:-<none>}; recreating only this service"
-              docker compose up -d --no-build --force-recreate --wait --wait-timeout 360 "$svc"
-              actual=$(container_image "$svc")
-            fi
-            item=$(printf '"%s":{"expected":"%s","actual":"%s"}' "$svc" "$expected" "$actual")
-            if [ -n "$report" ]; then report="$report,$item"; else report="$item"; fi
-          done
-          printf '{%s}\n' "$report" >&3
-          REMOTE
-          "${SSH[@]}" "$remote_env; $REMOTE_DEPLOY" > /tmp/yuzhua-image-sync.json
-      - name: Verify running image ids match the deployed tags
-        env:
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
-        run: |
-          set -euo pipefail
-          report=/tmp/yuzhua-image-sync.json
-          if [ ! -f .github/scripts/check-deploy-image-sync.mjs ]; then
-            echo "::error::image sync gate is absent from checkout ${IMAGE_TAG}; dispatching an image_tag older than the gate commit is not supported"
-            exit 1
-          fi
-          echo '--- image sync report ---'
-          cat "$report"
-          node .github/scripts/check-deploy-image-sync.mjs "$report"
       - name: Smoke-test the live site
         run: |
           set -euo pipefail
@@ -347,3 +258,20 @@ jobs:
             sleep 10
           done
           test "$ok" -eq 1
+
+      - name: Commit verified release snapshot
+        run: bash .github/scripts/ssh-release.sh commit
+
+      - name: Restore previous release after failure
+        if: always() && (failure() || cancelled()) && hashFiles('.github/scripts/ssh-release.sh') != ''
+        run: bash .github/scripts/ssh-release.sh rollback
+
+      - name: Clean up private registry credentials and SSH keys
+        if: always()
+        run: |
+          result=0
+          if [[ -f .github/scripts/ssh-release.sh ]]; then
+            bash .github/scripts/ssh-release.sh cleanup || result=$?
+          fi
+          rm -f -- "$RUNNER_TEMP/yuzhua-deploy-key" "$RUNNER_TEMP/yuzhua-known-hosts"
+          exit "$result"

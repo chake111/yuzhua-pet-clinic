@@ -32,24 +32,33 @@ public interface ConsultMessageMapper extends BaseMapper<ConsultMessage> {
             """)
     @Nullable ConsultMessage selectLastVisibleForUpdate(@Param("sessionId") Long sessionId);
 
-    /**
-     * 锁定本会话中对侧可见且未读的消息ID：FOR UPDATE 防止选中之后又被屏蔽，
-     * 回执集合与实际更新集合必须同源。必须在事务内调用。
-     */
+    @Select("""
+            SELECT MAX(id) FROM consult_message
+            WHERE session_id = #{sessionId} AND sender_role = #{peerRole}
+              AND hidden = 0 AND is_read = 0
+            """)
+    @Nullable Long latestUnreadPeerId(@Param("sessionId") Long sessionId,
+                                       @Param("peerRole") ConsultSenderRole peerRole);
+
+    /** 持有会话行锁时锁定当前批次，回执集合与实际更新集合使用同一组 ID。 */
     @Select("""
             SELECT id FROM consult_message
-            WHERE session_id = #{sessionId} AND sender_role <> #{myRole}
+            WHERE session_id = #{sessionId} AND sender_role = #{peerRole}
               AND hidden = 0 AND is_read = 0
-            ORDER BY id FOR UPDATE
+              AND id > #{afterId} AND id <= #{maxId}
+            ORDER BY id LIMIT #{limit} FOR UPDATE
             """)
     List<Long> unreadPeerIdsForUpdate(@Param("sessionId") Long sessionId,
-                                      @Param("myRole") ConsultSenderRole myRole);
+                                      @Param("peerRole") ConsultSenderRole peerRole,
+                                      @Param("afterId") long afterId,
+                                      @Param("maxId") long maxId,
+                                      @Param("limit") int limit);
 
     // 原因: ID 集合来自同一事务的 FOR UPDATE 查询，调用方须确保非空避免 IN () 语法错误
     @Update("""
             <script>
             UPDATE consult_message SET is_read = 1
-            WHERE session_id = #{sessionId} AND sender_role &lt;&gt; #{myRole}
+            WHERE session_id = #{sessionId} AND sender_role = #{peerRole}
               AND hidden = 0 AND is_read = 0
               AND id IN
               <foreach collection="ids" item="id" open="(" separator="," close=")">
@@ -58,6 +67,6 @@ public interface ConsultMessageMapper extends BaseMapper<ConsultMessage> {
             </script>
             """)
     int markPeerRead(@Param("sessionId") Long sessionId,
-                     @Param("myRole") ConsultSenderRole myRole,
+                     @Param("peerRole") ConsultSenderRole peerRole,
                      @Param("ids") List<Long> ids);
 }

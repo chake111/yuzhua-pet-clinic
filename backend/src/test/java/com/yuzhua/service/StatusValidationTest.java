@@ -30,6 +30,7 @@ import com.yuzhua.websocket.ConsultSocketRegistry;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -190,7 +191,7 @@ class StatusValidationTest {
                     mapper(ConsultSessionMapper.class, name -> 0L),
                     mapper(DoctorReviewMapper.class, name -> 0L),
                     mapper(AdminUserMapper.class, name -> 0L),
-                    registry);
+                    registry, new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
         @Override
@@ -230,6 +231,21 @@ class StatusValidationTest {
         d.setDepartmentId(1L);
         d.setStatus(status);
         return d;
+    }
+
+    @Test
+    void deletingAnOnDutyDoctorStopsAfterTakingTheDoctorLock() {
+        DocService service = new DocService(new ConsultSocketRegistry());
+        service.current = doctorEntity(EnableStatus.ENABLED);
+        List<String> calls = new ArrayList<>();
+        ReflectionTestUtils.setField(service, "baseMapper", mapper(DoctorMapper.class, name -> {
+            calls.add(name);
+            return service.current;
+        }));
+
+        BizException failure = assertThrows(BizException.class, () -> service.remove(1L));
+        assertTrue(failure.getMessage().contains("先停诊"));
+        assertEquals(List.of("selectByIdForUpdate"), calls);
     }
 
     static LoginUser doctorUser(long doctorId) {
@@ -300,6 +316,10 @@ class StatusValidationTest {
     static class NoticeSvc extends NoticeService {
         Notice current;
         Notice saved;
+
+        NoticeSvc() {
+            super(new FileStorageService(new com.yuzhua.props.AppProperties()));
+        }
 
         @Override
         public boolean save(Notice row) {

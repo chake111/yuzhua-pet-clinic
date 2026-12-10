@@ -315,7 +315,7 @@ CREATE TABLE `medical_record` (
   UNIQUE KEY `uk_record_no` (`record_no`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_pet_id` (`pet_id`),
-  KEY `idx_appointment` (`appointment_id`)
+  UNIQUE KEY `uk_medical_record_appointment` (`appointment_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '病历处方';
 
 -- ---------------------------------------------------------------------

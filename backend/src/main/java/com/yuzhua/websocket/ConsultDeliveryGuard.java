@@ -17,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 账号被停用、令牌到期、角色/医生绑定变化后，静默保持的旧连接仍会收到业务内容。
  * 所以在真正写帧之前按接收方再查一次数据库。
  *
- * 用 REQUIRES_NEW 的只读事务而不是复用调用方事务：REST 侧的推送注册在 afterCommit，
- * 此时外层事务已提交但资源尚未清理；独立事务能稳定读到提交后的新状态。
+ * 推送在 afterCommit 时仍可能绑定已提交的事务资源。临时挂起资源，
+ * 用独立的短查询读取提交后的账号和会话状态。
  * 依赖方向固定为 ConsultService → ConsultPush → ConsultDeliveryGuard → AccountGuard/Mapper，
  * 本类不反向依赖 Service，避免与 ConsultService 形成循环。
  */
@@ -39,7 +39,7 @@ public class ConsultDeliveryGuard {
      * 业务帧：账号有效、会话存在、接收方仍是会话当事人、会话未被处置。
      * 正常结束（{@code ConsultSessionStatus.CLOSED}）的会话仍放行，历史查询与收尾通知不受影响。
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkBusiness(LoginUser receiver, Long sessionId) {
         if (!accountGuard.active(receiver)) {
             return Decision.ACCOUNT_INVALID;
@@ -61,7 +61,7 @@ public class ConsultDeliveryGuard {
      * 处置通知：只要求账号有效且仍是原参与方。
      * 处置刚提交时会话已是非正常态，不能套用 {@link #checkBusiness}，否则通知本身发不出去。
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkParticipant(LoginUser receiver, Long sessionId) {
         if (!accountGuard.active(receiver)) {
             return Decision.ACCOUNT_INVALID;
@@ -74,7 +74,7 @@ public class ConsultDeliveryGuard {
     }
 
     /** 控制帧（READY / PONG / 普通 ERROR）：只核对账号与令牌 */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkAccount(LoginUser receiver) {
         return accountGuard.active(receiver) ? Decision.OK : Decision.ACCOUNT_INVALID;
     }

@@ -33,6 +33,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,7 +63,8 @@ class DoctorReviewServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DoctorReviewService(sysUserMapper, appointmentService, doctorMapper, appointmentMapper, petMapper);
+        service = new DoctorReviewService(sysUserMapper, appointmentService, doctorMapper, appointmentMapper, petMapper,
+                new FileStorageService(new com.yuzhua.props.AppProperties()));
         ReflectionTestUtils.setField(service, "baseMapper", reviewMapper);
     }
 
@@ -92,8 +94,9 @@ class DoctorReviewServiceTest {
                 .hasMessageContaining("低于 5 星");
 
         Appointment appt = finishedAppointment();
+        UserContext.set(new LoginUser(1L, "client", "用户", null, TokenType.CLIENT, UserRole.USER, null, 1, null));
         appt.setStatus(AppointmentStatus.ACCEPTED);
-        when(appointmentService.requireMine(11L)).thenReturn(appt);
+        when(appointmentService.lockForWrite(11L)).thenReturn(appt);
         assertThat(catchThrowable(() -> service.submit(new ReviewForm(11L, 5, null, null, null, null, null))))
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("完成后");
@@ -115,8 +118,12 @@ class DoctorReviewServiceTest {
         assertThat(vo.attitudeScore()).isEqualTo(5);
         assertThat(vo.effectScore()).isEqualTo(5);
         assertThat(vo.isAnonymous()).isEqualTo(1);
-        verify(appointmentService).markReviewed(11L);
-        verify(doctorMapper).refreshStats(5L);
+        var order = inOrder(appointmentService, reviewMapper, doctorMapper);
+        order.verify(appointmentService, org.mockito.Mockito.atLeastOnce()).lockForWrite(11L);
+        order.verify(reviewMapper).insert(any(DoctorReview.class));
+        order.verify(appointmentService).markReviewed(11L);
+        order.verify(doctorMapper).selectByIdForUpdate(5L);
+        order.verify(doctorMapper).refreshStats(5L);
     }
 
     @Test
@@ -127,6 +134,7 @@ class DoctorReviewServiceTest {
         DoctorReview review = new DoctorReview();
         review.setId(1L);
         review.setDoctorId(5L);
+        review.setAppointmentId(11L);
         when(reviewMapper.selectById(1L)).thenReturn(review);
 
         UserContext.set(new LoginUser(88L, "doc6", "李医生", null, TokenType.ADMIN, UserRole.DOCTOR, 6L, 1, null));

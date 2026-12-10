@@ -134,6 +134,8 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         removeById(id);
     }
 
+    /** 在一次事务内校验科室及启用状态，再更新状态。 */
+    @Transactional
     public void changeStatus(Long id, @Nullable EnableStatus status) {
         requireStatus(status);
         require(id);

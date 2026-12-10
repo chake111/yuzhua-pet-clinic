@@ -27,6 +27,7 @@ import com.yuzhua.vo.ReviewVo;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -47,15 +48,16 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
     private final DoctorMapper doctorMapper;
     private final AppointmentMapper appointmentMapper;
     private final PetMapper petMapper;
+    private final FileStorageService fileStorage;
 
-    /** 同一事务内落库评价、标记已评并刷新医生均分；仅已完成且未评价的本人预约可提交。 */
-    @Transactional
+    /** 先锁本人已完成预约，再落库评价、标记已评并锁医生刷新均分。 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewVo submit(ReviewForm req) {
         Appointment a = validateSubmitEligibility(req);
         DoctorReview r = buildReview(req, a);
         save(r);
         appointmentService.markReviewed(Objects.requireNonNull(a.getId()));
-        doctorMapper.refreshStats(Objects.requireNonNull(a.getDoctorId()));
+        refreshDoctorStats(Objects.requireNonNull(a.getDoctorId()));
         return toVo(r, null, null, a, null, false);
     }
 
@@ -69,7 +71,10 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         if (req.appointmentId() == null) {
             throw new BizException("缺少预约单");
         }
-        Appointment a = appointmentService.requireMine(req.appointmentId());
+        Appointment a = appointmentService.lockForWrite(req.appointmentId());
+        if (!Objects.equals(a.getUserId(), UserContext.requireId())) {
+            throw BizException.notFound("预约记录");
+        }
         if (a.getStatus() != AppointmentStatus.FINISHED) {
             throw new BizException("问诊完成后才能评价");
         }
@@ -93,6 +98,7 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         r.setAttitudeScore(req.attitudeScore() == null ? req.rating() : req.attitudeScore());
         r.setEffectScore(req.effectScore() == null ? req.rating() : req.effectScore());
         r.setContent(req.content() == null || req.content().isBlank() ? null : req.content().trim());
+        fileStorage.validateUploadUrls(req.images());
         r.setImages(req.images() == null || req.images().isBlank() ? null : req.images());
         r.setIsAnonymous(Integer.valueOf(1).equals(req.isAnonymous()) ? 1 : 0);
         r.setStatus(EnableStatus.ENABLED);
@@ -125,21 +131,27 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
 
     /**
      * 显示 / 隐藏评价。评分聚合只统计启用态（{@code EnableStatus.ENABLED}，库值 {@code status = 1}）的行，
-     * 所以隐藏一条就要重算一次，否则医生卡片上的均分会和实际看到的评价对不上。
+     * 按预约、评价、医生顺序加锁后重算评分。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void changeStatus(Long id, @Nullable EnableStatus status) {
-        DoctorReview r = require(id);
         if (status == null) {
             throw new BizException("状态只能是 0 隐藏 或 1 显示");
         }
+        DoctorReview r = require(id);
+        appointmentService.lockForWrite(Objects.requireNonNull(r.getAppointmentId()));
         update(Wrappers.<DoctorReview>lambdaUpdate()
                 .set(DoctorReview::getStatus, status)
                 .eq(DoctorReview::getId, id));
         Long doctorId = r.getDoctorId();
         if (doctorId != null) {
-            doctorMapper.refreshStats(doctorId);
+            refreshDoctorStats(doctorId);
         }
+    }
+
+    private void refreshDoctorStats(Long doctorId) {
+        doctorMapper.selectByIdForUpdate(doctorId);
+        doctorMapper.refreshStats(doctorId);
     }
 
     public DoctorReview require(Long id) {

@@ -116,7 +116,7 @@ async function fetchWithTimeout(
   makeInit: (signal: AbortSignal) => RequestInit,
   timeoutMs: number,
   silent?: boolean
-): Promise<unknown> {
+): Promise<{ status: number; ok: boolean; text: string }> {
   const controller = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
@@ -126,9 +126,7 @@ async function fetchWithTimeout(
 
   try {
     const res = await fetch(fullUrl, makeInit(controller.signal))
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const text = await res.text()
-    return text ? (JSON.parse(text) as unknown) : null
+    return { status: res.status, ok: res.ok, text: res.status === 204 ? '' : await res.text() }
   } catch (err) {
     return handleTransportError(err, timedOut, timeoutMs, silent)
   } finally {
@@ -136,22 +134,23 @@ async function fetchWithTimeout(
   }
 }
 
-interface RawEnvelope {
-  code?: number
-  msg?: string
-  data?: unknown
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function unwrapBusinessPayload<T>(payload: unknown, kind: AuthKind, silent?: boolean): T {
-  if (!isRecord(payload) || typeof payload.code !== 'number' || payload.code === 200) {
-    return (isRecord(payload) ? (payload as RawEnvelope).data : undefined) as T
+function readEnvelope(text: string): { code: number; msg?: string; data?: unknown } | undefined {
+  let payload: { code?: unknown; msg?: unknown; data?: unknown } | null
+  try {
+    payload = JSON.parse(text) as typeof payload
+  } catch {
+    return undefined
   }
-  const msg = typeof payload.msg === 'string' ? payload.msg : undefined
-  const action = httpFailureAction({ business: true, code: payload.code, msg, silent })
+  if (typeof payload?.code !== 'number' || !Number.isFinite(payload.code)) return undefined
+  return {
+    code: payload.code,
+    msg: typeof payload.msg === 'string' ? payload.msg : undefined,
+    data: payload.data
+  }
+}
+
+function rejectBusinessError(code: number, msg: string | undefined, kind: AuthKind, silent?: boolean): never {
+  const action = httpFailureAction({ business: true, code, msg, silent })
   if (action.type === 'reauth') {
     clearToken(kind)
     const target = kind === 'admin' ? '/admin/login' : '/login'
@@ -163,7 +162,7 @@ function unwrapBusinessPayload<T>(payload: unknown, kind: AuthKind, silent?: boo
     toast.error(action.message)
   }
   const err = new Error(msg || '业务失败') as BusinessError
-  err.code = payload.code
+  err.code = code
   throw err
 }
 
@@ -179,13 +178,23 @@ async function sendRequest<T>(
   const kind = resolveKind(urlTemplate, options)
   const timeoutMs = typeof options.timeout === 'number' ? options.timeout : DEFAULT_TIMEOUT_MS
   const fullUrl = buildUrl(urlTemplate, options.path, options.params)
-  const payload = await fetchWithTimeout(
+  const response = await fetchWithTimeout(
     fullUrl,
     (signal) => buildRequestInit(method, options.data, options, kind, signal),
     timeoutMs,
     options.silent
   )
-  return unwrapBusinessPayload<T>(payload, kind, options.silent)
+  if (response.status === 204) return undefined as T
+
+  const payload = readEnvelope(response.text)
+  if (payload) {
+    if (response.ok && payload.code === 200) return payload.data as T
+    return rejectBusinessError(payload.code, payload.msg, kind, options.silent)
+  }
+
+  const message = response.ok ? '服务器响应格式有误，请稍后重试' : '连接失败，请稍后重试'
+  if (!options.silent) toast.error(message)
+  throw Object.assign(new Error(message), { code: response.status })
 }
 
 /**

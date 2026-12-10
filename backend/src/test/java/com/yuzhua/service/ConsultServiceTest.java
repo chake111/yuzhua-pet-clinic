@@ -40,6 +40,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -65,6 +67,8 @@ class ConsultServiceTest {
     @Mock
     private PetService petService;
     @Mock
+    private PlatformTransactionManager txManager;
+    @Mock
     private PetMapper petMapper;
     @Mock
     private DoctorMapper doctorMapper;
@@ -82,7 +86,9 @@ class ConsultServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ConsultService(messageMapper, consultPush, petService, petMapper, doctorMapper, sysUserMapper);
+        when(txManager.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
+        service = new ConsultService(messageMapper, consultPush, petService, petMapper, doctorMapper, sysUserMapper,
+                txManager, new FileStorageService(new com.yuzhua.props.AppProperties()));
         ReflectionTestUtils.setField(service, "baseMapper", sessionMapper);
     }
 
@@ -281,21 +287,44 @@ class ConsultServiceTest {
         when(sessionMapper.selectByIdForUpdate(54L)).thenReturn(s);
 
         asDoctor(20L);
-        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.DOCTOR)).thenReturn(List.of(1L, 2L));
-        when(messageMapper.markPeerRead(54L, ConsultSenderRole.DOCTOR, List.of(1L, 2L))).thenReturn(1, 2);
+        when(messageMapper.latestUnreadPeerId(54L, ConsultSenderRole.USER)).thenReturn(2L);
+        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.USER, 0, 2, 500))
+                .thenReturn(List.of(1L, 2L));
+        when(messageMapper.markPeerRead(54L, ConsultSenderRole.USER, List.of(1L, 2L))).thenReturn(1, 2);
         assertThat(catchThrowable(() -> service.markRead(54L))).isInstanceOf(IllegalStateException.class);
 
         assertThat(service.markRead(54L)).containsExactly(1L, 2L);
-        verify(sessionMapper).clearDoctorUnread(54L);
+        verify(sessionMapper).refreshUnread(54L);
 
         asClient(10L);
-        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.USER)).thenReturn(List.of(3L));
-        when(messageMapper.markPeerRead(54L, ConsultSenderRole.USER, List.of(3L))).thenReturn(1);
+        when(messageMapper.latestUnreadPeerId(54L, ConsultSenderRole.DOCTOR)).thenReturn(3L);
+        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.DOCTOR, 0, 3, 500)).thenReturn(List.of(3L));
+        when(messageMapper.markPeerRead(54L, ConsultSenderRole.DOCTOR, List.of(3L))).thenReturn(1);
         assertThat(service.markRead(54L)).containsExactly(3L);
-        verify(sessionMapper).clearUserUnread(54L);
 
         asAdmin();
         assertThat(service.unreadTotal()).isZero();
+    }
+
+    @Test
+    void readBatchesCommitBeforeReceiptsAndKeepTheFirstUpperBound() {
+        when(sessionMapper.selectByIdForUpdate(54L)).thenReturn(session(54L, 10L, 20L, ConsultSessionStatus.ACTIVE));
+        asDoctor(20L);
+        List<Long> first = java.util.stream.LongStream.rangeClosed(1, 500).boxed().toList();
+        List<Long> last = List.of(501L);
+        when(messageMapper.latestUnreadPeerId(54L, ConsultSenderRole.USER)).thenReturn(501L);
+        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.USER, 0, 501, 500)).thenReturn(first);
+        when(messageMapper.unreadPeerIdsForUpdate(54L, ConsultSenderRole.USER, 500, 501, 500)).thenReturn(last);
+        when(messageMapper.markPeerRead(54L, ConsultSenderRole.USER, first)).thenReturn(500);
+        when(messageMapper.markPeerRead(54L, ConsultSenderRole.USER, last)).thenReturn(1);
+
+        var receipts = new java.util.ArrayList<List<Long>>();
+        service.markRead(54L, ids -> {
+            receipts.add(ids);
+            verify(txManager, org.mockito.Mockito.times(receipts.size())).commit(any());
+        });
+        assertThat(receipts).containsExactly(first, last);
+        verify(messageMapper).latestUnreadPeerId(54L, ConsultSenderRole.USER);
     }
 
     @Test

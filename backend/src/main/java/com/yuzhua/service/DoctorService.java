@@ -55,6 +55,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     private final DoctorReviewMapper reviewMapper;
     private final AdminUserMapper adminUserMapper;
     private final DoctorPresenceGateway socketRegistry;
+    private final FileStorageService fileStorage;
 
     public PageResult<DoctorVo> pageVo(DoctorQuery q, boolean visibleOnly) {
         LambdaQueryWrapper<Doctor> qw = Wrappers.<Doctor>lambdaQuery()
@@ -141,6 +142,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         }
         Doctor d = new Doctor();
         d.setName(form.name());
+        fileStorage.validateSingleUploadUrl(form.avatar());
         d.setAvatar(form.avatar());
         d.setGender(form.gender());
         d.setPhone(form.phone());
@@ -177,6 +179,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         Doctor row = new Doctor();
         row.setId(id);
         row.setName(form.name());
+        fileStorage.validateSingleUploadUrl(form.avatar());
         row.setAvatar(form.avatar());
         row.setGender(form.gender());
         row.setPhone(form.phone());
@@ -217,10 +220,16 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         }
     }
 
-    /** 校验医生不存在关联排班、业务记录与后台账号后才允许删除。 */
-    @Transactional
+    /** 锁定已停诊医生，确认无关联排班、业务记录与后台账号后删除。 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void remove(Long id) {
-        require(id);
+        Doctor doctor = baseMapper.selectByIdForUpdate(id);
+        if (doctor == null) {
+            throw BizException.notFound("医生");
+        }
+        if (doctor.getStatus() != EnableStatus.DISABLED) {
+            throw new BizException("请先停诊后再删除医生");
+        }
         if (scheduleMapper.selectCount(Wrappers.<DoctorSchedule>lambdaQuery().eq(DoctorSchedule::getDoctorId, id)) > 0
                 || appointmentMapper.selectCount(Wrappers.<Appointment>lambdaQuery().eq(Appointment::getDoctorId, id)) > 0
                 || recordMapper.selectCount(Wrappers.<MedicalRecord>lambdaQuery().eq(MedicalRecord::getDoctorId, id)) > 0
@@ -233,8 +242,9 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     /** 事务内重算医生评分、评价数与已完成接诊数。 */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void refreshStats(Long doctorId) {
+        baseMapper.selectByIdForUpdate(doctorId);
         baseMapper.refreshStats(doctorId);
         baseMapper.refreshAppointmentCount(doctorId);
     }

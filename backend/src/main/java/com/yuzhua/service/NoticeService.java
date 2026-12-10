@@ -26,6 +26,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
 
+    private final FileStorageService fileStorage;
+
     private static final int MAX_LATEST_LIMIT = 20;
 
     public PageResult<NoticeVo> pagePublished(PageQuery q, @Nullable NoticeType type, @Nullable String keyword) {
@@ -93,6 +95,7 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         NoticeStatus status = form.status() == null ? NoticeStatus.DRAFT : form.status();
         Notice n = new Notice();
         n.setTitle(form.title());
+        fileStorage.validateSingleUploadUrl(form.cover());
         n.setCover(form.cover());
         n.setSummary(form.summary());
         n.setContent(form.content());
@@ -122,6 +125,7 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         Notice row = new Notice();
         row.setId(id);
         row.setTitle(form.title());
+        fileStorage.validateSingleUploadUrl(form.cover());
         row.setCover(form.cover());
         row.setSummary(form.summary());
         row.setContent(form.content());
@@ -137,6 +141,8 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         updateById(row);
     }
 
+    /** 在一次事务内校验公告状态并写入首次发布时间。 */
+    @Transactional
     public void changeStatus(Long id, @Nullable NoticeStatus status) {
         if (status == null) {
             throw new BizException("状态只能是 0 草稿 / 1 已发布 / 2 已下架");
@@ -152,7 +158,10 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
                 .eq(Notice::getId, id));
     }
 
+    /** 限定删除已存在的公告，详情和删除属于同一次事务。 */
+    @Transactional
     public void remove(Long id) {
+        require(id);
         removeById(id);
     }
 

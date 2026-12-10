@@ -363,7 +363,7 @@ class AppointmentStatePropertyTest {
 
         private PetService buildPetService() {
             SysUserMapper sum = PbtSupport.proxy(SysUserMapper.class, (n, a) -> List.of());
-            return new PetService(sum) {
+            return new PetService(sum, new FileStorageService(new AppProperties())) {
                 @Override
                 public Pet requireOwned(Long id) {
                     Pet p = new Pet();
@@ -545,7 +545,7 @@ class AppointmentStatePropertyTest {
                                                SysUserMapper sum, ConsultSessionMapper csm,
                                                MedicalRecordMapper mrm, AppProperties p,
                                                PlatformTransactionManager tm) {
-                super(ps, pm, dm, dpm, sm, sum, csm, mrm, p, tm);
+                super(ps, pm, dm, dpm, sm, sum, csm, mrm, p, tm, new FileStorageService(p));
             }
 
             @Override

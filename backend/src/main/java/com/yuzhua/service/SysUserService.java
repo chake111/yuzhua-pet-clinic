@@ -35,6 +35,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
     private final JwtUtils jwtUtils;
     private final PetService petService;
     private final AppointmentService appointmentService;
+    private final FileStorageService fileStorage;
 
     /** 校验账号与手机号唯一后创建用户端账号（初始令牌版本为 1）并签发登录令牌。 */
     @Transactional
@@ -85,7 +86,10 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         return toVo(u);
     }
 
+    /** 事务内校验账号及手机号，再更新本人资料。 */
+    @Transactional
     public void updateProfile(AuthDto.UpdateProfile req) {
+        fileStorage.validateSingleUploadUrl(req.avatar());
         String phone = emptyToNull(req.phone());
         if (phone != null && exists(Wrappers.<SysUser>lambdaQuery()
                 .eq(SysUser::getPhone, phone).ne(SysUser::getId, UserContext.requireId()))) {
@@ -118,6 +122,8 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 .eq(SysUser::getId, u.getId()));
     }
 
+    /** 事务内校验账号，再更新状态与令牌版本。 */
+    @Transactional
     public void changeStatus(Long userId, EnableStatus status) {
         if (getById(userId) == null) {
             throw BizException.notFound("用户");

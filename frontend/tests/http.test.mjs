@@ -274,9 +274,29 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
   }
 
   try {
-    currentFetchImpl = async () => jsonResponse({ code: 500 }, 500)
-    await assert.rejects(() => get('/client/home'), /HTTP 500/)
+    currentFetchImpl = async () => jsonResponse({ code: 503, msg: '存储空间不足' }, 503)
+    await assert.rejects(() => get('/client/home'), (err) => err.code === 503 && err.message === '存储空间不足')
+    assert.equal(toastText, '存储空间不足')
+
+    currentFetchImpl = async () => jsonResponse({ code: 200, msg: 'HTTP 响应未成功' }, 502)
+    await assert.rejects(() => get('/client/home'), (err) => err.code === 200 && err.message === 'HTTP 响应未成功')
+
+    currentFetchImpl = async () => jsonResponse({ code: 502, msg: 123 }, 502)
+    await assert.rejects(
+      () => get('/client/home', undefined, { silent: true }),
+      (err) => err.code === 502 && err.message === '业务失败'
+    )
+
+    toastText = ''
+    currentFetchImpl = async () => new Response('<html>gateway error</html>', { status: 502 })
+    await assert.rejects(() => get('/client/home'), (err) => err.code === 502)
     assert.equal(toastText, '连接失败，请稍后重试')
+    toastText = ''
+    await assert.rejects(
+      () => get('/client/home', undefined, { silent: true }),
+      (err) => err.code === 502 && err.message === '连接失败，请稍后重试'
+    )
+    assert.equal(toastText, '')
 
     toastText = ''
     currentFetchImpl = async () => jsonResponse({ code: 400, msg: '时段已满' })
@@ -294,18 +314,35 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
     )
     assert.equal(toastText, '')
 
-    currentFetchImpl = async () => jsonResponse(null, 200)
+    currentFetchImpl = async () => new Response(null, { status: 204 })
     assert.equal(await get('/client/home'), undefined)
 
+    currentFetchImpl = async () => new Response(null, { status: 200 })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
+
     currentFetchImpl = async () => jsonResponse(123, 200)
-    assert.equal(await get('/client/home'), undefined)
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
+
+    currentFetchImpl = async () => new Response('{"code":1e400}', { status: 200 })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
 
     currentFetchImpl = async () => jsonResponse({ code: 200, data: 0 }, 200)
     assert.equal(await get('/client/home'), 0)
 
     currentFetchImpl = async () => jsonResponse({ data: { list: [1, 2] } }, 200)
-    assert.deepEqual(await get('/client/home'), { list: [1, 2] })
+    await assert.rejects(() => get('/client/home', undefined, { silent: true }), /响应格式/)
   } finally {
     globalThis.setTimeout = realSetTimeout
   }
+})
+
+test('非 2xx 的业务 401 清理令牌并重登', async () => {
+  storageMap.set('yuzhua_client_token', 'expired-token')
+  currentFetchImpl = async () => jsonResponse({ code: 401, msg: '会话过期' }, 401)
+  await assert.rejects(
+    () => get('/client/profile', undefined, { silent: true }),
+    (err) => err.code === 401 && err.message === '会话过期'
+  )
+  assert.equal(storageMap.has('yuzhua_client_token'), false)
+  assert.deepEqual(replaceCalls, ['/login?redirect=%2Fappointments%3Ftab%3Dall'])
 })

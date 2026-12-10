@@ -83,10 +83,12 @@ class ConsultPushTest {
 
         push.push(SESSION_ID, new ConsultWsServerFrame.PongFrame());
 
+        verify(guard, never()).checkBusiness(user, SESSION_ID);
         verify(ws, never()).sendMessage(any());
         for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
             sync.afterCommit();
         }
+        verify(guard).checkBusiness(user, SESSION_ID);
         verify(ws).sendMessage(any(TextMessage.class));
     }
 

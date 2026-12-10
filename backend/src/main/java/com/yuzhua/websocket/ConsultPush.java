@@ -24,7 +24,7 @@ import java.util.List;
  * 会让它读到尚未提交的旧状态，回滚后广播更是谎报"已结束"。所以有事务时注册 afterCommit，
  * 提交成功才真正发送；单个连接写失败只记 debug，通知失败不能推翻已完成的业务操作。
  *
- * 每条帧写出前都经过 {@link ConsultDeliveryGuard}：账号失效直接关闭连接（不先回错误帧，
+ * 异步广播的每个接收方写出前都经过 {@link ConsultDeliveryGuard}：账号失效直接关闭连接（不先回错误帧，
  * 否则"写错误帧 → 校验失败 → 再写错误帧"会递归）；会话准入失败只丢当前帧并清退该房间。
  */
 @Slf4j
@@ -83,6 +83,11 @@ public class ConsultPush implements ConsultPushGateway {
             closeForAccount(conn);
             return;
         }
+        write(conn, payload);
+    }
+
+    // 原因: 仅用于同步回复当前已核验的入站连接。
+    void sendVerified(Conn conn, ConsultWsServerFrame payload) {
         write(conn, payload);
     }
 

@@ -36,7 +36,10 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -44,6 +47,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 @Service
 @RequiredArgsConstructor
@@ -55,6 +59,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     private static final int RECENT_MAX = 50;
     private static final int MAX_IMAGE_URL_LEN = 255;
     private static final int MAX_REASON_LEN = 255;
+    private static final int READ_BATCH_SIZE = 500;
 
     private final ConsultMessageMapper messageMapper;
     private final ConsultPushGateway consultPush;
@@ -62,6 +67,8 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     private final PetMapper petMapper;
     private final DoctorMapper doctorMapper;
     private final SysUserMapper sysUserMapper;
+    private final PlatformTransactionManager txManager;
+    private final FileStorageService fileStorage;
 
     /**
      * 校验宠物归属、医生存在且在诊（{@code EnableStatus.ENABLED}）及症状非空白后创建免费图文问诊会话（初始待接诊，未读数归零）。
@@ -92,6 +99,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         s.setDoctorId(doctor.getId());
         s.setPetId(pet.getId());
         s.setSymptom(symptom.trim());
+        fileStorage.validateUploadUrls(req.images());
         s.setImages(blankToNull(req.images()));
         s.setStatus(ConsultSessionStatus.PENDING);
         s.setUserUnread(0);
@@ -329,6 +337,9 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         if (type == ConsultMsgType.SUGGEST && text.length() > MAX_SUGGEST_LEN) {
             throw new BizException("到院建议不超过 " + MAX_SUGGEST_LEN + " 字");
         }
+        if (type == ConsultMsgType.IMAGE) {
+            fileStorage.validateSingleUploadUrl(text);
+        }
         return text;
     }
 
@@ -346,27 +357,45 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         return m;
     }
 
-    /** 我读过这个会话了：先锁会话，再锁定对侧可见未读消息按精确ID标记，角标清零；返回本次实际标记的消息ID */
-    @Transactional
     public List<Long> markRead(Long sessionId) {
-        ConsultSession s = lockMember(sessionId);
-        Long sid = Objects.requireNonNull(s.getId());
-        boolean doctor = UserContext.require().isDoctor();
-        ConsultSenderRole role = doctor ? ConsultSenderRole.DOCTOR : ConsultSenderRole.USER;
-        List<Long> ids = messageMapper.unreadPeerIdsForUpdate(sid, role);
-        for (int from = 0; from < ids.size(); from += 200) {
-            List<Long> batch = ids.subList(from, Math.min(from + 200, ids.size()));
-            int changed = messageMapper.markPeerRead(sid, role, batch);
-            if (changed != batch.size()) {
-                throw new IllegalStateException("已读消息更新数量不一致");
+        List<Long> ids = new ArrayList<>();
+        markRead(sessionId, ids::addAll);
+        return ids;
+    }
+
+    public void markRead(Long sessionId, Consumer<List<Long>> afterBatch) {
+        // 原因: 每批提交后才能发回执，首批上界固定以保留并发到达的新消息。
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        ReadBatch batch = Objects.requireNonNull(tx.execute(status -> readBatch(sessionId, 0, null)));
+        afterBatch.accept(batch.ids());
+        while (batch.ids().size() == READ_BATCH_SIZE && batch.ids().getLast() < batch.maxId()) {
+            long afterId = batch.ids().getLast();
+            long upperBound = batch.maxId();
+            batch = Objects.requireNonNull(tx.execute(status -> readBatch(sessionId, afterId, upperBound)));
+            if (!batch.ids().isEmpty()) {
+                afterBatch.accept(batch.ids());
             }
         }
-        if (doctor) {
-            baseMapper.clearDoctorUnread(sid);
-        } else {
-            baseMapper.clearUserUnread(sid);
+    }
+
+    private ReadBatch readBatch(Long sessionId, long afterId, @Nullable Long maxId) {
+        lockMember(sessionId);
+        ConsultSenderRole peer = UserContext.require().isDoctor() ? ConsultSenderRole.USER : ConsultSenderRole.DOCTOR;
+        Long upperBound = maxId == null ? messageMapper.latestUnreadPeerId(sessionId, peer) : maxId;
+        if (upperBound == null) {
+            baseMapper.refreshUnread(sessionId);
+            return new ReadBatch(List.of(), 0);
         }
-        return ids;
+        List<Long> ids = messageMapper.unreadPeerIdsForUpdate(sessionId, peer, afterId, upperBound, READ_BATCH_SIZE);
+        if (!ids.isEmpty() && messageMapper.markPeerRead(sessionId, peer, ids) != ids.size()) {
+            throw new IllegalStateException("已读消息更新数量不一致");
+        }
+        baseMapper.refreshUnread(sessionId);
+        return new ReadBatch(ids, upperBound);
+    }
+
+    private record ReadBatch(List<Long> ids, long maxId) {
     }
 
     public long unreadTotal() {

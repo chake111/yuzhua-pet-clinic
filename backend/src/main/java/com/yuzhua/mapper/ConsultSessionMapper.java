@@ -19,7 +19,7 @@ public interface ConsultSessionMapper extends BaseMapper<ConsultSession> {
     @Select("SELECT * FROM consult_session WHERE id = #{sessionId} FOR UPDATE")
     @Nullable ConsultSession selectByIdForUpdate(@Param("sessionId") Long sessionId);
 
-    // 原因: countUnread 仅排除系统消息；参与方消息一律累加，再由 clearUserUnread/clearDoctorUnread 在同锁事务内清零
+    // 原因: 仅参与方消息增加角标，已读和处置路径在同一会话锁内重算。
     @Update("""
             UPDATE consult_session SET
               last_message = #{preview},
@@ -33,12 +33,6 @@ public interface ConsultSessionMapper extends BaseMapper<ConsultSession> {
                        @Param("preview") String preview,
                        @Param("byDoctor") boolean byDoctor,
                        @Param("countUnread") boolean countUnread);
-
-    @Update("UPDATE consult_session SET user_unread = 0, update_time = NOW() WHERE id = #{sessionId}")
-    int clearUserUnread(@Param("sessionId") Long sessionId);
-
-    @Update("UPDATE consult_session SET doctor_unread = 0, update_time = NOW() WHERE id = #{sessionId}")
-    int clearDoctorUnread(@Param("sessionId") Long sessionId);
 
     // 原因: MyBatis Wrapper 无法在子查询中过滤 hidden=0，屏蔽/恢复消息后需手写重算未读数
     @Update("""
