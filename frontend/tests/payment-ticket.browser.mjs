@@ -8,9 +8,15 @@ import { launchBrowser, withFailureTrace } from '../../tools/lib/playwright-laun
 const SCENARIOS = ['success', 'retry', 'lost-response', 'unknown', 'expired', 'missing', 'later', 'escape']
 const EXPIRES_AFTER_MS = 1_500
 const PAY_REQUEST_TIMEOUT_MS = 5_000
-const ROUNDS = [0, 1, 2, 3]
+const CASES = [0, 1, 2, 3].flatMap((round) => SCENARIOS.map((scenario) => [round, scenario]))
 const EXPECTED_SHOTS = new Set(['desktop.png', 'processing.png', 'retry.png', 'short-screen-long-error.png',
-  ...ROUNDS.map((round) => `success-${round}.png`)])
+  'success-0.png', 'success-1.png', 'success-2.png', 'success-3.png'])
+
+export function assertPaymentCoverage(passed, captured) {
+  assert.equal(passed.size, 32, 'Expected 32 unique payment scenarios')
+  assert.deepEqual(passed, new Set(CASES.map(([round, scenario]) => `${round}:${scenario}`)))
+  assert.deepEqual(captured, EXPECTED_SHOTS)
+}
 
 async function capture(page, shots, name) {
   await page.evaluate(async () => {
@@ -205,7 +211,7 @@ async function main() {
   const simulateMissingRequest = values['simulate-missing-request']
   const shots = { url: new URL('../../output/playwright/payment-ticket/', import.meta.url), captured: new Set() }
   await mkdir(shots.url, { recursive: true })
-  const cases = simulateMissingRequest ? [[0, 'success']] : ROUNDS.flatMap((round) => SCENARIOS.map((scenario) => [round, scenario]))
+  const cases = simulateMissingRequest ? [[0, 'success']] : CASES
   const queue = cases.values()
   const passed = new Set()
   const { browser } = await launchBrowser()
@@ -220,12 +226,11 @@ async function main() {
     const failures = results.filter(({ status }) => status === 'rejected').map(({ reason }) => reason)
     if (failures.length) throw new AggregateError(failures, 'Payment browser regression failed')
     assert.ok(!simulateMissingRequest, 'The missing payment request fixture unexpectedly passed')
-    assert.equal(passed.size, cases.length)
-    assert.deepEqual(shots.captured, EXPECTED_SHOTS)
+    assertPaymentCoverage(passed, shots.captured)
     console.log(`PASS ${passed.size} payment scenarios and ${shots.captured.size} screenshots (${workers} workers)`)
   } finally {
     await browser.close().catch(() => {})
   }
 }
 
-await main()
+if (import.meta.main) await main()

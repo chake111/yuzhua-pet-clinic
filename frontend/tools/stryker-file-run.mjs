@@ -7,22 +7,28 @@ const mapPath = 'reports/mutation/file-coverage.json'
 const allTests = globSync(testPattern).map((file) => file.replaceAll('\\', '/')).sort()
 const mutant = process.env.__STRYKER_ACTIVE_MUTANT__
 const telemetryPath = process.env.STRYKER_FILE_TELEMETRY
+const reporter = new URL('./stryker-test-reporter.mjs', import.meta.url).href
 
 function record(event) {
   if (telemetryPath) appendFileSync(telemetryPath, `${JSON.stringify(event)}\n`)
 }
 
 function runNative(files, flags = [], env = process.env) {
-  const result = spawnSync(process.execPath, ['--test', ...flags, ...files], {
+  if (!files.length) throw new Error('No Stryker test files found')
+  const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-reporter-destination=stderr',
+    `--test-reporter=${reporter}`, '--test-reporter-destination=stdout', ...flags, ...files], {
     encoding: 'utf8', env, maxBuffer: 4 * 1024 * 1024
   })
-  if (result.status !== 0) {
-    process.stdout.write(result.stdout ?? '')
-    process.stderr.write(result.stderr ?? '')
-    const testFailure = result.status === 1 && /^# (?:fail|cancelled) [1-9]\d*\r?$/m.test(result.stdout)
-    if (!testFailure) throw result.error ?? new Error(`node --test exited with ${result.signal ?? result.status}`)
-  }
-  return result.status
+  if (result.status === 0) return 0
+  process.stdout.write(result.stderr ?? '')
+  if (result.status !== 1) throw result.error ?? new Error(`node --test exited with ${result.signal ?? result.status}`)
+  const { completed, testFailure, processError } = JSON.parse(result.stdout)
+  if (processError) throw new Error(processError)
+  // 原因: 文件已有失败用例时，Node 可能省略随后异常退出的文件事件。
+  const unfinished = files.find((file) => !completed.includes(resolve(file)))
+  if (unfinished) throw new Error(`Missing node:test completion for ${unfinished}`)
+  if (!testFailure) throw new Error('node --test exited without a failed or cancelled test')
+  return 1
 }
 
 function collectCoverage() {
@@ -30,7 +36,7 @@ function collectCoverage() {
   rmSync(mapPath, { force: true })
   const directory = mkdtempSync(resolve('reports/mutation/probe-'))
   try {
-    const status = runNative([testPattern], ['--import', new URL('./stryker-coverage-probe.mjs', import.meta.url).href], {
+    const status = runNative(allTests, ['--import', new URL('./stryker-coverage-probe.mjs', import.meta.url).href], {
       ...process.env, STRYKER_FILE_PROBE_DIR: directory
     })
     if (status !== 0) throw new Error('instrumented dry run failed')
@@ -68,13 +74,13 @@ try {
       mapped = collectCoverage()
     } catch (error) {
       console.warn(`[stryker-files] Coverage fallback: ${error.message}`)
-      process.exitCode = runNative([testPattern])
+      process.exitCode = runNative(allTests)
     }
     record({ dryRun: true, mapped: mapped ?? 0, totalFiles: allTests.length })
   } else {
     const files = selectFiles(mutant)
     record({ mutant, files: files ?? allTests, fallback: files === undefined })
-    process.exitCode = runNative(files ?? [testPattern])
+    process.exitCode = runNative(files ?? allTests)
   }
 } catch (error) {
   console.error(error)
