@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -10,6 +11,7 @@ import { assertNoForbiddenEntryModules } from './tools/entry-boundary-check.mjs'
 // 后端 server.servlet.context-path 就是 /api，所以代理不重写路径，
 // 前端所有请求写成 /api/xxx 即可与生产部署（同域反代）保持一致。
 const BACKEND = process.env.VITE_BACKEND || 'http://127.0.0.1:8081'
+const brandLogoPath = fileURLToPath(new URL('./src/assets/logo.svg', import.meta.url))
 const ELEMENT_PLUS_CSS_RE = /[\\/]node_modules[\\/]element-plus[\\/]theme-chalk[\\/].*\.css$/
 const ELEMENT_PLUS_EN_LOCALE_RE = /[\\/]node_modules[\\/]element-plus[\\/]es[\\/]locale[\\/]lang[\\/]en\.mjs$/
 const ZH_CN_LOCALE_PATH = fileURLToPath(new URL('./node_modules/element-plus/es/locale/lang/zh-cn.mjs', import.meta.url))
@@ -21,7 +23,7 @@ function brandHtml(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: (html) => html
-        .replace('%BRAND_LOGO%', () => readFileSync(new URL('./src/assets/logo.svg', import.meta.url), 'utf8').trim())
+        .replace('%BRAND_LOGO%', () => readFileSync(brandLogoPath, 'utf8').trim())
         .replaceAll('%BRAND_TITLE%', BRAND.title)
         .replaceAll('%BRAND_DESCRIPTION%', BRAND.description)
         .replaceAll('%BRAND_NAME%', BRAND.name)
@@ -121,6 +123,7 @@ export default defineConfig({
   },
   build: {
     manifest: true,
+    assetsInlineLimit: (file) => resolve(file) === brandLogoPath ? false : undefined,
     chunkSizeWarningLimit: 1200
   }
 })
