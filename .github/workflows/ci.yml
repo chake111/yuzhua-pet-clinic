@@ -11,6 +11,30 @@ on:
         description: Compare the command and file-selecting Stryker runners
         type: boolean
         default: false
+      measure_frontend:
+        description: Collect the frontend timing report and screenshots using file selection
+        type: boolean
+        default: false
+      cache_mode:
+        description: Dependency download and Chromium cache mode
+        type: choice
+        options: [warm, cold]
+        default: warm
+      check_workers:
+        description: Concurrent frontend check chains
+        type: choice
+        options: ['1', '2', '4']
+        default: '1'
+      payment_workers:
+        description: Concurrent browser contexts for payment regression
+        type: choice
+        options: ['1', '2', '4']
+        default: '1'
+      failure_case:
+        description: Intentional frontend failure fixture
+        type: choice
+        options: [none, dependencies, payment]
+        default: none
 
 # 只读仓库内容，检出和读取代码足够；不授予写权限。
 permissions:
@@ -67,6 +91,9 @@ jobs:
     name: frontend
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      FRONTEND_CACHE_MODE: ${{ inputs.cache_mode || 'warm' }}
+      FRONTEND_FAILURE_CASE: ${{ inputs.failure_case || 'none' }}
     defaults:
       run:
         working-directory: frontend
@@ -78,34 +105,40 @@ jobs:
           fetch-depth: 0
 
       - name: 安装 Node.js 22.x
+        id: frontend-node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.x'
-          cache: npm
+          cache: ${{ inputs.cache_mode != 'cold' && 'npm' || '' }}
+          package-manager-cache: false
           cache-dependency-path: frontend/package-lock.json
 
       - name: 安装依赖
-        run: npm ci
+        run: |
+          if [ "$FRONTEND_CACHE_MODE" = cold ]; then
+            export npm_config_cache="$RUNNER_TEMP/frontend-npm-cold"
+            echo "npm_config_cache=$npm_config_cache" >> "$GITHUB_ENV"
+          fi
+          if [ "$FRONTEND_FAILURE_CASE" = dependencies ]; then
+            npm pkg set dependencies.left-pad=1.3.0
+          fi
+          npm ci
 
-      - name: 前端静态校验
-        run: npm run verify:static
+      - name: 初始化 Playwright 浏览器
+        id: playwright
+        uses: ./.github/actions/setup-playwright
+        with:
+          cache: ${{ inputs.cache_mode != 'cold' }}
 
-      - name: 生成前端覆盖率报告
-        run: npm run test:lcov-report
-
-      - name: 前端增量覆盖率门禁
+      - name: 前端校验、变异门禁与支付回归
         working-directory: .
-        run: node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base "$DIFF_BASE" --min 80
-
-      - name: 前端构建
-        run: npm run build
-
-      - name: 前端包体预算
-        run: npm run bundle-budget
-
-      - name: 前端核心 Stryker 变异门禁
-        working-directory: .
-        run: node tools/run-incremental-mutation.mjs --lang ts --mode enforce --runner command
+        env:
+          FRONTEND_CHECK_WORKERS: ${{ inputs.check_workers || '1' }}
+          PAYMENT_WORKERS: ${{ inputs.payment_workers || '1' }}
+          FRONTEND_MUTATION_RUNNER: ${{ !inputs.compare_mutation && inputs.measure_frontend && 'files' || 'command' }}
+          NPM_CACHE_HIT: ${{ steps.frontend-node.outputs.cache-hit }}
+          PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright.outputs.cache-hit }}
+        run: node .github/scripts/frontend-ci.mjs
 
       - name: 保存旧 runner 变异报告
         if: ${{ !cancelled() && inputs.compare_mutation }}
@@ -115,50 +148,21 @@ jobs:
           path: frontend/reports/mutation/mutation.json
           if-no-files-found: error
 
-      - name: 初始化 Playwright 浏览器
-        uses: ./.github/actions/setup-playwright
-
-      - name: 静态构建浏览器回归（payment-ticket）
-        working-directory: .
-        run: |
-          set -euo pipefail
-          npm --prefix frontend run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/vite-preview.log 2>&1 &
-          PREVIEW_PID=$!
-          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
-          ready=0
-          for _ in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:4173/ >/dev/null 2>&1; then
-              ready=1
-              break
-            fi
-            sleep 1
-          done
-          if [ "$ready" -ne 1 ]; then
-            cat /tmp/vite-preview.log || true
-            exit 1
-          fi
-          node frontend/tests/payment-ticket.browser.mjs --base-url http://127.0.0.1:4173
-
-      - name: 失败时上传 Playwright 产物
-        if: failure()
+      - name: 上传 Playwright 产物
+        if: ${{ failure() || inputs.measure_frontend }}
         uses: actions/upload-artifact@v7
         with:
           name: frontend-playwright-artifacts
           path: output/playwright/
           if-no-files-found: ignore
 
-      - name: 测试门禁与回滚脚本
-        working-directory: .
-        run: |
-          node --test .github/scripts/*.test.mjs
-          node .github/scripts/check-workflow-policy.mjs
-          node .github/scripts/check-deploy-contract.mjs
-          node .github/scripts/check-deploy-image-sync.mjs --self-test
-          python3 .github/scripts/deploy-release.test.py
-
-      - name: 跨端重复代码检测
-        working-directory: .
-        run: npx --yes jscpd
+      - name: 保存前端性能采样
+        if: ${{ !cancelled() && inputs.measure_frontend && steps.playwright.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-timings
+          path: output/frontend-ci-timings.json
+          if-no-files-found: error
 
       - name: 汇总前端门禁与控制面路径
         if: always() && github.event_name == 'pull_request'
