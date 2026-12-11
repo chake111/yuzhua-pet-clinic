@@ -66,7 +66,7 @@ defineProps<{
   padding: 28px 40px 20px;
 }
 .brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand a { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.brand a { display: inline-flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .brand-text b { font-size: 16px; font-weight: 600; }
 .brand-text small { font-size: 12px; font-weight: 400; color: var(--color-muted); white-space: nowrap; }

@@ -213,7 +213,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 15px 16px;
   color: var(--color-ink);
   font-size: 16px;
