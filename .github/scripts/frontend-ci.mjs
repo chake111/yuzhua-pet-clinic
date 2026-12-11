@@ -3,6 +3,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFile
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const frontend = join(root, 'frontend')
@@ -63,7 +64,7 @@ async function paymentRegression() {
   try {
     const deadline = performance.now() + 30_000
     while (preview.exitCode === null && performance.now() < deadline) {
-      if (readFileSync(logPath, 'utf8').includes(address)) {
+      if (stripVTControlCharacters(readFileSync(logPath, 'utf8')).includes(address)) {
         const response = await fetch(address, { signal: AbortSignal.timeout(1_000) }).catch(() => null)
         await response?.body?.cancel()
         if (response?.ok && preview.exitCode === null) {
