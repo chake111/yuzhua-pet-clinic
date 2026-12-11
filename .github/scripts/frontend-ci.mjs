@@ -103,6 +103,7 @@ const chains = [
   async () => {
     await run('repository-tests', node, ['--test', '.github/scripts/*.test.mjs'])
     await run('workflow-policy', node, ['.github/scripts/check-workflow-policy.mjs'])
+    await run('repository-history', node, ['.github/scripts/check-repository-history.mjs'])
     await run('deploy-contract', node, ['.github/scripts/check-deploy-contract.mjs'])
     await run('deploy-image-sync', node, ['.github/scripts/check-deploy-image-sync.mjs', '--self-test'])
     await run('deploy-rollback', 'python3', ['.github/scripts/deploy-release.test.py'])

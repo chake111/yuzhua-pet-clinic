@@ -38,6 +38,7 @@ function gateTests() {
   }
   run(node, ['--test', '.github/scripts/*.test.mjs'], root, env)
   run(node, ['.github/scripts/check-workflow-policy.mjs'])
+  run(node, ['.github/scripts/check-repository-history.mjs'])
   run(node, ['.github/scripts/check-deploy-contract.mjs'])
   run(node, ['.github/scripts/check-deploy-image-sync.mjs', '--self-test'])
   run(windows ? 'wsl.exe' : 'python3', [
