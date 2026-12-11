@@ -3,9 +3,17 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
+import { BRAND } from '../../src/brand.ts'
 
 const FRONTEND_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const eslint = new ESLint({ cwd: FRONTEND_ROOT })
+
+test('品牌文字覆盖脚本、模板文本、静态属性与插值', async () => {
+  const sfc = `<template><p title="${BRAND.name}">${BRAND.tagline} {{ '${BRAND.name}' }}</p></template>
+<script setup>const title = \`欢迎${BRAND.name}\`; void title</script>`
+  const [result] = await eslint.lintText(sfc, { filePath: resolve(FRONTEND_ROOT, 'src/views/client/Home.vue') })
+  assert.equal(result.messages.filter(m => m.ruleId === 'brand/from-source').length, 4)
+})
 
 async function restrictedMessages(code, relPath) {
   const [res] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, relPath) })

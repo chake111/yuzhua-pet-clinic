@@ -1,5 +1,5 @@
 /* 全局样式：只放设计变量与通用壳子类，组件样式留在各自 .vue 里。
-   口径见 docs/design.md：品牌电压是 Rausch，但只代表"做这件事"，永不代表状态；
+   品牌电压是 Rausch，但只代表"做这件事"，永不代表状态；
    中性面是纯灰；语义色（进行中/成功/待办/危险/终止）是另一套，靠处理方式与品牌红区分。
    管理端复用基础变量，后台专用样式位于 admin.css。 */
 :root {
@@ -508,7 +508,7 @@ body.client-mode .el-button--primary.is-disabled:hover {
 
 /* 用户端标题用字号区分层级，避免每个区块重复品牌装饰。
    页级标题只有一档（--font-title）：找医生、我的预约、公告、问诊、病历处方共用 h1.pc-title。
-   实体名（医生姓名、公告标题）和封面（登录/注册）不属这一档，各自登记在 docs/design.md。 */
+   实体名（医生姓名、公告标题）和封面（登录/注册）不属这一档。 */
 body.client-mode .pc-title::before { display: none; }
 body.client-mode h1.pc-title { margin: 8px 0 20px; font-size: var(--font-title); font-weight: 600; line-height: 1.35; }
 /* 区块标题（首页“就诊科室”“推荐医生”这类）是另一档，不要再借用 .pc-title。

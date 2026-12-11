@@ -18,17 +18,10 @@ const NAIVE_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+
 const OFFSET_SUFFIX_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 const COMPACT_OFFSET_RE = /([+-]\d{2})(\d{2})$/
 
-function parseYmdParts(dateStr: string): [number, number, number] | null {
-  const m = DATE_ONLY_RE.exec(dateStr)
-  if (!m) return null
-  const y = Number(m[1])
-  const month = Number(m[2])
-  const day = Number(m[3])
-  const probe = new Date(Date.UTC(y, month - 1, day))
-  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
-    return null
-  }
-  return [y, month, day]
+function parseCalendarDate(dateStr: string): Date | null {
+  if (!DATE_ONLY_RE.test(dateStr)) return null
+  const midnight = new Date(`${dateStr}T00:00:00Z`)
+  return Number.isFinite(midnight.getTime()) && midnight.toISOString().slice(0, 10) === dateStr ? midnight : null
 }
 
 export function parseClinicTimestamp(raw: string | Date | number | null | undefined): number {
@@ -39,16 +32,14 @@ export function parseClinicTimestamp(raw: string | Date | number | null | undefi
 
   const trimmed = raw.trim()
   if (!trimmed) return Number.NaN
-  if (DATE_ONLY_RE.test(trimmed)) {
-    return parseYmdParts(trimmed) ? Date.parse(`${trimmed}T00:00:00+08:00`) : Number.NaN
+  const datePart = trimmed.slice(0, 10)
+  if (DATE_ONLY_RE.test(datePart)) {
+    if (!parseCalendarDate(datePart)) return Number.NaN
+    if (datePart === trimmed) return Date.parse(`${trimmed}T00:00:00+08:00`)
   }
 
   const isoLike = trimmed.replace(/^(\d{4}-\d{2}-\d{2})\s+/, '$1T')
-  const naiveMatch = NAIVE_DATETIME_RE.exec(isoLike)
-  if (naiveMatch) {
-    const ymd = `${naiveMatch[1]}-${naiveMatch[2]}-${naiveMatch[3]}`
-    return parseYmdParts(ymd) ? Date.parse(`${isoLike}+08:00`) : Number.NaN
-  }
+  if (NAIVE_DATETIME_RE.test(isoLike)) return Date.parse(`${isoLike}+08:00`)
   if (!OFFSET_SUFFIX_RE.test(isoLike)) return Number.NaN
   return Date.parse(isoLike.replace(COMPACT_OFFSET_RE, '$1:$2'))
 }
@@ -71,19 +62,15 @@ export function clinicToday(nowMs: number = Date.now()): string {
 }
 
 export function addClinicDays(dateStr: string, offsetDays: number): string {
-  const parts = parseYmdParts(dateStr)
-  if (!parts || !Number.isFinite(offsetDays)) return ''
-  const [y, month, day] = parts
-  const dt = new Date(Date.UTC(y, month - 1, day + offsetDays))
+  const dt = parseCalendarDate(dateStr)
+  if (!dt || !Number.isFinite(offsetDays)) return ''
+  dt.setUTCDate(dt.getUTCDate() + offsetDays)
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${String(dt.getUTCFullYear()).padStart(4, '0')}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`
 }
 
 export function clinicDateToLocalDate(dateStr: string): Date {
-  const parts = parseYmdParts(dateStr)
-  if (!parts) return new Date(Number.NaN)
-  const [y, month, day] = parts
-  return new Date(y, month - 1, day)
+  return parseCalendarDate(dateStr) ? new Date(`${dateStr}T00:00:00`) : new Date(Number.NaN)
 }
 
 export function formatClinicDateTime(
@@ -100,10 +87,9 @@ export function formatClinicDateTime(
 
 export function weekdayLabel(dateStr: string | null | undefined, style: 'short' | 'long' = 'short'): string {
   if (!dateStr) return ''
-  const parts = parseYmdParts(dateStr)
-  if (!parts) return ''
-  const [y, month, day] = parts
-  const idx = new Date(Date.UTC(y, month - 1, day)).getUTCDay()
+  const date = parseCalendarDate(dateStr)
+  if (!date) return ''
+  const idx = date.getUTCDay()
   const table = style === 'long' ? LONG_WEEKDAYS : SHORT_WEEKDAYS
   return table[idx] ?? ''
 }
