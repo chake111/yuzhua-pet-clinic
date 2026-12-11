@@ -200,7 +200,7 @@ function logout(): void {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
