@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "brand:update": "node tools/update-brand.mjs",
+    "brand:refresh": "node tools/screenshots.mjs --brand",
     "check:l1": "node tools/run-check.mjs l1",
     "check:l2": "node tools/run-check.mjs l2",
     "sync:api": "node tools/sync-api-contract.mjs"

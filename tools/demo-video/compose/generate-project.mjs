@@ -77,7 +77,7 @@ export function generateHyperFramesProject({
   copyFileSync(fontPath, join(fontsDir, 'NotoSansSC-VF.ttf'))
 
   // 2. 只读拷贝品牌 SVG 标志与团团吉祥物（严禁修改 deploy/demo/ 源文件）
-  const logoSrc = resolve(repoRoot, storyboard?.visualTheme?.assets?.logo || 'deploy/demo/agent-assets/logo.svg')
+  const logoSrc = resolve(repoRoot, storyboard?.visualTheme?.assets?.logo || 'frontend/src/assets/logo.svg')
   const mascotSrc = resolve(repoRoot, storyboard?.visualTheme?.assets?.mascot || 'deploy/demo/agent-assets/tuantuan.webp')
   if (!existsSync(logoSrc)) throw new Error(`找不到品牌图标: ${logoSrc}`)
   if (!existsSync(mascotSrc)) throw new Error(`找不到吉祥物素材: ${mascotSrc}`)

@@ -12,22 +12,22 @@
  * 浏览器默认 msedge，失败回退 chromium。
  */
 import { createRequire } from 'node:module'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { demoShots, logoDigest, renderDemoPreviews, verifyCaptureLogo } from './brand-previews.mjs'
+import { generateBilibiliCover } from './demo-video/compose/render-cover.mjs'
+import { BRAND } from '../frontend/src/brand.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const manifestPath = join(root, 'tools', 'screenshots.manifest.json')
 const shotsDir = join(root, 'docs', 'screenshots')
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const shots = manifest.screenshots || []
-const README_RATIO_FILES = new Set([
-  '04-client-doctors.png', '06-client-booking.png', '10-client-consultroom.png',
-  '11-client-records.png', '21-admin-dashboard.png', '23-admin-schedule.png',
-  '24-admin-doctors.png', '28-admin-users.png', '29-admin-pets.png',
-  '31-doctor-workbench.png', '33-admin-consult-records.png'
-])
+const readme = readFileSync(join(root, 'README.md'), 'utf8')
+const README_RATIO_FILES = new Set([...readme.matchAll(/docs\/screenshots\/([\w-]+\.png)/g)].map(match => match[1]))
 const FULL_MAX_CSS_HEIGHT = 2500
 const CAPTURE_MODES = ['viewport', 'table', 'full']
 
@@ -37,6 +37,7 @@ const valueOf = (name) => {
   return i >= 0 ? argv[i + 1] : undefined
 }
 const only = valueOf('--only')
+const brand = argv.includes('--brand')
 const base = (valueOf('--base') || manifest.base || 'http://127.0.0.1:5197').replace(/\/+$/, '')
 const dryRun = argv.includes('--dry-run')
 
@@ -87,6 +88,10 @@ function validateManifest() {
 }
 
 function selectedShots() {
+  if (brand && only) fail('--brand 与 --only 只能选择一个')
+  if (brand) {
+    return shots.filter(shot => shot.capture !== 'table' || README_RATIO_FILES.has(shot.file) || demoShots.some(preview => preview.source === shot.file))
+  }
   if (!only) return shots
   const matches = shots.filter((s) => s.file === only || s.file.includes(only))
   if (!matches.length) fail(`--only 没有匹配项: ${only}`)
@@ -161,7 +166,7 @@ async function main() {
       if (active) collected.push(`pageerror: ${error.message}`)
     })
     page.on('console', (message) => {
-      if (active && message.type() === 'error') collected.push(`console: ${message.text()}`)
+      if (active && message.type() === 'error') collected.push(`console: ${message.text()} (${message.location().url})`)
     })
     return { collected, stop: () => { active = false } }
   }
@@ -352,20 +357,19 @@ async function main() {
         throw new Error(`页面错误:\n    ${tracker.collected.join('\n    ')}`)
       }
 
-      mkdirSync(shotsDir, { recursive: true })
-      copyFileSync(tempFile, join(shotsDir, shot.file))
       results.push({ file: shot.file, capture: shot.capture, targetWidth, targetHeight, size, widthError, heightError, ratio, tableBox })
       if (overflowX > 2) warnings.push(`${shot.file}: 文档横向溢出 ${overflowX}px`)
       console.log(`[${index}/${list.length}] ${shot.file}  [${shot.capture}]  ${size.width}x${size.height}  target ${targetWidth}x${targetHeight}  ✓`)
     } finally {
       tracker.stop()
       await context.close().catch(() => {})
-      if (existsSync(tempFile)) rmSync(tempFile, { force: true })
     }
     return tableBox
   }
 
   try {
+    const logo = readFileSync(join(root, 'frontend/src/assets/logo.svg'), 'utf8')
+    await verifyCaptureLogo(browser, base, logo)
     for (let i = 0; i < list.length; i += 1) {
       const shot = list[i]
       try {
@@ -374,6 +378,23 @@ async function main() {
         failures.push({ file: shot.file, capture: shot.capture, message: error.message })
         console.error(`[${i + 1}/${list.length}] ${shot.file}  [${shot.capture}]  ✗\n    ${error.message}`)
       }
+    }
+    if (!failures.length) {
+      if (brand) {
+        await renderDemoPreviews(browser, root, tempDir)
+        const storyboard = JSON.parse(readFileSync(join(root, 'tools/demo-video/storyboard.json'), 'utf8'))
+        await generateBilibiliCover({
+          hfProjectDir: join(tempDir, 'cover'), dateOutputDir: tempDir, coverOutputPath: join(tempDir, 'cover.png'),
+          brand: BRAND, storyboard, screenshotsDir: tempDir
+        })
+        const demo = join(root, 'deploy/demo')
+        cpSync(join(tempDir, 'deploy/demo/agent-assets'), join(demo, 'agent-assets'), { recursive: true })
+        cpSync(join(tempDir, 'agent-shots'), join(demo, 'agent-shots'), { recursive: true })
+        copyFileSync(join(tempDir, 'cover.png'), join(root, 'docs/demo-video/cover.png'))
+      }
+      mkdirSync(shotsDir, { recursive: true })
+      for (const shot of list) copyFileSync(join(tempDir, shot.file), join(shotsDir, shot.file))
+      if (brand) writeFileSync(join(shotsDir, '.brand-sha256'), logoDigest(logo) + '\n')
     }
   } finally {
     await browser.close().catch(() => {})

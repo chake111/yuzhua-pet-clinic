@@ -7,7 +7,8 @@
  *   2. --gzip-only <dir> 模式：跳过 manifest 解析，仅对指定目录预生成 .gz 文件
  *      （供 deploy/web/Dockerfile 预压缩 /demo/ 静态落地页使用）。
  */
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -147,6 +148,23 @@ export function gzipDirectory(targetDir, options = {}) {
   return { scanned, written, skipped }
 }
 
+export function stageDemo(distDir) {
+  const demo = fileURLToPath(new URL('../../deploy/demo/', import.meta.url))
+  const manifest = JSON.parse(readFileSync(join(distDir, '.vite/manifest.json'), 'utf8'))
+  const logo = manifest['src/assets/logo.svg'].file
+  const assets = join(demo, 'agent-assets')
+  const target = join(distDir, 'demo')
+  cpSync(assets, join(target, 'agent-assets'), { recursive: true })
+  let html = readFileSync(join(demo, 'index.html'), 'utf8')
+    .replaceAll('../../frontend/src/assets/logo.svg', '/' + logo)
+  for (const file of readdirSync(assets)) {
+    const path = 'agent-assets/' + file
+    const version = createHash('sha256').update(readFileSync(join(assets, file))).digest('hex').slice(0, 12)
+    html = html.replaceAll(path, path + '?v=' + version)
+  }
+  writeFileSync(join(target, 'index.html'), html)
+}
+
 export function runPostbuild(argv = process.argv.slice(2)) {
   const gzipOnlyIndex = argv.indexOf('--gzip-only')
   if (gzipOnlyIndex >= 0) {
@@ -162,6 +180,7 @@ export function runPostbuild(argv = process.argv.slice(2)) {
 
   const distDir = argv[0] ? resolve(process.cwd(), argv[0]) : DEFAULT_DIST_DIR
   const { assets } = writeDemoPreloadManifest(distDir)
+  stageDemo(distDir)
   const stats = gzipDirectory(distDir)
   console.log(
     `[postbuild-assets] demo-preload.json 写入 ${assets.length} 个入口资产；生成 ${stats.written} 个 .gz（扫描 ${stats.scanned}，跳过 ${stats.skipped}）`

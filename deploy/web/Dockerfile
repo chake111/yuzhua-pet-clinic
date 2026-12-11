@@ -1,15 +1,13 @@
 FROM node:22-alpine AS build
-WORKDIR /src
+WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 ARG VITE_DEMO_PASSWORD=""
 ENV VITE_DEMO_PASSWORD=$VITE_DEMO_PASSWORD
+COPY deploy/demo/index.html /src/deploy/demo/index.html
+COPY deploy/demo/agent-assets/ /src/deploy/demo/agent-assets/
 RUN npm run build
-# 只发布落地页和素材；说明与核对截图不进镜像，且在构建期统一预生成 .gz
-COPY deploy/demo/index.html /src/demo-stage/index.html
-COPY deploy/demo/agent-assets/ /src/demo-stage/agent-assets/
-RUN node tools/postbuild-assets.mjs --gzip-only /src/demo-stage
 
 FROM nginx:1.30-alpine
 # 1.28 线的 nginx 与 nginx-module-* 在 /etc/apk/world 里互相钉死同一条 revision，
@@ -22,8 +20,7 @@ RUN apk upgrade --no-cache \
  && chown -R nginx:nginx /var/cache/nginx /var/log/nginx
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/snippets/ /etc/nginx/snippets/
-COPY --from=build /src/dist /usr/share/nginx/html
-COPY --from=build /src/demo-stage/ /usr/share/nginx/html/demo/
+COPY --from=build /src/frontend/dist /usr/share/nginx/html
 # 非 root 不能绑特权端口，容器内改听 8080，宿主机映射仍为 8088
 USER nginx
 # 以非 root 真起一次并探活：pid 写权限、端口与 healthz 有问题就在构建阶段失败，而不是运行时才发现

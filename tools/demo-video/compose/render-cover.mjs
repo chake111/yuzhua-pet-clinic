@@ -3,7 +3,7 @@
  * - 遵守规矩一：品牌文案全部从 frontend/src/brand.ts 动态读取，严禁硬编码；
  * - 遵守规矩二：由 node tools/demo-video/build.mjs --stage=cover（或 --stage=render）一键生成；
  * - 视觉规范：沿用 deploy/demo/agent-draft.html 墨色 #222222 + #f7f7f7/#ffffff + #d92549 体系，
- *   结合本轮实录高分真机画面（宠主手机端建议到院卡 + 医生门诊病历 + 管理端全院看板）、
+ *   复用最新页面截图（宠主手机端建议到院卡 + 医生门诊病历 + 管理端全院看板）、
  *   logo.svg 与 tuantuan.webp；
  * - 安全区硬校验：在真实无头 Chromium 中测量全部核心元素的 DOM 包围盒，确保 100% 落在
  *   居中 4:3 安全区 x ∈ [240, 1680], y ∈ [0, 1080] 内，并同步导出 1440×1080 4:3 裁切预览图。
@@ -13,6 +13,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileS
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import { dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { escHtml, FONT_FACE_CSS } from './templates/motion-helpers.mjs'
 
 const SAFE_4X3 = { xMin: 240, xMax: 1680, yMin: 36, yMax: 1044 }
@@ -48,44 +49,35 @@ function pngDimensions(filePath) {
   }
 }
 
-/**
- * 从预处理后的无水印高分实录 MP4 中抽取封面所需的 3 张代表性真机画面。
- */
-function prepareCoverScreenAssets({ hfProjectDir, dateOutputDir }) {
-  const coverAssetsDir = join(hfProjectDir, 'assets', 'cover')
-  mkdirSync(coverAssetsDir, { recursive: true })
-
-  const clipsDir = join(hfProjectDir, 'assets', 'clips')
-  const rawDir = join(dateOutputDir, 'raw')
-
-  // 1. 宠主手机端：S04 医生建议到院就诊 + 去预约挂号卡片（若不存在则回退 raw/owner-main.webm）
-  const phoneOut = join(coverAssetsDir, 'screen-phone.png')
-  const s04Left = join(clipsDir, 'S04_left_owner.mp4')
-  if (existsSync(s04Left)) {
-    runFfmpeg(['-y', '-ss', '4.1', '-i', s04Left, '-frames:v', '1', phoneOut], '抽取封面手机真机图')
-  } else {
-    runFfmpeg(['-y', '-ss', '26.2', '-i', join(rawDir, 'owner-main.webm'), '-frames:v', '1', phoneOut], '抽取封面手机真机图(raw)')
+export function resolveChineseFont(storyboard) {
+  const candidates = [
+    process.env.YUZHUA_FONT_PATH,
+    storyboard?.visualTheme?.localFontFallback,
+    'C:\\Windows\\Fonts\\NotoSansSC-VF.ttf',
+    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+    '/System/Library/Fonts/PingFang.ttc',
+  ].filter(Boolean)
+  const found = candidates.find((p) => existsSync(p))
+  if (!found) {
+    throw new Error(
+      `找不到可用的本地中文字体（推荐 SIL OFL NotoSansSC-VF.ttf，可通过 YUZHUA_FONT_PATH 指定）。`,
+    )
   }
+  return found
+}
 
-  // 2. 管理端全院看板：S07 今日概览 6 / ¥350.00 + 趋势与状态图
-  const adminOut = join(coverAssetsDir, 'screen-admin.png')
-  const s07Main = join(clipsDir, 'S07_admin.mp4')
-  if (existsSync(s07Main)) {
-    runFfmpeg(['-y', '-ss', '1.2', '-i', s07Main, '-frames:v', '1', adminOut], '抽取封面看板真机图')
-  } else {
-    runFfmpeg(['-y', '-ss', '3.0', '-i', join(rawDir, 'admin-dashboard.webm'), '-frames:v', '1', adminOut], '抽取封面看板真机图(raw)')
-  }
+const repo = fileURLToPath(new URL('../../../', import.meta.url))
 
-  // 3. 医生端门诊病历工作台：S06 填写完整 + 病历已保存
-  const doctorOut = join(coverAssetsDir, 'screen-doctor.png')
-  const s06Main = join(clipsDir, 'S06_doctor.mp4')
-  if (existsSync(s06Main)) {
-    runFfmpeg(['-y', '-ss', '7.2', '-i', s06Main, '-frames:v', '1', doctorOut], '抽取封面医生工作台真机图')
-  } else {
-    runFfmpeg(['-y', '-ss', '8.2', '-i', join(rawDir, 'doctor-workbench.webm'), '-frames:v', '1', doctorOut], '抽取封面医生工作台真机图(raw)')
-  }
-
-  return { phoneOut, adminOut, doctorOut }
+function prepareCoverAssets(project, screenshots, storyboard) {
+  const assets = join(project, 'assets')
+  for (const dir of ['brand', 'cover', 'fonts']) mkdirSync(join(assets, dir), { recursive: true })
+  const theme = storyboard.visualTheme
+  copyFileSync(resolve(repo, theme.assets.logo), join(assets, 'brand/logo.svg'))
+  copyFileSync(resolve(repo, theme.assets.mascot), join(assets, 'brand/tuantuan.webp'))
+  copyFileSync(resolveChineseFont(storyboard), join(assets, 'fonts/NotoSansSC-VF.ttf'))
+  for (const [name, file] of [
+    ['phone', '10-client-consultroom.png'], ['admin', '21-admin-dashboard.png'], ['doctor', '31-doctor-workbench.png']
+  ]) copyFileSync(join(screenshots, file), join(assets, 'cover', 'screen-' + name + '.png'))
 }
 
 /**
@@ -464,8 +456,9 @@ export async function generateBilibiliCover({
   coverOutputPath,
   brand,
   storyboard,
+  screenshotsDir = join(repo, 'docs/screenshots'),
 }) {
-  prepareCoverScreenAssets({ hfProjectDir, dateOutputDir })
+  prepareCoverAssets(hfProjectDir, screenshotsDir, storyboard)
 
   const ctaUrl = storyboard?.shots?.find((s) => s.cta?.url)?.cta?.url || 'yuzhua-petclinic.top/demo'
   const coverHtml = buildCoverHtml({ brand, ctaUrl })
@@ -542,17 +535,7 @@ export async function generateBilibiliCover({
     await page.goto(`http://127.0.0.1:${port}/cover.html`, { waitUntil: 'load' })
     await page.evaluate(async () => {
       await document.fonts.ready
-      const imgs = [...document.querySelectorAll('img')]
-      await Promise.all(
-        imgs.map((img) =>
-          img.complete
-            ? Promise.resolve()
-            : new Promise((res, rej) => {
-                img.onload = res
-                img.onerror = rej
-              }),
-        ),
-      )
+      await Promise.all([...document.images].map(img => img.decode()))
     })
 
     // 测量所有核心元素包围盒，校验 100% 落在中心 4:3 安全区 x ∈ [240, 1680] 且文案与手机框零遮挡
