@@ -124,6 +124,7 @@ await Promise.all(Array.from({ length: workers }, async () => {
 
 const timings = {
   workers, paymentWorkers: Number(paymentWorkers), mutationRunner,
+  mutationWorkers: Number(process.env.STRYKER_CONCURRENCY ?? '4'),
   cacheMode: process.env.FRONTEND_CACHE_MODE ?? 'warm',
   npmCacheHit: process.env.NPM_CACHE_HIT === 'true',
   playwrightCacheHit: process.env.PLAYWRIGHT_CACHE_HIT === 'true',

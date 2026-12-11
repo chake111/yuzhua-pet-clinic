@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       measure_frontend:
-        description: Collect the frontend timing report and screenshots using file selection
+        description: Collect frontend timings, screenshots, and the mutation report
         type: boolean
         default: false
       cache_mode:
@@ -30,6 +30,11 @@ on:
         type: choice
         options: ['1', '2', '4']
         default: '1'
+      stryker_workers:
+        description: Concurrent Stryker workers
+        type: choice
+        options: ['2', '4', '6', '8']
+        default: '4'
       failure_case:
         description: Intentional frontend failure fixture
         type: choice
@@ -135,7 +140,8 @@ jobs:
         env:
           FRONTEND_CHECK_WORKERS: ${{ inputs.check_workers || '1' }}
           PAYMENT_WORKERS: ${{ inputs.payment_workers || '1' }}
-          FRONTEND_MUTATION_RUNNER: ${{ !inputs.compare_mutation && inputs.measure_frontend && 'files' || 'command' }}
+          FRONTEND_MUTATION_RUNNER: ${{ inputs.compare_mutation && 'command' || 'files' }}
+          STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '4' }}
           NPM_CACHE_HIT: ${{ steps.frontend-node.outputs.cache-hit }}
           PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright.outputs.cache-hit }}
         run: node .github/scripts/frontend-ci.mjs
@@ -164,6 +170,16 @@ jobs:
           path: output/frontend-ci-timings.json
           if-no-files-found: error
 
+      - name: 保存性能采样的变异报告
+        if: ${{ !cancelled() && inputs.measure_frontend && !inputs.compare_mutation && steps.playwright.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-sample
+          path: |
+            frontend/reports/mutation/mutation.json
+            frontend/reports/mutation/selection.jsonl
+          if-no-files-found: error
+
       - name: 汇总前端门禁与控制面路径
         if: always() && github.event_name == 'pull_request'
         working-directory: .
@@ -175,6 +191,8 @@ jobs:
     if: ${{ inputs.compare_mutation }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '4' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
