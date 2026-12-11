@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      compare_mutation:
+        description: Compare the command and file-selecting Stryker runners
+        type: boolean
+        default: false
 
 # 只读仓库内容，检出和读取代码足够；不授予写权限。
 permissions:
@@ -13,7 +18,7 @@ permissions:
 
 # 同一分支的新运行取消旧运行；group 带上 workflow 与 ref，避免跨工作流互相取消。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -100,7 +105,15 @@ jobs:
 
       - name: 前端核心 Stryker 变异门禁
         working-directory: .
-        run: node tools/run-incremental-mutation.mjs --lang ts --mode enforce
+        run: node tools/run-incremental-mutation.mjs --lang ts --mode enforce --runner command
+
+      - name: 保存旧 runner 变异报告
+        if: ${{ !cancelled() && inputs.compare_mutation }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: stryker-command
+          path: frontend/reports/mutation/mutation.json
+          if-no-files-found: error
 
       - name: 初始化 Playwright 浏览器
         uses: ./.github/actions/setup-playwright
@@ -153,3 +166,48 @@ jobs:
         env:
           FRONTEND_STATUS: ${{ job.status }}
         run: node .github/scripts/control-plane-summary.mjs
+
+  stryker-files:
+    if: ${{ inputs.compare_mutation }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - name: 前端核心 Stryker 变异门禁（按文件选择）
+        run: node tools/run-incremental-mutation.mjs --lang ts --mode enforce --runner files
+      - name: 保存新 runner 变异报告与文件选择记录
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: stryker-files
+          path: |
+            frontend/reports/mutation/mutation.json
+            frontend/reports/mutation/selection.jsonl
+          if-no-files-found: error
+
+  stryker-compare:
+    if: ${{ !cancelled() && inputs.compare_mutation }}
+    needs: [frontend, stryker-files]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: stryker-*
+          path: output/stryker-comparison
+      - name: 对照变异体身份与原始判定
+        run: node tools/compare-stryker-reports.mjs output/stryker-comparison/stryker-command/mutation.json output/stryker-comparison/stryker-files/mutation.json

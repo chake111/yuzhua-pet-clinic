@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import process from 'node:process'
 
 const policyPath = path.resolve(import.meta.dirname, '..', '.guardrails', 'mutation-policy.json')
 const policy = JSON.parse(fs.readFileSync(policyPath, 'utf8'))
@@ -9,7 +10,9 @@ export default {
   packageManager: 'npm',
   testRunner: 'command',
   commandRunner: {
-    command: 'node --test tests/*.test.mjs'
+    command: process.env.STRYKER_FILE_TELEMETRY
+      ? 'node tools/stryker-file-run.mjs'
+      : 'node --test tests/*.test.mjs'
   },
   coverageAnalysis: 'off',
   concurrency: 4,
