@@ -24,17 +24,17 @@ on:
         description: Concurrent frontend check chains
         type: choice
         options: ['1', '2', '4']
-        default: '1'
+        default: '2'
       payment_workers:
         description: Concurrent browser contexts for payment regression
         type: choice
         options: ['1', '2', '4']
-        default: '1'
+        default: '4'
       stryker_workers:
         description: Concurrent Stryker workers
         type: choice
         options: ['2', '4', '6', '8']
-        default: '4'
+        default: '6'
       failure_case:
         description: Intentional frontend failure fixture
         type: choice
@@ -138,10 +138,10 @@ jobs:
       - name: 前端校验、变异门禁与支付回归
         working-directory: .
         env:
-          FRONTEND_CHECK_WORKERS: ${{ inputs.check_workers || '1' }}
-          PAYMENT_WORKERS: ${{ inputs.payment_workers || '1' }}
+          FRONTEND_CHECK_WORKERS: ${{ inputs.check_workers || '2' }}
+          PAYMENT_WORKERS: ${{ inputs.payment_workers || '4' }}
           FRONTEND_MUTATION_RUNNER: ${{ inputs.compare_mutation && 'command' || 'files' }}
-          STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '4' }}
+          STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '6' }}
           NPM_CACHE_HIT: ${{ steps.frontend-node.outputs.cache-hit }}
           PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright.outputs.cache-hit }}
         run: node .github/scripts/frontend-ci.mjs
@@ -192,7 +192,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '4' }}
+      STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '6' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
