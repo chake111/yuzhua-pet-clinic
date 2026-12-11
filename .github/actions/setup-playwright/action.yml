@@ -6,6 +6,14 @@ inputs:
     description: Pinned Playwright version supporting ubuntu26.04-x64 runners
     required: false
     default: '1.65.1'
+  cache:
+    description: Restore and save Chromium browser binaries
+    default: 'true'
+
+outputs:
+  cache-hit:
+    description: Whether the Chromium binary cache was restored
+    value: ${{ steps.cache-playwright.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -18,6 +26,7 @@ runs:
 
     - name: Cache Playwright browsers
       id: cache-playwright
+      if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/ms-playwright
@@ -34,10 +43,9 @@ runs:
       shell: bash
       run: |
         PKG_DIR="${{ runner.temp }}/playwright-pkg"
-        if [ "${{ steps.cache-playwright.outputs.cache-hit }}" = "true" ]; then
-          if [ "${{ runner.os }}" = "Linux" ]; then
-            npx --no-install --prefix "$PKG_DIR" playwright install-deps chromium
-          fi
-        else
-          npx --no-install --prefix "$PKG_DIR" playwright install --with-deps chromium
+        if [ "${{ runner.os }}" = "Linux" ]; then
+          npx --no-install --prefix "$PKG_DIR" playwright install-deps chromium
+        fi
+        if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+          npx --no-install --prefix "$PKG_DIR" playwright install chromium
         fi

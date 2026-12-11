@@ -21,7 +21,8 @@
     "test": "node --test tests/*.test.mjs tests/meta/*.test.mjs",
     "test:fast": "node --test tests/*.test.mjs",
     "test:lcov-report": "node -e \"import('node:fs').then(fs => fs.mkdirSync('coverage', { recursive: true }))\" && node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"--test-coverage-include=tools/style-guard/index.mjs\" \"--test-coverage-include=src/utils/**/*.ts\" \"--test-coverage-include=src/stores/**/*.ts\" \"--test-coverage-include=src/api/**/*.ts\" \"--test-coverage-include=src/domain/**/*.ts\" \"--test-coverage-include=src/realtime/**/*.ts\" \"--test-coverage-include=src/composables/**/*.ts\" \"tests/*.test.mjs\" \"tests/meta/*.test.mjs\"",
-    "verify": "npm run api:check && npm run typecheck && npm run lint && npm run style-guard && npm run deadcode && npm run test && npm run build && npm run bundle-budget"
+    "verify:static": "npm run api:check && npm run typecheck && npm run lint && npm run style-guard && npm run deadcode",
+    "verify": "npm run verify:static && npm run test && npm run build && npm run bundle-budget"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

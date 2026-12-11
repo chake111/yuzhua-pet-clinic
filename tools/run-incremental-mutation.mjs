@@ -80,7 +80,23 @@ export function parseStrykerJsonModules(jsonText) {
   return modules
 }
 
-function runMutationTool(lang, targets, root) {
+function checkFileRunnerTelemetry(reportText, telemetryPath) {
+  const events = fs.readFileSync(telemetryPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+  const failed = events.find((event) => event.error)
+  if (failed) throw new Error(`Stryker test process failed at ${failed.mutant ?? 'dry run'}: ${failed.error}`)
+  const dryRun = events.find((event) => event.dryRun)
+  const runs = events.filter((event) => Object.hasOwn(event, 'mutant'))
+  const executed = new Set(runs.map(({ mutant }) => mutant))
+  const mutants = Object.values(JSON.parse(reportText).files).flatMap(({ mutants }) => mutants)
+  if (!dryRun || mutants.some(({ id, status }) => !['Ignored', 'CompileError'].includes(status) && !executed.has(id))) {
+    throw new Error('Incomplete Stryker file runner telemetry')
+  }
+  const totalFiles = runs.reduce((total, event) => total + event.files.length, 0)
+  const fallbacks = runs.filter((event) => event.fallback).length
+  console.log(`[stryker-files] ${dryRun.mapped} mapped mutants, ${runs.length} runs, ${fallbacks} full-suite fallbacks, ${totalFiles} test-file executions`)
+}
+
+function runMutationTool(lang, targets, root, runner) {
   const windows = process.platform === 'win32'
   const command = lang === 'java'
     ? {
@@ -100,29 +116,41 @@ function runMutationTool(lang, targets, root) {
       }
   const cwd = path.join(root, command.cwd)
   const report = path.join(cwd, command.report)
+  const telemetryPath = path.join(cwd, 'reports/mutation/selection.jsonl')
+  const env = { ...process.env, MUTATION_MODE: '1' }
+  delete env.STRYKER_FILE_TELEMETRY
+  if (runner === 'files') {
+    fs.mkdirSync(path.dirname(telemetryPath), { recursive: true })
+    fs.rmSync(telemetryPath, { force: true })
+    env.STRYKER_FILE_TELEMETRY = telemetryPath
+  }
   fs.rmSync(report, { force: true })
   const result = spawnSync(command.executable, command.args, {
     cwd,
-    env: { ...process.env, MUTATION_MODE: '1' },
+    env,
     shell: windows,
     stdio: 'inherit',
   })
   if (result.status !== 0) throw result.error ?? new Error(`Mutation tool exited with status ${result.status}`)
-  return command.parse(fs.readFileSync(report, 'utf8'))
+  const reportText = fs.readFileSync(report, 'utf8')
+  if (runner === 'files') checkFileRunnerTelemetry(reportText, telemetryPath)
+  return command.parse(reportText)
 }
 
 function main() {
   const { values: opts } = parseArgs({ options: {
     lang: { type: 'string' },
     mode: { type: 'string', default: 'enforce' },
+    runner: { type: 'string', default: 'command' },
   } })
-  if (!Object.hasOwn(targetPaths, opts.lang) || !['enforce', 'advisory'].includes(opts.mode)) {
-    throw new Error('Usage: run-incremental-mutation.mjs --lang java|ts [--mode enforce|advisory]')
+  if (!Object.hasOwn(targetPaths, opts.lang) || !['enforce', 'advisory'].includes(opts.mode)
+      || !['command', 'files'].includes(opts.runner) || (opts.runner === 'files' && opts.lang !== 'ts')) {
+    throw new Error('Usage: run-incremental-mutation.mjs --lang java|ts [--mode enforce|advisory] [--runner command|files (ts)]')
   }
   const root = path.resolve(import.meta.dirname, '..')
   const policy = JSON.parse(fs.readFileSync(path.join(root, '.guardrails/mutation-policy.json'), 'utf8'))
   const targets = validatePolicy(policy, opts.lang, root)
-  const stats = runMutationTool(opts.lang, targets, root)
+  const stats = runMutationTool(opts.lang, targets, root, opts.runner)
   for (const file of targets) {
     const { killed = 0, total = 0 } = stats[file] ?? {}
     console.log(`[mutation] ${file}: ${killed}/${total}${total ? ` (${(killed * 100 / total).toFixed(2)}%)` : ''}`)

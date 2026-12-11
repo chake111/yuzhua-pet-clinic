@@ -1,22 +1,24 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 import { launchBrowser, withFailureTrace } from '../../tools/lib/playwright-launch.mjs'
 
 const SCENARIOS = ['success', 'retry', 'lost-response', 'unknown', 'expired', 'missing', 'later', 'escape']
+const EXPIRES_AFTER_MS = 1_500
+const PAY_REQUEST_TIMEOUT_MS = 5_000
+const CASES = [0, 1, 2, 3].flatMap((round) => SCENARIOS.map((scenario) => [round, scenario]))
+const EXPECTED_SHOTS = new Set(['desktop.png', 'processing.png', 'retry.png', 'short-screen-long-error.png',
+  'success-0.png', 'success-1.png', 'success-2.png', 'success-3.png'])
 
-function parseBaseUrl(argv) {
-  const eqArg = argv.find((arg) => arg.startsWith('--base-url='))
-  if (eqArg) return eqArg.slice('--base-url='.length).replace(/\/+$/, '')
-  const idx = argv.indexOf('--base-url')
-  if (idx >= 0) {
-    if (idx + 1 >= argv.length) throw new Error('--base-url requires a value')
-    return argv[idx + 1].replace(/\/+$/, '')
-  }
-  return (process.env.PAYMENT_TEST_URL || 'http://127.0.0.1:5189').replace(/\/+$/, '')
+export function assertPaymentCoverage(passed, captured) {
+  assert.equal(passed.size, 32, 'Expected 32 unique payment scenarios')
+  assert.deepEqual(passed, new Set(CASES.map(([round, scenario]) => `${round}:${scenario}`)))
+  assert.deepEqual(captured, EXPECTED_SHOTS)
 }
 
-async function capture(page, shotsUrl, name) {
+async function capture(page, shots, name) {
   await page.evaluate(async () => {
     await Promise.all(
       document.getAnimations()
@@ -24,7 +26,8 @@ async function capture(page, shotsUrl, name) {
         .map((a) => a.finished.catch(() => {}))
     )
   })
-  await page.screenshot({ path: fileURLToPath(new URL(name, shotsUrl)) })
+  await page.screenshot({ path: fileURLToPath(new URL(name, shots.url)) })
+  shots.captured.add(name)
 }
 
 function buildRouteResponse(url, method, scenario, round, state) {
@@ -36,7 +39,7 @@ function buildRouteResponse(url, method, scenario, round, state) {
     return { code, msg, data: state.order }
   }
   if (url.endsWith('/appointment') && method === 'POST') {
-    state.order.payDeadline = scenario === 'missing' ? null : new Date(Date.now() + (scenario === 'expired' ? 1500 : 1800000)).toISOString()
+    state.order.payDeadline = scenario === 'missing' ? null : new Date(state.expiryDeadline ?? Date.now() + 1_800_000).toISOString()
     return { code, msg, data: state.order }
   }
   if (url.endsWith('/schedules')) {
@@ -74,16 +77,18 @@ async function installOrderRoutes(page, base, scenario, round, state) {
   })
 }
 
-async function waitForRelease(state) {
-  while (!state.release) await new Promise((resolve) => setTimeout(resolve, 10))
+async function waitForRelease(state, round, scenario) {
+  const deadline = performance.now() + PAY_REQUEST_TIMEOUT_MS
+  while (!state.release && performance.now() < deadline) await delay(10)
+  assert.ok(state.release, `Payment request timed out after ${PAY_REQUEST_TIMEOUT_MS} ms (round=${round}, scenario=${scenario})`)
 }
 
-async function verifyRetryFlow({ page, dialog, round, shotsUrl, beforePayment, state }) {
+async function verifyRetryFlow({ page, dialog, round, shots, beforePayment, state }) {
   await dialog.getByRole('button', { name: /重新支付/ }).waitFor()
   assert.ok(await dialog.getByText('奶糖', { exact: true }).isVisible())
   if (round === 0) {
     await dialog.getByRole('alert').waitFor()
-    await capture(page, shotsUrl, 'retry.png')
+    await capture(page, shots, 'retry.png')
   }
   if (round < 3) {
     assert.ok(Math.abs((await dialog.locator('.ticket-primary').boundingBox()).y - beforePayment.y) < 2, 'retry button stays in place')
@@ -92,15 +97,15 @@ async function verifyRetryFlow({ page, dialog, round, shotsUrl, beforePayment, s
     await dialog.locator('.ticket-primary').scrollIntoViewIfNeeded()
     const box = await dialog.locator('.ticket-primary').boundingBox()
     assert.ok(box.y >= 0 && box.y + box.height <= 568, 'short viewport payment button is reachable')
-    await capture(page, shotsUrl, 'short-screen-long-error.png')
+    await capture(page, shots, 'short-screen-long-error.png')
   }
   state.release = null
   await dialog.getByRole('button', { name: /重新支付/ }).click()
-  await waitForRelease(state)
+  await waitForRelease(state, round, 'retry')
   state.release()
 }
 
-async function verifyPaymentInteraction({ page, dialog, scenario, round, shotsUrl, state }) {
+async function verifyPaymentInteraction({ page, dialog, scenario, round, shots, state }) {
   if (scenario === 'expired' || scenario === 'missing') {
     await dialog.getByRole('button', { name: '查看预约' }).waitFor()
     assert.equal(state.requests, 0)
@@ -120,41 +125,51 @@ async function verifyPaymentInteraction({ page, dialog, scenario, round, shotsUr
   await page.keyboard.press('Escape')
   assert.ok(await dialog.isVisible())
   await dialog.locator('.ticket-primary').evaluate((el) => el.click())
-  await waitForRelease(state)
+  await waitForRelease(state, round, scenario)
   assert.equal(state.requests, 1)
   if (round < 3) {
     assert.ok(Math.abs((await dialog.locator('.ticket-primary').boundingBox()).y - beforePayment.y) < 2, 'payment button stays in place while processing')
   }
   const animation = await dialog.locator('.ticket-spinner').evaluate((el) => getComputedStyle(el).animationName)
   assert.equal(animation, round === 2 ? 'none' : 'ticket-spin')
-  if (round === 0 && scenario === 'success') await capture(page, shotsUrl, 'processing.png')
+  if (round === 0 && scenario === 'success') await capture(page, shots, 'processing.png')
   state.release()
-  if (scenario === 'retry') await verifyRetryFlow({ page, dialog, round, shotsUrl, beforePayment, state })
+  if (scenario === 'retry') await verifyRetryFlow({ page, dialog, round, shots, beforePayment, state })
   await dialog.getByRole('button', { name: '查看预约' }).waitFor()
   const expectedText = scenario === 'unknown' ? '暂时无法确认支付结果，请查看预约后确认。' : '支付成功，请按预约时间到院'
   await dialog.getByText(expectedText).waitFor()
   if (scenario === 'success') {
-    await capture(page, shotsUrl, `success-${round}.png`)
+    await capture(page, shots, `success-${round}.png`)
     await dialog.getByRole('button', { name: '查看预约' }).click()
     await page.waitForURL('**/order/99')
   }
 }
 
-async function runScenario({ browser, base, shotsUrl, round, scenario }) {
+async function runScenario({ browser, base, shots, round, scenario, simulateMissingRequest }) {
   const viewport = { width: round === 0 ? 1440 : round === 1 ? 390 : 320, height: round === 3 ? 568 : 900 }
   const context = await browser.newContext({ viewport, reducedMotion: round === 2 ? 'reduce' : 'no-preference' })
   try {
     await withFailureTrace(context, `payment-ticket-r${round}-${scenario}`, async () => {
       const page = await context.newPage()
+      const expiryDeadline = scenario === 'expired' ? Date.now() + EXPIRES_AFTER_MS : null
+      if (expiryDeadline !== null) await page.clock.setFixedTime(expiryDeadline - EXPIRES_AFTER_MS)
       const errors = []
       page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGE ERROR', e.message) })
-      await context.addInitScript(() => {
+      await context.addInitScript((omitRequest) => {
         localStorage.setItem('yuzhua_client_token', 'isolated-browser-test')
         localStorage.setItem('yuzhua_client_user', JSON.stringify({ id: 1, nickname: '测试' }))
-      })
+        if (omitRequest) {
+          const fetch = window.fetch.bind(window)
+          window.fetch = (resource, options) => {
+            const url = resource instanceof Request ? resource.url : String(resource)
+            return url.endsWith('/pay') ? new Promise(() => {}) : fetch(resource, options)
+          }
+        }
+      }, simulateMissingRequest)
       const state = {
         requests: 0,
         release: null,
+        expiryDeadline,
         order: { id: 99, status: 0, payStatus: 0, orderNo: 'AP202610200028', amount: 60, petName: '奶糖', doctorName: '陈医生', queueNo: 6, appointmentDate: '2099-10-22', period: 1, startTime: '09:00:00', endTime: '12:00:00' }
       }
       await installOrderRoutes(page, base, scenario, round, state)
@@ -170,8 +185,12 @@ async function runScenario({ browser, base, shotsUrl, round, scenario }) {
       await page.keyboard.press('Shift+Tab')
       assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))
       await page.keyboard.press('Tab')
-      if (round === 0 && scenario === 'success') await capture(page, shotsUrl, 'desktop.png')
-      await verifyPaymentInteraction({ page, dialog, scenario, round, shotsUrl, state })
+      if (expiryDeadline !== null) {
+        await dialog.getByRole('button', { name: /确认支付/ }).waitFor()
+        await page.clock.setFixedTime(expiryDeadline + 1)
+      }
+      if (round === 0 && scenario === 'success') await capture(page, shots, 'desktop.png')
+      await verifyPaymentInteraction({ page, dialog, scenario, round, shots, state })
       assert.deepEqual(errors, [])
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     })
@@ -181,22 +200,37 @@ async function runScenario({ browser, base, shotsUrl, round, scenario }) {
 }
 
 async function main() {
-  const base = parseBaseUrl(process.argv.slice(2))
-  const shotsUrl = new URL('../../output/playwright/payment-ticket/', import.meta.url)
-  await mkdir(shotsUrl, { recursive: true })
+  const { values } = parseArgs({ options: {
+    'base-url': { type: 'string', default: process.env.PAYMENT_TEST_URL || 'http://127.0.0.1:5189' },
+    workers: { type: 'string', default: '1' },
+    'simulate-missing-request': { type: 'boolean', default: false }
+  } })
+  const workers = Number(values.workers)
+  assert.ok(/^[1-9]\d*$/.test(values.workers) && Number.isSafeInteger(workers), '--workers requires a positive integer')
+  const base = values['base-url'].replace(/\/+$/, '')
+  const simulateMissingRequest = values['simulate-missing-request']
+  const shots = { url: new URL('../../output/playwright/payment-ticket/', import.meta.url), captured: new Set() }
+  await mkdir(shots.url, { recursive: true })
+  const cases = simulateMissingRequest ? [[0, 'success']] : CASES
+  const queue = cases.values()
+  const passed = new Set()
   const { browser } = await launchBrowser()
-  let count = 0
   try {
-    for (let round = 0; round < 4; round++) {
-      for (const scenario of SCENARIOS) {
-        await runScenario({ browser, base, shotsUrl, round, scenario })
-        count++
+    const results = await Promise.allSettled(Array.from({ length: Math.min(workers, cases.length) }, async () => {
+      for (const [round, scenario] of queue) {
+        await runScenario({ browser, base, shots, round, scenario, simulateMissingRequest })
+        console.log(`PASS round=${round} scenario=${scenario}`)
+        passed.add(`${round}:${scenario}`)
       }
-    }
-    console.log(`PASS ${count} payment scenarios: desktop, 390px, 320px/reduced-motion, 320x568/long-error`)
+    }))
+    const failures = results.filter(({ status }) => status === 'rejected').map(({ reason }) => reason)
+    if (failures.length) throw new AggregateError(failures, 'Payment browser regression failed')
+    assert.ok(!simulateMissingRequest, 'The missing payment request fixture unexpectedly passed')
+    assertPaymentCoverage(passed, shots.captured)
+    console.log(`PASS ${passed.size} payment scenarios and ${shots.captured.size} screenshots (${workers} workers)`)
   } finally {
     await browser.close().catch(() => {})
   }
 }
 
-await main()
+if (import.meta.main) await main()
