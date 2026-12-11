@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util'
 import { launchBrowser, withFailureTrace } from '../../tools/lib/playwright-launch.mjs'
 
 const SCENARIOS = ['success', 'retry', 'lost-response', 'unknown', 'expired', 'missing', 'later', 'escape']
+const EXPIRES_AFTER_MS = 1_500
 const PAY_REQUEST_TIMEOUT_MS = 5_000
 const ROUNDS = [0, 1, 2, 3]
 const EXPECTED_SHOTS = new Set(['desktop.png', 'processing.png', 'retry.png', 'short-screen-long-error.png',
@@ -32,7 +33,7 @@ function buildRouteResponse(url, method, scenario, round, state) {
     return { code, msg, data: state.order }
   }
   if (url.endsWith('/appointment') && method === 'POST') {
-    state.order.payDeadline = scenario === 'missing' ? null : new Date(Date.now() + (scenario === 'expired' ? 1500 : 1800000)).toISOString()
+    state.order.payDeadline = scenario === 'missing' ? null : new Date(state.expiryDeadline ?? Date.now() + 1_800_000).toISOString()
     return { code, msg, data: state.order }
   }
   if (url.endsWith('/schedules')) {
@@ -144,6 +145,8 @@ async function runScenario({ browser, base, shots, round, scenario, simulateMiss
   try {
     await withFailureTrace(context, `payment-ticket-r${round}-${scenario}`, async () => {
       const page = await context.newPage()
+      const expiryDeadline = scenario === 'expired' ? Date.now() + EXPIRES_AFTER_MS : null
+      if (expiryDeadline !== null) await page.clock.setFixedTime(expiryDeadline - EXPIRES_AFTER_MS)
       const errors = []
       page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGE ERROR', e.message) })
       await context.addInitScript((omitRequest) => {
@@ -160,6 +163,7 @@ async function runScenario({ browser, base, shots, round, scenario, simulateMiss
       const state = {
         requests: 0,
         release: null,
+        expiryDeadline,
         order: { id: 99, status: 0, payStatus: 0, orderNo: 'AP202610200028', amount: 60, petName: '奶糖', doctorName: '陈医生', queueNo: 6, appointmentDate: '2099-10-22', period: 1, startTime: '09:00:00', endTime: '12:00:00' }
       }
       await installOrderRoutes(page, base, scenario, round, state)
@@ -175,6 +179,10 @@ async function runScenario({ browser, base, shots, round, scenario, simulateMiss
       await page.keyboard.press('Shift+Tab')
       assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))
       await page.keyboard.press('Tab')
+      if (expiryDeadline !== null) {
+        await dialog.getByRole('button', { name: /确认支付/ }).waitFor()
+        await page.clock.setFixedTime(expiryDeadline + 1)
+      }
       if (round === 0 && scenario === 'success') await capture(page, shots, 'desktop.png')
       await verifyPaymentInteraction({ page, dialog, scenario, round, shots, state })
       assert.deepEqual(errors, [])

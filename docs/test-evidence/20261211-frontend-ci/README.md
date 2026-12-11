@@ -25,6 +25,8 @@
 
 托管缺失请求样例在 `round=0, scenario=success` 报出 5,000 毫秒超时，支付步骤退出 `1` 并上传 trace 与截图。锁文件失配样例在依赖安装步骤退出 `1`。 [支付样例](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48749869285/job/149862690325) · [锁文件样例](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48749898966/job/149862789923)
 
+并发复跑复现了旧过期夹具的时序问题。页面在初始焦点断言前就跨过了 1,500 毫秒截止时间。修正后，过期用例先固定浏览器时间并验证支付按钮与焦点交互，再推进时间，验证过期后的按钮状态和零支付请求。 [复跑失败日志](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48752246031/job/149870662819) · [Playwright Clock](https://playwright.dev/docs/clock)
+
 ## 托管 runner 编排采样
 
 以下采样来自同一提交 `f72d782`，Stryker 并发度为 4。热样本的 npm 和 Chromium 缓存均命中，冷样本均禁用了缓存恢复。正向支付样本均通过 32 个不同的场景并生成 8 张截图。表中 `frontend` 时长取 GitHub Job 的开始与完成时间，其余为步骤耗时。首批采样发现 Vite 的 ANSI 颜色码会分割预览地址，`f72d782` 修正了就绪检查。 [首批失败日志](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48748326233/job/149857502480)
