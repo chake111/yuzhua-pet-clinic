@@ -14,6 +14,12 @@
 
 本地启动隔离 E2E 栈时，为项目设置独立名称，并分别指定 `YUZHUA_MYSQL_VOLUME` 和 `YUZHUA_UPLOADS_VOLUME`。先用 `docker compose config` 核对实际卷名。
 
+### 更换品牌图标
+
+按下节准备好截图服务后，运行 `npm run brand:update -- ./new-logo.svg` 即可换标。命令将新图写入唯一源文件 `frontend/src/assets/logo.svg`，并完成全部预览的更新。Vite 将它内联到启动屏，应用、落地页页头和两处页签共用构建后的同一资源地址。演示视频也从这个 SVG 取标志。
+
+直接编辑源文件时，运行 `npm run brand:refresh`，会从当前应用重拍带品牌栏的页面、README 配图和落地页所用页面，再生成五张 WebP、三张落地页预览和视频封面。封面需要 FFmpeg 和中文字体，可用 `YUZHUA_FONT_PATH` 指定。使用生产预览服务时先构建最新前端，再传入 `-- --base http://127.0.0.1:5198`。全部采集成功后，命令才把图片写回仓库。提交源图和生成结果即可。前端快测会核对截图使用的 Logo 版本。
+
 ### 截图脚本
 
 `tools/screenshots.mjs` 按 `tools/screenshots.manifest.json` 重拍 `docs/screenshots/` 全部 32 张，自动登录用户端 / 后台 / 医生三种角色，导航到页面后等待稳定选择器，再按 manifest 的 `capture` 模式截图：`viewport` 截首屏、`table` 定位表格或主卡片按基线高度裁切、`full` 保留整页且高度必须与基线一致。退出前校验 PNG 宽/高/DPR、README 引用图高宽比与页面错误。基线于 2026-11-18 重定：旧图 20/21/23/28/29/30/33/41/42 因旧品牌或布局/列宽过期，按当前 UI 完整内容重定；31 因 DPR 取整差 1px。

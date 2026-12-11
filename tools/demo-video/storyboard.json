@@ -59,7 +59,7 @@
     "localFontFallback": "C:\\Windows\\Fonts\\NotoSansSC-VF.ttf",
     "fontEnvVar": "YUZHUA_FONT_PATH",
     "assets": {
-      "logo": "deploy/demo/agent-assets/logo.svg",
+      "logo": "frontend/src/assets/logo.svg",
       "mascot": "deploy/demo/agent-assets/tuantuan.webp"
     }
   },

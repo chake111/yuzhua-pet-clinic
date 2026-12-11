@@ -21,6 +21,7 @@ function brandHtml(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: (html) => html
+        .replace('%BRAND_LOGO%', () => readFileSync(new URL('./src/assets/logo.svg', import.meta.url), 'utf8').trim())
         .replaceAll('%BRAND_TITLE%', BRAND.title)
         .replaceAll('%BRAND_DESCRIPTION%', BRAND.description)
         .replaceAll('%BRAND_NAME%', BRAND.name)

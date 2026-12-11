@@ -3,7 +3,7 @@
  * - 前段（0 ~ flashT）：展示 record.mjs 实录的脱敏 /demo 落地页（已隐藏账号/密码/即将上线），
  *   镜头聚焦红章位置并触发一次利落的 #d92549 红章闪动转场；
  * - 后段（flashT ~ end，确保停留 ≥ 2.4s 满足 HyperFrames 结尾阅读时长）：
- *   呈现墨色纸面风格 CTA 卡片（复用 agent-assets/logo.svg + tuantuan.webp + brand.ts 文案），
+ *   呈现墨色纸面风格 CTA 卡片（复用 品牌标志与团团插画 + brand.ts 文案），
  *   突出大字 URL「yuzhua-petclinic.top/demo」与下一行「免注册 · 三端直接进入 · 链接在简介」；
  * - 零账号名、零密码、零二维码、零个人信息；全部核心排版位于 80% 标题安全区内。
  */

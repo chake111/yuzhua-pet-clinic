@@ -5,6 +5,7 @@
 - 用户可见品牌在前端从 `frontend/src/brand.ts` 取值，在后端从 `BrandProperties`（`yuzhua.brand.*`）取值，不复制品牌字符串。
 - 派生工件不手改，按命令重新生成：
   - OpenAPI 契约（`contracts/openapi.json`）与前端类型（`frontend/src/api/schema.d.ts`）：`node tools/sync-api-contract.mjs`。
+  - 品牌图形只编辑 `frontend/src/assets/logo.svg`。更换后运行 `npm run brand:refresh` 同步 README、落地页预览与视频封面。
   - 页面截图（`docs/screenshots/`）：`node tools/screenshots.mjs`。
 - 前后端契约同源：`ConsultWsClientFrame`/`ConsultWsServerFrame` 协议帧共 16 帧，变更须同步重生成前端类型。
 - `README.md` 中的实测数字（用例数、覆盖率、QPS、p95、包体）须链向 `docs/test-evidence/**` 原始输出，不写估算值；配置性数值以代码或脚本为准。

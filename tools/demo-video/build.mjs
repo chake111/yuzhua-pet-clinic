@@ -22,7 +22,7 @@ import { preprocessAllClips } from './compose/ffmpeg-prep.mjs'
 import { generateHyperFramesProject } from './compose/generate-project.mjs'
 import { captureKeyframesAndSheets } from './compose/contact-sheet.mjs'
 import { runP4Verification } from './compose/p4-verify.mjs'
-import { generateBilibiliCover } from './compose/render-cover.mjs'
+import { generateBilibiliCover, resolveChineseFont } from './compose/render-cover.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(__dirname, '..', '..')
@@ -89,23 +89,6 @@ function resolveHyperFramesCli() {
   return found
 }
 
-function resolveChineseFont(storyboard) {
-  const candidates = [
-    process.env.YUZHUA_FONT_PATH,
-    storyboard?.visualTheme?.localFontFallback,
-    'C:\\Windows\\Fonts\\NotoSansSC-VF.ttf',
-    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
-    '/System/Library/Fonts/PingFang.ttc',
-  ].filter(Boolean)
-  const found = candidates.find((p) => existsSync(p))
-  if (!found) {
-    fail(
-      `找不到可用的本地中文字体（推荐 SIL OFL NotoSansSC-VF.ttf，可通过 YUZHUA_FONT_PATH 指定）。`,
-    )
-  }
-  return found
-}
-
 function hfEnv() {
   return {
     ...process.env,
@@ -144,7 +127,7 @@ function checkPreflight(storyboard) {
   const hfCliPath = resolveHyperFramesCli()
   const fontPath = resolveChineseFont(storyboard)
 
-  const logoPath = resolve(REPO_ROOT, storyboard?.visualTheme?.assets?.logo || 'deploy/demo/agent-assets/logo.svg')
+  const logoPath = resolve(REPO_ROOT, storyboard?.visualTheme?.assets?.logo || 'frontend/src/assets/logo.svg')
   const mascotPath = resolve(REPO_ROOT, storyboard?.visualTheme?.assets?.mascot || 'deploy/demo/agent-assets/tuantuan.webp')
   if (!existsSync(logoPath)) fail(`缺少品牌图标: ${logoPath}`)
   if (!existsSync(mascotPath)) fail(`缺少吉祥物图: ${mascotPath}`)
@@ -364,7 +347,7 @@ async function main() {
   for (const w of sbCheck.warnings) log(`WARN: ${w}`)
 
   const baseUrl = flagValue('--base', storyboard.environment?.baseUrl || 'http://127.0.0.1:8088')
-  const { hfCliPath, fontPath } = checkPreflight(storyboard)
+  const { hfCliPath, fontPath } = stage === 'cover' && !dryRun ? {} : checkPreflight(storyboard)
 
   const dateOutputDir = join(REPO_ROOT, 'output', 'demo-video', dateStr)
   const hfProjectDir = join(dateOutputDir, 'hf-project')
@@ -390,16 +373,8 @@ async function main() {
     return
   }
 
-  // 仅生成 B 站封面模式（--stage=cover）：复用既有 hf-project 或自动初始化素材后渲染 docs/demo-video/cover.png
+  // 仅生成 B 站封面模式（--stage=cover）：读取品牌源文件和界面截图渲染 docs/demo-video/cover.png
   if (stage === 'cover') {
-    if (!existsSync(join(hfProjectDir, 'assets', 'fonts', 'NotoSansSC-VF.ttf'))) {
-      if (!existsSync(timelinePath)) fail(`缺少 timeline.json: ${timelinePath}`)
-      const tl = JSON.parse(readFileSync(timelinePath, 'utf8'))
-      const rp = buildRenderPlan({ storyboard, timeline: tl })
-      mkdirSync(hfProjectDir, { recursive: true })
-      preprocessAllClips({ renderPlan: rp, dateOutputDir, hfProjectDir })
-      generateHyperFramesProject({ repoRoot: REPO_ROOT, hfProjectDir, renderPlan: rp, fontPath, storyboard })
-    }
     log('运行 --stage=cover：渲染 B 站 16:9 封面与 4:3 安全区裁切预览...')
     const { report: cov, reportPath: covPath } = await generateBilibiliCover({
       hfProjectDir,

@@ -52,7 +52,7 @@ node tools/demo-video/build.mjs --skip-record --stage=render --date 2026-11-21
 # 5. 仅对已渲染成片复跑 P4 自动验收（ffprobe / faststart / 80% 标题安全区 DOM 校验 / 解码抽帧）
 node tools/demo-video/build.mjs --stage=verify --date 2026-11-21
 
-# 6. 一条命令单独再生 B 站封面 docs/demo-video/cover.png 与 4:3 裁切预览
+# 6. 一条命令从品牌源图和最新页面截图单独再生 B 站封面 docs/demo-video/cover.png 与 4:3 裁切预览
 node tools/demo-video/build.mjs --skip-record --stage=cover --date 2026-11-21
 ```
 
