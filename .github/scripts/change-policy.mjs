@@ -3,6 +3,29 @@ export function invalidCommit(message) {
   return !/^[a-z][\w-]*(?:\([^\r\n()]+\))?!?: (?=.*\p{Script=Han})\S/u.test(subject) || /\[skip ci\]/i.test(message)
 }
 
+function brandRecords(markdown) {
+  const records = new Set()
+  let inMapping = false
+  for (const line of markdown.split(/\r?\n/)) {
+    if (/^-\s*旧名[：:]/.test(line)) records.add(line.replace(/^-\s*旧名[：:]\s*/, '').trim())
+    if (/^\|\s*类别\s*\|\s*旧\s*\|/.test(line)) {
+      inMapping = true
+      continue
+    }
+    if (!line.startsWith('|')) inMapping = false
+    if (inMapping) {
+      const row = /^\|\s*([^|]+?)\s*\|\s*((?:\\.|[^|])+?)\s*\|/.exec(line)
+      if (row && !/^[-:]+$/.test(row[1])) records.add(row[1] + '：' + row[2])
+    }
+  }
+  return records
+}
+
+export function removedBrandRecords(previous, next) {
+  const current = brandRecords(next)
+  return [...brandRecords(previous)].filter(record => !current.has(record))
+}
+
 export function migrationViolations(added, changed) {
   const migrations = added.filter(file => file.startsWith('sql/migrations/') && file.endsWith('.sql'))
   const errors = []

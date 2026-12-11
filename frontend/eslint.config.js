@@ -5,6 +5,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 import vueParser from 'vue-eslint-parser'
 import brandRule from './tools/brand-rule.mjs'
+import commentForm from './tools/comment-form.mjs'
 
 // 禁止全量导入 Element Plus / 图标库，防止首屏关键路径包体回退。
 // 在 ESLint no-restricted-imports 中限制 importNames: ['default'] 会同时阻断默认导入与 `import * as` 命名空间导入。
@@ -148,6 +149,11 @@ export default [
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],
   eslintComments.recommended,
+  {
+    files: ['src/**/*.{vue,ts,js}'],
+    plugins: { source: { rules: { 'comment-form': commentForm } } },
+    rules: { 'source/comment-form': 'error' }
+  },
   {
     files: ['src/**/*.{vue,ts,js}'],
     ignores: ['src/brand.ts'],

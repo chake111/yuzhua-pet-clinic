@@ -1,6 +1,7 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { invalidCommit, migrationViolations } from './change-policy.mjs'
+import { invalidCommit, migrationViolations, removedBrandRecords } from './change-policy.mjs'
 
 const datedRun = /^docs\/test-evidence\/(\d{8}(?:-[^/]+)?)\//
 
@@ -11,8 +12,18 @@ export function historyViolations(existing, changed) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
-  const base = git('merge-base', process.env.DIFF_BASE || 'origin/main', 'HEAD').trim()
+  const baseRef = process.env.DIFF_BASE || ['refs/remotes/origin/main', 'HEAD^', 'HEAD'].find(ref =>
+    spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { stdio: 'ignore' }).status === 0)
+  const base = git('merge-base', baseRef, 'HEAD').trim()
   const scope = 'docs/test-evidence'
+  const brandHistory = 'docs/品牌沿革.md'
+  if (git('diff', '--name-only', '-z', base, '--', brandHistory) && git('ls-tree', '--name-only', base, '--', brandHistory)) {
+    const current = existsSync(brandHistory) ? readFileSync(brandHistory, 'utf8') : ''
+    for (const record of removedBrandRecords(git('show', base + ':' + brandHistory), current)) {
+      console.error('历史品牌名称缺失：' + record)
+      process.exitCode = 1
+    }
+  }
   const existing = git('ls-tree', '-rz', '--name-only', base, '--', scope).split('\0')
   const changed = git('diff', '--no-renames', '-z', '--name-only', base, '--', scope)
   const added = git('ls-files', '--others', '--exclude-standard', '-z', '--', scope)

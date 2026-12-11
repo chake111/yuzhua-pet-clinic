@@ -8,6 +8,19 @@ import { BRAND } from '../../src/brand.ts'
 const FRONTEND_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const eslint = new ESLint({ cwd: FRONTEND_ROOT })
 
+test('脚本注释区分字符串、独立原因、行尾注释和超长文档', async () => {
+  const code = [
+    'const url = "https://example.test/*literal*/"',
+    '// 原因: 测试需要保留当前地址',
+    'void url // trailing',
+    '/* ordinary */',
+    '/**', ...Array(15).fill(' * line'), ' */',
+    'export {}'
+  ].join('\n')
+  const [result] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, 'src/utils/clinicTime.ts') })
+  assert.equal(result.messages.filter(m => m.ruleId === 'source/comment-form').length, 3)
+})
+
 test('品牌文字覆盖脚本、模板文本、静态属性与插值', async () => {
   const sfc = `<template><p title="${BRAND.name}">${BRAND.tagline} {{ '${BRAND.name}' }}</p></template>
 <script setup>const title = \`欢迎${BRAND.name}\`; void title</script>`

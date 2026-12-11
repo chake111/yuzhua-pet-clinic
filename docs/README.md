@@ -7,7 +7,7 @@
 ## 接口与数据
 
 - [OpenAPI 契约](../contracts/openapi.json)
-- [建表脚本](../sql/01_schema.sql)
+- [建表脚本](../sql/01_schema.sql)。运行 `python tools/gen_data_model.py` 可导出字段与索引清单。
 
 ## 部署
 
