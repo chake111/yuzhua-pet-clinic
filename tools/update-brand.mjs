@@ -21,4 +21,3 @@ try {
   if (readFileSync(source).equals(next)) writeFileSync(source, original)
   throw error
 }
-
