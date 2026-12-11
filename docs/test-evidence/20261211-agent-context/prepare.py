@@ -1,4 +1,5 @@
 """Build isolated single-commit replicas and inventory; run from the audit checkout."""
+import argparse
 import csv
 import hashlib
 import io
@@ -8,7 +9,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import uuid
 import zipfile
@@ -18,8 +18,15 @@ REPO = HERE.parents[2]
 STATE = REPO / 'output/context-audit'
 PLAN = json.loads((HERE / 'protocol.json').read_text('utf8'))
 BASE = PLAN['base']
-LOCAL = Path(sys.argv[1]).resolve()
-POOL = Path(tempfile.mkdtemp(prefix='clinic-ablation-'))
+parser = argparse.ArgumentParser()
+parser.add_argument('local', type=Path)
+parser.add_argument('archive', type=Path, nargs='?')
+parser.add_argument('--verify-inputs', action='store_true')
+options = parser.parse_args()
+LOCAL = options.local.resolve()
+ARCHIVE = options.archive
+temporary = tempfile.TemporaryDirectory(prefix='clinic-input-check-') if options.verify_inputs else None
+POOL = Path(temporary.name if temporary else tempfile.mkdtemp(prefix='clinic-ablation-'))
 STAGE = POOL / 'snapshot'
 STAGE.mkdir()
 
@@ -34,8 +41,11 @@ for name in ['.agents', '.cursor', '.workbuddy', '.zcode']:
                 dest = STAGE / f.relative_to(LOCAL)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, dest)
+if ARCHIVE:
+    with zipfile.ZipFile(ARCHIVE) as z:
+        z.extractall(STAGE)
 for name in ['.github/scripts/check-repository-history.mjs', '.github/scripts/check-repository-history.test.mjs', '.github/scripts/frontend-ci.mjs', 'tools/run-check.mjs']:
-    shutil.copyfile(REPO / name, STAGE / name)
+    (STAGE / name).write_bytes(git(REPO,'show','47dc7eb964674f7037b389ae40b5e558901ddfa4:'+name))
 
 def is_text(f):
     return f.suffix.lower() in ['.md', '.mdc', '.rst'] or f.name == '.cursorrules'
@@ -63,10 +73,23 @@ for f in files:
         texts.append(p)
     if is_text(f) or p.startswith('.agents/'):
         rows.append([p,len(b),hashlib.sha256(b).hexdigest(),role(p),'本地忽略' if p.startswith(('.agents/', '.workbuddy/', '.zcode/')) else 'Git',int(is_text(f)),int(p in B),int(p == 'AGENTS.md')])
-with (HERE / 'inventory.csv').open('w',encoding='utf-8-sig',newline='') as out:
-    writer = csv.writer(out)
-    writer.writerow(['path','bytes','sha256','audience','source','A_text','B_text','C_text'])
-    writer.writerows(rows)
+manifest=HERE/'inventory.csv'
+if manifest.exists():
+    with manifest.open(encoding='utf-8-sig') as fp:
+        expected={r['path']:r['sha256'] for r in csv.DictReader(fp)}
+    actual={r[0]:r[2] for r in rows}
+    if actual!=expected:
+        raise ValueError('Source inventory differs. Supply the baseline local resources and retired-local.zip.')
+else:
+    with manifest.open('w',encoding='utf-8-sig',newline='') as out:
+        writer = csv.writer(out)
+        writer.writerow(['path','bytes','sha256','audience','source','A_text','B_text','C_text'])
+        writer.writerows(rows)
+if temporary:
+    assert POOL.resolve().parent == Path(tempfile.gettempdir()).resolve()
+    temporary.cleanup()
+    print(f'{len(rows)} inventory hashes verified, common input {common.hexdigest()}')
+    raise SystemExit
 
 runs = []
 for label in PLAN['order']:

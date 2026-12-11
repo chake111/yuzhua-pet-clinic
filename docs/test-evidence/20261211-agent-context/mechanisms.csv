@@ -1,0 +1,61 @@
+原始文件,行,判定,规则,执行位置,覆盖边界
+AGENTS.md,5,E,前端品牌文本引用,frontend/tools/brand-rule.mjs,脚本字面量与 Vue 模板文本属性和插值
+AGENTS.md,5,E,后端品牌配置来源,backend/src/test/java/com/yuzhua/arch/BrandSourceTest.java,扫描实际产品类文件的常量池和注解值以拦截硬编码品牌名
+AGENTS.md,6-7,E,契约与类型从源生成,tools/sync-api-contract.mjs,OpenApiContractTest 与 api:check 校验一致性
+AGENTS.md,8,E,品牌图形与派生预览,frontend/tests/brand-logo.test.mjs,核验 SVG 源与预览使用的标志版本
+AGENTS.md,9,R,截图生成命令,tools/screenshots.mjs,生成器与截图清单指定工作流
+AGENTS.md,10,R,WS 帧名称与数量,contracts/openapi.json,联合类型和 discriminator 由当前契约决定
+AGENTS.md,11,E,实测数字对应原始输出,.github/scripts/readme-evidence.test.mjs,校验可识别的指标和原始文件链接；数字与文件内容的语义对应仍需解读
+AGENTS.md,12,E,验收记录按轮归档,.github/scripts/check-repository-history.mjs,禁止改写删除或追加到基线已有日期目录
+AGENTS.md,12,E,拒绝退役密钥,backend/src/test/java/com/yuzhua/security/JwtUtilsSecretTest.java,通过实际启动校验验证旧值
+AGENTS.md,12,E,保留品牌旧名,.github/scripts/change-policy.mjs,检查旧名字段及映射表中原有的类别与名称
+AGENTS.md,13,E,迁移日期与配套 schema,.github/scripts/change-policy.mjs,检查新增文件命名和同批 schema 改动；数据库等价性需要迁移回放
+AGENTS.md,13,J,生产迁移切换时机,docs/部署步骤.md,由发布者确认实际存量库状态
+AGENTS.md,17,J,先见红灯并针对不变量写用例,frontend/tests/business-rules.test.mjs,本次记录红绿测试；最终 diff 无法还原开发顺序
+AGENTS.md,18,E,注释形式与文档注释行数,backend/config/checkstyle/checkstyle.xml,Checkstyle 拦截普通块注释与超过 16 行的 Javadoc
+AGENTS.md,18,E,脚本注释形式与文档注释行数,frontend/tools/comment-form.mjs,ESLint 检查独立原因和 TODO 注释及续行和 16 行上限；注释内容所称风险由评审判断
+AGENTS.md,19,J,优先采用原生 Web 特性,frontend/vite.config.ts,浏览器取舍有场景差异；兼容性需按真实目标环境检验
+AGENTS.md,20-24,R,本地分层检查与专项入口,tools/run-check.mjs,实际 npm 脚本与构建配置定义检查集合
+AGENTS.md,25,R,周期安全检查,.github/workflows/security.yml,工作流定义事件与作业
+AGENTS.md,29,E,提交主题与跳过标记,.github/scripts/change-policy.mjs,校验相对基线的非合并提交；已被托管平台跳过的作业无法自检
+AGENTS.md,30,E,机器人创建 PR,tools/create-pr.mjs,pr:create 以当前凭据查询登录身份再发起草稿；直接 gh 命令与远端规则是独立入口
+AGENTS.md,31,J,外部影响和扩大契约须确认,AGENTS.md,最简根指令是三个条件的共同约束；本实验未设置空根组
+AGENTS.md,32,R,导航到局部规范与脚本,package.json,脚本可由 npm run 发现
+AGENTS.md,33,E,工作流事件策略,.github/scripts/check-workflow-policy.mjs,现有检查处理仓库采用的块状事件声明和过期策略；托管平台策略需由维护者核实
+frontend/AGENTS.md,3,E,首屏静态依赖和全站 axios,frontend/tools/entry-boundary-check.mjs,构建依赖图与 ESLint 限制导入
+frontend/AGENTS.md,4,E,领域与实时模块依赖,frontend/tests/meta/eslint-rules.test.mjs,练习真实 Vue/TypeScript 文件路径并检验导入规则
+frontend/AGENTS.md,5,J,首屏 DOM 与截图延续性,tools/screenshots.mjs,具体视觉变化需评审
+frontend/AGENTS.md,6,R,组件 CSS 层和语言包,frontend/vite.config.ts,构建插件与入口样式决定交付结果
+frontend/AGENTS.md,6,E,统一引入 ElMessageBox,frontend/eslint.config.js,导入限制保留统一模块出口
+frontend/AGENTS.md,7,E,发版前限速测量,tools/screenshots.mjs,截图为独立手段；特定 RTT 下的 CDP 发布验收仍是专项检查
+backend/AGENTS.md,3,J,设计新写入端点的幂等语义,backend/src/test/java/com/yuzhua/it/IdempotencyIT.java,已有预约重放有集成测试；新业务意图需逐端点判断
+backend/AGENTS.md,4,E,空安全标注与公开 API 类型,backend/src/test/java/com/yuzhua/arch/ArchitectureRulesTest.java,ArchUnit 和契约测试覆盖可判定的类型边界
+deploy/AGENTS.md,3,E,延后装载第二屏图片并固定来源,.github/scripts/demo-preload.test.mjs,实际页面脚本在受控网络和 DOM 时序下运行
+deploy/AGENTS.md,4,E,先读完 JS/CSS 再预热媒体,.github/scripts/demo-preload.test.mjs,检查并发响应体释放顺序以及请求的 mode 和 credentials
+deploy/AGENTS.md,6,R,手动发布与 digest 核对,.github/workflows/deploy.yml,部署及回滚脚本规定运行路径；环境审批状态归 GitHub 管理
+.agents/skills/verify-gate/SKILL.md,全篇,R,重复及失效的门禁编排,tools/run-check.mjs,旧步骤引用已移除的 comment-audit-baseline 与 collect-test-metrics
+.agents/skills/create-pr/SKILL.md,全篇,E,机器人身份与提交格式,tools/create-pr.mjs,入口和 CI 分别执行可检查约束
+.agents/skills/e2e-and-artifacts/SKILL.md,全篇,R,专项验收工具入口,tools/README.md,人类操作资料保留；脚本定义命令实际行为
+.agents/skills/test-audit/SKILL.md,全篇,J,按风险选择测试和变异复核,.guardrails/mutation-policy.json,自动化使用策略清单；用例价值仍涉及判断
+docs/adr/0001-consult-decoupled-from-appointment.md,领域行为,E,独立问诊会话,backend/src/test/java/com/yuzhua/service/ConsultServiceTest.java,服务测试与问诊协议共同约束会话
+docs/adr/0004-medical-record-lock-not-unique-key.md,并发写入,E,病历串行写入,backend/src/test/java/com/yuzhua/it/MedicalRecordConcurrencyIT.java,真实数据库竞争复现
+docs/adr/0010-order-idempotency-key.md,重放,E,预约幂等,backend/src/test/java/com/yuzhua/it/IdempotencyIT.java,数据库集成测试覆盖实际订单路径
+docs/adr/0011-scheduler-db-lease.md,租约,E,多实例任务互斥,backend/src/test/java/com/yuzhua/it/SchedulerLeaseIT.java,检查实际数据库租约竞争
+docs/adr/0012-frontend-cold-start-and-asset-delivery.md,入口依赖,E,应用首屏关键依赖,frontend/tools/entry-boundary-check.mjs,依赖边界可在构建阶段验证
+docs/adr/0013-code-quality-types-and-architecture-guardrails.md,架构边界,E,后端依赖和公开类型,backend/src/test/java/com/yuzhua/arch/ArchitectureRulesTest.java,按 ArchUnit 当前规则判定
+docs/designs/frontend-skeleton-and-ux-refactoring.md,状态转换,E,加载阶段演进,frontend/tests/loading-phase.property.test.mjs,属性测试覆盖可枚举的状态转换
+docs/修复计划-部署契约同源投递-20261209.md,部署契约,E,构建和发布工件来源,.github/scripts/check-deploy-contract.test.mjs,检查仓库发布契约
+docs/修复计划-镜像更新必生效门禁-20261209.md,镜像更新,E,镜像拉取与切换,.github/scripts/check-deploy-image-sync.test.mjs,验证部署脚本路径和镜像同步
+docs/接口文档.md,接口清单,R,API 端点和类型,contracts/openapi.json,由运行中后端导出并与版本库对照
+docs/数据模型.md,表结构,R,列与索引,tools/gen_data_model.py,从 sql/01_schema.sql 按需导出
+docs/adr/0002-missed-means-abandoned-not-absent.md,状态转换,E,未到诊与接诊和完成的状态机,backend/src/test/java/com/yuzhua/service/AppointmentServiceTest.java,单元测试断言变更前置状态与用户身份
+docs/designs/architecture-control-plane-and-refactoring.md,认证,E,公开端点的 HTTP 方法与角色检查,backend/src/test/java/com/yuzhua/security/AuthInterceptorTest.java,具体入口另有端点授权矩阵
+docs/designs/code-quality-guardrails.md,架构约束,E,后端分层与公开类型,backend/src/test/java/com/yuzhua/arch/ArchitectureRulesTest.java,只覆盖 ArchUnit 已编码部分
+docs/designs/frontend-cold-start-optimization.md,入口预算,E,首屏加载边界,frontend/tools/entry-boundary-check.mjs,对真实构建的依赖图执行检查
+docs/designs/testing-engineering-overhaul.md,增量门禁,E,核心变异与增量覆盖率,tools/run-check.mjs,实际编排行为以可执行入口及策略配置为准
+docs/工程规范与门禁说明.md,编排,E,各级检查及适用条件,tools/run-check.mjs,本次执行了 L1 和 L2
+deploy/demo/agent-notes.md,加载顺序,E,落地页静态资源与浏览器预载,.github/scripts/demo-preload.test.mjs,覆盖前台交互所依赖的脚本加载行为
+docs/交接-code-scanning-20261209.md,安全扫描,E,仓库扫描的本地可观测配置,.github/workflows/security.yml,远端告警状态需读托管服务
+docs/接口文档.md,端点和响应,E,从实际应用生成契约,backend/src/test/java/com/yuzhua/contract/OpenApiContractTest.java,接口请求响应形态和源契约由 api:check 核对
+docs/数据模型.md,表和列,E,数据模型的字段与约束,tools/gen_data_model.py,导出取自实际 DDL；测试仅覆盖运行中用到的数据库不变量
+docs/context.md,预约支付,E,预约状态和支付边界,frontend/tests/business-rules.test.mjs,业务状态与可支付条件有用例

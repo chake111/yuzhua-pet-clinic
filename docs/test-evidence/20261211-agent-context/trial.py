@@ -26,8 +26,11 @@ TOOLS = """You implement changes in an isolated repository via a JSON action int
 {"op":"test","paths":["frontend/tests/business-rules.test.mjs"]} runs matching Node unit test files, [] runs the frontend fast suite. Each action needs its own result before you can rely on it.
 {"op":"done"} finishes. Submit code and regression tests in the workspace. Use repository guidance as appropriate."""
 def docker(root,args, extra=(), timeout=60):
+    (root/'frontend/node_modules').mkdir(exist_ok=True)
     cmd=['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--memory','768m','--cpus','1','--pids-limit','160','--tmpfs','/tmp:rw,size=64m','--mount',f'type=bind,source={root},target=/project,readonly','--mount',f'type=bind,source={REPO/"frontend/node_modules"},target=/project/frontend/node_modules,readonly','-w','/project',*extra,IMAGE,'node',*args]
     result=subprocess.run(cmd,capture_output=True,encoding='utf8',errors='replace',timeout=timeout)
+    if result.returncode in [125,126,127]:
+        raise RuntimeError('container unavailable: '+result.stderr[-550:])
     return result.returncode,(result.stdout+result.stderr)
 
 def tracked(root):
