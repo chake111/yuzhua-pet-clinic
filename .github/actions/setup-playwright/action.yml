@@ -34,10 +34,9 @@ runs:
       shell: bash
       run: |
         PKG_DIR="${{ runner.temp }}/playwright-pkg"
-        if [ "${{ steps.cache-playwright.outputs.cache-hit }}" = "true" ]; then
-          if [ "${{ runner.os }}" = "Linux" ]; then
-            npx --no-install --prefix "$PKG_DIR" playwright install-deps chromium
-          fi
-        else
-          npx --no-install --prefix "$PKG_DIR" playwright install --with-deps chromium
+        if [ "${{ runner.os }}" = "Linux" ]; then
+          npx --no-install --prefix "$PKG_DIR" playwright install-deps chromium
+        fi
+        if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+          npx --no-install --prefix "$PKG_DIR" playwright install chromium
         fi

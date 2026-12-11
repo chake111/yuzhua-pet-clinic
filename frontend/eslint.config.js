@@ -182,6 +182,7 @@ export default [
       parserOptions: {
         parser: tseslint.parser,
         projectService: true,
+        extraFileExtensions: ['.vue'],
         tsconfigRootDir: import.meta.dirname
       }
     },
@@ -203,15 +204,6 @@ export default [
   },
   {
     files: TS_MIGRATED_VUE_FILES,
-    languageOptions: {
-      parser: vueParser,
-      parserOptions: {
-        parser: tseslint.parser,
-        projectService: true,
-        extraFileExtensions: ['.vue'],
-        tsconfigRootDir: import.meta.dirname
-      }
-    },
     rules: {
       'vue/block-lang': ['error', { script: { lang: 'ts' } }]
     }

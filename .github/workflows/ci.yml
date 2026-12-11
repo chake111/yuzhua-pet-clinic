@@ -82,8 +82,8 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
-      - name: 前端校验、构建与包体预算
-        run: npm run verify
+      - name: 前端静态校验
+        run: npm run verify:static
 
       - name: 生成前端覆盖率报告
         run: npm run test:lcov-report
@@ -91,6 +91,12 @@ jobs:
       - name: 前端增量覆盖率门禁
         working-directory: .
         run: node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base "$DIFF_BASE" --min 80
+
+      - name: 前端构建
+        run: npm run build
+
+      - name: 前端包体预算
+        run: npm run bundle-budget
 
       - name: 前端核心 Stryker 变异门禁
         working-directory: .
