@@ -10,7 +10,7 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
 import { defineAsyncComponent } from 'vue'
-const ActiveConsultList = defineAsyncComponent(() => import('@/views/admin/components/ActiveConsultList.vue'))
+import ActiveConsultList from '@/views/admin/components/ActiveConsultList.vue'
 const CommandPalette = defineAsyncComponent(() => import('@/components/AdminCommandPalette.vue'))
 import { useAdminStore } from '@/stores/admin'
 import StatusChip from '@/components/StatusChip.vue'

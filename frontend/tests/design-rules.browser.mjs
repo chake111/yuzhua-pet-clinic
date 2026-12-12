@@ -933,10 +933,24 @@ async function verifyNavigation() {
   await command.press('Enter')
   await page.waitForURL(/\/admin\/consult$/)
   await page.setViewportSize({width:1280,height:800})
+  await page.addInitScript(()=>{
+    if (location.pathname !== '/admin/consult/1') return
+    window.roomShifts=[]
+    new PerformanceObserver(list=>{
+      for (const entry of list.getEntries()) for (const source of entry.sources) {
+        if (source.node?.classList?.contains('consult-page') && source.previousRect.left!==source.currentRect.left) {
+          window.roomShifts.push(source.currentRect.left-source.previousRect.left)
+        }
+      }
+    }).observe({type:'layout-shift',buffered:true})
+  })
   await page.goto(address + '/admin/consult/1')
   const sessions = page.getByRole('navigation',{name:'切换问诊'})
   await sessions.waitFor()
   assert.equal(await sessions.evaluate(el=>el.offsetWidth),280)
+  await page.locator('.message-content').first().waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.roomShifts),[])
+  await sessions.getByRole('button',{name:'刷新问诊列表'}).click()
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
   await page.setViewportSize({width:390,height:844})
   await sessions.waitFor({state:'hidden'})
