@@ -24,6 +24,12 @@ test('PR polling retries interrupted reads twice and preserves authorization and
     await assert.rejects(readPR(async () => { throw fatal }, wait), fatal)
   }
   assert.deepEqual(pauses, [1000, 2000, 1000, 2000])
+  const timeout = Object.assign(Error('gh'), { stderr: '', code: null, killed: true, signal: 'SIGTERM' })
+  await assert.rejects(readPR(async () => { throw timeout }, wait), timeout)
+  assert.deepEqual(pauses.slice(4), [1000, 2000])
+  const cancelled = Object.assign(Error('gh'), { stderr: '', code: null, killed: false, signal: 'SIGTERM' })
+  await assert.rejects(readPR(async () => { throw cancelled }, wait), cancelled)
+  assert.equal(pauses.length, 6)
 })
 
 test('PR readiness requires all required checks at the reviewed head and base', () => {

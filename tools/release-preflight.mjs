@@ -46,7 +46,9 @@ export async function readPR(read, pause = delay) {
       return await read()
     } catch (error) {
       const transient = /\b(?:EOF|ETIMEDOUT|ECONNRESET|EAI_AGAIN|connection reset|i\/o timeout|HTTP 50[234])\b/i
-      if (attempt >= 2 || !transient.test(error.stderr ?? '')) throw error
+      // execFile 超时时会终止 gh，此时 stderr 可能为空。
+      const timedOut = error.killed && error.signal === 'SIGTERM' && error.code === null
+      if (attempt >= 2 || !(timedOut || transient.test(error.stderr ?? ''))) throw error
       console.warn('GitHub 查询中断，正在重试 ' + (attempt + 1) + '/2')
       await pause(1000 * (attempt + 1))
     }
