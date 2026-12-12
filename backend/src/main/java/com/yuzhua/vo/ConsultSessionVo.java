@@ -32,6 +32,8 @@ public record ConsultSessionVo(
         @Nullable String doctorAvatar,
         @Nullable String userNickname,
         @Nullable String userPhone,
-        @Nullable Integer myUnread
+        @Nullable Integer myUnread,
+        @Nullable Long clinicId,
+        boolean doctorUnavailable
 ) {
 }

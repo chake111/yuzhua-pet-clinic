@@ -13,6 +13,10 @@ public record ConsultForm(
         @NotBlank(message = "请描述症状")
         @Size(max = 500, message = "症状描述不超过 500 字")
         String symptom,
-        @Nullable String images
+        @Nullable String images,
+        @Nullable Boolean shareHistory
 ) {
+    public ConsultForm(Long petId, Long doctorId, String symptom, @Nullable String images) {
+        this(petId, doctorId, symptom, images, false);
+    }
 }

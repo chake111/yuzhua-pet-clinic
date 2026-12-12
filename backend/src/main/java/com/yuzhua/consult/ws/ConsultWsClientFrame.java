@@ -36,7 +36,9 @@ public sealed interface ConsultWsClientFrame
             Long sessionId,
             @Nullable ConsultMsgType msgType,
             @Nullable String content,
-            @Nullable String requestId
+            @Nullable String requestId,
+            @Nullable String clientMessageId,
+            @Nullable Long serviceItemId
     ) implements ConsultWsClientFrame {
     }
 

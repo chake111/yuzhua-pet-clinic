@@ -19,7 +19,8 @@ public record DashboardVo(
         List<DailyTrendItemVo> trend,
         List<StatusCountVo> statusDist,
         List<NamedCountVo> deptDist,
-        List<NamedCountVo> topDoctors
+        List<NamedCountVo> topDoctors,
+        @org.jspecify.annotations.Nullable DailySettlementVo settlement
 ) {
 
     public DashboardVo {

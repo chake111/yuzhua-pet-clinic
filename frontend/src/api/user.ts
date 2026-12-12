@@ -1,4 +1,4 @@
-import { del, get, post, put } from './http'
+import { del, get, post, put } from './http.ts'
 import type { HttpCallConfig } from './http'
 import type { QueryParams, RequestBody } from './types'
 
@@ -25,8 +25,13 @@ export const updatePet = (id: number, d: RequestBody<'/client/pet/{id}', 'put'>)
   put('/client/pet/{id}', d, { path: { id } })
 export const removePet = (id: number) => del('/client/pet/{id}', { path: { id } })
 
+export const resolveAppointment = (key: string) =>
+  post('/client/appointment/resolve', undefined, { headers: { 'Idempotency-Key': key }, silent: true })
 export const createAppointment = (d: RequestBody<'/client/appointment', 'post'>, config?: HttpCallConfig) =>
   post('/client/appointment', d, config)
+export const createPayment = (appointmentId: number, channel: 'MOCK' | 'ALIPAY') =>
+  post('/client/payments', { appointmentId, channel }, { silent: true })
+export const paymentDetail = (payNo: string) => get('/client/payments/{payNo}', undefined, { path: { payNo }, silent: true })
 export const payAppointment = (id: number, config?: HttpCallConfig) =>
   post('/client/appointment/{id}/pay', undefined, { ...config, path: { id } })
 export const cancelAppointment = (id: number, d?: RequestBody<'/client/appointment/{id}/cancel', 'post'>) =>
@@ -49,3 +54,5 @@ export const consultUnread = () => get('/client/consult/unread', undefined, { si
 export const consultMessages = (id: number, params?: QueryParams<'/client/consult/{id}/messages', 'get'>) =>
   get('/client/consult/{id}/messages', params, { path: { id } })
 export const closeConsult = (id: number) => post('/client/consult/{id}/close', undefined, { path: { id } })
+export const clinicalGrants = () => get('/client/clinical-grants')
+export const revokeGrant = (id: number) => post('/client/clinical-grants/{id}/revoke', undefined, { path: { id } })

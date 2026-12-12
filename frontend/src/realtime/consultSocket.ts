@@ -1,3 +1,4 @@
+import { newIdempotencyKey } from '../utils/idempotencyKey.ts'
 import { getToken } from '../utils/token.ts'
 import type { AuthKind, ConsultWsClientFrame, ConsultWsServerFrame, Schema } from '../api/types.ts'
 
@@ -241,7 +242,7 @@ export class ConsultSocket {
 
   startPing(): void {
     this.stopPing()
-    // 原因: 空闲连接会被代理中间层切断，需每 30 秒发送 PING 保活
+    // 原因: 空闲连接会被代理中间层切断，需每 15 秒发送 PING 保活
     this.pingTimer = setInterval(() => {
       const peer = this.ws
       this.send({ type: 'PING' })
@@ -251,7 +252,7 @@ export class ConsultSocket {
           this.handleClose('')
         }
       }, 10000)
-    }, 30000)
+    }, 15000)
   }
 
   stopPing(): void {
@@ -268,7 +269,8 @@ export class ConsultSocket {
     return false
   }
 
-  chatConfirmed(content: string, msgType: Schema<'ConsultMsgType'> = 'TEXT'): Promise<Schema<'ConsultMessageVo'>> {
+  chatConfirmed(content: string, msgType: Schema<'ConsultMsgType'> = 'TEXT',
+                clientMessageId = newIdempotencyKey(), serviceItemId?: number): Promise<Schema<'ConsultMessageVo'>> {
     if (!this.authenticated) {
       return Promise.reject(new Error('连接尚未完成鉴权'))
     }
@@ -283,7 +285,7 @@ export class ConsultSocket {
         reject(Object.assign(new Error('尚未收到保存回执，请核对聊天记录'), { uncertain: true }))
       }, 10000)
       this.pending.set(requestId, { resolve, reject, timer })
-      if (!this.send({ type: 'CHAT', sessionId, msgType, content, requestId })) this.rejectPending()
+      if (!this.send({ type: 'CHAT', sessionId, msgType, content, requestId, clientMessageId, serviceItemId })) this.rejectPending()
     })
   }
 

@@ -23,6 +23,9 @@ public class ConsultMessage {
     private @Nullable Long id;
 
     private @Nullable Long sessionId;
+    private @Nullable Long clinicId;
+    private @Nullable String clientMessageId;
+    private @Nullable Long serviceItemId;
 
     private @Nullable Long senderId;
     private @Nullable ConsultSenderRole senderRole;

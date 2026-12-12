@@ -6,15 +6,18 @@ import { PERIOD, text } from '@/utils/dict'
 import { money } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 import type { DoctorVo } from '@/api/types'
+import { clinics, distanceLabel } from '@/composables/nearby'
 
 const props = withDefaults(defineProps<{
   doctor: DoctorVo
+  online?: boolean
   to?: RouteLocationRaw
 }>(), {
   to: ''
 })
 
 const router = useRouter()
+const clinic = computed(() => clinics.value.find(c => c.id === props.doctor.clinicId))
 const avatarError = ref(false)
 watch(() => props.doctor?.avatar, () => { avatarError.value = false })
 const tags = computed(() => (props.doctor.specialty || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3))
@@ -35,7 +38,7 @@ function open(): void {
   <article class="doctor pc-card" @click="open">
     <div class="head">
       <span class="el-avatar el-avatar--circle ava" style="--el-avatar-size: 52px">
-        <img v-if="doctor.avatar && !avatarError" :src="doctor.avatar" width="52" height="52" decoding="async" alt="" @error="avatarError = true" />
+        <img v-if="doctor.avatar && !avatarError" :src="$imageUrl(doctor.avatar)" width="52" height="52" decoding="async" alt="" @error="avatarError = true" />
         <template v-else>{{ doctor.name?.[0] }}</template>
       </span>
       <div class="id">
@@ -46,7 +49,8 @@ function open(): void {
         </div>
         <div class="pc-muted dep">{{ doctor.departmentName }} <span class="experience">{{ doctor.workYears || 0 }} 年经验</span></div>
       </div>
-      <div class="fee">
+      <div v-if="online" class="fee"><b>图文问诊</b><span class="pc-muted">免费</span></div>
+      <div v-else class="fee">
         <span class="pc-muted" v-if="doctor.nextSlotDate">{{ doctor.nextSlotDate.slice(5) }} {{ text(PERIOD, doctor.nextSlotPeriod) }} · 余 {{ doctor.nextSlotRemain }} 号</span>
         <span class="pc-muted" v-else-if="doctor.bookableRemain === 0">近 7 天约满</span>
         <b>{{ money(doctor.consultationFee) }}</b>
@@ -54,12 +58,13 @@ function open(): void {
       </div>
     </div>
 
+    <p v-if="!online && clinic" class="pc-muted dep">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</p>
     <p v-if="tags.length" class="tags">
       <StatusChip v-for="t in tags" :key="t" tone="plain">{{ t }}</StatusChip>
     </p>
 
     <footer>
-      <span class="rate">
+      <span v-if="doctor.reviewCount" class="rate">
         <span class="el-rate el-rate--small is-disabled" role="img" :aria-label="`评分 ${Number(doctor.rating || 0).toFixed(1)}`">
           <span v-for="i in 5" :key="i" class="el-rate__item">
             <span class="el-rate__icon" :class="{ 'is-active': starFill(i) >= 100 }">
@@ -73,6 +78,7 @@ function open(): void {
         <b>{{ Number(doctor.rating || 0).toFixed(1) }}</b>
         <span class="pc-muted">({{ doctor.reviewCount || 0 }} 条评价)</span>
       </span>
+      <span v-else class="pc-muted">暂无评价</span>
       <span class="pc-muted">已接诊 {{ doctor.appointmentCount || 0 }} 次</span>
     </footer>
     <div class="action">

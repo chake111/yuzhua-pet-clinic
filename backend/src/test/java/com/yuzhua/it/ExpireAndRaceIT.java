@@ -122,7 +122,7 @@ class ExpireAndRaceIT extends MySqlITSupport {
      */
     private void backdate(long appointmentId) {
         LocalDateTime stale = LocalDateTime.now().minusMinutes(31);
-        jdbc.update("UPDATE appointment SET create_time = ?, update_time = ? WHERE id = ?",
-                stale, stale, appointmentId);
+        jdbc.update("UPDATE appointment SET create_time = ?, expires_at = ?, update_time = ? WHERE id = ?",
+                stale, stale, stale, appointmentId);
     }
 }

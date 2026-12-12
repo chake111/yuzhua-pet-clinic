@@ -27,6 +27,30 @@ class WsHandshakeInterceptorTest {
     }
 
     @Test
+    void demoRequiresAnActiveWorkspaceCookieBeforeUpgrading() {
+        var db = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        WorkspaceRegistry spaces = new WorkspaceRegistry(db);
+        org.springframework.test.util.ReflectionTestUtils.setField(spaces, "enabled", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(interceptor, "spaces", spaces);
+        var servlet = new MockHttpServletRequest("GET", "/api/ws/consult");
+        var attributes = new HashMap<String, Object>();
+        var noCookie = new MockHttpServletResponse();
+        assertThat(interceptor.beforeHandshake(new ServletServerHttpRequest(servlet),
+                new ServletServerHttpResponse(noCookie), wsHandler, attributes)).isFalse();
+        assertThat(noCookie.getStatus()).isEqualTo(401);
+        servlet.setCookies(new jakarta.servlet.http.Cookie(WorkspaceRegistry.COOKIE, "demo"));
+        assertThat(interceptor.beforeHandshake(new ServletServerHttpRequest(servlet),
+                new ServletServerHttpResponse(new MockHttpServletResponse()), wsHandler, attributes)).isFalse();
+        assertThat(attributes).isEmpty();
+        org.mockito.Mockito.when(db.queryForList(org.mockito.Mockito.contains("key_hash"),
+                org.mockito.Mockito.eq(Long.class), org.mockito.Mockito.eq("demo"))).thenReturn(java.util.List.of(9L));
+        assertThat(interceptor.beforeHandshake(new ServletServerHttpRequest(servlet),
+                new ServletServerHttpResponse(new MockHttpServletResponse()), wsHandler, attributes)).isTrue();
+        assertThat(attributes).containsOnlyKeys(WsHandshakeInterceptor.ATTR_WORKSPACE)
+                .containsEntry(WsHandshakeInterceptor.ATTR_WORKSPACE, 9L);
+    }
+
+    @Test
     void allowsHandshakeWithoutQueryTokenAndDoesNotPopulateUserAttribute() {
         for (String queryString : new String[]{null, "sessionId=501", "token2=abc"}) {
             MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/ws/consult");

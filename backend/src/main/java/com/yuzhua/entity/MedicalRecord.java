@@ -18,11 +18,13 @@ public class MedicalRecord {
 
     @TableId(type = IdType.AUTO)
     private @Nullable Long id;
+    private @Nullable Long clinicId;
 
     private @Nullable String recordNo;
     private @Nullable Long appointmentId;
     private @Nullable Long userId;
     private @Nullable Long petId;
+    private @Nullable String petNameSnapshot;
     private @Nullable Long doctorId;
     private @Nullable Long departmentId;
     private @Nullable LocalDate visitDate;

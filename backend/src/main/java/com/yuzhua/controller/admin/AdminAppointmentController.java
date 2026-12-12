@@ -44,7 +44,15 @@ public class AdminAppointmentController {
         return Result.ok(appointmentService.detail(id));
     }
 
-    @Operation(operationId = "adminAppointmentAccept", summary = "接诊：待接诊 + 已支付才能开始（仅医生账号，R4）")
+    @Operation(operationId = "adminAppointmentCheckIn", summary = "到院报到")
+    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @PostMapping("/{id}/check-in")
+    public EmptyResult checkIn(@PathVariable Long id) {
+        appointmentService.checkIn(id);
+        return EmptyResult.ok("已报到");
+    }
+
+    @Operation(operationId = "adminAppointmentAccept", summary = "接诊：报到后才能开始（仅医生账号，R4）")
     @RequireRole(AdminRole.DOCTOR)
     @PostMapping("/{id}/accept")
     public EmptyResult accept(@PathVariable Long id) {

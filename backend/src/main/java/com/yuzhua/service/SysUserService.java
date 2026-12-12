@@ -102,6 +102,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 .set(SysUser::getCity, emptyToNull(req.city()))
                 .set(SysUser::getAddress, emptyToNull(req.address()))
                 .eq(SysUser::getId, UserContext.requireId()));
+        fileStorage.bind(req.avatar(), "PROFILE", UserContext.requireId(), null);
     }
 
     /**
@@ -132,7 +133,7 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
     }
 
     public PageResult<UserVo> pageForAdmin(UserQuery q) {
-        LambdaQueryWrapper<SysUser> qw = Wrappers.<SysUser>lambdaQuery()
+        LambdaQueryWrapper<SysUser> qw = ServiceRelationships.users(Wrappers.<SysUser>lambdaQuery())
                 .and(q.getKeyword() != null && !q.getKeyword().isBlank(), w -> w
                         .like(SysUser::getNickname, q.getKeyword())
                         .or().like(SysUser::getPhone, q.getKeyword())
@@ -144,15 +145,25 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
     }
 
     public UserVo findForAdmin(Long userId) {
-        SysUser user = getById(userId);
+        SysUser user = getOne(ServiceRelationships.users(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getId, userId)));
         if (user == null) {
             throw BizException.notFound("用户");
         }
         return toVo(user);
     }
 
+    LoginVo demoSession(String username) {
+        SysUser row = baseMapper.selectForLogin(username);
+        if (row == null || row.getStatus() != EnableStatus.ENABLED
+                || com.yuzhua.security.ClinicContext.workspaceId() == 1) {
+            throw BizException.forbidden("体验身份不可用");
+        }
+        return issueToken(row);
+    }
+
     private LoginVo issueToken(SysUser u) {
         LoginUser lu = new LoginUser();
+        lu.setWorkspaceId(com.yuzhua.security.ClinicContext.workspaceId());
         lu.setId(u.getId());
         lu.setUsername(u.getUsername());
         lu.setName(u.getNickname());
@@ -173,11 +184,16 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 UserRole.USER,
                 null,
                 null,
+                null,
                 null
         );
     }
 
     private static UserVo toVo(SysUser u) {
+        if (com.yuzhua.security.ClinicContext.clinicId() != null) {
+            return new UserVo(Objects.requireNonNull(u.getId()), "宠主" + u.getId(), u.getNickname(), null,
+                    u.getPhone(), null, null, null, null, null, null, null, null, null);
+        }
         return new UserVo(
                 Objects.requireNonNull(u.getId()),
                 Objects.requireNonNull(u.getUsername()),

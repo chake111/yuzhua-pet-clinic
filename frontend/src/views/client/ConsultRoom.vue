@@ -61,7 +61,7 @@ async function load(): Promise<void> {
 
 async function closeSession(): Promise<void> {
   try {
-    await ElMessageBox.confirm('医生还没接诊，关闭后这次问诊就结束了。确定关闭？', '关闭问诊', {
+    await ElMessageBox.confirm('关闭后将结束这次问诊。确定关闭？', '关闭问诊', {
       type: 'warning', confirmButtonText: '关闭', cancelButtonText: '再等等'
     })
   } catch {
@@ -99,7 +99,7 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
           <el-icon :size="22"><ArrowLeft /></el-icon>
         </el-button>
       </router-link>
-      <el-avatar v-if="session" :size="36" :src="session.doctorAvatar" class="ava" alt="">{{ session.doctorName?.[0] }}</el-avatar>
+      <el-avatar v-if="session" :size="36" :src="$imageUrl(session.doctorAvatar)" class="ava" alt="">{{ session.doctorName?.[0] }}</el-avatar>
       <div class="identity">
         <h1>{{ session?.doctorName || '图文问诊' }}</h1>
         <div v-if="session" class="meta">
@@ -107,14 +107,14 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
           <span class="presence" role="status">{{ closed ? '已结束' : session.status === 0 ? '等待医生接诊' : presence }}</span>
         </div>
       </div>
-      <el-button v-if="session" class="details-button" @click="detailsOpen = true">
+      <el-button v-if="session" class="details-button" @click="detailsOpen = true; load()">
         {{ closed ? '资料与小结' : '问诊资料' }}
       </el-button>
     </header>
     <div class="panel" :aria-busy="!session && loading">
       <LoadFailure v-if="!session && failed" @retry="load" />
       <ChatSkeleton v-else-if="!session && loading" shell kind="client" />
-      <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="store.userId" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
+      <ConsultPanel v-else-if="session" :clinic-id="session.clinicId" :pet-id="session.petId" :key="id" :revalidate="revalidate" :account="store.userId" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
                     :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
                     @status-changed="load" @presence-changed="onPresenceChanged" />
       <EmptyState v-else description="找不到这个问诊会话">
@@ -134,8 +134,9 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
           <ImageGallery :urls="session.images" :size="80" :gap="8" :preview-owner="previewOwner" label="症状照片" />
         </section>
         <section><h2>接诊医生</h2><p>{{ session.doctorName }}</p></section>
+        <section v-if="session.doctorUnavailable"><p>原医生暂时无法继续接诊，可关闭本次问诊并重新选择医生。</p></section>
         <section><h2>问诊小结</h2><p>{{ session.summary || (closed ? '本次问诊未填写小结' : '医生结束问诊后可在这里查看。') }}</p></section>
-        <el-button v-if="session.status === 0" class="close-session" @click="closeSession">关闭会话</el-button>
+        <el-button v-if="session.status === 0 || session.doctorUnavailable" class="close-session" @click="closeSession">关闭会话</el-button>
       </div>
     </el-drawer>
   </div>

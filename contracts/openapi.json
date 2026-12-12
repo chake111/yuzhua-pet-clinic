@@ -137,6 +137,9 @@
       },
       "AppointmentForm" : {
         "properties" : {
+          "conditionVersion" : {
+            "type" : "string"
+          },
           "doctorId" : {
             "format" : "int64",
             "type" : "integer"
@@ -148,9 +151,23 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "referralId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "scheduleId" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "serviceItemId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "shareHistory" : {
+            "type" : "boolean"
+          },
+          "shareSummary" : {
+            "type" : "boolean"
           },
           "symptom" : {
             "maxLength" : 500,
@@ -179,6 +196,10 @@
             "format" : "date",
             "type" : "string"
           },
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "cancelBy" : {
             "$ref" : "#/components/schemas/CancelSource"
           },
@@ -187,6 +208,21 @@
           },
           "cancelTime" : {
             "format" : "date-time",
+            "type" : "string"
+          },
+          "checkedInAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinStatus" : {
             "type" : "string"
           },
           "consultType" : {
@@ -252,6 +288,12 @@
           "payType" : {
             "type" : "string"
           },
+          "paymentEnabled" : {
+            "type" : "boolean"
+          },
+          "paymentState" : {
+            "type" : "string"
+          },
           "period" : {
             "$ref" : "#/components/schemas/SchedulePeriod"
           },
@@ -279,7 +321,18 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "refundStatus" : {
+            "type" : "string"
+          },
           "scheduleId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "serverTime" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "serviceItemId" : {
             "format" : "int64",
             "type" : "integer"
           },
@@ -304,7 +357,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "appointmentDate", "departmentId", "doctorId", "id", "orderNo", "petId", "userId" ],
+        "required" : [ "appointmentDate", "checkinStatus", "departmentId", "doctorId", "id", "orderNo", "paymentEnabled", "petId", "serverTime", "userId" ],
         "type" : "object"
       },
       "AuthFrame" : {
@@ -335,7 +388,7 @@
         "type" : "object"
       },
       "CancelSource" : {
-        "enum" : [ "USER", "DOCTOR", "ADMIN", "SYSTEM" ],
+        "enum" : [ "USER", "DOCTOR", "ADMIN", "CLINIC", "SYSTEM" ],
         "type" : "string"
       },
       "ChangePassword" : {
@@ -355,6 +408,9 @@
       },
       "ChatFrame" : {
         "properties" : {
+          "clientMessageId" : {
+            "type" : "string"
+          },
           "content" : {
             "type" : "string"
           },
@@ -363,6 +419,10 @@
           },
           "requestId" : {
             "type" : "string"
+          },
+          "serviceItemId" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "sessionId" : {
             "format" : "int64",
@@ -374,6 +434,72 @@
           }
         },
         "required" : [ "sessionId", "type" ],
+        "type" : "object"
+      },
+      "Clinic" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "area" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "serviceItemIds" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "address", "area", "id", "latitude", "longitude", "name", "phone", "serviceItemIds", "status" ],
+        "type" : "object"
+      },
+      "ClinicCancellationVo" : {
+        "properties" : {
+          "closed" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "manual" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "refunded" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "closed", "manual", "refunded" ],
         "type" : "object"
       },
       "ClinicalPetVo" : {
@@ -428,6 +554,22 @@
         "required" : [ "id", "name", "species" ],
         "type" : "object"
       },
+      "Confirm" : {
+        "properties" : {
+          "etag" : {
+            "minLength" : 1,
+            "pattern" : "[a-zA-Z0-9-]{1,120}",
+            "type" : "string"
+          },
+          "id" : {
+            "minLength" : 1,
+            "pattern" : "[0-9a-f]{32}",
+            "type" : "string"
+          }
+        },
+        "required" : [ "etag", "id" ],
+        "type" : "object"
+      },
       "ConsultCloseForm" : {
         "properties" : {
           "summary" : {
@@ -451,6 +593,9 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "shareHistory" : {
+            "type" : "boolean"
+          },
           "symptom" : {
             "maxLength" : 500,
             "minLength" : 0,
@@ -462,6 +607,9 @@
       },
       "ConsultMessageVo" : {
         "properties" : {
+          "clientMessageId" : {
+            "type" : "string"
+          },
           "content" : {
             "type" : "string"
           },
@@ -507,6 +655,10 @@
           },
           "senderRole" : {
             "$ref" : "#/components/schemas/ConsultSenderRole"
+          },
+          "serviceItemId" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "sessionId" : {
             "format" : "int64",
@@ -554,6 +706,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "createTime" : {
             "format" : "date-time",
             "type" : "string"
@@ -567,6 +723,9 @@
           },
           "doctorName" : {
             "type" : "string"
+          },
+          "doctorUnavailable" : {
+            "type" : "boolean"
           },
           "doctorUnread" : {
             "format" : "int32",
@@ -643,7 +802,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "doctorId", "id", "petId", "symptom", "userId" ],
+        "required" : [ "doctorId", "doctorUnavailable", "id", "petId", "symptom", "userId" ],
         "type" : "object"
       },
       "ConsultType" : {
@@ -715,6 +874,36 @@
           "$ref" : "#/components/schemas/PongFrame"
         } ]
       },
+      "DailySettlementVo" : {
+        "properties" : {
+          "clinicCancelled" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "patientCancelled" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "received" : {
+            "type" : "number"
+          },
+          "refunded" : {
+            "type" : "number"
+          },
+          "refunding" : {
+            "type" : "number"
+          },
+          "timedOut" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "clinicCancelled", "net", "patientCancelled", "received", "refunded", "refunding", "timedOut" ],
+        "type" : "object"
+      },
       "DailyTrendItemVo" : {
         "properties" : {
           "cnt" : {
@@ -750,6 +939,9 @@
           "reviewPendingReply" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "settlement" : {
+            "$ref" : "#/components/schemas/DailySettlementVo"
           },
           "statusDist" : {
             "items" : {
@@ -875,6 +1067,10 @@
           "avatar" : {
             "type" : "string"
           },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "consultationFee" : {
             "minimum" : 0,
             "type" : "number"
@@ -930,6 +1126,10 @@
           },
           "bookableRemain" : {
             "format" : "int32",
+            "type" : "integer"
+          },
+          "clinicId" : {
+            "format" : "int64",
             "type" : "integer"
           },
           "consultationFee" : {
@@ -1049,6 +1249,28 @@
         "required" : [ "msg", "type" ],
         "type" : "object"
       },
+      "Grant" : {
+        "properties" : {
+          "appointmentId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "petId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sessionId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "id", "petId" ],
+        "type" : "object"
+      },
       "HistoryFrame" : {
         "properties" : {
           "messages" : {
@@ -1093,6 +1315,19 @@
         "required" : [ "departments", "doctors", "notices" ],
         "type" : "object"
       },
+      "Item" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ],
+        "type" : "object"
+      },
       "Login" : {
         "properties" : {
           "password" : {
@@ -1111,6 +1346,10 @@
         "properties" : {
           "avatar" : {
             "type" : "string"
+          },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "departmentName" : {
             "type" : "string"
@@ -1452,6 +1691,22 @@
         "required" : [ "id", "title" ],
         "type" : "object"
       },
+      "OptionalResultAppointmentVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AppointmentVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "msg" ],
+        "type" : "object"
+      },
       "OptionalResultMedicalRecordVo" : {
         "properties" : {
           "code" : {
@@ -1460,6 +1715,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/MedicalRecordVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "msg" ],
+        "type" : "object"
+      },
+      "OptionalResultReferralSummaryVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ReferralSummaryVo"
           },
           "msg" : {
             "type" : "string"
@@ -1781,6 +2052,52 @@
         "format" : "int32",
         "type" : "integer"
       },
+      "PaymentForm" : {
+        "properties" : {
+          "appointmentId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "channel" : {
+            "pattern" : "MOCK|ALIPAY",
+            "type" : "string"
+          }
+        },
+        "required" : [ "appointmentId", "channel" ],
+        "type" : "object"
+      },
+      "PaymentVo" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "appointmentId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "channel" : {
+            "type" : "string"
+          },
+          "checkoutUrl" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "payNo" : {
+            "type" : "string"
+          },
+          "refundStatus" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "appointmentId", "channel", "expiresAt", "payNo", "status" ],
+        "type" : "object"
+      },
       "PeriodTemplate" : {
         "properties" : {
           "endTime" : {
@@ -1974,6 +2291,54 @@
         "required" : [ "doctorOnline", "sessionId", "type" ],
         "type" : "object"
       },
+      "Presign" : {
+        "properties" : {
+          "clinicId" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "contentType" : {
+            "minLength" : 1,
+            "pattern" : "image/(jpeg|png|webp|gif)",
+            "type" : "string"
+          },
+          "purpose" : {
+            "minLength" : 1,
+            "pattern" : "PET|PROFILE|BOOKING|CONSULT|MESSAGE|REVIEW|DOCTOR|NOTICE|RECORD",
+            "type" : "string"
+          },
+          "sha256" : {
+            "minLength" : 1,
+            "pattern" : "[0-9a-f]{64}",
+            "type" : "string"
+          },
+          "size" : {
+            "format" : "int32",
+            "maximum" : 5242880,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "contentType", "purpose", "sha256", "size" ],
+        "type" : "object"
+      },
+      "PresignedUploadVo" : {
+        "properties" : {
+          "expiresIn" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresIn", "id", "url" ],
+        "type" : "object"
+      },
       "ReadFrame" : {
         "properties" : {
           "sessionId" : {
@@ -2023,6 +2388,22 @@
           }
         },
         "required" : [ "name", "type" ],
+        "type" : "object"
+      },
+      "ReferralSummaryVo" : {
+        "properties" : {
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "serviceName" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresAt", "serviceName", "summary" ],
         "type" : "object"
       },
       "Register" : {
@@ -2109,6 +2490,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AppointmentVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultClinicCancellationVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ClinicCancellationVo"
           },
           "msg" : {
             "type" : "string"
@@ -2213,6 +2610,25 @@
         "required" : [ "code", "data", "msg" ],
         "type" : "object"
       },
+      "ResultListClinic" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Clinic"
+            },
+            "type" : "array"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
       "ResultListDepartmentVo" : {
         "properties" : {
           "code" : {
@@ -2222,6 +2638,44 @@
           "data" : {
             "items" : {
               "$ref" : "#/components/schemas/DepartmentVo"
+            },
+            "type" : "array"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultListGrant" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Grant"
+            },
+            "type" : "array"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultListItem" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
             },
             "type" : "array"
           },
@@ -2511,6 +2965,22 @@
         "required" : [ "code", "data", "msg" ],
         "type" : "object"
       },
+      "ResultPaymentVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PaymentVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
       "ResultPetVo" : {
         "properties" : {
           "code" : {
@@ -2519,6 +2989,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/PetVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultPresignedUploadVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PresignedUploadVo"
           },
           "msg" : {
             "type" : "string"
@@ -2615,6 +3101,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/UserVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultWorkspace" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Workspace"
           },
           "msg" : {
             "type" : "string"
@@ -2799,6 +3301,18 @@
       },
       "ScheduleEditForm" : {
         "properties" : {
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "doctorId" : {
             "format" : "int64",
             "type" : "integer"
@@ -2833,6 +3347,18 @@
       },
       "ScheduleForm" : {
         "properties" : {
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "doctorId" : {
             "format" : "int64",
             "type" : "integer"
@@ -2871,6 +3397,29 @@
       },
       "ScheduleVo" : {
         "properties" : {
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "clinicCancelledAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "conditionVersion" : {
+            "type" : "string"
+          },
           "consultationFee" : {
             "type" : "number"
           },
@@ -2924,6 +3473,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "serverTime" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "startTime" : {
             "format" : "time-local",
             "type" : "string"
@@ -2940,7 +3493,34 @@
             "type" : "string"
           }
         },
-        "required" : [ "doctorId", "endTime", "id", "period", "startTime", "workDate" ],
+        "required" : [ "doctorId", "endTime", "id", "period", "serverTime", "startTime", "workDate" ],
+        "type" : "object"
+      },
+      "Services" : {
+        "properties" : {
+          "itemIds" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "itemIds" ],
+        "type" : "object"
+      },
+      "Session" : {
+        "properties" : {
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "DOCTOR", "CLINIC_ADMIN", "HQ_ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "role" ],
         "type" : "object"
       },
       "SessionFrame" : {
@@ -3113,6 +3693,19 @@
         },
         "required" : [ "id", "username" ],
         "type" : "object"
+      },
+      "Workspace" : {
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "enabled", "id" ],
+        "type" : "object"
       }
     }
   },
@@ -3275,7 +3868,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "接诊：待接诊 + 已支付才能开始（仅医生账号，R4）",
+        "summary" : "接诊：报到后才能开始（仅医生账号，R4）",
         "tags" : [ "管理后台-预约订单" ]
       }
     },
@@ -3313,6 +3906,34 @@
           }
         },
         "summary" : "代患者取消（号源退回）",
+        "tags" : [ "管理后台-预约订单" ]
+      }
+    },
+    "/admin/appointment/{id}/check-in" : {
+      "post" : {
+        "operationId" : "adminAppointmentCheckIn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmptyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "到院报到",
         "tags" : [ "管理后台-预约订单" ]
       }
     },
@@ -3421,6 +4042,44 @@
         "tags" : [ "后台-认证" ]
       }
     },
+    "/admin/clinic/{id}/services" : {
+      "put" : {
+        "operationId" : "adminClinicServices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Services"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmptyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "维护本院提供的服务",
+        "tags" : [ "clinic-controller" ]
+      }
+    },
     "/admin/consult/message/{msgId}/hidden" : {
       "patch" : {
         "operationId" : "adminConsultHideMessage",
@@ -3506,6 +4165,34 @@
           }
         },
         "summary" : "全部会话分页（管理员只读 + 处置视图）",
+        "tags" : [ "管理后台-图文问诊" ]
+      }
+    },
+    "/admin/consult/referral/{appointmentId}/summary" : {
+      "get" : {
+        "operationId" : "adminConsultReferralSummary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "appointmentId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OptionalResultReferralSummaryVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "在接诊期间查看宠主授权的问诊小结",
         "tags" : [ "管理后台-图文问诊" ]
       }
     },
@@ -4003,6 +4690,58 @@
           "schema" : {
             "format" : "int64",
             "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceItemId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceMode",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicOrder",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
           }
         }, {
           "in" : "query",
@@ -5128,6 +5867,44 @@
         "tags" : [ "管理后台-排班号源" ]
       }
     },
+    "/admin/schedule/{id}/cancel-clinic" : {
+      "post" : {
+        "operationId" : "adminScheduleCancelClinic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultClinicCancellationVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "整场停诊，关闭待诊预约并发起退款",
+        "tags" : [ "管理后台-排班号源" ]
+      }
+    },
     "/admin/schedule/{id}/resume" : {
       "put" : {
         "operationId" : "adminScheduleResume",
@@ -5180,7 +5957,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "停诊：关号但保留已成交预约",
+        "summary" : "停止放号，保留已有预约",
         "tags" : [ "管理后台-排班号源" ]
       }
     },
@@ -5414,6 +6191,33 @@
           }
         },
         "summary" : "我的预约分页",
+        "tags" : [ "用户端-预约问诊" ]
+      }
+    },
+    "/client/appointment/resolve" : {
+      "post" : {
+        "operationId" : "clientAppointmentResolve",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OptionalResultAppointmentVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "按原下单幂等键找回当前账号的预约",
         "tags" : [ "用户端-预约问诊" ]
       }
     },
@@ -5671,6 +6475,25 @@
         "tags" : [ "用户端-认证" ]
       }
     },
+    "/client/catalog/clinics" : {
+      "get" : {
+        "operationId" : "clientClinics",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultListClinic"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查看院区及支持的诊疗项目",
+        "tags" : [ "clinic-catalog-controller" ]
+      }
+    },
     "/client/catalog/departments" : {
       "get" : {
         "operationId" : "clientCatalogDepartments",
@@ -5700,6 +6523,58 @@
           "schema" : {
             "format" : "int64",
             "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceItemId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceMode",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicOrder",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
           }
         }, {
           "in" : "query",
@@ -5975,6 +6850,100 @@
         "tags" : [ "用户端-公开浏览" ]
       }
     },
+    "/client/catalog/services" : {
+      "get" : {
+        "operationId" : "clientServices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultListItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查看可选诊疗项目",
+        "tags" : [ "clinic-catalog-controller" ]
+      }
+    },
+    "/client/clinical-grants" : {
+      "get" : {
+        "operationId" : "listClinicalGrants",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultListGrant"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查看本人尚可撤销的授权",
+        "tags" : [ "clinical-grants-controller" ]
+      }
+    },
+    "/client/clinical-grants/{id}/revoke" : {
+      "post" : {
+        "operationId" : "revokeClinicalGrant",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmptyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "撤销本次接诊查阅跨院病历的授权",
+        "tags" : [ "clinical-grants-controller" ]
+      }
+    },
+    "/client/consult/referral/{id}/revoke" : {
+      "post" : {
+        "operationId" : "clientConsultRevokeReferral",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmptyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "撤销指定到院建议的小结授权",
+        "tags" : [ "用户端-图文问诊" ]
+      }
+    },
     "/client/consult/sessions" : {
       "get" : {
         "operationId" : "clientConsultSessions",
@@ -6116,7 +7085,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "关闭会话（仅限还没被医生接诊的）",
+        "summary" : "关闭待接诊或医生已停用的问诊会话",
         "tags" : [ "用户端-图文问诊" ]
       }
     },
@@ -6180,6 +7149,62 @@
         },
         "summary" : "会话历史消息，新→旧分页",
         "tags" : [ "用户端-图文问诊" ]
+      }
+    },
+    "/client/payments" : {
+      "post" : {
+        "operationId" : "clientPaymentStart",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPaymentVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "创建或恢复本次支付",
+        "tags" : [ "payment-controller" ]
+      }
+    },
+    "/client/payments/{payNo}" : {
+      "get" : {
+        "operationId" : "clientPaymentQuery",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "payNo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPaymentVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查询本人支付及原路退款状态",
+        "tags" : [ "payment-controller" ]
       }
     },
     "/client/pet" : {
@@ -6393,6 +7418,33 @@
         "tags" : [ "用户端-医生评价" ]
       }
     },
+    "/common/files/{id}/access" : {
+      "get" : {
+        "operationId" : "commonFileAccess",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultUploadVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "按当前业务权限获取短时图片链接",
+        "tags" : [ "file-controller" ]
+      }
+    },
     "/common/upload" : {
       "post" : {
         "operationId" : "commonUploadUpload",
@@ -6426,6 +7478,158 @@
         },
         "summary" : "上传单张图片，返回可访问 URL",
         "tags" : [ "公共-上传" ]
+      }
+    },
+    "/common/upload/confirm" : {
+      "post" : {
+        "operationId" : "commonFileConfirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultUploadVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "核验上传版本和图片内容",
+        "tags" : [ "file-controller" ]
+      }
+    },
+    "/common/upload/presign" : {
+      "post" : {
+        "operationId" : "commonFilePresign",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Presign"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPresignedUploadVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "申请临时图片上传签名",
+        "tags" : [ "file-controller" ]
+      }
+    },
+    "/demo/reset" : {
+      "post" : {
+        "operationId" : "demoReset",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultWorkspace"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "关闭原空间并创建新的演示数据",
+        "tags" : [ "demo-controller" ]
+      }
+    },
+    "/demo/session" : {
+      "post" : {
+        "operationId" : "demoSession",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Session"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultLoginVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "签发本空间指定角色的登录凭证",
+        "tags" : [ "demo-controller" ]
+      }
+    },
+    "/demo/workspaces" : {
+      "post" : {
+        "operationId" : "demoWorkspace",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultWorkspace"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "建立或恢复本浏览器体验空间",
+        "tags" : [ "demo-controller" ]
+      }
+    },
+    "/payment/callback/{channel}" : {
+      "post" : {
+        "operationId" : "paymentCallback",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "channel",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "渠道异步通知，按渠道验签并核对订单金额",
+        "tags" : [ "payment-callback-controller" ]
       }
     }
   },

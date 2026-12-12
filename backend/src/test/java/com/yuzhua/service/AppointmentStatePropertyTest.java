@@ -361,7 +361,8 @@ class AppointmentStatePropertyTest {
 
         private PetService buildPetService() {
             SysUserMapper sum = PbtSupport.proxy(SysUserMapper.class, (n, a) -> List.of());
-            return new PetService(sum, new FileStorageService(new AppProperties())) {
+            return new PetService(sum, new FileStorageService(new AppProperties()),
+                    org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class)) {
                 @Override
                 public Pet requireOwned(Long id) {
                     Pet p = new Pet();
@@ -530,6 +531,7 @@ class AppointmentStatePropertyTest {
             copy.setAmount(src.getAmount());
             copy.setPayStatus(src.getPayStatus());
             copy.setPayTime(src.getPayTime());
+            copy.setCheckedInAt(src.getCheckedInAt());
             copy.setPayType(src.getPayType());
             copy.setStatus(src.getStatus());
             copy.setCreateTime(src.getCreateTime());
@@ -543,7 +545,10 @@ class AppointmentStatePropertyTest {
                                                SysUserMapper sum,
                                                MedicalRecordMapper mrm, AppProperties p,
                                                PlatformTransactionManager tm) {
-                super(ps, pm, dm, dpm, sm, sum, mrm, p, tm, new FileStorageService(p));
+                super(ps, pm, dm, dpm, sm, sum, mrm, p, tm, new FileStorageService(p), event -> {},
+                        org.mockito.Mockito.mock(AppointmentLedger.class),
+                    org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
+                    org.mockito.Mockito.mock(ClinicalGrantService.class));
             }
 
             @Override

@@ -3,7 +3,6 @@ package com.yuzhua.security;
 import com.yuzhua.domain.enums.AdminRole;
 import com.yuzhua.domain.enums.TokenType;
 import com.yuzhua.domain.enums.UserRole;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +15,6 @@ import java.time.Instant;
  */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class LoginUser {
 
     private @Nullable Long id;
@@ -28,6 +26,31 @@ public class LoginUser {
     private @Nullable Long doctorId;
     private @Nullable Integer tokenVersion;
     private @Nullable Instant expiresAt;
+
+    private long workspaceId = 1;
+    private @Nullable Long clinicId;
+
+    public LoginUser(@Nullable Long id, @Nullable String username, @Nullable String name, @Nullable String avatar,
+                     @Nullable TokenType typ, @Nullable UserRole role, @Nullable Long doctorId,
+                     @Nullable Integer tokenVersion, @Nullable Instant expiresAt) {
+        this.id = id;
+        this.username = username;
+        this.name = name;
+        this.avatar = avatar;
+        this.typ = typ;
+        this.role = role;
+        this.doctorId = doctorId;
+        this.tokenVersion = tokenVersion;
+        this.expiresAt = expiresAt;
+    }
+
+    public boolean isPlatformAdmin() {
+        return isAdmin() && clinicId == null;
+    }
+
+    public boolean isClinicAdmin() {
+        return isAdmin() && clinicId != null;
+    }
 
     /** 判定当前登录态是否为后台管理员角色（须同时满足 typ=ADMIN 与 role=ADMIN）。 */
     public boolean isAdmin() {

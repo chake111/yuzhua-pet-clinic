@@ -82,6 +82,7 @@ public class ConsultDeliveryGuard {
     private static boolean isMember(LoginUser u, ConsultSession s) {
         return (u.isClient() && s.getUserId() != null && s.getUserId().equals(u.getId()))
                 || (u.isDoctor() && u.getDoctorId() != null && s.getDoctorId() != null
+                && java.util.Objects.equals(u.getClinicId(), s.getClinicId())
                 && s.getDoctorId().equals(u.getDoctorId()));
     }
 }

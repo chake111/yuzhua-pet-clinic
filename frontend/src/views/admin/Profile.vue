@@ -49,7 +49,7 @@ onMounted(() => { void load() })
       </div>
       <template v-else>
         <div class="id">
-          <el-avatar :size="54" :src="me?.avatar" class="ava">{{ me?.name?.[0] }}</el-avatar>
+          <el-avatar :size="54" :src="$imageUrl(me?.avatar)" class="ava">{{ me?.name?.[0] }}</el-avatar>
           <div>
             <b class="nm">{{ me?.name }}</b>
             <p class="pc-muted">

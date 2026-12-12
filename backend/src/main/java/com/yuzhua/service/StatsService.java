@@ -7,13 +7,9 @@ import com.yuzhua.domain.enums.PayStatus;
 import com.yuzhua.entity.Appointment;
 import com.yuzhua.entity.Doctor;
 import com.yuzhua.entity.DoctorReview;
-import com.yuzhua.entity.Pet;
-import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.AppointmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.mapper.DoctorReviewMapper;
-import com.yuzhua.mapper.PetMapper;
-import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.DashboardVo;
@@ -32,10 +28,20 @@ public class StatsService {
     private static final int TOP_DOCTORS = 8;
 
     private final AppointmentMapper appointmentMapper;
-    private final SysUserMapper sysUserMapper;
-    private final PetMapper petMapper;
     private final DoctorMapper doctorMapper;
     private final DoctorReviewMapper reviewMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yuzhua.coordination.@Nullable RedisPresence presence;
+
+    private long onlineCount() {
+        var ids = presence == null ? null : presence.onlineDoctors(com.yuzhua.security.ClinicContext.workspaceId());
+        if (ids == null) {
+            return count(doctorMapper.selectCount(Wrappers.<Doctor>lambdaQuery().eq(Doctor::getOnlineStatus, 1)));
+        }
+        return ids.isEmpty() ? 0L : count(doctorMapper.selectCount(Wrappers.<Doctor>lambdaQuery()
+                .eq(Doctor::getStatus, EnableStatus.ENABLED).in(Doctor::getId, ids)));
+    }
 
     public DashboardVo dashboard(@Nullable Integer days) {
         LoginUser u = UserContext.require();
@@ -53,10 +59,7 @@ public class StatsService {
         AppointmentMapper.ServedCount served = appointmentMapper.countServed(doctorId);
         long totalUsers;
         long totalPets;
-        if (doctorId == null) {
-            totalUsers = count(sysUserMapper.selectCount(Wrappers.<SysUser>lambdaQuery()));
-            totalPets = count(petMapper.selectCount(Wrappers.<Pet>lambdaQuery()));
-        } else if (served != null) {
+        if (served != null) {
             totalUsers = served.getUsers() == null ? 0L : served.getUsers();
             totalPets = served.getPets() == null ? 0L : served.getPets();
         } else {
@@ -64,8 +67,7 @@ public class StatsService {
             totalPets = 0L;
         }
         long totalDoctors = count(doctorMapper.selectCount(Wrappers.<Doctor>lambdaQuery()));
-        long onlineDoctors = count(doctorMapper.selectCount(
-                Wrappers.<Doctor>lambdaQuery().eq(Doctor::getOnlineStatus, 1)));
+        long onlineDoctors = onlineCount();
 
         long reviewPendingReply = count(reviewMapper.selectCount(Wrappers.<DoctorReview>lambdaQuery()
                 .eq(doctorId != null, DoctorReview::getDoctorId, doctorId)
@@ -94,7 +96,8 @@ public class StatsService {
                 appointmentMapper.statStatus(win, doctorId),
                 appointmentMapper.statDepartment(win, doctorId),
                 // 原因: 接诊排行用于全院横向比较，医生视角保持全院口径
-                appointmentMapper.statTopDoctors(win, TOP_DOCTORS)
+                appointmentMapper.statTopDoctors(win, TOP_DOCTORS),
+                appointmentMapper.settlement(doctorId)
         );
     }
 

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const runtimePaths = /^(?:backend\/(?:Dockerfile$|\.dockerignore$|pom\.xml$|lombok\.config$|config\/|src\/|uploads\/seed\/)|frontend\/|deploy\/|sql\/|contracts\/|compose\.yaml$|docker-bake\.hcl$|\.dockerignore$|\.github\/(?:workflows\/docker\.yml$|actions\/setup-playwright\/|scripts\/should-run-compose\.mjs$)|tools\/(?:main_flow_browser\.mjs$|lib\/))/
+const runtimePaths = /^(?:backend\/(?:Dockerfile$|\.dockerignore$|pom\.xml$|lombok\.config$|config\/|src\/|uploads\/seed\/)|frontend\/|deploy\/|sql\/|contracts\/|compose(?:\.v5(?:-ha|-budget)?)?\.yaml$|mock-pay-gateway\/|docker-bake\.hcl$|\.dockerignore$|\.github\/(?:workflows\/docker\.yml$|actions\/setup-playwright\/|scripts\/(?:should-run-compose\.mjs|deploy-release\.sh|(?:deploy-release|v5-gate)\.test\.py)$)|tools\/(?:main_flow_browser\.mjs$|v5-demo-check\.mjs$|v5-schema-smoke\.py$|load\/(?:v5-(?:local|latency)\.mjs|relay\.conf\.template)$|lib\/))/
 
 export function shouldRunCompose(event, readChangedPaths) {
   if (event !== 'pull_request') return true

@@ -98,7 +98,7 @@ onMounted(() => {
               <span class="vc"><el-icon><View /></el-icon>{{ n.viewCount || 0 }}</span>
             </div>
           </div>
-          <el-image v-if="n.cover" :src="n.cover" fit="cover" class="cover" :alt="n.title" loading="lazy" />
+          <el-image v-if="n.cover" :src="$imageUrl(n.cover)" fit="cover" class="cover" :alt="n.title" loading="lazy" />
         </article>
         <EmptyState v-if="phase === 'empty'" description="暂无内容" />
       </template>

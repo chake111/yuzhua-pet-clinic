@@ -9,7 +9,7 @@ cd "${DEPLOY_PATH:?}"
 [[ $release_id =~ ^[0-9]+-[0-9]+$ ]]
 [[ $incoming == "/tmp/yuzhua-release-$release_id" ]]
 test -f .env && test -f compose.yaml
-unset YUZHUA_BACKEND_IMAGE YUZHUA_WEB_IMAGE
+unset YUZHUA_BACKEND_IMAGE YUZHUA_WEB_IMAGE YUZHUA_MOCK_GATEWAY_IMAGE
 
 mkdir -p .release-snapshots
 exec 9>.release-snapshots/.lock
@@ -17,6 +17,45 @@ flock -w 60 9
 marker=.release-snapshots/pending
 backend_repo=ghcr.io/chake111/yuzhua-backend
 web_repo=ghcr.io/chake111/yuzhua-web
+gateway_repo=ghcr.io/chake111/yuzhua-mock-gateway
+
+v5_enabled() {
+    grep -Eq '^YUZHUA_V5_ENABLED=true[[:space:]]*$' .env
+}
+
+database_version() {
+    docker compose --env-file .env -f compose.yaml exec -T db sh -ec \
+        'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u "$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
+SELECT CASE
+  WHEN COUNT(*)=12 THEN 5
+  WHEN COUNT(*)=0 AND (SELECT COUNT(*) FROM information_schema.tables
+     WHERE table_schema=DATABASE() AND table_name IN ('appointment','sys_user','consult_session'))=3 THEN 4
+  ELSE 0 END
+FROM information_schema.columns WHERE table_schema=DATABASE() AND (table_name,column_name) IN (
+  ('sys_user','workspace_id'), ('clinic','id'), ('doctor','clinic_id'), ('clinical_access_grant','id'),
+  ('appointment','checked_in_at'), ('payment_order','pay_no'), ('refund_order','refund_no'), ('outbox_event','event_id'),
+  ('consult_referral','id'), ('consult_message','client_message_id'),
+  ('file_object','protected_etag'), ('file_object','workspace_id'));
+SQL
+}
+
+require_database() {
+    local manifest=$1 required
+    required=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("requiredDatabaseVersion", 4))' "$manifest")
+    [[ $required == 4 || $required == 5 ]] || { echo 'Unsupported database version' >&2; return 1; }
+    if [[ $required == 4 ]]; then
+        if v5_enabled || [[ -f .release-snapshots/v5-live ]]; then
+            echo 'A legacy candidate cannot replace the V5 stack' >&2
+            return 1
+        fi
+        return
+    fi
+    current_db=$(database_version)
+    if [[ $current_db == 5 ]]; then return; fi
+    if [[ $current_db == 4 && ! -f .release-snapshots/v5-live ]] && v5_enabled; then return; fi
+    echo "Candidate needs database V5. Detected $current_db. Check the migration and maintenance state." >&2
+    return 1
+}
 
 manifest_paths() {
     python3 - "$1" <<'PY'
@@ -43,16 +82,24 @@ verify_manifest() {
 }
 
 smoke() {
-    python3 - "${SMOKE_BASE_URL:-https://yuzhua-petclinic.top}" <<'PY'
-import json, sys, urllib.request
+    local demo=0
+    if v5_enabled && [[ -f .release-snapshots/v5-live ]]; then demo=1; fi
+    python3 - "${SMOKE_BASE_URL:-https://yuzhua-petclinic.top}" "$demo" <<'PY'
+import http.cookiejar, json, sys, urllib.request
 
 base = sys.argv[1].rstrip('/')
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+if sys.argv[2] == '1':
+    request = urllib.request.Request(base + '/api/demo/workspaces', method='POST', headers={'X-Yuzhua-Demo':'1'})
+    with opener.open(request, timeout=15) as response:
+        assert response.status == 200 and response.geturl() == request.full_url
+        assert json.load(response)['data']['enabled'] is True
 for path, field, expected in [
     ('/api/actuator/health/readiness', 'status', 'UP'),
     ('/healthz', None, None),
     ('/api/client/catalog/home', 'code', 200),
 ]:
-    with urllib.request.urlopen(base + path, timeout=15) as response:
+    with opener.open(base + path, timeout=15) as response:
         assert response.status == 200 and response.geturl() == base + path, path
         if field:
             assert json.load(response)[field] == expected, path
@@ -79,6 +126,8 @@ load_refs() {
     web_ref=$(sed -n 's/^YUZHUA_WEB_IMAGE=//p' "$file")
     valid_ref "$backend_ref" "$backend_repo"
     valid_ref "$web_ref" "$web_repo"
+    gateway_ref=$(sed -n 's/^YUZHUA_MOCK_GATEWAY_IMAGE=//p' "$file")
+    if [[ -n $gateway_ref ]]; then valid_ref "$gateway_ref" "$gateway_repo"; fi
 }
 
 write_refs() {
@@ -89,6 +138,7 @@ compose_for() {
     local refs=$1 override=$2
     shift 2
     local options=(--env-file .env --env-file "$refs" -f compose.yaml)
+    if v5_enabled && [[ -f compose.v5.yaml ]]; then options+=(-f compose.v5.yaml); fi
     if [[ -n $override ]]; then options+=(-f "$override"); fi
     docker compose "${options[@]}" "$@"
 }
@@ -109,6 +159,13 @@ match_images() {
     web_id=$(docker image inspect --format '{{.Id}}' "$web_ref")
     actual_backend=$(running_id backend compose_for "$refs" "$override")
     actual_web=$(running_id web compose_for "$refs" "$override")
+    if v5_enabled && [[ -f compose.v5.yaml ]]; then
+        valid_ref "$gateway_ref" "$gateway_repo"
+        local expected_gateway actual_gateway
+        expected_gateway=$(docker image inspect --format '{{.Id}}' "$gateway_ref")
+        actual_gateway=$(running_id mock-pay-gateway compose_for "$refs" "$override")
+        [[ $expected_gateway == "$actual_gateway" ]]
+    fi
     printf '{"backend":{"expected":"%s","actual":"%s"},"web":{"expected":"%s","actual":"%s"}}\n' \
         "$backend_id" "$actual_backend" "$web_id" "$actual_web"
     [[ $backend_id == "$actual_backend" && $web_id == "$actual_web" ]]
@@ -193,6 +250,16 @@ rollback() {
         return
     fi
     local candidate_manifest="$saved/candidate-manifest.json"
+    if [[ -f .release-snapshots/v5-migrating ]]; then
+        echo 'V5 migration started. Keep maintenance and payment callbacks active. Restore verified snapshots only before any new writes.' >&2
+        return 1
+    fi
+    if [[ -f .release-snapshots/v5-live ]]; then
+        if [[ ! -f "$baseline/compose.v5.yaml" ]] || ! grep -qxF "$baseline" .release-snapshots/v5-compatible; then
+            echo 'V5 data may have changed. An explicitly validated compatible release is required for rollback.' >&2
+            return 1
+        fi
+    fi
     if [[ ! -f $candidate_manifest || ! -r $candidate_manifest ]]; then
         printf 'Cannot roll back without the saved candidate manifest: %s\n' "$candidate_manifest" >&2
         return 1
@@ -203,6 +270,7 @@ rollback() {
     load_refs "$baseline/refs"
     docker pull "$backend_ref" >&2
     docker pull "$web_ref" >&2
+    if v5_enabled && [[ -n $gateway_ref ]]; then docker pull "$gateway_ref" >&2; fi
     remove_managed "$saved/candidate-paths"
     remove_managed "$saved/restore-paths"
     copy_managed "$baseline" . "$saved/restore-paths"
@@ -223,6 +291,7 @@ rollback() {
 
 case "$phase" in
 activate)
+    require_database "$incoming/manifest.json"
     if [[ -f $marker ]]; then
         read_marker
         rollback
@@ -232,6 +301,13 @@ activate)
     [[ $baseline =~ ^\.release-snapshots/(initial-)?[0-9]+-[0-9]+$ ]]
     verify_manifest "$baseline" "$baseline/.deploy-manifest.json"
     load_refs "$incoming/refs"
+    if v5_enabled; then
+        valid_ref "$gateway_ref" "$gateway_repo"
+        docker pull "$gateway_ref" >&2
+    elif [[ -f .release-snapshots/v5-live ]]; then
+        echo 'V5 is active. A legacy release cannot be started on the live database.' >&2
+        exit 1
+    fi
     docker pull "$backend_ref" >&2
     docker pull "$web_ref" >&2
     switch=".release-snapshots/switch-$release_id"
@@ -246,7 +322,14 @@ activate)
     verify_manifest . .deploy-manifest.json
     cp "$incoming/refs" .release.env.next
     mv -Tf -- .release.env.next .release.env
+    if v5_enabled; then
+        bash deploy/v5/activate.sh "$IMAGE_TAG" "$current_db" >&2
+        [[ $(database_version) == 5 ]]
+    fi
     compose_for .release.env '' up -d --no-build --wait --wait-timeout 360 >&2
+    if v5_enabled; then
+        python3 deploy/v5/gate.py running "$IMAGE_TAG" ".release-snapshots/v5-$IMAGE_TAG.json" >&2
+    fi
     match_images .release.env ''
     ;;
 commit)

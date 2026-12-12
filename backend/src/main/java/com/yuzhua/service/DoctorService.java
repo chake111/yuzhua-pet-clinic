@@ -1,6 +1,7 @@
 package com.yuzhua.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -62,6 +63,36 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     private final DoctorPresenceGateway socketRegistry;
     private final FileStorageService fileStorage;
 
+    private Long assignment(@Nullable Long selected) {
+        Long current = com.yuzhua.security.ClinicContext.clinicId();
+        if (current != null && selected != null && !current.equals(selected)) {
+            throw BizException.forbidden("只能在本院新增医生");
+        }
+        Long target = current == null ? selected : current;
+        if (target == null && com.yuzhua.security.ClinicContext.workspaceId() == 1L) return 1L;
+        if (target == null || baseMapper.activeClinic(target) == null) {
+            throw new BizException("请选择营业中的院区");
+        }
+        return target;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.yuzhua.coordination.@Nullable RedisPresence presence;
+
+    private java.util.@Nullable Set<Long> activeDoctors() {
+        return presence == null ? null : presence.onlineDoctors(com.yuzhua.security.ClinicContext.workspaceId());
+    }
+
+    private void refreshPresence(List<Doctor> doctors) {
+        var active = activeDoctors();
+        if (active != null) {
+            for (Doctor d : doctors) {
+                Long id = d.getId();
+                d.setOnlineStatus(id != null && d.getStatus() == EnableStatus.ENABLED && active.contains(id) ? 1 : 0);
+            }
+        }
+    }
+
     public PageResult<DoctorVo> pageVisible(ClientDoctorQuery query) {
         return pageVo(query, EnableStatus.ENABLED);
     }
@@ -71,7 +102,8 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     private PageResult<DoctorVo> pageVo(ClientDoctorQuery q, @Nullable EnableStatus status) {
-        LambdaQueryWrapper<Doctor> qw = Wrappers.<Doctor>lambdaQuery()
+        var query = Wrappers.<Doctor>query();
+        LambdaQueryWrapper<Doctor> qw = query.lambda()
                 .eq(q.getDepartmentId() != null, Doctor::getDepartmentId, q.getDepartmentId())
                 .eq(status != null, Doctor::getStatus, status)
                 .and(q.getKeyword() != null && !q.getKeyword().isBlank(), w -> w
@@ -79,28 +111,88 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                         .or().like(Doctor::getSpecialty, q.getKeyword())
                         .or().like(Doctor::getTitle, q.getKeyword()));
         LocalDateTime now = LocalDateTime.now();
-        qw.eq(Boolean.TRUE.equals(q.getOnlineOnly()), Doctor::getOnlineStatus, 1);
-        if (Boolean.TRUE.equals(q.getHasSlots())) {
-            qw.eq(Doctor::getStatus, EnableStatus.ENABLED)
-                    .apply("id IN (SELECT doctor_id FROM doctor_schedule WHERE status = 1 AND remain_num > 0 "
-                            + "AND work_date BETWEEN {0} AND {1} AND (work_date > {0} OR end_time >= {2}))",
-                            now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY), now.toLocalTime());
+        if (Boolean.TRUE.equals(q.getOnlineOnly())) {
+            var active = activeDoctors();
+            if (active == null) {
+                qw.eq(Doctor::getOnlineStatus, 1);
+            } else {
+                qw.eq(Doctor::getStatus, EnableStatus.ENABLED)
+                        .in(Doctor::getId, active.isEmpty() ? List.of(-1L) : active);
+            }
+        }
+        if (!(q instanceof AdminDoctorQuery)) {
+            filterVisit(q, qw, now);
+            sortNearby(q, query);
+        }
+        if ("rating".equals(q.getSort())) {
+            preferReviewed(query);
         }
         applySort(qw, q.getSort());
+        qw.orderByAsc(Doctor::getId);
 
         Page<Doctor> page = page(new Page<>(q.getPageNum(), q.getPageSize()), qw);
         Map<Long, Department> dict = departmentNames(page.getRecords());
-        List<DoctorVo> rows = catalog(page.getRecords(), dict, now);
+        List<DoctorVo> rows = catalog(page.getRecords(), dict, now, q);
         return PageResult.of(page, rows);
+    }
+
+    private static void filterVisit(ClientDoctorQuery q, LambdaQueryWrapper<Doctor> qw, LocalDateTime now) {
+        qw.apply("department_id IN (SELECT id FROM department WHERE deleted=0 AND status=1)");
+        if ("ONLINE".equals(q.getServiceMode())) {
+            return;
+        }
+        qw.apply("clinic_id IN (SELECT id FROM clinic WHERE status=1)")
+                .eq(q.getClinicId() != null, Doctor::getClinicId, q.getClinicId());
+        if (q.getServiceItemId() != null) {
+            qw.apply("clinic_id IN (SELECT clinic_id FROM clinic_service_item WHERE service_item_id={0})",
+                    q.getServiceItemId());
+        }
+        if (Boolean.TRUE.equals(q.getHasSlots()) || q.getDate() != null || q.getPeriod() != null) {
+            var first = q.getDate() == null ? now.toLocalDate() : q.getDate();
+            var last = q.getDate() == null ? now.toLocalDate().plusDays(LAST_SLOT_DAY) : q.getDate();
+            qw.apply("id IN (SELECT doctor_id FROM doctor_schedule WHERE status=1 AND remain_num>0 "
+                    + "AND work_date BETWEEN {0} AND {1} AND COALESCE(booking_cutoff,"
+                    + "TIMESTAMP(work_date,end_time)-INTERVAL 60 MINUTE)>{2} AND (period={3} OR {3}=0))",
+                    first, last, now, Objects.requireNonNullElse(q.getPeriod(), 0));
+        }
+    }
+
+    private static void preferReviewed(QueryWrapper<Doctor> query) {
+        // 原因: 历史数据中零评价的默认值为 5.0，排名只使用公开评价。
+        query.orderByDesc("CASE WHEN review_count > 0 THEN 1 ELSE 0 END");
+    }
+
+    private static void sortNearby(ClientDoctorQuery q, QueryWrapper<Doctor> query) {
+        var order = q.getClinicOrder();
+        if (order == null || order.isEmpty() || "ONLINE".equals(q.getServiceMode())) {
+            return;
+        }
+        // Only parsed Long values enter the expression. Apply this order before SQL pagination.
+        StringBuilder priority = new StringBuilder("CASE clinic_id");
+        int rank = 0;
+        for (Long id : order) {
+            if (id != null) {
+                priority.append(" WHEN ").append(id.longValue()).append(" THEN ").append(rank++);
+            }
+        }
+        if (rank > 0) {
+            query.orderByAsc(priority.append(" ELSE ").append(rank).append(" END").toString());
+            if (q.getSort() == null || q.getSort().isBlank()) {
+                preferReviewed(query);
+                query.orderByDesc("rating");
+            }
+        }
     }
 
     public DoctorVo detail(Long id) {
         Doctor d = require(id);
+        refreshPresence(List.of(d));
         return toVo(d, departmentNames(List.of(d)));
     }
 
     public AdminDoctorDetailVo detailForAdmin(Long id) {
         Doctor d = require(id);
+        refreshPresence(List.of(d));
         Department dept = d.getDepartmentId() == null ? null : departmentMapper.selectById(d.getDepartmentId());
         return new AdminDoctorDetailVo(
                 Objects.requireNonNull(d.getId()),
@@ -127,23 +219,29 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     public List<DoctorVo> listTopVisible(int limit) {
-        List<Doctor> list = list(Wrappers.<Doctor>lambdaQuery()
-                .eq(Doctor::getStatus, EnableStatus.ENABLED)
-                .orderByAsc(Doctor::getSort)
-                .orderByDesc(Doctor::getRating)
+        var query = Wrappers.<Doctor>query();
+        var visible = query.lambda().eq(Doctor::getStatus, EnableStatus.ENABLED);
+        filterVisit(new ClientDoctorQuery(), visible, LocalDateTime.now());
+        visible.orderByAsc(Doctor::getSort);
+        preferReviewed(query);
+        List<Doctor> list = list(visible.orderByDesc(Doctor::getRating).orderByAsc(Doctor::getId)
                 .last("LIMIT " + Math.max(1, Math.min(limit, MAX_TOP_LIMIT))));
         Map<Long, Department> dict = departmentNames(list);
-        return catalog(list, dict, LocalDateTime.now());
+        return catalog(list, dict, LocalDateTime.now(), new ClientDoctorQuery());
     }
 
-    private List<DoctorVo> catalog(List<Doctor> doctors, Map<Long, Department> dict, LocalDateTime now) {
+    private List<DoctorVo> catalog(List<Doctor> doctors, Map<Long, Department> dict, LocalDateTime now,
+                                    ClientDoctorQuery q) {
         if (doctors.isEmpty()) return List.of();
+        refreshPresence(doctors);
         var schedules = scheduleMapper.selectList(Wrappers.<DoctorSchedule>lambdaQuery()
                 .in(DoctorSchedule::getDoctorId, BatchLookup.ids(doctors, Doctor::getId))
                 .eq(DoctorSchedule::getStatus, EnableStatus.ENABLED)
                 .gt(DoctorSchedule::getRemainNum, 0)
                 .between(DoctorSchedule::getWorkDate, now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY))
-                .and(w -> w.gt(DoctorSchedule::getWorkDate, now.toLocalDate()).or().ge(DoctorSchedule::getEndTime, now.toLocalTime()))
+                .apply("COALESCE(booking_cutoff,TIMESTAMP(work_date,end_time)-INTERVAL 60 MINUTE)>{0}", now)
+                .eq(q.getDate() != null, DoctorSchedule::getWorkDate, q.getDate())
+                .eq(q.getPeriod() != null, DoctorSchedule::getPeriod, q.getPeriod())
                 .orderByAsc(DoctorSchedule::getWorkDate).orderByAsc(DoctorSchedule::getPeriod));
         Map<Long, DoctorSchedule> first = new HashMap<>();
         Map<Long, Integer> totals = new HashMap<>();
@@ -178,6 +276,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
             requireStatus(form.status());
         }
         Doctor d = new Doctor();
+        d.setClinicId(assignment(form.clinicId()));
         d.setName(form.name());
         fileStorage.validateSingleUploadUrl(form.avatar());
         d.setAvatar(form.avatar());
@@ -196,6 +295,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         d.setStatus(form.status() == null ? EnableStatus.ENABLED : form.status());
         d.setSort(form.sort() == null ? DEFAULT_SORT : form.sort());
         save(d);
+        fileStorage.bind(d.getAvatar(), "DOCTOR", d.getId(), null);
         return toVo(d, departmentNames(List.of(d)));
     }
 
@@ -228,6 +328,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         row.setConsultationFee(form.consultationFee());
         row.setSort(form.sort());
         updateById(row);
+        fileStorage.bind(row.getAvatar(), "DOCTOR", row.getId(), null);
         if (status != null) {
             applyStatus(id, status);
         }
@@ -353,7 +454,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                 first == null ? null : first.getWorkDate(),
                 first == null ? null : first.getPeriod(),
                 first == null ? null : first.getRemainNum(),
-                total
+                total, d.getClinicId()
         );
     }
 }

@@ -32,6 +32,7 @@ env:
   REGISTRY: ghcr.io
   BACKEND_IMAGE: ghcr.io/chake111/yuzhua-backend
   WEB_IMAGE: ghcr.io/chake111/yuzhua-web
+  GATEWAY_IMAGE: ghcr.io/chake111/yuzhua-mock-gateway
 
 jobs:
   build:
@@ -82,16 +83,27 @@ jobs:
           build-args: VITE_DEMO_PASSWORD=${{ vars.DEMO_PASSWORD }}
           cache-from: type=gha,scope=yuzhua-web
           cache-to: type=gha,mode=max,scope=yuzhua-web
+      - name: Build and push simulated payment gateway
+        id: gateway
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./mock-pay-gateway
+          push: true
+          tags: ${{ env.GATEWAY_IMAGE }}:${{ steps.meta.outputs.image_tag }}
+          cache-from: type=gha,scope=yuzhua-gateway
+          cache-to: type=gha,mode=max,scope=yuzhua-gateway
       - name: Write digest manifest
         env:
           BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
           WEB_DIGEST: ${{ steps.web.outputs.digest }}
+          GATEWAY_DIGEST: ${{ steps.gateway.outputs.digest }}
         run: |
           set -euo pipefail
           [[ $BACKEND_DIGEST =~ ^sha256:[0-9a-f]{64}$ && $WEB_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ $GATEWAY_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
           jq -n --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
-            --arg backend "$BACKEND_DIGEST" --arg web "$WEB_DIGEST" \
-            '{commit: $commit, run_id: $run, run_attempt: $attempt, backend: $backend, web: $web}' \
+            --arg backend "$BACKEND_DIGEST" --arg web "$WEB_DIGEST" --arg gateway "$GATEWAY_DIGEST" \
+            '{commit: $commit, run_id: $run, run_attempt: $attempt, backend: $backend, web: $web, gateway: $gateway}' \
             > "$RUNNER_TEMP/release.json"
       - name: Upload digest manifest
         id: release
@@ -117,6 +129,7 @@ jobs:
       commit: ${{ steps.release.outputs.commit }}
       backend: ${{ steps.release.outputs.backend }}
       web: ${{ steps.release.outputs.web }}
+      gateway: ${{ steps.release.outputs.gateway }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,6 +198,7 @@ jobs:
         env:
           BACKEND_DIGEST: ${{ needs.resolve.outputs.backend }}
           WEB_DIGEST: ${{ needs.resolve.outputs.web }}
+          GATEWAY_DIGEST: ${{ needs.resolve.outputs.gateway }}
         run: |
           set -euo pipefail
           bundle="$RUNNER_TEMP/yuzhua-release"
@@ -203,6 +217,9 @@ jobs:
           tar --force-local -czf "$bundle/bundle.tgz" -T "$bundle/paths"
           printf 'YUZHUA_BACKEND_IMAGE=%s@%s\nYUZHUA_WEB_IMAGE=%s@%s\n' \
             "$BACKEND_IMAGE" "$BACKEND_DIGEST" "$WEB_IMAGE" "$WEB_DIGEST" > "$bundle/refs"
+          if [[ -n $GATEWAY_DIGEST ]]; then
+            printf 'YUZHUA_MOCK_GATEWAY_IMAGE=%s@%s\n' "$GATEWAY_IMAGE" "$GATEWAY_DIGEST" >> "$bundle/refs"
+          fi
 
       - name: Activate candidate and compare running image IDs
         env:

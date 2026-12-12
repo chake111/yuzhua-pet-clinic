@@ -26,6 +26,8 @@ class ClinicalInvariantsIT extends MySqlITSupport {
 
     @Test
     void repeatedConsultationsAndClosureLeaveOrdersAndCapacityUntouched() throws Exception {
+        jdbc.update("INSERT INTO admin_user(username,password,real_name,role,doctor_id,clinic_id) "
+                + "VALUES('itcare',?,'问诊医生','DOCTOR',9001,1)", SEED_PASSWORD_HASH);
         String auth = bearer(loginToken(mockMvc, "ituser"));
         for (int i = 0; i < 2; i++) {
             var result = mockMvc.perform(post("/client/consult/sessions").header(authHeaderName(), auth)
@@ -47,7 +49,9 @@ class ClinicalInvariantsIT extends MySqlITSupport {
     }
 
     @Test
-    void missedSweepStartsOnReadyAndRunsDailyOnlyAfterTheVisitDate() throws Exception {
+    void missedSweepRunsAtCheckinDeadlineWithDailyFallback() throws Exception {
+        var deadlineTask = AppointmentSweepTask.class.getMethod("visitDeadlines");
+        assertThat(deadlineTask.getAnnotation(Scheduled.class).fixedDelay()).isBetween(1L, 15000L);
         var task = AppointmentSweepTask.class.getMethod("markMissed");
         assertThat(task.getAnnotation(Scheduled.class).cron()).isEqualTo("0 30 0 * * ?");
         assertThat(task.getAnnotation(EventListener.class).value()).contains(ApplicationReadyEvent.class);
@@ -56,7 +60,7 @@ class ClinicalInvariantsIT extends MySqlITSupport {
                 .path("data").path("id").asLong();
         jdbc.update("UPDATE appointment SET pay_status=1, appointment_date=? WHERE id=?", LocalDate.now(), id);
         assertThat(appointments.markMissedOne(id)).isFalse();
-        jdbc.update("UPDATE appointment SET appointment_date=? WHERE id=?", LocalDate.now().minusDays(1), id);
+        jdbc.update("UPDATE appointment SET checkin_deadline=NOW() WHERE id=?", id);
         assertThat(appointments.markMissedOne(id)).isTrue();
         assertThat(appointments.markMissedOne(id)).isFalse();
         assertThat(queryInt("SELECT COUNT(*) FROM appointment WHERE id=? AND status=4 AND pay_status=1", id)).isOne();

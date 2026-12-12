@@ -11,6 +11,13 @@ import org.springdoc.core.annotations.ParameterObject;
 public class ClientDoctorQuery extends PageQuery {
 
     private @Nullable Long departmentId;
+    private @Nullable Long clinicId;
+    private @Nullable Long serviceItemId;
+    private java.time.@Nullable LocalDate date;
+    private @Nullable Integer period;
+    private @Nullable String serviceMode;
+    @jakarta.validation.constraints.Size(max = 100)
+    private java.util.@Nullable List<Long> clinicOrder;
 
     private @Nullable String keyword;
 

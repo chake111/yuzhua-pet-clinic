@@ -2,9 +2,38 @@
 import { useNetworkStatus } from '@/composables/useNetworkStatus'
 import { expireDrafts } from '@/utils/drafts'
 import { toast } from '@/utils/toast'
-import { watch, defineAsyncComponent, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, defineAsyncComponent, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAdminStore } from '@/stores/admin'
+import { useUserStore } from '@/stores/client'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
 import { imageViewer } from '@/utils/imageViewer'
+
+declare global {
+  interface Window { __YZ_SPACE__?: Promise<{ enabled: boolean; id: number } | null> }
+}
+const route = useRoute()
+const demo = ref(false)
+const switching = ref(false)
+const ready = ref(!window.__YZ_SPACE__)
+const failed = ref(false)
+const choose = computed(() => demo.value && ['/admin/login', '/login', '/register'].includes(route.path))
+const DemoSwitcher = defineAsyncComponent(() => import('@/components/DemoSwitcher.vue'))
+const admin = useAdminStore()
+const client = useUserStore()
+void window.__YZ_SPACE__?.then(space => {
+  if (!space) {
+    failed.value = true
+    return
+  }
+  demo.value = space.enabled
+  if (space.enabled && localStorage.getItem('yz-space') !== String(space.id)) {
+    admin.logout()
+    client.logout()
+    localStorage.setItem('yz-space', String(space.id))
+  }
+  ready.value = true
+})
 
 expireDrafts()
 document.addEventListener('visibilitychange', expireDrafts)
@@ -17,7 +46,9 @@ const ImageViewerHost = defineAsyncComponent(() => import('@/components/ImageVie
 <template>
   <RouteProgressBar />
   <div v-if="!online" role="alert" class="pc-offline-bar">网络已断开，请检查网络连接</div>
-  <router-view />
+  <p v-if="failed" role="alert">暂时无法进入，请稍后<a href="/">重新尝试</a>。</p>
+  <router-view v-if="ready && !choose && !switching" :key="demo ? (admin.user?.id ?? client.user?.id) + '-' + admin.role : undefined" />
+  <DemoSwitcher v-if="demo" :choose="choose" @switching="switching = $event" />
   <!-- 原因: 图片查看器挂在路由外并异步按需加载，避免占首屏包且切页时不中断预览 -->
   <ImageViewerHost v-if="imageViewer.open" />
 </template>

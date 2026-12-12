@@ -44,7 +44,7 @@ onMounted(() => {
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div class="list-heading">
       <h1 class="pc-title">在线问诊</h1>
-      <router-link to="/doctors" custom v-slot="{ href, navigate }">
+      <router-link to="/doctors?serviceMode=ONLINE" custom v-slot="{ href, navigate }">
         <el-button tag="a" :href="href" type="primary" @click="navigate">发起问诊</el-button>
       </router-link>
     </div>
@@ -69,7 +69,7 @@ onMounted(() => {
       <template v-else-if="phase !== 'failed'">
         <router-link v-for="s in rows" :key="s.id" class="pc-card row" :to="`/consult/${s.id}`">
           <el-badge :value="s.myUnread" :hidden="!s.myUnread" :max="99">
-            <el-avatar :size="42" :src="s.doctorAvatar" class="ava" alt="">{{ s.doctorName?.[0] }}</el-avatar>
+            <el-avatar :size="42" :src="$imageUrl(s.doctorAvatar)" class="ava" alt="">{{ s.doctorName?.[0] }}</el-avatar>
           </el-badge>
           <div class="mid">
             <div class="l1">
@@ -88,7 +88,7 @@ onMounted(() => {
           <template #description>
             <p class="pc-muted">选择医生，发起免费图文问诊</p>
           </template>
-          <router-link to="/doctors" class="el-button">去找医生</router-link>
+          <router-link to="/doctors?serviceMode=ONLINE" class="el-button">去找医生</router-link>
         </EmptyState>
       </template>
     </div>

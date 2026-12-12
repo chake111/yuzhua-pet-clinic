@@ -5,7 +5,15 @@ import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.BlockAttackInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
+import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
+import com.yuzhua.security.ClinicContext;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.LongValue;
 import org.apache.ibatis.reflection.MetaObject;
+
+import java.util.Locale;
+import java.util.Set;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +28,8 @@ public class MybatisPlusConfig {
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        interceptor.addInnerInterceptor(new TenantLineInnerInterceptor(new ScopeLine(false)));
+        interceptor.addInnerInterceptor(new TenantLineInnerInterceptor(new ScopeLine(true)));
         PaginationInnerInterceptor page = new PaginationInnerInterceptor(DbType.MYSQL);
         // 原因: pageNum 超出总页数时不回查最后一页，避免额外无效查询
         page.setOverflow(false);
@@ -28,6 +38,29 @@ public class MybatisPlusConfig {
         // 原因: 拦截无 WHERE 条件的 update/delete，防止误操作全表修改
         interceptor.addInnerInterceptor(new BlockAttackInnerInterceptor());
         return interceptor;
+    }
+
+    private record ScopeLine(boolean clinic) implements TenantLineHandler {
+        private static final Set<String> BRANCH = Set.of("doctor", "doctor_schedule", "appointment", "consult_session",
+                "medical_record", "doctor_review", "notice");
+        private static final Set<String> GLOBAL = Set.of("scheduler_lease", "demo_workspace", "dual");
+
+        @Override
+        public String getTenantIdColumn() {
+            return clinic ? "clinic_id" : "workspace_id";
+        }
+
+        @Override
+        public Expression getTenantId() {
+            Long id = ClinicContext.clinicId();
+            return new LongValue(clinic && id != null ? id : ClinicContext.workspaceId());
+        }
+
+        @Override
+        public boolean ignoreTable(String name) {
+            String table = name.replace("`", "").toLowerCase(Locale.ROOT);
+            return clinic ? ClinicContext.clinicId() == null || !BRANCH.contains(table) : GLOBAL.contains(table);
+        }
     }
 
     @Component

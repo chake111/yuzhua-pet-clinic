@@ -481,3 +481,19 @@ DROP TEMPORARY TABLE IF EXISTS `tmp_period`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_pref`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_userpet`;
+UPDATE admin_user SET clinic_id=1 WHERE doctor_id IS NOT NULL AND workspace_id=1;
+UPDATE appointment a JOIN pet p ON p.id=a.pet_id SET a.pet_name_snapshot=p.name WHERE a.workspace_id=1;
+UPDATE medical_record r JOIN appointment a ON a.id=r.appointment_id SET r.pet_name_snapshot=a.pet_name_snapshot WHERE r.workspace_id=1;
+UPDATE appointment a JOIN clinic c ON c.id=a.clinic_id AND c.workspace_id=a.workspace_id
+SET a.address_snapshot=c.address WHERE a.workspace_id=1;
+UPDATE doctor_schedule SET booking_cutoff = TIMESTAMP(work_date,end_time) - INTERVAL 60 MINUTE,
+    checkin_open_at = TIMESTAMP(work_date,start_time) - INTERVAL 30 MINUTE,
+    checkin_deadline = TIMESTAMP(work_date,end_time) - INTERVAL 20 MINUTE WHERE workspace_id=1;
+UPDATE appointment SET booking_cutoff = TIMESTAMP(appointment_date,end_time) - INTERVAL 60 MINUTE,
+    checkin_open_at = TIMESTAMP(appointment_date,start_time) - INTERVAL 30 MINUTE,
+    checkin_deadline = TIMESTAMP(appointment_date,end_time) - INTERVAL 20 MINUTE,
+    expires_at = create_time + INTERVAL 30 MINUTE,
+    pay_type = IF(pay_status IN (1,2), 'LEGACY_MOCK', pay_type),
+    payment_state = CASE WHEN pay_status IN (1,2) THEN 'LEGACY_MOCK'
+                         WHEN status=0 THEN 'UNPAID' ELSE 'CLOSED' END,
+    refund_status = IF(pay_status = 2, 'LEGACY_MOCK', NULL) WHERE workspace_id=1;

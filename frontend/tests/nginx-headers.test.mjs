@@ -23,7 +23,7 @@ const EXPECTED_HEADERS = [
   'add_header X-Content-Type-Options "nosniff" always;',
   'add_header X-Frame-Options "DENY" always;',
   'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
-  'add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;',
+  'add_header Permissions-Policy "camera=(), geolocation=(self), microphone=()" always;',
   'add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;',
   'add_header Cross-Origin-Resource-Policy "same-origin" always;'
 ]
@@ -106,4 +106,18 @@ test('default.conf 正确配置协议映射、real_ip、WS 限流与安全头全
   assert.match(apiBlock, /proxy_set_header\s+X-Forwarded-Host\s+\$host;/)
   assert.match(apiBlock, /proxy_set_header\s+X-Forwarded-Port\s+\$forwarded_port;/)
   assert.match(apiBlock, /proxy_set_header\s+X-Forwarded-Proto\s+\$forwarded_proto;/)
+})
+
+test('两层 REST 和 WS 代理覆盖来源并移除外部 Forwarded 链', () => {
+  for (const path of [NGINX_CONF_PATH, resolve(ROOT, 'deploy/v5/edge-locations.conf')]) {
+    const conf = readFileSync(path, 'utf8')
+    const locations = extractLocationBlocks(conf).filter(block => /^location (?:\^~ )?\/api\/(?:ws\/)?\s*\{/.test(block))
+    assert.equal(locations.length, 2)
+    for (const block of locations) {
+      assert.match(block, /proxy_set_header\s+X-Forwarded-For\s+\$remote_addr;/)
+      assert.match(block, /proxy_set_header\s+X-Real-IP\s+\$remote_addr;/)
+      assert.match(block, /proxy_set_header\s+Forwarded\s+"";/)
+      assert.doesNotMatch(block, /\$proxy_add_x_forwarded_for/)
+    }
+  }
 })

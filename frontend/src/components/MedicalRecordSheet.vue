@@ -21,7 +21,7 @@ const images = computed(() => (props.record.images || '').split(',').filter(Bool
     </header>
 
     <div class="patient">
-      <el-avatar :size="40" shape="square" :src="record.petAvatar" alt="">
+      <el-avatar :size="40" shape="square" :src="$imageUrl(record.petAvatar)" alt="">
         {{ record.petName?.[0] || '宠' }}
       </el-avatar>
       <div>

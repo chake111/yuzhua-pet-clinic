@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.yuzhua.common.BizException;
 import com.yuzhua.common.BatchLookup;
+import com.yuzhua.consult.ws.SlotChanged;
+import com.yuzhua.domain.policy.VisitWindow;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.domain.enums.AppointmentStatus;
 import com.yuzhua.domain.enums.CancelSource;
@@ -33,6 +35,7 @@ import com.yuzhua.mapper.MedicalRecordMapper;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
+import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.AppointmentVo;
 import com.yuzhua.vo.PetDisplayVo;
@@ -41,6 +44,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,6 +88,13 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     private final AppProperties props;
     private final PlatformTransactionManager txManager;
     private final FileStorageService fileStorage;
+    private final ApplicationEventPublisher events;
+    private final AppointmentLedger ledger;
+    private final BookingConditions conditions;
+    private final ConsultReferralService referrals;
+    private final ClinicalGrantService grants;
+    @Value("${yuzhua.payment.enabled:false}")
+    private boolean paymentEnabled;
 
     public AppointmentVo create(AppointmentForm req) {
         return create(req, null);
@@ -150,6 +162,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         DoctorSchedule validSch = Objects.requireNonNull(sch);
         Long schId = Objects.requireNonNull(validSch.getId());
         Appointment a = buildNewAppointment(req, key, pet, doctor, validSch);
+        conditions.verify(req, validSch, doctor, a);
         // 原因: 扣号放在写单之前，影响行数为 0 说明最后一个号已被抢走
         if (scheduleMapper.tryOccupy(schId) == 0) {
             throw new BizException("该时段号源已约满，请换个时间");
@@ -161,11 +174,21 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         }
         a.setQueueNo(queueNo);
         save(a);
+        BookingCoordination.created();
+        if (Boolean.TRUE.equals(req.shareHistory())) {
+            grants.grant(a);
+        }
+        referrals.bind(req.referralId(), req.shareSummary(), a);
+        fileStorage.bind(a.getImages(), "BOOKING", a.getId(), a.getClinicId());
+        if (paymentEnabled) {
+            ledger.emit(a, "EXPIRE", String.valueOf(a.getId()), Objects.requireNonNull(a.getExpiresAt()));
+        }
+        events.publishEvent(new SlotChanged(schId));
         return detailOf(a, false);
     }
 
     private Doctor validateCreateTarget(AppointmentForm req, @Nullable DoctorSchedule sch, Pet pet) {
-        Doctor doctor = req.doctorId() == null ? null : doctorMapper.selectById(req.doctorId());
+        Doctor doctor = req.doctorId() == null ? null : doctorMapper.selectByIdForUpdate(req.doctorId());
         if (doctor == null) {
             throw BizException.notFound("医生");
         }
@@ -201,10 +224,20 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         a.setIdemKey(key);
         a.setUserId(pet.getUserId());
         a.setPetId(pet.getId());
+        a.setPetNameSnapshot(pet.getName());
         a.setDoctorId(doctor.getId());
         a.setDepartmentId(doctor.getDepartmentId());
         a.setConsultType(ConsultType.VISIT);
         a.setScheduleId(sch.getId());
+        a.setWorkspaceId(sch.getWorkspaceId());
+        a.setClinicId(sch.getClinicId());
+        a.setServiceItemId(req.serviceItemId());
+        var times = VisitTimes.window(sch);
+        a.setBookingCutoff(times.cutoff());
+        a.setCheckinOpenAt(times.open());
+        a.setCheckinDeadline(times.deadline());
+        a.setPaymentState("UNPAID");
+        a.setExpiresAt(currentTime().plusMinutes(props.getPayTimeoutMinutes()).withNano(0));
         a.setAppointmentDate(sch.getWorkDate());
         a.setPeriod(sch.getPeriod());
         a.setStartTime(sch.getStartTime());
@@ -223,20 +256,25 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     /** 锁预约行并校验超时与状态后完成模拟支付，条件更新防重复扣款/写时间。 */
     @Transactional
     public AppointmentVo pay(Long id) {
+        if (paymentEnabled) {
+            throw new BizException("请使用支付收银台");
+        }
         Appointment a = lockOwned(id);
         AppointmentPolicy.assertCanPay(a.getStatus());
         if (a.getPayStatus() == PayStatus.PAID) {
             return detailOf(a, false);
         }
-        if (AppointmentPolicy.isPayExpired(a.getCreateTime(), LocalDateTime.now(), props.getPayTimeoutMinutes())) {
+        if (expired(a, currentTime())) {
             throw new BizException("订单已超过 " + props.getPayTimeoutMinutes() + " 分钟未支付，请重新预约");
         }
+        requireActiveDoctor(a);
         // 原因: 取一次当前时刻用于落库与响应回填，保持 payTime 一致
         LocalDateTime now = LocalDateTime.now();
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getPayStatus, PayStatus.PAID)
                 .set(Appointment::getPayTime, now)
                 .set(Appointment::getPayType, "MOCK")
+                .set(Appointment::getPaymentState, "LEGACY_MOCK")
                 .eq(Appointment::getId, id)
                 .eq(Appointment::getStatus, AppointmentStatus.PENDING)
                 .eq(Appointment::getPayStatus, PayStatus.UNPAID)) == 0) {
@@ -245,6 +283,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         a.setPayStatus(PayStatus.PAID);
         a.setPayTime(now);
         a.setPayType("MOCK");
+        a.setPaymentState("LEGACY_MOCK");
         return detailOf(a, false);
     }
 
@@ -263,28 +302,50 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 UserContext.require().isDoctor() ? CancelSource.DOCTOR : CancelSource.ADMIN);
     }
 
-    private void cancelLocked(Appointment a, @Nullable String reason, CancelSource by) {
-        requireVisitNotOverdue(a);
+    void cancelLocked(Appointment a, @Nullable String reason, CancelSource by) {
+        if (by == CancelSource.USER) {
+            requireVisitNotOverdue(a);
+        }
         AppointmentPolicy.assertCanCancel(a.getStatus());
+        applyCancellation(a, reason, by, AppointmentStatus.PENDING);
+    }
+
+    // Only the cleanup worker holding the CLOSING workspace row can terminate a demo in progress.
+    void terminateDemo(Appointment a) {
+        if (ClinicContext.workspaceId() <= 1 || (a.getStatus() != AppointmentStatus.PENDING
+                && a.getStatus() != AppointmentStatus.ACCEPTED)) {
+            throw new BizException("当前预约不能随演示空间关闭");
+        }
+        applyCancellation(a, "演示空间已关闭", CancelSource.SYSTEM, a.getStatus());
+    }
+
+    private void applyCancellation(Appointment a, @Nullable String reason, CancelSource by, AppointmentStatus expected) {
+        boolean paid = a.getPayStatus() == PayStatus.PAID;
+        String payNo = a.getSettledPayNo();
+        String refundNo = paid && payNo != null
+                ? ledger.refund(a, payNo, Objects.requireNonNullElse(reason, "取消预约")) : null;
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.CANCELLED)
                 .set(Appointment::getCancelReason, reason)
                 .set(Appointment::getCancelBy, by)
                 .set(Appointment::getCancelTime, LocalDateTime.now())
-                .set(a.getPayStatus() == PayStatus.PAID,
-                        Appointment::getPayStatus, PayStatus.REFUNDED)
+                .set(Appointment::getPaymentState, "CLOSED")
+                .set(paid, Appointment::getRefundStatus, refundNo != null ? "PENDING" : "LEGACY_MOCK")
+                .set(paid && refundNo == null, Appointment::getPayStatus, PayStatus.REFUNDED)
                 .eq(Appointment::getId, a.getId())
-                .eq(Appointment::getStatus, AppointmentStatus.PENDING)) == 0) {
+                .eq(Appointment::getStatus, expected)) == 0) {
             throw new BizException("该预约已取消");
         }
         if (a.getScheduleId() != null) {
             scheduleMapper.release(a.getScheduleId());
+            events.publishEvent(new SlotChanged(a.getScheduleId()));
         }
+        ledger.action(a, "CANCEL_" + by.name(), reason, refundNo);
     }
 
     /**
      * 医生接诊：先 {@code lockForUpdate} 锁预约行并仅放行接诊医生本人（管理员或他人代操抛 403）；
-     * 若已支付待接诊单已过就诊日，{@code requireVisitNotOverdue} 会先落库 {@code MISSED}（不退号不退款）并抛出
+     * 若已支付待诊单过报到截止且未报到，{@code requireVisitNotOverdue} 会先落库 {@code MISSED}（不退号不退款）并抛出
      * {@code VisitOverdueException}，因 {@code noRollbackFor} 该未到诊状态会提交保留；
      * 校验已支付待接诊后通过条件更新推进至 {@code ACCEPTED}（0 行受影响抛异常防并发重入）。
      */
@@ -294,6 +355,10 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         requireDoctorMayTouch(a);
         requireVisitNotOverdue(a);
         AppointmentPolicy.assertCanAccept(a.getStatus(), a.getPayStatus());
+        if (a.getCheckedInAt() == null) {
+            throw new BizException("请先为患者报到");
+        }
+        requireActiveDoctor(a);
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.ACCEPTED)
                 .set(Appointment::getAcceptTime, LocalDateTime.now())
@@ -450,7 +515,12 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Appointment a = baseMapper.selectByIdForUpdate(id);
         if (a == null || a.getStatus() != AppointmentStatus.PENDING
                 || a.getPayStatus() != PayStatus.UNPAID
-                || !AppointmentPolicy.isPayExpired(a.getCreateTime(), LocalDateTime.now(), props.getPayTimeoutMinutes())) {
+                || !expired(a, currentTime())) {
+            return false;
+        }
+        LocalDateTime now = currentTime();
+        if (a.getExpiresAt() != null && now.isBefore(a.getExpiresAt().plusMinutes(VisitWindow.VERIFICATION_MINUTES))
+                && ledger.holdForVerification(a, now)) {
             return false;
         }
         cancelLocked(a, "超过 " + props.getPayTimeoutMinutes() + " 分钟未支付，系统自动取消", CancelSource.SYSTEM);
@@ -462,16 +532,17 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     /**
-     * 锁内复核后将过就诊日仍待接诊的已支付订单记为未到诊（R3，不退号不退款）。
+     * 锁内检查报到截止、到院状态与院方履约能力后记录未到诊（R3，不退号不退款）。
      * 仅本次实际改写状态时返回 true。
      */
     @Transactional
     public boolean markMissedOne(Long id) {
         Appointment a = baseMapper.selectByIdForUpdate(id);
-        if (a == null || a.getAppointmentDate() == null
-                || !a.getAppointmentDate().isBefore(LocalDate.now())
-                || a.getStatus() != AppointmentStatus.PENDING
-                || a.getPayStatus() != PayStatus.PAID) {
+        if (a == null || !dueForMissed(a)) {
+            return false;
+        }
+        if (ledger.clinicUnableToServe(a)) {
+            cancelLocked(a, "院方停诊：门诊无法履约，请改约其他医生", CancelSource.CLINIC);
             return false;
         }
         return baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
@@ -510,16 +581,25 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     public static class VisitOverdueException extends BizException {
-        public VisitOverdueException() { super("预约已过就诊日，已标记未到诊"); }
+        public VisitOverdueException(String reason) { super(reason); }
+    }
+
+
+    private boolean dueForMissed(Appointment a) {
+        if (a.getCheckedInAt() != null || "VERIFYING".equals(a.getPaymentState())
+                || a.getStatus() != AppointmentStatus.PENDING || a.getPayStatus() != PayStatus.PAID) {
+            return false;
+        }
+        if (a.getCheckinDeadline() != null) {
+            return !currentTime().isBefore(a.getCheckinDeadline());
+        }
+        return AppointmentPolicy.isVisitOverdue(a.getStatus(), a.getPayStatus(), a.getAppointmentDate(), LocalDate.now());
     }
 
     private void requireVisitNotOverdue(Appointment a) {
-        if (AppointmentPolicy.isVisitOverdue(a.getStatus(), a.getPayStatus(), a.getAppointmentDate(), LocalDate.now())) {
-            Long id = a.getId();
-            if (id != null) {
-                markMissedOne(id);
-            }
-            throw new VisitOverdueException();
+        if (dueForMissed(a)) {
+            boolean missed = a.getId() != null && markMissedOne(a.getId());
+            throw new VisitOverdueException(missed ? "预约已过报到截止时间，已标记未到诊" : "院方无法履约，已取消预约");
         }
     }
 
@@ -533,7 +613,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
 
     private void requireStaffMayTouch(Appointment a) {
         LoginUser u = UserContext.require();
-        if (u.isDoctor() && !Objects.equals(a.getDoctorId(), u.getDoctorId())) {
+        if (!u.isAdmin() && (!u.isDoctor() || !Objects.equals(a.getDoctorId(), UserContext.requireDoctorId()))) {
             throw BizException.forbidden("只能处理自己的接诊单");
         }
     }
@@ -551,6 +631,48 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         if (!SchedulePolicy.isSlotBookable(workDate, endTime, today, LocalTime.now())) {
             throw new BizException("该时段的门诊已经结束，请改约其他时间");
         }
+        if (sch.getClinicCancelledAt() != null || !VisitTimes.window(sch).bookable(currentTime())) {
+            throw new BizException("该时段已截止预约，请改约其他时间");
+        }
+    }
+
+
+    private LocalDateTime currentTime() {
+        return paymentEnabled ? ledger.now() : LocalDateTime.now(java.time.ZoneId.systemDefault());
+    }
+
+    private boolean expired(Appointment a, LocalDateTime now) {
+        return a.getExpiresAt() == null
+                ? AppointmentPolicy.isPayExpired(a.getCreateTime(), now, props.getPayTimeoutMinutes())
+                : !now.isBefore(a.getExpiresAt());
+    }
+
+    private void requireActiveDoctor(Appointment a) {
+        if (ledger.clinicUnableToServe(a)) {
+            throw new BizException("门诊无法履约，请联系院方或改约其他医生");
+        }
+    }
+
+    @Transactional
+    public void checkIn(Long id) {
+        Appointment a = lockForUpdate(id);
+        requireStaffMayTouch(a);
+        AppointmentPolicy.assertCanAccept(a.getStatus(), a.getPayStatus());
+        if (a.getCheckedInAt() != null) {
+            return;
+        }
+        LocalDateTime now = currentTime();
+        requireActiveDoctor(a);
+        VisitWindow.requireOpen(a.getCheckinOpenAt(), a.getCheckinDeadline(), now);
+        if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
+                .set(Appointment::getCheckedInAt, now)
+                .eq(Appointment::getId, id)
+                .isNull(Appointment::getCheckedInAt)
+                .eq(Appointment::getStatus, AppointmentStatus.PENDING)
+                .eq(Appointment::getPayStatus, PayStatus.PAID)) == 0) {
+            throw new BizException("预约状态已变化，请刷新后重试");
+        }
+        ledger.action(a, "CHECK_IN", null, null);
     }
 
     private String nextOrderNo() {
@@ -604,6 +726,17 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         return new VoLookup(pets, doctors, depts, users, recordIds);
     }
 
+    private static @Nullable String nameAtBooking(Appointment order, @Nullable PetDisplayVo pet) {
+        if (order.getPetNameSnapshot() != null) {
+            return order.getPetNameSnapshot();
+        }
+        return pet == null ? null : pet.name();
+    }
+
+    private static @Nullable String clinicalText(@Nullable String value) {
+        return UserContext.isClinicAdmin() ? null : value;
+    }
+
     private AppointmentVo toVo(Appointment a, VoLookup lookup, boolean withPatient) {
         LocalDateTime payDeadline = a.getCreateTime() == null
                 ? null
@@ -626,8 +759,8 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 a.getStartTime(),
                 a.getEndTime(),
                 a.getQueueNo(),
-                a.getSymptom(),
-                a.getImages(),
+                clinicalText(a.getSymptom()),
+                clinicalText(a.getImages()),
                 a.getAmount(),
                 a.getPayStatus(),
                 a.getPayTime(),
@@ -640,18 +773,21 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 a.getCancelBy(),
                 a.getIsReviewed(),
                 a.getCreateTime(),
-                pet == null ? null : pet.name(),
+                nameAtBooking(a, pet),
                 pet == null ? null : pet.species(),
                 pet == null ? null : pet.breed(),
-                pet == null ? null : pet.avatar(),
+                pet == null ? null : clinicalText(pet.avatar()),
                 d == null ? null : d.getName(),
                 d == null ? null : d.getTitle(),
                 d == null ? null : d.getAvatar(),
                 dept == null ? null : dept.getName(),
-                payDeadline,
-                lookup.recordIds().get(a.getId()),
+                a.getExpiresAt() == null ? payDeadline : a.getExpiresAt(),
+                UserContext.isClinicAdmin() ? null : lookup.recordIds().get(a.getId()),
                 u == null ? null : u.getNickname(),
-                u == null ? null : u.getPhone()
+                u == null ? null : u.getPhone(),
+                a.getBookingCutoff(), a.getCheckinOpenAt(), a.getCheckinDeadline(), a.getCheckedInAt(),
+                a.getCheckedInAt() == null ? "NOT_CHECKED_IN" : "CHECKED_IN",
+                a.getRefundStatus(), a.getPaymentState(), paymentEnabled, a.getServiceItemId(), LocalDateTime.now()
         );
     }
 

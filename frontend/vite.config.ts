@@ -1,3 +1,4 @@
+import type { ClientRequest, IncomingMessage } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
@@ -113,6 +114,17 @@ export default defineConfig({
         // 图文问诊走 WebSocket，握手路径同样在 /api 下，交给 http-proxy 升协议
         ws: true,
         configure(proxy) {
+          // 开发服务器直接面对浏览器，清除来访者提供的转发链。
+          const source = (out: ClientRequest, req: IncomingMessage) => {
+            for (const name of ['forwarded', 'x-forwarded-host', 'x-forwarded-port', 'x-forwarded-proto']) {
+              out.removeHeader(name)
+            }
+            const address = req.socket.remoteAddress ?? '127.0.0.1'
+            out.setHeader('X-Forwarded-For', address)
+            out.setHeader('X-Real-IP', address)
+          }
+          proxy.on('proxyReq', source)
+          proxy.on('proxyReqWs', source)
           // 后端没起来时 vite 会抛 ECONNREFUSED，不接住会把整个 dev server 带走
           proxy.on('error', (err, req) => {
             console.warn('[proxy] 后端不可达', req?.url, err.message)

@@ -53,6 +53,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -116,12 +117,15 @@ class AppointmentServiceTest {
     void setUp() {
         service = new AppointmentService(petService, petMapper, doctorMapper, departmentMapper,
                 scheduleMapper, sysUserMapper, recordMapper, props, txManager,
-                new FileStorageService(props));
+                new FileStorageService(props), event -> {}, org.mockito.Mockito.mock(AppointmentLedger.class),
+                org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
+                org.mockito.Mockito.mock(ClinicalGrantService.class));
         ReflectionTestUtils.setField(service, "baseMapper", appointmentMapper);
 
         // TransactionTemplate 只要求事务管理器返回一个状态对象，提交/回滚在 mock 上是空操作
         when(txManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         when(props.getPayTimeoutMinutes()).thenReturn(30);
+        when(doctorMapper.selectByIdForUpdate(any())).thenAnswer(inv -> doctorMapper.selectById((Long) inv.getArgument(0)));
         when(petService.requireOwned(any())).thenReturn(pet(1L, 7L));
         when(appointmentMapper.insert(any(Appointment.class))).thenAnswer(inv -> {
             ((Appointment) inv.getArgument(0)).setId(100L);
@@ -567,6 +571,7 @@ class AppointmentServiceTest {
         Appointment paid = pendingAppointment(1L, 7L);
         paid.setDoctorId(2L);
         paid.setPayStatus(PayStatus.PAID);
+        paid.setCheckedInAt(LocalDateTime.now());
         when(appointmentMapper.selectByIdForUpdate(1L)).thenReturn(paid);
         when(appointmentMapper.update(any(), any())).thenReturn(0);
 
@@ -583,6 +588,7 @@ class AppointmentServiceTest {
         Appointment paid = pendingAppointment(1L, 7L);
         paid.setDoctorId(2L);
         paid.setPayStatus(PayStatus.PAID);
+        paid.setCheckedInAt(LocalDateTime.now());
         when(appointmentMapper.selectByIdForUpdate(1L)).thenReturn(paid);
 
         service.accept(1L);
@@ -681,6 +687,32 @@ class AppointmentServiceTest {
     }
 
     // ---------------------------------------------------------------- fixtures
+
+
+    @Test
+    void checkInRequiresMatchingDoctorAndPaymentAndBlocksFalseMissed() {
+        var row = pendingAppointment(1L, 7L);
+        row.setDoctorId(2L);
+        row.setCheckinOpenAt(LocalDateTime.now().minusMinutes(1));
+        row.setCheckinDeadline(LocalDateTime.now().plusMinutes(1));
+        when(appointmentMapper.selectByIdForUpdate(1L)).thenReturn(row);
+        UserContext.set(doctor(3L));
+        assertThat(biz(() -> service.checkIn(1L)).getCode()).isEqualTo(403);
+        UserContext.set(doctor(2L));
+        assertThat(biz(() -> service.checkIn(1L)).getMessage()).contains("尚未支付");
+        row.setPayStatus(PayStatus.PAID);
+        assertThat(biz(() -> service.accept(1L)).getMessage()).contains("报到");
+        when(appointmentMapper.update(isNull(), any())).thenReturn(1);
+        service.checkIn(1L);
+        row.setCheckedInAt(LocalDateTime.now());
+        service.checkIn(1L);
+        row.setAppointmentDate(LocalDate.now().minusDays(1));
+        assertThat(service.markMissedOne(1L)).isFalse();
+        row.setCheckedInAt(null);
+        row.setPaymentState("VERIFYING");
+        assertThat(service.markMissedOne(1L)).isFalse();
+        verify(appointmentMapper).update(isNull(), any());
+    }
 
     private static Pet pet(long id, long userId) {
         Pet pet = new Pet();
