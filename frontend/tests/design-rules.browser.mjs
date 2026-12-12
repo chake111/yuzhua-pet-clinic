@@ -848,6 +848,57 @@ async function verifyChartFailure() {
   console.log('PASS chart failure: chunk failure keeps summary and exposes local retry')
 }
 
+async function verifyBookingIntent() {
+  const orders = '**/api/client/appointment'
+  const attempts = []
+  slots.push({ ...slots[1], id: 12, remainNum: 2, startTime: '14:00:00', endTime: '16:00:00', period: 2 })
+  slots[1].remainNum = 3
+  await page.route(orders, async route => {
+    const request = route.request()
+    attempts.push({ key: await request.headerValue('idempotency-key'), slot: request.postDataJSON().scheduleId })
+    if (attempts.length < 3) return route.abort('failed')
+    await route.fulfill({ json: { code: 200, data: { ...appointment, payStatus: 0, amount: 60 } } })
+  })
+  try {
+    await page.goto(address + '/book/1')
+    await page.locator('.pets .pet').first().click()
+    await page.locator('.booking-page textarea').fill('复诊')
+    const submit = page.getByRole('button', { name: '提交挂号' })
+    const choices = page.locator('.slot:enabled')
+    await choices.first().click()
+    for (let i = 0; i < 2; i++) {
+      const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/client/appointment'))
+      await submit.click()
+      await failed
+      await page.waitForFunction(() => !document.querySelector('.booking-page .go.is-loading'))
+    }
+    await choices.last().click()
+    await page.evaluate(() => {
+      const generate = crypto.randomUUID.bind(crypto)
+      window.issuedKeys = []
+      crypto.randomUUID = () => {
+        const key = generate()
+        window.issuedKeys.push(key)
+        return key
+      }
+    })
+    await submit.click()
+    await page.locator('.ticket-primary').waitFor()
+    assert.deepEqual(attempts.map(a => a.slot), [11, 11, 12])
+    assert.ok(attempts.every(a => a.key))
+    assert.equal(attempts[0].key, attempts[1].key)
+    assert.notEqual(attempts[1].key, attempts[2].key)
+    const issued = await page.evaluate(() => window.issuedKeys)
+    assert.equal(issued.length, 1)
+    assert.ok(attempts.every(a => a.key !== issued[0]))
+  } finally {
+    slots.pop()
+    slots[1].remainNum = 0
+    await page.unroute(orders)
+  }
+  console.log('PASS booking intent: transport retry reuses key, slot change and success rotate it')
+}
+
 try {
   await verifyHome()
   await verifyListSkeleton()
@@ -856,6 +907,7 @@ try {
   await verifyDoctorList()
   await verifyDoctorDetail()
   await verifyBooking()
+  await verifyBookingIntent()
   await verifyOrder()
   await verifyConsultList()
   await verifyConsult()

@@ -751,6 +751,29 @@ class AppointmentServiceTest {
         verify(appointmentMapper, never()).insert(any(Appointment.class));
     }
 
+    @Test
+    void duplicateInsertRollsBackBeforeReadingTheWinner() {
+        UserContext.set(client(7L));
+        String key = "concurrent-insert";
+        when(doctorMapper.selectById(2L)).thenReturn(doctor(2L, 3L, 1, new BigDecimal("50")));
+        when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 2L, LocalDate.now().plusDays(1)));
+        when(appointmentMapper.selectByUserAndIdemKey(7L, key))
+                .thenReturn(null, null, pendingAppointment(90L, 7L));
+        org.mockito.Mockito.doThrow(new DuplicateKeyException("uk_user_idem"))
+                .when(appointmentMapper).insert(any(Appointment.class));
+
+        var replay = service.create(form(1L, 2L, 4L, "复查"), key);
+
+        assertThat(replay.id()).isEqualTo(90L);
+        var order = org.mockito.Mockito.inOrder(appointmentMapper, scheduleMapper, txManager);
+        order.verify(scheduleMapper).tryOccupy(4L);
+        order.verify(scheduleMapper).selectLastQueueNoForUpdate(4L);
+        order.verify(appointmentMapper).insert(any(Appointment.class));
+        order.verify(txManager).rollback(any());
+        order.verify(appointmentMapper).selectByUserAndIdemKey(7L, key);
+        verify(txManager, never()).commit(any());
+    }
+
     private static Appointment pendingAppointment(long id, long userId) {
         Appointment appointment = new Appointment();
         appointment.setId(id);
