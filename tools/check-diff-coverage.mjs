@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
@@ -248,7 +249,8 @@ function parseArgs(argv) {
     else if (arg === '--jacoco') opts.jacoco = argv[++i]
     else if (arg === '--lcov') opts.lcov = argv[++i]
     else if (arg === '--base') opts.base = argv[++i]
-    else if (arg === '--head') opts.head = argv[++i]
+    else if (arg === '--head') { opts.head = argv[++i]; opts.explicitHead = true }
+    else if (arg === '--worktree') opts.worktree = true
     else if (arg === '--min') opts.min = Number(argv[++i])
     else if (arg === '--repo') opts.repo = argv[++i]
     else throw new Error(`Unknown argument: ${arg}`)
@@ -263,6 +265,51 @@ function resolveDefaultBase(repoDir) {
   } catch {
     return 'HEAD~1'
   }
+}
+
+function git(repoDir, ...args) {
+  return execFileSync('git', ['-C', repoDir, '-c', 'core.quotePath=false', ...args],
+    { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 })
+}
+
+export function worktreeDiff(repoDir, base, lang) {
+  const ancestor = git(repoDir, 'merge-base', base, 'HEAD').trim()
+  const root = lang === 'ts' ? 'frontend/src' : 'backend/src/main/java'
+  const diff = parseDiffAddedLines(git(repoDir, 'diff', '--no-ext-diff', '-U0', ancestor, '--', root))
+  for (const file of git(repoDir, 'ls-files', '--others', '--exclude-standard', '-z', '--', root).split('\0')) {
+    if (!file || !isTargetSourceFile(file, lang)) continue
+    const source = fs.readFileSync(path.join(repoDir, file), 'utf8')
+    diff.set(file, new Set(source.split(/\r?\n/).map((_, i) => i + 1)))
+  }
+  return diff
+}
+
+function sourceHash(repoDir, lang) {
+  const paths = lang === 'ts' ? ['frontend/src', 'frontend/tests', 'frontend/tools', 'frontend/package.json']
+    : ['backend/src', 'backend/pom.xml', 'sql']
+  const files = git(repoDir, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...paths)
+  const hash = createHash('sha256')
+  for (const file of files.split('\0').filter(Boolean).sort()) {
+    const absolute = path.join(repoDir, file)
+    if (fs.existsSync(absolute)) hash.update(file).update('\0').update(fs.readFileSync(absolute)).update('\0')
+  }
+  return hash.digest('hex')
+}
+
+// 每次从当前源码生成报告。单独的 JaCoCo 数据文件避免合并上一次测试的命中记录。
+export function refreshCoverage(repoDir, lang, reportFile, execute = execFileSync) {
+  const before = sourceHash(repoDir, lang)
+  const windows = process.platform === 'win32'
+  const ts = lang === 'ts'
+  const cwd = path.join(repoDir, ts ? 'frontend' : 'backend')
+  const data = 'target/worktree-' + randomUUID() + '.exec'
+  const args = ts ? ['run', 'test:lcov-report'] :
+    ['--batch-mode', '--no-transfer-progress', '-Djacoco.destFile=' + data, '-Djacoco.dataFile=' + data, 'verify']
+  const old = fs.statSync(reportFile, { throwIfNoEntry: false })
+  execute((ts ? 'npm' : 'mvn') + (windows ? '.cmd' : ''), args, { cwd, stdio: 'inherit', shell: windows })
+  const fresh = fs.statSync(reportFile)
+  if (!fresh.size || old?.mtimeMs === fresh.mtimeMs) throw Error('Coverage report was not regenerated')
+  if (before !== sourceHash(repoDir, lang)) throw Error('Source changed during coverage collection')
 }
 
 function runGitDiff(repoDir, base, head) {
@@ -303,6 +350,10 @@ function main() {
 
   const repoDir = path.resolve(opts.repo || path.resolve(import.meta.dirname, '..'))
   const base = opts.base || resolveDefaultBase(repoDir)
+  if (opts.worktree) {
+    if (opts.explicitHead || opts.lcov || opts.jacoco) throw Error('--worktree generates its own report and compares the live source')
+    if (opts.lang === 'ts') opts.lcov = 'frontend/coverage/lcov.info'
+  }
   const reportFile = opts.lang === 'java'
     ? path.resolve(repoDir, opts.jacoco || 'backend/target/site/jacoco/jacoco.xml')
     : path.resolve(repoDir, opts.lcov || '')
@@ -311,13 +362,14 @@ function main() {
     console.error('[diff-coverage] --lcov <file> is required when --lang ts')
     process.exit(2)
   }
+  if (opts.worktree) refreshCoverage(repoDir, opts.lang, reportFile)
   if (!fs.existsSync(reportFile)) {
     console.error(`[diff-coverage] Coverage report not found: ${reportFile}`)
     process.exit(2)
   }
 
-  const diffText = runGitDiff(repoDir, base, opts.head)
-  const diffMap = parseDiffAddedLines(diffText)
+  const diffMap = opts.worktree ? worktreeDiff(repoDir, base, opts.lang)
+    : parseDiffAddedLines(runGitDiff(repoDir, base, opts.head))
   const rawCoverage = fs.readFileSync(reportFile, 'utf8')
   const coverageMap = opts.lang === 'java' ? parseJacocoXml(rawCoverage) : parseLcov(rawCoverage)
   const report = evaluateDiffCoverage({
