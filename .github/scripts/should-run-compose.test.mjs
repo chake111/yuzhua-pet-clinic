@@ -6,7 +6,8 @@ test('Compose classification includes Dockerfiles, seed images, and backend runt
   for (const file of [
     'backend/Dockerfile', 'backend/uploads/seed/doctor-01.jpg', 'backend/src/main/resources/application.yml',
     'backend/src/main/java/com/yuzhua/security/AuthInterceptor.java', '.github/workflows/docker.yml',
-    '.github/actions/setup-playwright/action.yml', 'tools/main_flow_browser.mjs'
+    '.github/actions/setup-playwright/action.yml', 'tools/main_flow_browser.mjs', 'docker-bake.hcl',
+    'tools/lib/isolated-stack.mjs'
   ]) {
     assert.equal(shouldRunCompose('pull_request', () => [file]), true, file)
   }

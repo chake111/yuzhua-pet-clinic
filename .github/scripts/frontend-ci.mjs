@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process'
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
+import { withPreview } from '../../tools/lib/preview.mjs'
 import { fileURLToPath } from 'node:url'
-import { stripVTControlCharacters } from 'node:util'
+import { parseArgs } from 'node:util'
+
+const { values: { mode } } = parseArgs({ options: { mode: { type: 'string', default: 'all' } } })
+if (!['all', 'checks', 'mutation'].includes(mode)) throw Error('Unknown frontend mode')
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const frontend = join(root, 'frontend')
@@ -45,42 +48,11 @@ function npm(script) {
 }
 
 async function paymentRegression() {
-  const address = 'http://127.0.0.1:4173'
-  const logPath = join(output, 'playwright', 'vite-preview.log')
-  mkdirSync(join(output, 'playwright'), { recursive: true })
-  const fd = openSync(logPath, 'w')
-  let preview
-  try {
-    preview = spawn(node, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
-      cwd: frontend, stdio: ['ignore', fd, fd]
-    })
-  } finally {
-    closeSync(fd)
-  }
-  const stopped = new Promise((resolve) => {
-    preview.once('error', resolve)
-    preview.once('close', resolve)
+  await withPreview(4173, async address => {
+    await run('payment', node, ['frontend/tests/payment-ticket.browser.mjs', '--base-url', address, '--workers', paymentWorkers,
+      ...(missingPayment ? ['--simulate-missing-request'] : [])])
+    await run('design-rules', node, ['frontend/tests/design-rules.browser.mjs', address])
   })
-  try {
-    const deadline = performance.now() + 30_000
-    while (preview.exitCode === null && performance.now() < deadline) {
-      if (stripVTControlCharacters(readFileSync(logPath, 'utf8')).includes(address)) {
-        const response = await fetch(address, { signal: AbortSignal.timeout(1_000) }).catch(() => null)
-        await response?.body?.cancel()
-        if (response?.ok && preview.exitCode === null) {
-          await run('payment', node, ['frontend/tests/payment-ticket.browser.mjs', '--base-url', address, '--workers', paymentWorkers,
-            ...(missingPayment ? ['--simulate-missing-request'] : [])])
-          await run('design-rules', node, ['frontend/tests/design-rules.browser.mjs', address])
-          return
-        }
-      }
-      await delay(250)
-    }
-    throw new Error(`Vite preview failed to start\n${readFileSync(logPath, 'utf8')}`)
-  } finally {
-    if (preview.pid && preview.exitCode === null && preview.signalCode === null) preview.kill()
-    await stopped
-  }
 }
 
 const chains = [
@@ -89,7 +61,6 @@ const chains = [
     await npm('bundle-budget')
     await paymentRegression()
   },
-  () => run('stryker', node, ['tools/run-incremental-mutation.mjs', '--lang', 'ts', '--mode', 'enforce', '--runner', mutationRunner]),
   async () => {
     await npm('test:lcov-report')
     await run('diff-coverage', node, ['tools/check-diff-coverage.mjs', '--lang', 'ts', '--lcov', 'frontend/coverage/lcov.info', '--base', base, '--min', '80'])
@@ -112,6 +83,10 @@ const chains = [
   () => run('jscpd', 'npx', ['--yes', 'jscpd'])
 ]
 
+if (mode === 'mutation') chains.length = 0
+if (mode !== 'checks') {
+  chains.splice(1, 0, () => run('stryker', node, ['tools/run-incremental-mutation.mjs', '--lang', 'ts', '--mode', 'enforce', '--runner', mutationRunner]))
+}
 const queue = chains.values()
 await Promise.all(Array.from({ length: workers }, async () => {
   for (const chain of queue) {
@@ -125,7 +100,7 @@ await Promise.all(Array.from({ length: workers }, async () => {
 }))
 
 const timings = {
-  workers, paymentWorkers: Number(paymentWorkers), mutationRunner,
+  mode, workers, paymentWorkers: Number(paymentWorkers), mutationRunner,
   mutationWorkers: Number(process.env.STRYKER_CONCURRENCY ?? '4'),
   cacheMode: process.env.FRONTEND_CACHE_MODE ?? 'warm',
   npmCacheHit: process.env.NPM_CACHE_HIT === 'true',

@@ -92,8 +92,8 @@ jobs:
         working-directory: .
         run: node tools/run-incremental-mutation.mjs --lang java --mode enforce
 
-  frontend:
-    name: frontend
+  frontend-checks:
+    name: frontend-checks
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -135,24 +135,14 @@ jobs:
         with:
           cache: ${{ inputs.cache_mode != 'cold' }}
 
-      - name: 前端校验、变异门禁与支付回归
+      - name: 前端校验与浏览器回归
         working-directory: .
         env:
           FRONTEND_CHECK_WORKERS: ${{ inputs.check_workers || '2' }}
           PAYMENT_WORKERS: ${{ inputs.payment_workers || '4' }}
-          FRONTEND_MUTATION_RUNNER: ${{ inputs.compare_mutation && 'command' || 'files' }}
-          STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '6' }}
           NPM_CACHE_HIT: ${{ steps.frontend-node.outputs.cache-hit }}
           PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright.outputs.cache-hit }}
-        run: node .github/scripts/frontend-ci.mjs
-
-      - name: 保存旧 runner 变异报告
-        if: ${{ !cancelled() && inputs.compare_mutation }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: stryker-command
-          path: frontend/reports/mutation/mutation.json
-          if-no-files-found: error
+        run: node .github/scripts/frontend-ci.mjs --mode checks
 
       - name: 上传 Playwright 产物
         if: ${{ failure() || inputs.measure_frontend }}
@@ -170,8 +160,65 @@ jobs:
           path: output/frontend-ci-timings.json
           if-no-files-found: error
 
+  frontend-mutation:
+    name: frontend-mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FRONTEND_CACHE_MODE: ${{ inputs.cache_mode || 'warm' }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 安装 Node.js 22.x
+        id: frontend-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: ${{ inputs.cache_mode != 'cold' && 'npm' || '' }}
+          package-manager-cache: false
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装依赖
+        run: |
+          if [ "$FRONTEND_CACHE_MODE" = cold ]; then
+            export npm_config_cache="$RUNNER_TEMP/frontend-npm-cold"
+            echo "npm_config_cache=$npm_config_cache" >> "$GITHUB_ENV"
+          fi
+          npm ci
+
+      - name: 前端核心变异门禁
+        working-directory: .
+        env:
+          FRONTEND_MUTATION_RUNNER: ${{ inputs.compare_mutation && 'command' || 'files' }}
+          STRYKER_CONCURRENCY: ${{ inputs.stryker_workers || '6' }}
+          NPM_CACHE_HIT: ${{ steps.frontend-node.outputs.cache-hit }}
+        run: node .github/scripts/frontend-ci.mjs --mode mutation
+
+      - name: 保存变异耗时
+        if: '!cancelled() && inputs.measure_frontend'
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-mutation-timings
+          path: output/frontend-ci-timings.json
+          if-no-files-found: error
+
+      - name: 保存旧 runner 变异报告
+        if: ${{ !cancelled() && inputs.compare_mutation }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: stryker-command
+          path: frontend/reports/mutation/mutation.json
+          if-no-files-found: error
+
       - name: 保存性能采样的变异报告
-        if: ${{ !cancelled() && inputs.measure_frontend && !inputs.compare_mutation && steps.playwright.outcome == 'success' }}
+        if: ${{ !cancelled() && inputs.measure_frontend && !inputs.compare_mutation }}
         uses: actions/upload-artifact@v7
         with:
           name: mutation-sample
@@ -179,6 +226,32 @@ jobs:
             frontend/reports/mutation/mutation.json
             frontend/reports/mutation/selection.jsonl
           if-no-files-found: error
+
+  frontend:
+    name: frontend
+    needs: [frontend-checks, frontend-mutation]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 安装 Node.js 22.x
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+
+      - name: 核对两项前端任务
+        env:
+          CHECKS: ${{ needs.frontend-checks.result }}
+          MUTATION: ${{ needs.frontend-mutation.result }}
+        run: |
+          echo "checks=$CHECKS mutation=$MUTATION" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$CHECKS" == success && "$MUTATION" == success ]]
 
       - name: 汇总前端门禁与控制面路径
         if: always() && github.event_name == 'pull_request'

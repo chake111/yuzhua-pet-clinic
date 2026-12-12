@@ -85,14 +85,15 @@ test('A failed gate propagates its exit code and stops subsequent checks', () =>
 
 test('CI runs repository tests before policy, deployment and image self-checks', async () => {
   const ci = read('.github/workflows/ci.yml')
-  assert.match(ci, /^\s*run: node \.github\/scripts\/frontend-ci\.mjs\s*$/m)
+  assert.match(ci, /frontend-ci\.mjs --mode checks/)
+  assert.match(ci, /frontend-ci\.mjs --mode mutation/)
   const runner = read('.github/scripts/frontend-ci.mjs')
   const source = runner.slice(runner.indexOf('const chains ='), runner.indexOf('const queue ='))
   const commands = []
   const chains = runInNewContext(source + '\nchains', {
     npm: async () => {},
     paymentRegression: async () => {},
-    node: 'node', mutationRunner: 'command', base: 'base',
+    mode: 'checks', node: 'node', mutationRunner: 'command', base: 'base',
     run: async (_, executable, args) => { commands.push([executable, ...args].join(' ')) },
   })
   const groups = []
@@ -105,5 +106,11 @@ test('CI runs repository tests before policy, deployment and image self-checks',
   assert.deepEqual(groups, [gates])
   assert.ok(commands.includes('npx --yes jscpd'))
   assert.ok(commands.includes('node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base base --min 80'))
-  assert.ok(commands.includes('node tools/run-incremental-mutation.mjs --lang ts --mode enforce --runner command'))
+  assert.ok(!commands.some(c => c.includes('mutation.mjs')))
+  const mutation = runInNewContext(source + '\nchains', {
+    mode: 'mutation', node: 'node', mutationRunner: 'files',
+    run: async (_, executable, args) => [executable, ...args].join(' '),
+  })
+  assert.equal(mutation.length, 1)
+  assert.equal(await mutation[0](), 'node tools/run-incremental-mutation.mjs --lang ts --mode enforce --runner files')
 })
