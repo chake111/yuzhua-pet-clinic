@@ -70,6 +70,7 @@ async function paymentRegression() {
         if (response?.ok && preview.exitCode === null) {
           await run('payment', node, ['frontend/tests/payment-ticket.browser.mjs', '--base-url', address, '--workers', paymentWorkers,
             ...(missingPayment ? ['--simulate-missing-request'] : [])])
+          await run('design-rules', node, ['frontend/tests/design-rules.browser.mjs', address])
           return
         }
       }
