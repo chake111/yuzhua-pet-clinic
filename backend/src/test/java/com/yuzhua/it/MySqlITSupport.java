@@ -92,6 +92,9 @@ public abstract class MySqlITSupport {
             .withUrlParam("rewriteBatchedStatements", "true");
 
     static {
+        if (Boolean.parseBoolean(System.getProperty("it.mysql.tmpfs", "true"))) {
+            MYSQL.withTmpFs(Map.of("/var/lib/mysql", "rw"));
+        }
         MYSQL.start();
         // Ryuk 也会清理；这个 hook 让本地直接 STOP 掉的 JVM 也尽量立刻释放容器
         Runtime.getRuntime().addShutdownHook(new Thread(MYSQL::stop, "it-mysql-shutdown"));
@@ -139,10 +142,13 @@ public abstract class MySqlITSupport {
         jdbc.execute((ConnectionCallback<Void>) conn -> {
             try (Statement st = conn.createStatement()) {
                 st.execute("SET FOREIGN_KEY_CHECKS = 0");
-                for (String table : ALL_TABLES) {
-                    st.execute("TRUNCATE TABLE `" + table + "`");
+                try {
+                    for (String table : ALL_TABLES) {
+                        st.execute("DELETE FROM `" + table + "`");
+                    }
+                } finally {
+                    st.execute("SET FOREIGN_KEY_CHECKS = 1");
                 }
-                st.execute("SET FOREIGN_KEY_CHECKS = 1");
             }
             return null;
         });

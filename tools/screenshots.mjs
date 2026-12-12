@@ -11,7 +11,11 @@
  * Playwright 默认取 'playwright'，可用 PLAYWRIGHT_PACKAGE 指向全局安装；
  * 浏览器默认 msedge，失败回退 chromium。
  */
-import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { launchBrowser } from './lib/playwright-launch.mjs'
+import { mapLimit, workers } from './lib/task-pool.mjs'
+import { parseArgs } from 'node:util'
 import { cpSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -31,15 +35,32 @@ const README_RATIO_FILES = new Set([...readme.matchAll(/docs\/screenshots\/([\w-
 const FULL_MAX_CSS_HEIGHT = 2500
 const CAPTURE_MODES = ['viewport', 'table', 'full']
 
-const argv = process.argv.slice(2)
-const valueOf = (name) => {
-  const i = argv.indexOf(name)
-  return i >= 0 ? argv[i + 1] : undefined
+const { values: flags } = parseArgs({ options: {
+  only: { type: 'string' }, base: { type: 'string' }, brand: { type: 'boolean' },
+  workers: { type: 'string', default: '1' }, 'dry-run': { type: 'boolean' }, verify: { type: 'boolean' },
+  report: { type: 'string' }, 'failed-from': { type: 'string' }, 'capture-time': { type: 'string' }
+} })
+const { only, brand } = flags
+const concurrency = workers(flags.workers)
+const base = (flags.base || manifest.base || 'http://127.0.0.1:5197').replace(/\/+$/, '')
+const dryRun = flags['dry-run']
+const retry = flags['failed-from']
+const captureTime = flags['capture-time']
+if (captureTime !== undefined && (!flags.verify || !Number.isFinite(Date.parse(captureTime)))) {
+  throw Error('固定页面时间仅用于 --verify 对照，需提供有效时间')
 }
-const only = valueOf('--only')
-const brand = argv.includes('--brand')
-const base = (valueOf('--base') || manifest.base || 'http://127.0.0.1:5197').replace(/\/+$/, '')
-const dryRun = argv.includes('--dry-run')
+if (retry && (brand || only)) throw Error('重跑时使用报告中的原清单')
+if (brand && flags.verify) throw Error('品牌更新与验证模式冲突')
+const reportFile = flags.report || retry || (flags.verify ? 'output/playwright/screenshots.json' : undefined)
+const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex')
+function snapshot() {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+  const hash = createHash('sha256').update(git('rev-parse', 'HEAD')).update(base).update(captureTime || '')
+  const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--',
+    'frontend/src', 'frontend/index.html', 'tools/screenshots.mjs', 'tools/screenshots.prepare.sql', 'tools/screenshots.manifest.json')
+  for (const file of files.split('\0').filter(Boolean).sort()) hash.update(file).update(digest(join(root, file)))
+  return hash.digest('hex')
+}
 
 function fail(message) {
   console.error(`\nERROR: ${message}`)
@@ -92,10 +113,12 @@ function selectedShots() {
   if (brand) {
     return shots.filter(shot => shot.capture !== 'table' || README_RATIO_FILES.has(shot.file) || demoShots.some(preview => preview.source === shot.file))
   }
-  if (!only) return shots
-  const matches = shots.filter((s) => s.file === only || s.file.includes(only))
-  if (!matches.length) fail(`--only 没有匹配项: ${only}`)
-  return matches
+  if (only === undefined) return shots
+  const filters = only.split(',').map(s => s.trim())
+  for (const filter of filters) {
+    if (!filter || !shots.some(s => s.file.includes(filter))) fail('--only 没有匹配项: ' + filter)
+  }
+  return shots.filter(s => filters.some(filter => s.file.includes(filter)))
 }
 
 function describeShot(shot) {
@@ -107,7 +130,16 @@ function describeShot(shot) {
 
 async function main() {
   validateManifest()
-  const list = selectedShots()
+  const fingerprint = snapshot()
+  const previous = retry && JSON.parse(readFileSync(retry, 'utf8'))
+  if (previous && previous.verify !== false && !flags.verify) throw Error('重跑验证报告时请保留 --verify')
+  const list = previous ? shots.filter(s => previous.selected.includes(s.file)) : selectedShots()
+  if (previous && (previous.brand || previous.snapshot !== fingerprint || !previous.failures.length || !list.length ||
+      previous.failures.some(f => !list.some(s => f.file === s.file)) ||
+      JSON.stringify(list.map(s => s.file)) !== JSON.stringify(previous.selected))) {
+    throw Error('报告快照或清单已改变，需重新采集')
+  }
+  const pending = previous ? list.filter(s => previous.failures.some(f => f.file === s.file)) : list
 
   if (dryRun) {
     const counts = Object.fromEntries(CAPTURE_MODES.map((mode) => [mode, list.filter((s) => s.capture === mode).length]))
@@ -118,22 +150,17 @@ async function main() {
     return
   }
 
-  const require = createRequire(import.meta.url)
-  const { chromium } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright')
-  const channel = process.env.PLAYWRIGHT_CHANNEL || 'msedge'
-  let browser
-  try {
-    browser = await chromium.launch({ channel, headless: true })
-    console.log(`[browser] ${channel}`)
-  } catch (error) {
-    console.warn(`[browser] ${channel} 启动失败，回退 chromium: ${error.message.split('\n')[0]}`)
-    browser = await chromium.launch({ headless: true })
+  for (const path of ['/', '/api/actuator/health/readiness']) {
+    const res = await fetch(base + path, { signal: AbortSignal.timeout(5000) })
+    if (!res.ok || (path !== '/' && (await res.json()).status !== 'UP')) throw Error('预检失败 ' + path)
+    if (path === '/') await res.body.cancel()
   }
-
+  const { browser, channel } = await launchBrowser()
+  console.log('[browser] ' + channel)
   const tempDir = mkdtempSync(join(tmpdir(), 'yuzhua-shots-'))
   const roleStates = new Map()
   const failures = []
-  const warnings = []
+  const room = shot => /^(10|32|36)-/.test(shot.file)
   const results = []
 
   async function loginRole(role) {
@@ -283,6 +310,15 @@ async function main() {
     let tableBox = null
 
     try {
+      if (captureTime) await page.clock.setFixedTime(new Date(captureTime))
+      if (room(shot)) {
+        await page.routeWebSocket(/\/api\/ws\/consult/, ws => {
+          const server = ws.connectToServer()
+          ws.onMessage(data => {
+            if (JSON.parse(String(data)).type !== 'READ') server.send(data)
+          })
+        })
+      }
       await page.goto(`${base}${shot.path}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
       await page.evaluate(() => document.fonts?.ready).catch(() => {})
       if (shot.waitFor) await page.waitForSelector(shot.waitFor, { state: 'visible', timeout: 25000 })
@@ -357,8 +393,9 @@ async function main() {
         throw new Error(`页面错误:\n    ${tracker.collected.join('\n    ')}`)
       }
 
-      results.push({ file: shot.file, capture: shot.capture, targetWidth, targetHeight, size, widthError, heightError, ratio, tableBox })
-      if (overflowX > 2) warnings.push(`${shot.file}: 文档横向溢出 ${overflowX}px`)
+      if (overflowX > 2) throw Error('文档横向溢出 ' + overflowX + 'px')
+      results.push({ file: shot.file, capture: shot.capture, targetWidth, targetHeight, size, widthError, heightError,
+        ratio, tableBox, overflowX, sha256: digest(tempFile) })
       console.log(`[${index}/${list.length}] ${shot.file}  [${shot.capture}]  ${size.width}x${size.height}  target ${targetWidth}x${targetHeight}  ✓`)
     } finally {
       tracker.stop()
@@ -370,16 +407,36 @@ async function main() {
   try {
     const logo = readFileSync(join(root, 'frontend/src/assets/logo.svg'), 'utf8')
     await verifyCaptureLogo(browser, base, logo)
-    for (let i = 0; i < list.length; i += 1) {
-      const shot = list[i]
+    for (const shot of list.filter(s => !pending.includes(s))) {
+      const item = previous.results.find(r => r.file === shot.file)
+      const source = join(retry + '.shots', shot.file)
+      if (!item || item.sha256 !== digest(source)) throw Error('缓存图片缺失或已变更，请重新采集')
+      copyFileSync(source, join(tempDir, shot.file))
+      results.push(item)
+    }
+    for (const role of new Set(pending.filter(s => !s.guest).map(s => s.role))) await loginRole(role)
+    const collect = async shot => {
       try {
-        await capture(shot, i + 1)
+        await capture(shot, list.indexOf(shot) + 1)
       } catch (error) {
         failures.push({ file: shot.file, capture: shot.capture, message: error.message })
-        console.error(`[${i + 1}/${list.length}] ${shot.file}  [${shot.capture}]  ✗\n    ${error.message}`)
+        console.error(shot.file, error.message)
       }
     }
-    if (!failures.length) {
+    await mapLimit(pending.filter(s => !room(s)), concurrency, collect)
+    await mapLimit(pending.filter(room), 1, collect)
+    if (snapshot() !== fingerprint) throw Error('采集过程中源码发生变化')
+    const selected = list.map(s => s.file)
+    const byOrder = (a, b) => selected.indexOf(a.file) - selected.indexOf(b.file)
+    results.sort(byOrder)
+    failures.sort(byOrder)
+    if (reportFile) {
+      mkdirSync(reportFile + '.shots', { recursive: true })
+      for (const { file } of results) copyFileSync(join(tempDir, file), join(reportFile + '.shots', file))
+      writeFileSync(reportFile, JSON.stringify({ snapshot: fingerprint, captureTime, verify: Boolean(flags.verify),
+        brand: Boolean(brand), selected, results, failures }, null, 2) + '\n')
+    }
+    if (!failures.length && !flags.verify) {
       if (brand) {
         await renderDemoPreviews(browser, root, tempDir)
         const storyboard = JSON.parse(readFileSync(join(root, 'tools/demo-video/storyboard.json'), 'utf8'))
@@ -409,10 +466,6 @@ async function main() {
       const tableWidth = r.tableBox ? r.tableBox.width.toFixed(1) : '—'
       console.log(`| ${r.file} | ${r.capture} | ${r.targetWidth}x${r.targetHeight} | ${r.size.width}x${r.size.height} | ${r.widthError} | ${r.heightError} | ${r.ratio.toFixed(2)} | ${tableWidth} |`)
     }
-  }
-  if (warnings.length) {
-    console.log(`\n横向溢出提示 ${warnings.length} 条：`)
-    for (const warning of warnings) console.log(`  - ${warning}`)
   }
   if (failures.length) {
     console.log('\n失败项：')

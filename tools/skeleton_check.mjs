@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { launchBrowser, withFailureTrace } from './lib/playwright-launch.mjs'
+import { mapLimit, workers } from './lib/task-pool.mjs'
 
 const DEFAULT_BASE_URL = (process.env.BASE_URL || 'http://127.0.0.1:8088').replace(/\/+$/, '')
 const DEFAULT_DELAY_MS = 2500
@@ -24,6 +25,7 @@ function printUsage() {
     '  --compare <baseline.json>      与基线 summary.json 对比 CLS 与容器高度差',
     '  --delay-ms <ms>                接口延迟毫秒数，默认 2500',
     '  --ws-delay-ms <ms>             问诊 WS HISTORY 延迟毫秒数，默认 1600',
+    '  --workers <N>                  采样并发数，默认 1，最多 8',
     '  --client-user <name>           宠主账号，默认 zhangsan',
     '  --admin-user <name>            管理员账号，默认 admin',
     '  --doctor-user <name>           医生账号，默认 doctor11',
@@ -50,6 +52,7 @@ function parsePositiveInt(raw, fallback, label) {
 
 function parseArgs(argv) {
   if (argv.includes('--help') || argv.includes('-h')) return { help: true }
+  if (argv.includes('--workers') && !readFlag(argv, ['--workers'])) throw Error('--workers 需要参数')
   const mode = readFlag(argv, ['--mode']) || 'verify'
   if (mode !== 'verify' && mode !== 'baseline') {
     throw new Error(`--mode 只支持 verify 或 baseline，收到: ${mode}`)
@@ -67,6 +70,7 @@ function parseArgs(argv) {
     dryRun: argv.includes('--dry-run'),
     mode,
     baseUrl,
+    workers: workers(readFlag(argv, ['--workers']) ?? '1'),
     outDir,
     shotsDir: join(outDir, 'shots'),
     comparePath: resolvedCompare,
@@ -420,6 +424,7 @@ async function attachConsultWsDelay(page, wsDelayMs) {
       clearAll()
     })
     ws.onMessage((msg) => {
+      if (JSON.parse(String(msg)).type === 'READ') return
       if (open) server.send(msg)
     })
     server.onMessage((msg) => {
@@ -603,14 +608,13 @@ async function runPageSample(opts) {
   }
 }
 
-async function runReducedMotionCheck(browser, baseUrl, roleStates, delayMs) {
+async function runReducedMotionCheck(browser, baseUrl, roleStates, delayMs, limit) {
   const targets = [
     { id: 'reduced-home', path: '/', role: 'client', viewport: CLIENT_VIEWPORT, apiPattern: /\/api\/client\/catalog\/home(?:\?|$)/ },
     { id: 'reduced-doctors', path: '/doctors', role: 'client', viewport: CLIENT_VIEWPORT, apiPattern: /\/api\/client\/catalog\/doctors(?:\?|$)/ },
     { id: 'reduced-admin-appointments', path: '/admin/appointments', role: 'admin', viewport: ADMIN_VIEWPORT, apiPattern: /\/api\/admin\/appointment\/page(?:\?|$)/ }
   ]
-  const checks = []
-  for (const target of targets) {
+  const checks = await mapLimit(targets, limit, async target => {
     const context = await browser.newContext({ viewport: target.viewport, storageState: roleStates[target.role], reducedMotion: 'reduce' })
     try {
       const check = await withFailureTrace(context, `skeleton-${target.id}`, async () => {
@@ -631,11 +635,11 @@ async function runReducedMotionCheck(browser, baseUrl, roleStates, delayMs) {
         console.log(`[reduced-motion] ${target.path} sk=${res.skCount} animated=${res.animatedNames.length} -> ${reasons.length === 0 ? 'PASS' : 'FAIL'}`)
         return { id: target.id, path: target.path, skCount: res.skCount, animatedNames: res.animatedNames, passed: reasons.length === 0, reason: reasons.join('；') || undefined }
       })
-      checks.push(check)
+      return check
     } finally {
       await context.close().catch(() => {})
     }
-  }
+  })
   return { passed: checks.every((c) => c.passed), checks }
 }
 
@@ -992,18 +996,19 @@ async function runSuite(browser, opts) {
   const emptyChecks = []
   const metrics = []
   const pageErrors = []
-  for (const spec of buildSampleSpecs(consultIds)) {
-    const result = await runPageSample({
+  const samples = await mapLimit(buildSampleSpecs(consultIds), opts.workers, spec =>
+    runPageSample({
       browser, baseUrl: opts.baseUrl, spec, storageState: roleStates[spec.role],
       delayMs: opts.delayMs, wsDelayMs: opts.wsDelayMs, shotsDir: opts.shotsDir
-    })
+    }))
+  for (const result of samples) {
     chromeChecks.push(result.chromeCheck)
     emptyChecks.push(...result.emptyChecks)
     metrics.push(result.metric)
     pageErrors.push(...result.pageErrors)
   }
 
-  const reducedMotionStatic = await runReducedMotionCheck(browser, opts.baseUrl, roleStates, opts.delayMs)
+  const reducedMotionStatic = await runReducedMotionCheck(browser, opts.baseUrl, roleStates, opts.delayMs, opts.workers)
   const rpThrottle = await runRouteProgressThrottleCheck(browser, opts.baseUrl, opts.shotsDir)
   const rpOverlap = await runRouteProgressOverlapCheck(browser, opts.baseUrl)
   const groups = {

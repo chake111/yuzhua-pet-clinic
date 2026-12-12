@@ -42,4 +42,5 @@
 
 # 4. 编排与发布
 /compose.yaml @chake111
+/docker-bake.hcl @chake111
 /deploy/** @chake111

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const runtimePaths = /^(?:backend\/(?:Dockerfile$|\.dockerignore$|pom\.xml$|lombok\.config$|config\/|src\/|uploads\/seed\/)|frontend\/|deploy\/|sql\/|contracts\/|compose\.yaml$|\.dockerignore$|\.github\/(?:workflows\/docker\.yml$|actions\/setup-playwright\/|scripts\/should-run-compose\.mjs$)|tools\/main_flow_browser\.mjs$)/
+const runtimePaths = /^(?:backend\/(?:Dockerfile$|\.dockerignore$|pom\.xml$|lombok\.config$|config\/|src\/|uploads\/seed\/)|frontend\/|deploy\/|sql\/|contracts\/|compose\.yaml$|docker-bake\.hcl$|\.dockerignore$|\.github\/(?:workflows\/docker\.yml$|actions\/setup-playwright\/|scripts\/should-run-compose\.mjs$)|tools\/(?:main_flow_browser\.mjs$|lib\/))/
 
 export function shouldRunCompose(event, readChangedPaths) {
   if (event !== 'pull_request') return true

@@ -52,6 +52,21 @@ test('PR validation remains read-only and summarizes the control plane on failur
   const summary = jobs.flatMap(j => j.steps).find(s => s.run?.includes('control-plane-summary.mjs'))
   assert.equal(summary.if, "always() && github.event_name == 'pull_request'")
   assert.ok(summary.env.FRONTEND_STATUS)
+  const aggregate = ci.jobs.frontend
+  assert.equal(aggregate.name, 'frontend')
+  assert.equal(aggregate.if, 'always()')
+  assert.deepEqual(aggregate.needs, ['frontend-checks', 'frontend-mutation'])
+  assert.ok(aggregate.steps.some(step => step.with?.['fetch-depth'] === 0))
+  const gate = aggregate.steps.find(step => step.env?.MUTATION)
+  assert.match(gate.env.CHECKS, /needs\.frontend-checks\.result/)
+  assert.match(gate.env.MUTATION, /needs\.frontend-mutation\.result/)
+  assert.match(gate.run, /"\$CHECKS" == success && "\$MUTATION" == success/)
+  for (const mode of ['checks', 'mutation']) {
+    const steps = ci.jobs['frontend-' + mode].steps
+    assert.ok(steps.some(s => s.run?.includes('frontend-ci.mjs --mode ' + mode)))
+    assert.ok(steps.some(s => s.with?.path === 'output/frontend-ci-timings.json'))
+  }
+  assert.deepEqual(ci.jobs['stryker-compare'].needs, ['frontend', 'stryker-files'])
 })
 
 test('Scheduled scans keep both CodeQL languages, SARIF and blocking Trivy steps', () => {

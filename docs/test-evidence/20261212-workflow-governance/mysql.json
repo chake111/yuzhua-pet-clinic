@@ -1,0 +1,163 @@
+{
+  "M0": {
+    "sha": "61975e70c1a1566f23ba0372f8eaeab88815820b",
+    "source": "028982c3c6e814195020ce8589c22a609dd8d9234f0eed6fddc96afb98203127",
+    "args": [
+      "--batch-mode",
+      "--no-transfer-progress",
+      "verify"
+    ],
+    "results": [
+      {
+        "ms": 240294,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "59af062ac5337e7feaa2e1a9eaf181f9aa910d2d4b6e3b54b1502444b4aba887",
+        "itMs": 159520,
+        "startup": [
+          16.7540056,
+          16.4157111
+        ]
+      },
+      {
+        "ms": 200478,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "5a4240216d1eb85e64f0d21b896991362b3a8ede0e076cf3a3c0b4bd731745e4",
+        "itMs": 165680,
+        "startup": [
+          15.5736772,
+          18.067512
+        ]
+      },
+      {
+        "ms": 207973,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "c6e0535d3b029d113443e9f42967181c6a97887c5d01489d77cbb1eb464e614f",
+        "itMs": 162933,
+        "startup": [
+          16.624429,
+          16.7576139
+        ]
+      }
+    ],
+    "median": {
+      "verifyMs": 207973,
+      "itMs": 162933
+    }
+  },
+  "M1": {
+    "sha": "61975e70c1a1566f23ba0372f8eaeab88815820b",
+    "source": "4df936dcf315f55b8fa2aec135eb9172c9ba6ce298bcce69c2c59efcf0af5c4c",
+    "args": [
+      "--batch-mode",
+      "--no-transfer-progress",
+      "verify"
+    ],
+    "results": [
+      {
+        "ms": 120840,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "b3b04f3dcb16bff0875a8cac2a071bbda0121bd672cd6bc6b24280c6889de208",
+        "itMs": 76759,
+        "startup": [
+          16.5499791,
+          17.2946868
+        ]
+      },
+      {
+        "ms": 104012,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "b93b28cf7422bbd93babfe9af3b2041007823c7211df9cd9a5863e3c7b4a5243",
+        "itMs": 73959,
+        "startup": [
+          16.0829678,
+          15.1898884
+        ]
+      },
+      {
+        "ms": 118420,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "44a0b9c98ff098ba024b811c9e434b44e59faa8ab5ea1a1f17b19555c7c1d3df",
+        "itMs": 80597,
+        "startup": [
+          17.1973161,
+          15.4993594
+        ]
+      }
+    ],
+    "median": {
+      "verifyMs": 118420,
+      "itMs": 76759
+    },
+    "rounds": [
+      "M1/2",
+      "M1/3",
+      "M1-repeat/1"
+    ],
+    "repeatArgs": [
+      "--batch-mode",
+      "--no-transfer-progress",
+      "-Dit.mysql.tmpfs=false",
+      "verify"
+    ]
+  },
+  "M2": {
+    "sha": "61975e70c1a1566f23ba0372f8eaeab88815820b",
+    "source": "4df936dcf315f55b8fa2aec135eb9172c9ba6ce298bcce69c2c59efcf0af5c4c",
+    "args": [
+      "--batch-mode",
+      "--no-transfer-progress",
+      "-Dit.mysql.tmpfs=true",
+      "verify"
+    ],
+    "results": [
+      {
+        "ms": 77161,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "014f4ab945d12156216f8284ac2466d1d0e2fa489827614fc5836ffb540dd94f",
+        "itMs": 44267,
+        "startup": [
+          6.6397353,
+          6.7100967
+        ]
+      },
+      {
+        "ms": 77001,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "9f84b3b28b22793b9c73ec65d55de8156d0b989452b7696e344fd9c3dea63c6f",
+        "itMs": 45374,
+        "startup": [
+          6.6421635,
+          6.756893
+        ]
+      },
+      {
+        "ms": 83834,
+        "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+        "logHash": "5e3133e514466f8a1aecf82a6b9540a588d0142daed5fe9eac971f49a1ed63ea",
+        "itMs": 47984,
+        "startup": [
+          7.5648445,
+          6.2525446
+        ]
+      }
+    ],
+    "median": {
+      "verifyMs": 77161,
+      "itMs": 45374
+    }
+  },
+  "excluded": [
+    {
+      "round": "M1/1",
+      "reason": "javap showed TRUNCATE in the stale test class",
+      "ms": 195377,
+      "identity": "d84304084ef15bc31ffd7573c212ee046180af83e85a54f47e694f72e808a978",
+      "logHash": "c7edf2cd418c8186d14cbfa9e4ff4361816c34e510041cbca1bdf17df313900e",
+      "itMs": 158646,
+      "startup": [
+        15.683345,
+        16.3042016
+      ]
+    }
+  ]
+}

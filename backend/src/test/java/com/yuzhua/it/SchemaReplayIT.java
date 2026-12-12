@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,6 +19,9 @@ class SchemaReplayIT {
     @Test
     void schemaAndSeedReplayWithConsistentCapacityAndLogicalReferences() throws Exception {
         try (var mysql = new MySQLContainer("mysql:8.0").withDatabaseName("bootstrap")) {
+            if (Boolean.parseBoolean(System.getProperty("it.mysql.tmpfs", "true"))) {
+                mysql.withTmpFs(Map.of("/var/lib/mysql", "rw"));
+            }
             mysql.start();
             try (var connection = DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
                  var statement = connection.createStatement()) {

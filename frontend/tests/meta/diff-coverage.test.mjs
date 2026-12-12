@@ -19,6 +19,8 @@ function findRepoRoot(startDir) {
 const REPO_ROOT = findRepoRoot(fileURLToPath(new URL('.', import.meta.url)))
 const SCRIPT_PATH = path.join(REPO_ROOT, 'tools', 'check-diff-coverage.mjs')
 const {
+  worktreeDiff,
+  refreshCoverage,
   evaluateDiffCoverage,
   formatReport,
   isTargetSourceFile,
@@ -240,6 +242,44 @@ test('TS 缺失覆盖率时，纯类型通过，可执行行触发拦截', () =>
   assert.equal(report.passed, false)
   assert.deepEqual(report.files.map((entry) => entry.file), [logicFile])
   assert.deepEqual(report.files[0]?.uncoveredLines, [2])
+})
+
+test('工作区按共同祖先比较，纳入暂存、未暂存和新文件，拒绝旧报告及采样中改动', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktree-cov-'))
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
+  const root = 'frontend/src/utils/'
+  const write = (file, n) => fs.writeFileSync(path.join(dir, root, file), 'export const x = ' + n)
+  try {
+    git('init', '-b', 'main')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'user.name', 'Test')
+    fs.mkdirSync(path.join(dir, root), { recursive: true })
+    write('old.ts', 1)
+    write('upstream.ts', 1)
+    git('add', '.')
+    git('commit', '-m', 'init')
+    git('branch', 'topic')
+    write('upstream.ts', 2)
+    git('commit', '-am', 'upstream')
+    git('switch', 'topic')
+    write('staged.ts', 3)
+    git('add', '.')
+    write('old.ts', 4)
+    write('new.ts', 5)
+    write('types.d.ts', 6)
+    const files = worktreeDiff(dir, 'main', 'ts')
+    assert.deepEqual([...files.keys()].sort(), ['new.ts', 'old.ts', 'staged.ts'].map(f => root + f))
+    const report = path.join(dir, 'old.info')
+    fs.writeFileSync(report, 'SF:src/utils/old.ts\nDA:1,1\n')
+    assert.throws(() => refreshCoverage(dir, 'ts', report, () => {}), /not regenerated/)
+    fs.utimesSync(report, 1, 1)
+    assert.throws(() => refreshCoverage(dir, 'ts', report, () => {
+      write('old.ts', 7)
+      fs.appendFileSync(report, 'end_of_record\n')
+    }), /Source changed/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)', () => {

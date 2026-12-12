@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { launchBrowser, withFailureTrace } from './lib/playwright-launch.mjs'
+import { verifyStack } from './lib/isolated-stack.mjs'
 
 const OUT_DIR = 'output/playwright/main-flow-20261021'
 const PERIOD_HOURS = {
@@ -38,7 +39,7 @@ function createApiClient(apiBase, tokens) {
   return async function api(who, method, path, body) {
     const headers = { 'Content-Type': 'application/json', ...(tokens[who] ? { Authorization: `Bearer ${tokens[who]}` } : {}) }
     const res = await fetch(apiBase + path, {
-      method,
+      method, redirect: 'error',
       headers,
       body: body === undefined ? undefined : JSON.stringify(body)
     })
@@ -207,6 +208,7 @@ async function dumpFailureText(pages) {
 
 async function main() {
   const opts = parseOptions(process.argv.slice(2))
+  verifyStack(opts.base, opts.apiBase)
   mkdirSync(OUT_DIR, { recursive: true })
   const tokens = {}
   const errors = []
