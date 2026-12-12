@@ -132,6 +132,7 @@ async function main() {
   validateManifest()
   const fingerprint = snapshot()
   const previous = retry && JSON.parse(readFileSync(retry, 'utf8'))
+  if (previous && previous.verify !== false && !flags.verify) throw Error('重跑验证报告时请保留 --verify')
   const list = previous ? shots.filter(s => previous.selected.includes(s.file)) : selectedShots()
   if (previous && (previous.brand || previous.snapshot !== fingerprint || !previous.failures.length || !list.length ||
       previous.failures.some(f => !list.some(s => f.file === s.file)) ||
@@ -432,7 +433,8 @@ async function main() {
     if (reportFile) {
       mkdirSync(reportFile + '.shots', { recursive: true })
       for (const { file } of results) copyFileSync(join(tempDir, file), join(reportFile + '.shots', file))
-      writeFileSync(reportFile, JSON.stringify({ snapshot: fingerprint, captureTime, brand: Boolean(brand), selected, results, failures }, null, 2) + '\n')
+      writeFileSync(reportFile, JSON.stringify({ snapshot: fingerprint, captureTime, verify: Boolean(flags.verify),
+        brand: Boolean(brand), selected, results, failures }, null, 2) + '\n')
     }
     if (!failures.length && !flags.verify) {
       if (brand) {

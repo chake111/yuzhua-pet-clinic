@@ -1,11 +1,33 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createServer } from 'node:http'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mapLimit, workers } from '../../tools/lib/task-pool.mjs'
 import { httpChecks, requestDecision, targetOrigin, validateDoctors } from '../../tools/lib/verification-policy.mjs'
 import { validateStack } from '../../tools/lib/isolated-stack.mjs'
+
+test('screenshot selection rejects missing targets and prevents publishing a verification retry', t => {
+  const run = (...args) => spawnSync(process.execPath, ['tools/screenshots.mjs', '--dry-run', ...args], {
+    cwd: new URL('../../', import.meta.url), encoding: 'utf8'
+  })
+  const selected = run('--only', '23-admin-schedule,41-,42-')
+  assert.equal(selected.status, 0, selected.stderr)
+  assert.match(selected.stdout, /3\/32/)
+  assert.notEqual(run('--only', '23-admin-schedule,missing-target').status, 0)
+  const dir = mkdtempSync(join(tmpdir(), 'yz-verify-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'report.json')
+  writeFileSync(file, JSON.stringify({ verify: true, selected: ['01-client-login.png'], failures: [] }))
+  const retry = run('--failed-from', file)
+  assert.notEqual(retry.status, 0)
+  assert.match(retry.stderr, /--verify/)
+  assert.notEqual(run('--verify', '--failed-from', file).status, 0)
+})
 
 test('browser pool bounds concurrency, preserves manifest order and drains failures', async () => {
   for (const input of ['0', '9', '1.5', '1x']) assert.throws(() => workers(input))
