@@ -8,6 +8,11 @@ const { browser } = await launchBrowser()
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
 await context.addInitScript(() => {
   for (const side of ['admin', 'client']) {
+    if (side === 'client' && sessionStorage.getItem('guest')) {
+      localStorage.removeItem('yuzhua_client_token')
+      localStorage.removeItem('yuzhua_client_user')
+      continue
+    }
     localStorage.setItem('yuzhua_' + side + '_token', 'design-test')
     localStorage.setItem('yuzhua_' + side + '_user', JSON.stringify({ id: 1, role: sessionStorage.getItem('fixtureRole') || 'ADMIN', nickname: '测试' }))
   }
@@ -91,6 +96,7 @@ await page.route('**/api/**', async route => {
   let data = null
   let code = 200
   if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
+  else if (p.endsWith('/client/auth/login')) data = { id: 1, token: 'design-test', name: '测试' }
   else if (p.endsWith('/departments')) data = departments
   else if (p.endsWith('/doctors')) data = { records: [doctor], total: 12 }
   else if (p.endsWith('/doctors/1')) data = doctor
@@ -173,6 +179,21 @@ async function verifyHome() {
   assert.ok(await navigation.locator('.tab').first().evaluate(el => parseFloat(getComputedStyle(el).transitionDuration) < 0.001))
   await assertSeparated(navigation.getByRole('link'))
   console.log('PASS home: six/all/six labelled department links')
+}
+
+async function verifyGuestRedirect() {
+  await page.evaluate(() => sessionStorage.setItem('guest', '1'))
+  for (const target of ['/book/1?scheduleId=11', '/consult/new/1']) {
+    await page.goto(address + target)
+    await page.waitForURL(url => url.pathname === '/login')
+    assert.equal(new URL(page.url()).searchParams.get('redirect'), target)
+    await page.locator('#login-username').fill('fixture')
+    await page.locator('#login-password').fill('fixture-pass')
+    await page.locator('button[type="submit"]').click()
+    await page.waitForURL(address + target)
+  }
+  await page.evaluate(() => sessionStorage.removeItem('guest'))
+  console.log('PASS guest: login preserves booking query and new consult destination')
 }
 
 async function verifyDoctorList() {
@@ -312,6 +333,7 @@ async function verifyBooking() {
   await page.locator('.date-strip button').nth(1).click()
   await page.locator('.slot:enabled').first().click()
   assert.ok((await page.locator('.selection').innerText()).includes('芝麻'))
+  await verifyBookingRetry()
   slots[1].remainNum = 0
   await page.reload()
   await page.getByRole('button', { name: '提交挂号' }).waitFor()
@@ -324,6 +346,36 @@ async function verifyBooking() {
   assert.equal(await page.locator('.booking-page .slot:enabled').count(), 0)
   doctor.status = 1
   console.log('PASS booking: independent pets retry and native keyboard choice')
+}
+
+async function verifyBookingRetry() {
+  const endpoint = '**/api/client/appointment'
+  const attempts = []
+  const failOrder = async route => {
+    const request = route.request()
+    attempts.push({ key: await request.headerValue('idempotency-key'), pet: request.postDataJSON().petId })
+    await route.fulfill({ json: { code: 500, msg: '下单失败，请重试' } })
+  }
+  await page.route(endpoint, failOrder)
+  try {
+    const submit = page.getByRole('button', { name: '提交挂号' })
+    await page.locator('.booking-page textarea').fill('食欲下降')
+    for (let i = 0; i < 3; i++) {
+      if (i === 2) await page.locator('.pets .pet').first().click()
+      const response = page.waitForResponse(res => res.url().endsWith('/client/appointment') && res.request().method() === 'POST')
+      await submit.click()
+      await response
+      await page.waitForFunction(() => !document.querySelector('.booking-page .go.is-loading'))
+    }
+    assert.deepEqual(attempts.map(a => a.pet), [2, 2, 1])
+    assert.ok(attempts.every(a => a.key && a.key.length <= 64))
+    assert.equal(attempts[0].key, attempts[1].key)
+    assert.notEqual(attempts[1].key, attempts[2].key)
+    assert.equal(await page.locator('.booking-page textarea').inputValue(), '食欲下降')
+  } finally {
+    await page.unroute(endpoint, failOrder)
+  }
+  console.log('PASS booking retry: failed request keeps the key until pet changes')
 }
 
 async function verifyOrder() {
@@ -633,6 +685,7 @@ async function verifyWorkbench() {
 
 try {
   await verifyHome()
+  await verifyGuestRedirect()
   await verifyDoctorList()
   await verifyDoctorDetail()
   await verifyBooking()
