@@ -484,7 +484,7 @@
       "capture": "full",
       "target": {
         "width": 1440,
-        "height": 1901
+        "height": 1943
       }
     },
     {
@@ -820,7 +820,7 @@
     },
     {
       "file": "41-admin-schedule-stopped-slot.png",
-      "path": "/admin/schedule",
+      "path": "/admin/schedule?status=0&doctorId=2",
       "viewport": {
         "width": 1440,
         "height": 1273
@@ -843,12 +843,12 @@
       "capture": "full",
       "target": {
         "width": 1440,
-        "height": 1901
+        "height": 1273
       }
     },
     {
       "file": "42-admin-schedule-adjust-frozen.png",
-      "path": "/admin/schedule",
+      "path": "/admin/schedule?status=0&doctorId=2",
       "viewport": {
         "width": 1440,
         "height": 1273
@@ -874,7 +874,7 @@
       "capture": "full",
       "target": {
         "width": 1440,
-        "height": 1901
+        "height": 1273
       }
     }
   ],
