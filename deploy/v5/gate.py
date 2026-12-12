@@ -12,6 +12,8 @@ LIMITS = {"db": 420, "backend": 560, "rabbitmq": 240, "seaweedfs": 200,
 COMPOSE = ["docker", "compose", "--env-file", ".env", "--env-file", ".release.env",
            "-f", "compose.yaml", "-f", "compose.v5.yaml"]
 SECONDS = 7200
+SAMPLE_INTERVAL = 30
+MAX_GAP = 120
 
 
 def check(condition, message):
@@ -68,23 +70,27 @@ def verify(proof, expected):
     check(proof.get("candidate") == expected, "candidate differs from tested release")
     check(0 < proof.get("cpuCount", 0) <= 2 and 0 < proof.get("memoryBytes", 0) <= 2 * 1024**3,
           "test environment must be capped at two CPUs and two GiB")
-    check(proof.get("elapsed", 0) >= SECONDS and proof.get("samples", 0) >= 2,
+    elapsed, count, gap = (proof.get(key) for key in ("elapsed", "samples", "maxGapSeconds"))
+    check(type(elapsed) is int and elapsed >= SECONDS and type(count) is int and count >= 2,
           "need two hours of health samples")
-    check(proof.get("maxGapSeconds", 9999) <= 120, "health monitoring interrupted")
+    check(type(gap) in (int, float) and SAMPLE_INTERVAL <= gap <= MAX_GAP, "health monitoring interrupted")
+    # The first observation starts the clock. Each later observation follows a full sleep.
+    check((count - 1) * SAMPLE_INTERVAL <= elapsed <= (count - 1) * gap,
+          "health sample count and intervals inconsistent with duration")
 
 
 def record(expected):
     cpu, memory = map(int, output("docker", "info", "--format", "{{.NCPU}} {{.MemTotal}}").split())
     limited = cpu > 2 or memory > 2 * 1024**3
-    started = previous = time.monotonic()
     initial = sample(expected["images"], limited)
+    started = previous = time.monotonic()
     count, elapsed, gap = 1, 0, 0
     while elapsed < SECONDS:
-        time.sleep(30)
+        time.sleep(SAMPLE_INTERVAL)
         check(initial == sample(expected["images"], limited), "service replaced during run")
         current = time.monotonic()
         gap = max(gap, current - previous)
-        check(gap <= 120, "health monitoring interrupted")
+        check(gap <= MAX_GAP, "health monitoring interrupted")
         elapsed, previous, count = int(current - started), current, count + 1
     return {"candidate": expected, "elapsed": elapsed, "samples": count, "maxGapSeconds": gap,
             "cpuCount": 2 if limited else cpu, "memoryBytes": sum(LIMITS.values()) * 1024**2 if limited else memory,

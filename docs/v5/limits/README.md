@@ -32,6 +32,14 @@
 
 另修复了 Stryker 复制前端目录后网关用例的路径解析问题，保留 SQLite 故障测试。Docker 双节点代理启动时可能重置连接，CI 在限时内重试后核对就绪状态，再进行问诊验证。
 
+## 双节点回归
+
+提交 `f634e96` 的 [CI](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48975415032)、[Docker](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48975415038) 与 [Security Scan](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48975415113) 均通过。上海时区本地重新执行 `mvn -o -q clean verify`，同样通过 1,274 项单元测试和 97 项集成测试。
+
+本地双后端均开启 Redis 预扣。使用 `V5_REQUIRE_VISIT=true` 和 `V5_REQUIRE_STACK=true` 运行 `tools/v5-demo-check.mjs`，通过 12 组断言，覆盖两位访客、四种身份、图片、模拟支付退款、报到、病历、评价、停诊和空间重置。
+
+采用 Docker 工作流相同的 Nginx 代理分别连接两个后端，用 `tools/load/v5-latency.mjs` 交替发送消息，核对发送确认、回显、对端接收的消息 ID 和内容。预热 4 条，再测 5 轮，每轮 20 条。[逐条耗时](relay.jsonl)中的正式轮次 P95 依次为 32.4、42.9、36.1、36.9、47.9 ms。共计 104 条，无重复或缺失。此组为本地双实例回归，七服务单实例容量另测。
+
 ## 单实例 Redis 抢号开关
 
 使用同一候选 JAR、相同七服务和单实例容器限额，先关后开，各用独立数据库、Redis 和网关。为专用造数脚本关闭登录演示空间限制和频率限制，保留支付、MQ 和对象存储。只允许回环访问。分别核对后端环境变量为 false 和 true。两组的测试前均有一次 10 抢 10 预热。每个场景运行 5 轮，下表是成功请求 P95 的五轮中位数，单位 ms。

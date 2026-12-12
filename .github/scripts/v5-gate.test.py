@@ -28,6 +28,33 @@ class GateTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 gate.verify({**self.proof, **change}, self.expected)
 
+    def test_two_hours_must_fit_the_sample_count_and_largest_interval(self):
+        gate.verify({**self.proof, "samples": 61, "maxGapSeconds": 120}, self.expected)
+        for change in ({"samples": 2}, {"samples": 60, "maxGapSeconds": 120},
+                       {"samples": 242}, {"samples": 121.5}, {"maxGapSeconds": 0}):
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                gate.verify({**self.proof, **change}, self.expected)
+
+    def test_measurement_begins_when_all_services_first_pass(self):
+        clock = [0]
+
+        def inspect(*_):
+            clock[0] += 10
+            return {"db": "one"}
+
+        def sleep(seconds):
+            clock[0] += seconds
+
+        with patch.object(gate, "output", return_value="4 4294967296"), \
+                patch.object(gate, "sample", side_effect=inspect), \
+                patch.object(gate.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(gate.time, "sleep", side_effect=sleep):
+            proof = gate.record(self.expected)
+        self.assertEqual(proof["elapsed"], 7200)
+        self.assertEqual(proof["samples"], 181)
+        self.assertEqual(proof["maxGapSeconds"], 40)
+        gate.verify(proof, self.expected)
+
     def test_live_checks_reject_oom_restart_unhealthy_image_drift_and_budget_drift(self):
         info = {"State": {"Running": True, "OOMKilled": False, "Health": {"Status": "healthy"}},
                 "RestartCount": 0, "Image": SHA, "HostConfig": {"Memory": 420 * 1024 * 1024}}
