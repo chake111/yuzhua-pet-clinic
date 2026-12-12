@@ -1,0 +1,82 @@
+{
+  "sha": "61975e70c1a1566f23ba0372f8eaeab88815820b",
+  "node": "v22.23.2",
+  "workers": 4,
+  "records": [
+    {
+      "round": 1,
+      "runner": "command",
+      "ms": 980980,
+      "exit": 0,
+      "sha256": "a0881e9adbf094e3d0873c554e50386f640db7c655266956f0d43e30f378be92",
+      "counts": {
+        "Killed": 635,
+        "Survived": 154
+      }
+    },
+    {
+      "round": 1,
+      "runner": "files",
+      "ms": 176021,
+      "exit": 0,
+      "sha256": "163c88ddf8859d51a70c99beb7402327f77d6e843d60584b9f03d5822e4396a7",
+      "counts": {
+        "Killed": 635,
+        "Survived": 154
+      },
+      "fallbacks": 16,
+      "mapped": 773,
+      "matched": true
+    },
+    {
+      "round": 2,
+      "runner": "command",
+      "ms": 881755,
+      "exit": 0,
+      "sha256": "9b81c418ebcc2a4ed9a67467e2be9c3d0a980c9927b402e9f2cc74eb29a0a1a4",
+      "counts": {
+        "Killed": 635,
+        "Survived": 154
+      }
+    },
+    {
+      "round": 2,
+      "runner": "files",
+      "ms": 181580,
+      "exit": 0,
+      "sha256": "bdc3853ecf0229b7c2b8bebccf0ba30478d71371078f7a917cad19851b535a99",
+      "counts": {
+        "Killed": 635,
+        "Survived": 154
+      },
+      "fallbacks": 16,
+      "mapped": 773,
+      "matched": true
+    },
+    {
+      "round": 3,
+      "runner": "command",
+      "ms": 875266,
+      "exit": 0,
+      "sha256": "c2fa3565f093610fa5ca9dd9f8b6766a76b5bd8093aa2fd6bb80f197134d6ce5",
+      "counts": {
+        "Killed": 635,
+        "Survived": 154
+      }
+    },
+    {
+      "round": 3,
+      "runner": "files",
+      "ms": 171282,
+      "exit": 0,
+      "sha256": "8bb4233537087a179dc3d209e5d18159748f3756f0633c253572aed661b2622f",
+      "counts": {
+        "Killed": 635,
+        "Survived": 154
+      },
+      "fallbacks": 16,
+      "mapped": 773,
+      "matched": true
+    }
+  ]
+}

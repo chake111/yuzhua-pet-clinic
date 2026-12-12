@@ -1,0 +1,345 @@
+{
+  "baseline": "61975e70c1a1566f23ba0372f8eaeab88815820b",
+  "finalL2Code": "bdc354cd6a1478b9120453b12739a9205fe0a741",
+  "comparisonCode": "b47ce4cbe1e1ad1dd5eb3e21d45ad00796edd8ec",
+  "replay": {
+    "base": "0f1f9e6bbad81aacd8b36726f1e653841f8dabb4",
+    "reports": [
+      {
+        "line": "[diff-coverage] PASS (lang=java): 91/94 (96.81% >= 80%)",
+        "sha256": "0caa7d0e5793da1a02d10649b3a12ebee528b9830894b281b16a3b1ca9cfd208"
+      },
+      {
+        "line": "[diff-coverage] PASS (lang=ts): 653/662 (98.64% >= 80%)",
+        "sha256": "e6d3ee5a04c21546ad015d2f4d0a1a9384e2068276fbff715395969c3adf1f9c"
+      }
+    ]
+  },
+  "gates": [
+    {
+      "level": "l1",
+      "workers": 1,
+      "ms": 96996,
+      "exit": 0,
+      "steps": 14,
+      "sha256": "dd8c4bdbf691489b797c2598196dd71b2dda440336474bebff3afd0e8c53434a"
+    },
+    {
+      "level": "l1",
+      "workers": 2,
+      "ms": 51272,
+      "exit": 0,
+      "steps": 14,
+      "sha256": "4bbcb660463c9c846bdb5519a0ee0d52223427933dca496965992715d10a4350"
+    },
+    {
+      "level": "l1",
+      "workers": 3,
+      "ms": 49882,
+      "exit": 0,
+      "steps": 14,
+      "sha256": "e504dfdf7b5fea1bfc2f0bda4b83a03c9bf76c43f828d5a46145419154a39567"
+    },
+    {
+      "level": "l2",
+      "workers": 1,
+      "ms": 405344,
+      "exit": 0,
+      "steps": 17,
+      "pitMs": 31906,
+      "strykerMs": 205679,
+      "sha256": "0c3c160db5339fc88ce4c25cec3490546c49e407dcea640d890d1aa88569dd06"
+    },
+    {
+      "level": "l2",
+      "workers": 2,
+      "ms": 346543,
+      "exit": 0,
+      "steps": 17,
+      "pitMs": 31089,
+      "strykerMs": 214753,
+      "sha256": "b195b7de669e8f4a6994783cf57136610012c53feee5feaeb35c222989910a50"
+    },
+    {
+      "level": "l2",
+      "workers": 3,
+      "ms": 319646,
+      "exit": 0,
+      "steps": 17,
+      "pitMs": 27617,
+      "strykerMs": 190771,
+      "sha256": "f275fafad861e36daf0af6e812d345715f25a4a13436cf07a438682e8dcf87f0"
+    }
+  ],
+  "browser": [
+    {
+      "task": "browser1",
+      "ms": 45818,
+      "exit": 0,
+      "commit": "e547146f731ad3ec91cc6ccfeaea95fab899db7c"
+    },
+    {
+      "task": "browser2",
+      "ms": 43127,
+      "exit": 0,
+      "commit": "b47ce4cbe1e1ad1dd5eb3e21d45ad00796edd8ec"
+    }
+  ],
+  "compose": [
+    {
+      "task": "isolated1",
+      "exit": 0,
+      "ms": 926147
+    },
+    {
+      "task": "isolated2",
+      "exit": 1,
+      "ms": 25142
+    },
+    {
+      "task": "isolated3",
+      "exit": 1,
+      "ms": 24231
+    },
+    {
+      "task": "isolated4",
+      "exit": 1,
+      "ms": 184633
+    },
+    {
+      "task": "isolated5",
+      "exit": 0,
+      "ms": 256762
+    }
+  ],
+  "standard": {
+    "times": [
+      {
+        "script": "screenshots",
+        "ms": 45334,
+        "workers": 1
+      },
+      {
+        "script": "skeleton_check",
+        "ms": 76167,
+        "workers": 1
+      },
+      {
+        "script": "screenshots",
+        "ms": 32242,
+        "workers": 4
+      },
+      {
+        "script": "skeleton_check",
+        "ms": 42421,
+        "workers": 4
+      },
+      {
+        "script": "prod-verify",
+        "ms": 8313,
+        "auth": "demo"
+      },
+      {
+        "script": "main_flow_browser",
+        "ms": 19843
+      }
+    ],
+    "screenshot": {
+      "captureTime": "live",
+      "identical": 21,
+      "changed": [
+        "01-client-login.png",
+        "06-client-booking.png",
+        "09-client-consult.png",
+        "12-client-consult-new.png",
+        "13-client-pay.png",
+        "14-client-review.png",
+        "27-admin-notices.png",
+        "28-admin-users.png",
+        "29-admin-pets.png",
+        "30-doctor-consult.png",
+        "36-doctor-summary.png"
+      ]
+    },
+    "skeleton": [
+      {
+        "workers": 1,
+        "assertions": 4,
+        "checks": {
+          "staticChromeClickable": 12,
+          "noFakeEmptyState": 7,
+          "reducedMotionStatic": 3,
+          "routeProgressBar": 2
+        },
+        "order": [
+          "client-home",
+          "client-doctors",
+          "client-doctor-detail",
+          "client-booking",
+          "client-consult-list",
+          "client-my-orders",
+          "client-consult-room",
+          "admin-appointments",
+          "admin-doctors",
+          "admin-pets",
+          "admin-dashboard",
+          "admin-consult-room"
+        ]
+      },
+      {
+        "workers": 4,
+        "assertions": 4,
+        "checks": {
+          "staticChromeClickable": 12,
+          "noFakeEmptyState": 7,
+          "reducedMotionStatic": 3,
+          "routeProgressBar": 2
+        },
+        "order": [
+          "client-home",
+          "client-doctors",
+          "client-doctor-detail",
+          "client-booking",
+          "client-consult-list",
+          "client-my-orders",
+          "client-consult-room",
+          "admin-appointments",
+          "admin-doctors",
+          "admin-pets",
+          "admin-dashboard",
+          "admin-consult-room"
+        ]
+      }
+    ],
+    "verify": {
+      "status": "PARTIAL",
+      "login": 3,
+      "http": 9,
+      "browser": 37,
+      "skipped": [
+        "无接诊中门诊",
+        "当前页无进行中问诊"
+      ]
+    }
+  },
+  "offlineJre": {
+    "times": [
+      {
+        "script": "screenshots",
+        "ms": 46529,
+        "workers": 1
+      },
+      {
+        "script": "skeleton_check",
+        "ms": 70115,
+        "workers": 1
+      },
+      {
+        "script": "screenshots",
+        "ms": 21880,
+        "workers": 4
+      },
+      {
+        "script": "skeleton_check",
+        "ms": 37843,
+        "workers": 4
+      },
+      {
+        "script": "prod-verify",
+        "ms": 5350,
+        "auth": "demo"
+      },
+      {
+        "script": "prod-verify",
+        "ms": 5125,
+        "auth": "session"
+      },
+      {
+        "script": "main_flow_browser",
+        "ms": 12096
+      }
+    ],
+    "screenshot": {
+      "captureTime": "2026-12-12T07:41:25.147Z",
+      "identical": 25,
+      "changed": [
+        "01-client-login.png",
+        "02-client-register.png",
+        "07-client-pets.png",
+        "20-admin-login.png",
+        "23-admin-schedule.png",
+        "28-admin-users.png",
+        "29-admin-pets.png"
+      ]
+    },
+    "skeleton": [
+      {
+        "workers": 1,
+        "assertions": 4,
+        "checks": {
+          "staticChromeClickable": 12,
+          "noFakeEmptyState": 7,
+          "reducedMotionStatic": 3,
+          "routeProgressBar": 2
+        },
+        "order": [
+          "client-home",
+          "client-doctors",
+          "client-doctor-detail",
+          "client-booking",
+          "client-consult-list",
+          "client-my-orders",
+          "client-consult-room",
+          "admin-appointments",
+          "admin-doctors",
+          "admin-pets",
+          "admin-dashboard",
+          "admin-consult-room"
+        ]
+      },
+      {
+        "workers": 4,
+        "assertions": 4,
+        "checks": {
+          "staticChromeClickable": 12,
+          "noFakeEmptyState": 7,
+          "reducedMotionStatic": 3,
+          "routeProgressBar": 2
+        },
+        "order": [
+          "client-home",
+          "client-doctors",
+          "client-doctor-detail",
+          "client-booking",
+          "client-consult-list",
+          "client-my-orders",
+          "client-consult-room",
+          "admin-appointments",
+          "admin-doctors",
+          "admin-pets",
+          "admin-dashboard",
+          "admin-consult-room"
+        ]
+      }
+    ],
+    "verify": {
+      "status": "PARTIAL",
+      "login": 3,
+      "http": 9,
+      "browser": 37,
+      "skipped": [
+        "无接诊中门诊",
+        "当前页无进行中问诊"
+      ]
+    },
+    "session": {
+      "status": "PARTIAL",
+      "login": 0,
+      "http": 9,
+      "browser": 33,
+      "skipped": [
+        "当前页无进行中问诊"
+      ]
+    }
+  }
+}
