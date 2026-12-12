@@ -237,5 +237,43 @@ esac
         self.assertFalse((self.deploy / ".release-snapshots/pending").exists())
 
 
+class WorkflowSmokeTest(unittest.TestCase):
+    def test_public_smoke_rejects_each_broken_entry_response(self):
+        workflow = (SCRIPTS.parent / "workflows/deploy.yml").read_text(encoding="utf8")
+        self.assertEqual(workflow.count("smoke_check() {"), 1)
+        start = workflow.index("smoke_check() {")
+        function = workflow[start:workflow.index("\n          }", start)] + "\n}"
+        fake = r"""
+        curl() {
+            local header='' body='' path="${!#}" policy
+            while (( $# )); do
+              case "$1" in
+                -D) header=$2; shift ;;
+                -o) body=$2; shift ;;
+              esac
+              shift
+            done
+            case "$path" in
+              */api/actuator/health*) echo '{"status":"UP"}'; return ;;
+              */healthz|*/demo) return ;;
+              */demo-preload.json) if [[ $BAD == manifest ]]; then echo 404; else echo 200; fi; return ;;
+              */assets/index-test.js) kind=js; policy=immutable ;;
+              */) kind=html; policy=no-cache
+                 if [[ $BAD == entry ]]; then echo '<html>'; else echo '<script src="/assets/index-test.js"></script>'; fi | gzip > "$body" ;;
+              *) return 1 ;;
+            esac
+            [[ $BAD == "$kind-gzip" ]] || echo 'Content-Encoding: gzip' >> "$header"
+            [[ $BAD == "$kind-cache" ]] || echo "Cache-Control: $policy" >> "$header"
+            if [[ $BAD == "$kind-code" ]]; then echo 503; else echo 200; fi
+        }
+        """
+        for defect in ["", "manifest", "entry", "html-code", "js-code", "html-cache", "js-cache", "html-gzip", "js-gzip"]:
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.run(["bash", "-c", fake + "\n" + function + "\nsmoke_check"],
+                                        cwd=tmp, env=dict(os.environ, BAD=defect, TMPDIR=tmp),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1 if defect else 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

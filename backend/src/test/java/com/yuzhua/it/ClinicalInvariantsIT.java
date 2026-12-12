@@ -2,6 +2,8 @@ package com.yuzhua.it;
 
 import com.yuzhua.service.AppointmentService;
 import com.yuzhua.task.AppointmentSweepTask;
+import jakarta.servlet.ServletContext;
+import jakarta.websocket.server.ServerContainer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -86,5 +88,26 @@ class ClinicalInvariantsIT extends MySqlITSupport {
         jdbc.update("UPDATE appointment SET idem_key='same' WHERE pet_id=?", FIRST_PET_ID);
         assertThatThrownBy(() -> jdbc.update("UPDATE appointment SET idem_key='same' WHERE pet_id=?", FIRST_PET_ID + 1))
                 .isInstanceOf(DuplicateKeyException.class).hasMessageContaining("uk_user_idem");
+    }
+
+    @Test
+    void appointmentPriceComesFromTheCurrentDoctorEvenForForgedAmounts() throws Exception {
+        String token = loginToken(mockMvc, "ituser");
+        jdbc.update("UPDATE doctor SET consultation_fee=123.45 WHERE id=?", IT_DOCTOR_ID);
+        mockMvc.perform(post("/client/appointment").header(authHeaderName(), bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"petId":90001,"doctorId":9001,"scheduleId":9001,"symptom":"咳嗽","amount":0.01}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.amount").value(123.45));
+        assertThat(queryInt("SELECT COUNT(*) FROM appointment WHERE amount=123.45")).isOne();
+    }
+
+    @Test
+    void realContainerLimitsWebSocketTextToSixteenKiB(@Autowired ServletContext servletContext) {
+        var server = (ServerContainer) servletContext.getAttribute(ServerContainer.class.getName());
+        assertThat(server).isNotNull();
+        assertThat(server.getDefaultMaxTextMessageBufferSize()).isEqualTo(16 * 1024);
     }
 }
