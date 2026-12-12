@@ -21,6 +21,14 @@ test('脚本注释区分字符串、独立原因、行尾注释和超长文档',
   assert.equal(result.messages.filter(m => m.ruleId === 'source/comment-form').length, 3)
 })
 
+test('Block suppression directives are rejected even when ESLint would ignore the rest of the file', async () => {
+  const filePath = resolve(FRONTEND_ROOT, 'src/utils/clinicTime.ts')
+  for (const directive of ['node:coverage disable', 'v8 ignore next', 'eslint-disable', 'istanbul ignore file']) {
+    const [result] = await eslint.lintText('/* ' + directive + ' */\nexport {}', { filePath })
+    assert.ok(result.messages.some(m => m.severity === 2 && m.line === 1), directive)
+  }
+})
+
 test('vite-ignore 仅用于前一行有原因的动态导入', async () => {
   const code = [
     'const url = "/assets/runtime.js"',

@@ -88,7 +88,33 @@ test('Trivy exceptions stay file-specific and scan configuration has an owner', 
     assert.ok(read(path).length > 0, path)
   }
   const paths = ['.trivy.yaml', '.trivyignore.yaml', '.github/workflows/security.yml', 'frontend/tests/meta/release-config.test.mjs',
-    'deploy/web/Dockerfile', 'contracts/openapi.json', 'backend/src/main/java/com/yuzhua/security/JwtUtils.java']
+    'deploy/web/Dockerfile', 'contracts/openapi.json', 'backend/src/main/java/com/yuzhua/security/JwtUtils.java',
+    'tools/run-incremental-mutation.mjs', 'backend/pom.xml', 'frontend/stryker.config.mjs', '.jscpd.json',
+    ...['arch', 'contract', 'it', 'security'].map(dir => 'backend/src/test/java/com/yuzhua/' + dir + '/NewTest.java')]
   const owners = read('.github/CODEOWNERS').split(/\r?\n/).filter(line => /\s@chake111\s*$/.test(line)).join('\n')
   assert.deepEqual(ownedFiles(owners, paths), paths)
+})
+
+test('Deployment requires a manual main run and successful manifest resolution before production', () => {
+  const { on, jobs } = parse(read('.github/workflows/deploy.yml'))
+  assert.deepEqual(on.push.branches, ['main'])
+  assert.equal(on.workflow_dispatch.inputs.image_tag.required, false)
+  assert.match(jobs.build.if, /github\.event_name == 'push' \|\| inputs\.image_tag == ''/)
+  assert.equal(jobs.resolve.needs, 'build')
+  assert.ok(jobs.resolve.if.startsWith("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !cancelled() &&"))
+  const resolve = jobs.resolve.steps.find(s => s.id === 'release')
+  assert.match(resolve.run, /select-release\.sh/)
+  assert.equal(resolve.env.INPUT_TAG, '${{ inputs.image_tag }}')
+  const selector = read('.github/scripts/select-release.sh').replace(/^\s*#.*$/gm, '')
+  assert.match(selector, /commit=\$\{INPUT_TAG:-\$GITHUB_SHA\}/)
+  assert.match(selector, /\.commit == \$commit and \.run_id == \$run and \.run_attempt == \$attempt/)
+  for (const name of ['backend', 'web']) assert.ok(selector.includes('.' + name + ' | test("^sha256:[a-f0-9]{64}$")'))
+  assert.equal(jobs.deploy.needs, 'resolve')
+  assert.equal(jobs.deploy.if, "${{ !cancelled() && needs.resolve.result == 'success' }}")
+  assert.equal(jobs.deploy.environment.name, 'production')
+  const steps = jobs.deploy.steps
+  const positions = ['ssh-release.sh activate', 'check-deploy-image-sync.mjs', 'smoke_check()', 'ssh-release.sh commit',
+    'ssh-release.sh rollback'].map(value => steps.findIndex(step => step.run?.includes(value)))
+  assert.ok(positions[0] >= 0 && positions.every((pos, i) => !i || pos >= positions[i - 1]))
+  assert.match(steps[positions.at(-1)].if, /always\(\) && \(failure\(\) \|\| cancelled\(\)\)/)
 })
