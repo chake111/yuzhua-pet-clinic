@@ -189,6 +189,23 @@ esac
         self.assertEqual(result.stdout.strip(), json.dumps(report))
         self.assertIn("Login Succeeded", result.stderr)
 
+    def test_preflight_reads_only_a_consistent_committed_snapshot(self):
+        def inspect():
+            return subprocess.run(["bash", SCRIPTS.parents[1] / "tools/lib/read-release.sh", self.deploy],
+                                  env=self.env, text=True, capture_output=True, timeout=10)
+
+        stage = self.stage(1, "b")
+        self.phase("activate", stage)
+        self.assertNotEqual(inspect().returncode, 0)
+        self.phase("commit", stage)
+        report = inspect()
+        labels = [ref.split("@")[1] for ref in refs("b")]
+        self.assertEqual(report.returncode, 0, msg=report.stderr)
+        self.assertEqual(report.stdout.splitlines(), [COMMIT, *[label for label in labels for _ in range(3)]])
+        self.assert_version("b")
+        (self.deploy / ".release.env").write_text("YUZHUA_BACKEND_IMAGE=changed\n")
+        self.assertNotEqual(inspect().returncode, 0)
+
     def test_unverifiable_baseline_stops_before_switch(self):
         (self.state / "no-digest").touch()
         self.phase("activate", self.stage(1, "b"), success=False)

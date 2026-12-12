@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$1"
+# 与 deploy-release.sh 共用已有锁，切换期间返回 UNKNOWN。
+exec 9<.release-snapshots/.lock
+flock -sn 9
 test ! -e .release-snapshots/pending
+baseline=$(readlink .last-good)
+[[ $baseline =~ ^\.release-snapshots/(initial-)?[0-9]+-[0-9]+$ ]]
+cmp -s .deploy-manifest.json "$baseline/.deploy-manifest.json"
+cmp -s .release.env "$baseline/refs"
 unset YUZHUA_BACKEND_IMAGE YUZHUA_WEB_IMAGE
 python3 - <<'PY'
 import hashlib, json, pathlib
 manifest = json.loads(pathlib.Path('.deploy-manifest.json').read_text())
-assert manifest['schemaVersion'] == 1
-assert manifest['composeSha256'] == hashlib.sha256(pathlib.Path('compose.yaml').read_bytes()).hexdigest()
+if (manifest['schemaVersion'] != 1 or 'compose.yaml' not in manifest['paths']
+        or manifest['composeSha256'] != hashlib.sha256(pathlib.Path('compose.yaml').read_bytes()).hexdigest()):
+    raise ValueError('Deployment manifest mismatch')
 print(manifest['commit'])
 PY
 for service in backend web; do
     key="YUZHUA_${service^^}_IMAGE"
     ref=$(sed -n "s/^$key=//p" .release.env)
-    [[ $ref == "ghcr.io/chake111/yuzhua-$service@sha256:"* ]]
+    [[ $ref =~ ^ghcr\.io/chake111/yuzhua-$service@sha256:[0-9a-f]{64}$ ]]
     echo "${ref##*@}"
     docker image inspect --format '{{.Id}}' "$ref"
     id=$(docker compose --env-file .env --env-file .release.env -f compose.yaml ps -q "$service")
+    [[ -n $id && $id != *$'\n'* ]]
     docker inspect --format '{{.Image}}' "$id"
 done
 test ! -e .release-snapshots/pending
