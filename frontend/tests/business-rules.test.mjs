@@ -69,6 +69,19 @@ test('支付倒计时与超时判定边界', () => {
   assert.equal(Number.isNaN(computePayDeadlineMs('invalid', 30)), true)
 })
 
+test('显式时区的截止时间校验日历日期，同时保留低年份与大小写兼容', () => {
+  for (const raw of ['2026-02-30T12:00Z', '2026-02-30t12:00Z', '1900-02-29T12:00+0800', '2024-04-31T23:30-03:30']) {
+    assert.ok(Number.isNaN(parseClinicTimestamp(raw)), raw)
+    assert.equal(canSubmitPayment({ status: 0, payStatus: 0, payDeadline: raw }, 0), false)
+  }
+  for (const raw of ['0099-01-01T00:00:00Z', '0000-02-29T23:59:00+0800', '2024-02-29t12:00:00Z']) {
+    assert.equal(parseClinicTimestamp(raw), Date.parse(raw), raw)
+  }
+  assert.equal(addClinicDays('0099-12-31', 1), '0100-01-01')
+  assert.equal(clinicDateToLocalDate('0099-01-01').getFullYear(), 99)
+  assert.equal(weekdayLabel('0099-01-01'), '周四')
+})
+
 test('clinicTime 医院时区解析、午夜时钟与日期计算', () => {
   const expectedUtc = Date.UTC(2026, 9, 16, 4, 0, 0)
   assert.equal(parseClinicTimestamp('2026-10-16T04:00:00Z'), expectedUtc)

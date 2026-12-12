@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "pr:create": "node tools/create-pr.mjs",
     "brand:update": "node tools/update-brand.mjs",
     "brand:refresh": "node tools/screenshots.mjs --brand",
     "check:l1": "node tools/run-check.mjs l1",

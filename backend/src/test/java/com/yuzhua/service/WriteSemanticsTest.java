@@ -17,6 +17,7 @@ import com.yuzhua.entity.Appointment;
 import com.yuzhua.entity.MedicalRecord;
 import com.yuzhua.entity.Notice;
 import com.yuzhua.entity.Pet;
+import com.yuzhua.mapper.AppointmentMapper;
 import com.yuzhua.mapper.DepartmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.mapper.NoticeMapper;
@@ -29,7 +30,10 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.Serializable;
 import java.lang.reflect.Proxy;
@@ -43,6 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 
 /**
  * 表单写语义：显式 null 清空 vs 省略保留、生日推导月龄、公告首次发布时间与归属派生。
@@ -411,6 +417,46 @@ class WriteSemanticsTest {
     }
 
     @Test
+    void unservedAppointmentsRejectBothNewAndHistoricalRecordWrites() {
+        asDoctor(5L);
+        ApptService appt = new ApptService();
+        appt.appointment = acceptedAppointment();
+        for (AppointmentStatus status : List.of(
+                AppointmentStatus.PENDING, AppointmentStatus.MISSED, AppointmentStatus.CANCELLED)) {
+            appt.appointment.setStatus(status);
+            RecordSvc records = new RecordSvc(appt);
+            assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+            records.current = storedRecord();
+            assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+            assertNull(records.saved);
+            assertNull(records.updated);
+        }
+    }
+
+    @Test
+    void onlyAssignedDoctorMayWriteAfterVisitFinishes() {
+        ApptService appt = new ApptService();
+        appt.appointment = acceptedAppointment();
+        appt.appointment.setStatus(AppointmentStatus.FINISHED);
+        RecordSvc records = new RecordSvc(appt);
+        asAdmin();
+        assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+        asDoctor(6L);
+        assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+        assertNull(records.saved);
+
+        asDoctor(5L);
+        records.saveOrUpdateForAppointment(11L, recordForm());
+        assertEquals(5L, records.saved.getDoctorId());
+        records.current = records.saved;
+        MedicalRecordForm revision = recordForm();
+        revision.setDiagnosis("复诊后修订");
+        records.saveOrUpdateForAppointment(11L, revision);
+        assertEquals("复诊后修订", records.saved.getDiagnosis());
+        assertEquals(7L, records.saved.getId());
+    }
+
+    @Test
     void medicalRecordCreateDerivesOwnershipFromAppointment() {
         asDoctor(5L);
         ApptService appt = new ApptService();
@@ -474,5 +520,32 @@ class WriteSemanticsTest {
 
         String set = ((AbstractWrapper<?, ?, ?>) s.updated).getSqlSet();
         assertTrue(set == null || !set.contains("next_visit_date"), "省略复诊日期不应进入 SET");
+    }
+
+    @Test
+    void firstWriteAndRevisionLockTheAppointmentBeforeReadingTheRecord() throws Exception {
+        asDoctor(5L);
+        var mapper = Mockito.mock(AppointmentMapper.class);
+        var appointments = Mockito.mock(AppointmentService.class, Mockito.CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(appointments, "baseMapper", mapper);
+        Mockito.when(mapper.selectByIdForUpdate(11L)).thenReturn(acceptedAppointment());
+        var records = Mockito.spy(new RecordSvc(appointments));
+
+        records.saveOrUpdateForAppointment(11L, recordForm());
+        records.current = records.saved;
+        records.saveOrUpdateForAppointment(11L, recordForm());
+
+        var order = Mockito.inOrder(mapper, records);
+        order.verify(mapper).selectByIdForUpdate(11L);
+        order.verify(records).getOne(any(), eq(false));
+        order.verify(records).save(any());
+        order.verify(mapper).selectByIdForUpdate(11L);
+        order.verify(records).getOne(any(), eq(false));
+        order.verify(records).update(any(MedicalRecord.class), any());
+        assertEquals(Propagation.REQUIRED, MedicalRecordService.class.getMethod(
+                "saveOrUpdateForAppointment", Long.class, MedicalRecordForm.class)
+                .getAnnotation(Transactional.class).propagation());
+        assertEquals(Propagation.MANDATORY, AppointmentService.class.getMethod("lockForWrite", Long.class)
+                .getAnnotation(Transactional.class).propagation());
     }
 }

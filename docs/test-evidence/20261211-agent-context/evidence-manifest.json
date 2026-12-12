@@ -1,0 +1,34 @@
+{
+  "transcripts.zip": {
+    "bytes": 622578,
+    "sha256": "2701f30e0ff998256731e89fcfdc82cbcca44a2d8e11acc3ac68b4c461db7f69"
+  },
+  "invalid-transcripts.zip": {
+    "bytes": 426711,
+    "sha256": "d55f11838cc1f43b3b90d074b80b51819a6654394f4cfede6dbbab21f69c94fd"
+  },
+  "index.json": {
+    "bytes": 1324,
+    "sha256": "bc597e3da724fb2cf8d9a0528f779bfee192793c35c8747ded69482ed13bd1db"
+  },
+  "baselines.bundle": {
+    "bytes": 11052263,
+    "sha256": "513cb9ff70e9df4549e71e1742ed3cb74975650968f4141af3e43f574c838e56"
+  },
+  "retired-local.zip": {
+    "bytes": 1384055,
+    "sha256": "e6cd93dc6594539d6fc37f0e328636adc77ba9707180cf7c9c2917a30d84df65"
+  },
+  "source-statements.csv.gz": {
+    "bytes": 3212390,
+    "sha256": "fbe25bdfa79f8e55833729ff396aefc1e29bdd3a7b9f96abc7a14d6fb1ae7ac9"
+  },
+  "classification.zip": {
+    "bytes": 1730672,
+    "sha256": "9f9a09b0331a179e6387cbc4bd836f091e699b73ae01234e08551cc5437fd940"
+  },
+  "verification.zip": {
+    "bytes": 505819,
+    "sha256": "1b5bbca54a6907c8f7faf9253826d52805d00d015dbd9f55f54f4034b5d356f8"
+  }
+}

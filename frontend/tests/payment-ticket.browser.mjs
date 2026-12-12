@@ -181,6 +181,17 @@ async function runScenario({ browser, base, shots, round, scenario, simulateMiss
       const dialog = page.getByRole('dialog')
       await dialog.waitFor()
       assert.equal(await dialog.getByText('模拟支付', { exact: false }).count(), 0)
+      assert.equal(await dialog.locator('.ticket-summary h3').innerText(), state.order.petName)
+      assert.equal(await dialog.locator('.ticket-time').innerText(), '09:00–12:00')
+      assert.match(await dialog.locator('.ticket-money').innerText(), /60/)
+      assert.ok(await dialog.locator('.ticket-money').evaluate(el => {
+        const sample = document.createElement('span')
+        sample.style.color = 'var(--color-ink)'
+        el.append(sample)
+        const matches = getComputedStyle(el).color === getComputedStyle(sample).color
+        sample.remove()
+        return matches
+      }))
       await page.waitForFunction(() => document.querySelector('.ticket-primary') === document.activeElement)
       await page.keyboard.press('Shift+Tab')
       assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))

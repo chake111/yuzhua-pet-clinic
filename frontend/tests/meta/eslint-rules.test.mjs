@@ -3,9 +3,51 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
+import { BRAND } from '../../src/brand.ts'
 
 const FRONTEND_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const eslint = new ESLint({ cwd: FRONTEND_ROOT })
+
+test('脚本注释区分字符串、独立原因、行尾注释和超长文档', async () => {
+  const code = [
+    'const url = "https://example.test/*literal*/"',
+    '// 原因: 测试需要保留当前地址',
+    'void url // trailing',
+    '/* ordinary */',
+    '/**', ...Array(15).fill(' * line'), ' */',
+    'export {}'
+  ].join('\n')
+  const [result] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, 'src/utils/clinicTime.ts') })
+  assert.equal(result.messages.filter(m => m.ruleId === 'source/comment-form').length, 3)
+})
+
+test('Block suppression directives are rejected even when ESLint would ignore the rest of the file', async () => {
+  const filePath = resolve(FRONTEND_ROOT, 'src/utils/clinicTime.ts')
+  for (const directive of ['node:coverage disable', 'v8 ignore next', 'eslint-disable', 'istanbul ignore file']) {
+    const [result] = await eslint.lintText('/* ' + directive + ' */\nexport {}', { filePath })
+    assert.ok(result.messages.some(m => m.severity === 2 && m.line === 1), directive)
+  }
+})
+
+test('vite-ignore 仅用于前一行有原因的动态导入', async () => {
+  const code = [
+    'const url = "/assets/runtime.js"',
+    '// 原因: 文件名由运行时清单提供',
+    'void import(/* @vite-ignore */ url)',
+    'void import(/* @vite-ignore */ url)',
+    '// 原因: 普通调用不能使用导入指令',
+    'void String(/* @vite-ignore */ url)'
+  ].join('\n')
+  const [result] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, 'src/utils/clinicTime.ts') })
+  assert.deepEqual(result.messages.filter(m => m.ruleId === 'source/comment-form').map(m => m.line), [4, 6])
+})
+
+test('品牌文字覆盖脚本、模板文本、静态属性与插值', async () => {
+  const sfc = `<template><p title="${BRAND.name}">${BRAND.tagline} {{ '${BRAND.name}' }}</p></template>
+<script setup>const title = \`欢迎${BRAND.name}\`; void title</script>`
+  const [result] = await eslint.lintText(sfc, { filePath: resolve(FRONTEND_ROOT, 'src/views/client/Home.vue') })
+  assert.equal(result.messages.filter(m => m.ruleId === 'brand/from-source').length, 4)
+})
 
 async function restrictedMessages(code, relPath) {
   const [res] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, relPath) })

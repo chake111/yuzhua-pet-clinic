@@ -1,10 +1,12 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import textwrap
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -235,6 +237,66 @@ esac
         self.assert_version("b")
         self.assertEqual(set((self.state / "pulled").read_text().splitlines()), set(refs("b")))
         self.assertFalse((self.deploy / ".release-snapshots/pending").exists())
+
+
+class WorkflowSmokeTest(unittest.TestCase):
+    def test_public_smoke_rejects_each_broken_entry_response(self):
+        workflow = (SCRIPTS.parent / "workflows/deploy.yml").read_text(encoding="utf8")
+        self.assertEqual(workflow.count("smoke_check() {"), 1)
+        start = workflow.index("smoke_check() {")
+        function = workflow[start:workflow.index("\n          }", start)] + "\n}"
+        fake = r"""
+        curl() {
+            local header='' body='' path="${!#}" policy
+            while (( $# )); do
+              case "$1" in
+                -D) header=$2; shift ;;
+                -o) body=$2; shift ;;
+              esac
+              shift
+            done
+            case "$path" in
+              */api/actuator/health*) echo '{"status":"UP"}'; return ;;
+              */healthz|*/demo) return ;;
+              */demo-preload.json) if [[ $BAD == manifest ]]; then echo 404; else echo 200; fi; return ;;
+              */assets/index-test.js) kind=js; policy=immutable ;;
+              */) kind=html; policy=no-cache
+                 if [[ $BAD == entry ]]; then echo '<html>'; else echo '<script src="/assets/index-test.js"></script>'; fi | gzip > "$body" ;;
+              *) return 1 ;;
+            esac
+            [[ $BAD == "$kind-gzip" ]] || echo 'Content-Encoding: gzip' >> "$header"
+            [[ $BAD == "$kind-cache" ]] || echo "Cache-Control: $policy" >> "$header"
+            if [[ $BAD == "$kind-code" ]]; then echo 503; else echo 200; fi
+        }
+        """
+        for defect in ["", "manifest", "entry", "html-code", "js-code", "html-cache", "js-cache", "html-gzip", "js-gzip"]:
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.run(["bash", "-c", fake + "\n" + function + "\nsmoke_check"],
+                                        cwd=tmp, env=dict(os.environ, BAD=defect, TMPDIR=tmp),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1 if defect else 0, result.stderr)
+
+    def test_deploy_workflow_bash_syntax(self):
+        lines = (SCRIPTS.parent / "workflows/deploy.yml").read_text(encoding="utf8").splitlines()
+        checked = 0
+        for index, line in enumerate(lines):
+            match = re.fullmatch(r"( *(?:- )?)run: *(.*)", line)
+            if not match:
+                continue
+            script = match[2]
+            if script.startswith("|"):
+                body = []
+                for row in lines[index + 1:]:
+                    if row.strip() and len(row) - len(row.lstrip()) <= len(match[1]):
+                        break
+                    body.append(row)
+                script = textwrap.dedent("\n".join(body))
+            with self.subTest(line=index + 1):
+                self.assertTrue(script.strip())
+                result = subprocess.run(["bash", "-n"], input=script, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            checked += 1
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":

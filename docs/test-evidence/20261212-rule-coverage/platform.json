@@ -1,0 +1,135 @@
+{
+  "observed": "2026-12-12",
+  "ruleset": {
+    "id": 29169898,
+    "name": "main-two-tier-automerge",
+    "enforcement": "active",
+    "rules": [
+      {
+        "type": "deletion"
+      },
+      {
+        "type": "non_fast_forward"
+      },
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "dismiss_stale_reviews_on_push": true,
+          "required_reviewers": [],
+          "require_code_owner_review": true,
+          "require_last_push_approval": false,
+          "required_review_thread_resolution": false,
+          "require_extra_approval_for_unattributed_changes": true,
+          "allowed_merge_methods": [
+            "merge",
+            "squash",
+            "rebase"
+          ]
+        }
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true,
+          "do_not_enforce_on_create": false,
+          "required_status_checks": [
+            {
+              "context": "backend",
+              "integration_id": 15368
+            },
+            {
+              "context": "frontend",
+              "integration_id": 15368
+            },
+            {
+              "context": "compose-build-and-smoke",
+              "integration_id": 15368
+            },
+            {
+              "context": "Trivy FS Scan",
+              "integration_id": 15368
+            }
+          ]
+        }
+      }
+    ],
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "refs/heads/main"
+        ]
+      }
+    }
+  },
+  "production_protection": [
+    "branch_policy",
+    "required_reviewers"
+  ],
+  "historical_runs": [
+    {
+      "id": 48281007769,
+      "event": "push",
+      "head_sha": "114ef95bd93349a797da98dbe5f5da387a45e3aa",
+      "conclusion": "failure",
+      "html_url": "https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48281007769",
+      "jobs": [
+        {
+          "name": "preflight",
+          "conclusion": "success"
+        },
+        {
+          "name": "build-and-push",
+          "conclusion": "success"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "failure"
+        }
+      ]
+    },
+    {
+      "id": 48329266399,
+      "event": "push",
+      "head_sha": "e1a17494608f09edaed543fbecb2ae8bf5ceef26",
+      "conclusion": "success",
+      "html_url": "https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48329266399",
+      "jobs": [
+        {
+          "name": "preflight",
+          "conclusion": "success"
+        },
+        {
+          "name": "build-and-push",
+          "conclusion": "success"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 48433733482,
+      "event": "workflow_dispatch",
+      "head_sha": "d4f816f95bfd19c9ff0efca64eb63da5bf5fdab1",
+      "conclusion": "success",
+      "html_url": "https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48433733482",
+      "jobs": [
+        {
+          "name": "preflight",
+          "conclusion": "success"
+        },
+        {
+          "name": "build-and-push",
+          "conclusion": "success"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,5 @@
 #!/usr/bin/env node
 /**
- * 演示视频一键可再生构建入口（遵守仓库 AGENTS.md 三条规矩）：
- *   规矩一：品牌文案唯一事实源 frontend/src/brand.ts，严禁硬编码；
- *   规矩二：一条命令可再生（默认全流程，中间产物与成片落 output/demo-video/<日期>/ 不入库）；
- *   规矩三：前置健康检查、幂等准备、HyperFrames check 零错误门禁、ffprobe 硬指标核验。
- *
  * 常用命令：
  *   node tools/demo-video/build.mjs --dry-run
  *   node tools/demo-video/build.mjs --skip-record --stage=keyframes --date 2026-11-21

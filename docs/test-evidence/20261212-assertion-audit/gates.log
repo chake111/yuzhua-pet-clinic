@@ -1,0 +1,93 @@
+$ npm run check:l1
+> mvn.cmd test
+[INFO] Tests run: 1243, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-12T10:53:31+08:00
+> npm.cmd --prefix frontend run api:check
+> npm.cmd --prefix frontend run typecheck
+> npm.cmd --prefix frontend run lint
+> npm.cmd --prefix frontend run style-guard
+> npm.cmd --prefix frontend run deadcode
+> npm.cmd --prefix frontend run test
+# tests 208
+# pass 208
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+> node --test .github/scripts/*.test.mjs
+# tests 53
+# pass 53
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+> node .github/scripts/check-workflow-policy.mjs
+[check-workflow-policy] passed
+> node .github/scripts/check-repository-history.mjs
+> node .github/scripts/check-deploy-contract.mjs
+[check-deploy-contract] passed
+> node .github/scripts/check-deploy-image-sync.mjs --self-test
+[check-deploy-image-sync] self-test passed
+> wsl.exe --exec python3 .github/scripts/deploy-release.test.py
+Ran 6 tests in 5.267s
+OK
+> docker compose config --quiet
+exit 0
+
+$ npm run check:l2
+> mvn.cmd --batch-mode --no-transfer-progress verify
+[INFO] Tests run: 1243, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 43, Failures: 0, Errors: 0, Skipped: 0
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-12T10:42:50+08:00
+> npm.cmd --prefix frontend run verify
+# tests 208
+# pass 208
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+[bundle-budget] 首屏包体与预压缩门禁汇总：
+[bundle-budget] 门禁通过
+> npm.cmd --prefix frontend run test:lcov-report
+> node tools/check-diff-coverage.mjs --lang java --jacoco backend/target/site/jacoco/jacoco.xml --min 80 --base f0e4025
+[diff-coverage] PASS (lang=java): 0 executable diff lines (short-circuit)
+> node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --min 80 --base f0e4025
+[diff-coverage] PASS (lang=ts): 0 executable diff lines (short-circuit)
+> node tools/run-incremental-mutation.mjs --lang java --mode enforce
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-12T10:44:28+08:00
+[mutation] backend/src/main/java/com/yuzhua/security/AuthInterceptor.java: 38/51 (74.51%)
+[mutation] backend/src/main/java/com/yuzhua/domain/policy/AppointmentPolicy.java: 19/19 (100.00%)
+[mutation] backend/src/main/java/com/yuzhua/domain/policy/ConsultPolicy.java: 39/39 (100.00%)
+[mutation] backend/src/main/java/com/yuzhua/domain/policy/SchedulePolicy.java: 21/21 (100.00%)
+[mutation] PASS (java, floor 70%)
+> node tools/run-incremental-mutation.mjs --lang ts --mode enforce
+[mutation] frontend/src/domain/paymentDeadline.ts: 53/61 (86.89%)
+[mutation] frontend/src/domain/consultPanelState.ts: 454/561 (80.93%)
+[mutation] frontend/src/domain/appointmentViewState.ts: 40/40 (100.00%)
+[mutation] PASS (ts, floor 70%)
+> node --test .github/scripts/*.test.mjs
+# tests 53
+# pass 53
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+> node .github/scripts/check-workflow-policy.mjs
+[check-workflow-policy] passed
+> node .github/scripts/check-repository-history.mjs
+> node .github/scripts/check-deploy-contract.mjs
+[check-deploy-contract] passed
+> node .github/scripts/check-deploy-image-sync.mjs --self-test
+[check-deploy-image-sync] self-test passed
+> wsl.exe --exec python3 .github/scripts/deploy-release.test.py
+Ran 6 tests in 6.054s
+OK
+> npx.cmd --yes jscpd
+│ Total:     │ 415            │ 36144       │ 354421       │ 40           │ 435 (1.20%)      │ 3940 (1.11%)      │
+Found 40 clones.
+> docker compose config --quiet
+exit 0

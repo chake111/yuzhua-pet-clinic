@@ -1,0 +1,571 @@
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch01_layersAreStrictlyIsolated
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch02_controllersAndCrossServiceCallsDoNotUseGenericCrud
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch02_negativeFixtureDetectsGenericCrudLeak
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch03_noBeanUtilsCopyPropertiesAnywhere
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch04_publicContractsAndWsFramesDisallowRawMapAndObject
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch05_everyRequestBodyHasValidOrValidated
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch06_adminEndpointsDeclareRoleOrPublicAndAllowMutationIsRestricted
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch06_negativeFixturesDetectMissingRoleAndIllegalAllowMutation
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch07_topLevelPackagesAreFreeOfCycles
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch08_scheduledTasksAndControllersFollowPlacementAndLeaseRules
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch09_everyProductionPackageHasNullMarkedPackageInfo
+PASS	surefire	1	com.yuzhua.arch.ArchitectureRulesTest#arch10_everyRestControllerMappingHasOperationAnnotation
+PASS	surefire	1	com.yuzhua.arch.BrandSourceTest#productionClassesUseConfiguredBrand
+PASS	surefire	1	com.yuzhua.common.ApiResultJsonTest#emptyResultOmitsDataFieldForOkAndFail
+PASS	surefire	1	com.yuzhua.common.ApiResultJsonTest#optionalResultOmitsNullDataAndIncludesPresentData
+PASS	surefire	1	com.yuzhua.common.ApiResultJsonTest#pageResultCopiesRecordsDefensively
+PASS	surefire	1	com.yuzhua.common.ApiResultJsonTest#resultRequiresNonNullDataAndSerializesData
+PASS	surefire	1	com.yuzhua.common.BatchLookupTest#emptyKeysDoNotCallLoader
+PASS	surefire	1	com.yuzhua.common.BatchLookupTest#idsFiltersNullAndDeduplicates
+PASS	surefire	1	com.yuzhua.common.BatchLookupTest#mapsLoaderRowsByIdAndPassesTheSameKeySet
+PASS	surefire	1	com.yuzhua.common.GlobalExceptionHandlerTest#handleBizFallsBackNullMessageToDefaultAndPreservesCode
+PASS	surefire	1	com.yuzhua.common.GlobalExceptionHandlerTest#handleOtherIncludesTraceIdOnlyWhenPresentInMdc
+PASS	surefire	1	com.yuzhua.common.GlobalExceptionHandlerTest#handleRequestBindingUploadNotFoundMethodAndDuplicateKey
+PASS	surefire	1	com.yuzhua.common.GlobalExceptionHandlerTest#handleValidAndBindJoinMessagesAndFallbackWhenEmpty
+PASS	surefire	1	com.yuzhua.common.GlobalExceptionHandlerTest#onlyBusinessCodesInTheHttpServerErrorRangeSetTheTransportStatus
+PASS	surefire	1	com.yuzhua.common.GlobalExceptionHandlerTest#serverFailuresUseHttpStatusAndKeepJsonBusinessCode
+PASS	surefire	1	com.yuzhua.common.TraceIdFilterTest#clearsMdcEvenWhenChainThrows
+PASS	surefire	1	com.yuzhua.common.TraceIdFilterTest#keepsWellFormedInboundHeader
+PASS	surefire	1	com.yuzhua.common.TraceIdFilterTest#nestedWorkRestoresTheCallerTraceAfterAnException
+PASS	surefire	1	com.yuzhua.common.TraceIdFilterTest#onlyKeepsSelfShapedInboundHeader
+PASS	surefire	1	com.yuzhua.common.TraceIdFilterTest#preservesInboundHeaderThroughFilter
+PASS	surefire	1	com.yuzhua.common.TraceIdFilterTest#writesHeaderAndClearsMdcAfterRequest
+PASS	surefire	1	com.yuzhua.config.AppPropertiesValidationTest#allowedOriginsDefaultsToEmptyAndRejectsUnsafeEntries
+PASS	surefire	1	com.yuzhua.config.AppPropertiesValidationTest#leaseSecondsMustBePositive
+PASS	surefire	1	com.yuzhua.config.AppPropertiesValidationTest#slowSqlThresholdMustNotBeNegative
+PASS	surefire	1	com.yuzhua.config.AppPropertiesValidationTest#uploadMinimumFreeBytesMustNotBeNegative
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#atThresholdLogsOneWarnWithFields
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#belowThresholdDoesNotLog
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#logDoesNotContainParameterValues
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#mybatisPlusQueryRewriteLogsOnlyOnce
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#querySignatureIsRegisteredInPluginChain
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#sixArgQuerySignatureIsRegisteredInPluginChain
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#slowFailureIsRethrownAndLoggedAsFailed
+PASS	surefire	1	com.yuzhua.config.SlowSqlInterceptorTest#zeroThresholdDisablesInterception
+PASS	surefire	1	com.yuzhua.config.WebMvcConfigCacheControlTest#appliesLayeredCacheControlForSeedAndUploadedAssets
+PASS	surefire	1	com.yuzhua.config.WebMvcConfigCacheControlTest#normalizesTrailingSlashInUrlPrefix
+PASS	surefire	1	com.yuzhua.contract.EndpointAuthMatrixTest#everyControllerOperationMatchesDeclaredPolicy
+PASS	surefire	1	com.yuzhua.contract.OpenApiContractTest#generatedOpenApiMatchesCommittedContractAndSecurityRules
+PASS	surefire	1	com.yuzhua.contract.OpenApiContractTest#patchOperationsBindJsonAndRejectMissingFieldsEvenWithQueryParameters
+PASS	surefire	1	com.yuzhua.contract.OpenApiContractTest#sensitiveFieldsInReachableResponseSchemasFailTheGate
+PASS	surefire	1	com.yuzhua.domain.enums.CodedEnumCodecTest#coversAllFifteenDomainEnums
+PASS	surefire	1	com.yuzhua.domain.enums.CodedEnumCodecTest#globalExceptionHandlerMapsInvalidEnumQueryAndBodyToBusiness400
+PASS	surefire	1	com.yuzhua.domain.enums.CodedEnumCodecTest#jackson3RoundTripsAllValuesAndRejectsInvalidCodes
+PASS	surefire	1	com.yuzhua.domain.enums.CodedEnumCodecTest#webMvcConverterHandlesValidBlankAndInvalidCodes
+PASS	surefire	1	com.yuzhua.domain.policy.AppointmentPolicyTest#exactPaymentDeadlineExpiresAndOnlyPaidPendingPastVisitsAreOverdue
+PASS	surefire	1	com.yuzhua.domain.policy.AppointmentPolicyTest#idempotencyKeysAreOptionalAndHaveBoundedLengthAndAlphabet
+PASS	surefire	1	com.yuzhua.domain.policy.AppointmentPolicyTest#transitionsDistinguishPaidPendingAcceptedAndCancelled
+PASS	surefire	1	com.yuzhua.domain.policy.ConsultPolicyTest#messageTypesRespectRoleContentLimitsAndPreviewBoundaries
+PASS	surefire	1	com.yuzhua.domain.policy.ConsultPolicyTest#onlyDoctorsAcceptPendingOrCloseActiveSessionsAndClosedSessionsRejectWrites
+PASS	surefire	1	com.yuzhua.domain.policy.ConsultPolicyTest#participantsSeeNormalSessionsAndModerationPreservesAccessOrdering
+PASS	surefire	1	com.yuzhua.domain.policy.SchedulePolicyTest#batchLimitIsInclusiveAndExpansionSkipsPastDatesAndUnselectedWeekdays
+PASS	surefire	1	com.yuzhua.domain.policy.SchedulePolicyTest#sameDaySlotStaysBookableThroughItsEndTime
+PASS	surefire	1	com.yuzhua.domain.policy.SchedulePolicyTest#timeWindowsIncludeTheirBoundariesWithoutAllowingEmptyOrReversedSlots
+PASS	surefire	1	com.yuzhua.dto.FormValidationAndPatchSemanticsTest#formDtosAndOptionalBodiesRejectInvalidPayloadsWithBusiness400
+PASS	surefire	1	com.yuzhua.dto.FormValidationAndPatchSemanticsTest#medicalRecordFormDistinguishesOmittedFromExplicitNullForNextVisitDate
+PASS	surefire	1	com.yuzhua.dto.FormValidationAndPatchSemanticsTest#petFormDistinguishesOmittedFromExplicitNullForBirthdayAndWeight
+PASS	surefire	1	com.yuzhua.dto.FormValidationAndPatchSemanticsTest#scheduleBatchFormHandlesNullAndEmptyListsViaValidation400WithoutNpe
+PASS	surefire	1	com.yuzhua.dto.FormValidationAndPatchSemanticsTest#statusAndModerationPatchBodiesRequireTheirFieldsAndRespectReasonLimits
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#acceptDoctorWhoseBindingIsUnchanged
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#acceptTokenWhoseVersionMatches
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#rejectDisabledAccount
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#rejectDoctorAfterBindingChangedOrVersionBumped
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#rejectExpiredToken
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#rejectTokenAfterPasswordChangeBumpedVersion
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#rejectTokenWithoutVersionClaim
+PASS	surefire	1	com.yuzhua.security.AccountGuardTest#rejectWhenDatabaseVersionIsMissing
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#expiredAndTamperedCredentialsAreRejected
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#inactiveAccountIsRejectedAndCompletedRequestsClearIdentity
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#publicMutationAllowsAnonymous
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#publicReadHandlerRejectsMutation
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#resourceHandlersAndPreflightPassThrough
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#unannotatedAdminHandlerIsDeniedToEveryIdentity
+PASS	surefire	1	com.yuzhua.security.AuthInterceptorTest#unmappedNamespaceRejectsAnonymousAndAuthenticatedHandlers
+PASS	surefire	1	com.yuzhua.security.JwtTokenVersionTest#legacyTokenWithoutVersionParsesAsNull
+PASS	surefire	1	com.yuzhua.security.JwtTokenVersionTest#versionSurvivesSignAndParse
+PASS	surefire	1	com.yuzhua.security.JwtUtilsSecretTest#acceptRandomSecretOfAtLeast32Bytes
+PASS	surefire	1	com.yuzhua.security.JwtUtilsSecretTest#rejectMissingSecretAndPointToEnvVar
+PASS	surefire	1	com.yuzhua.security.JwtUtilsSecretTest#rejectRetiredRepositoryDefaults
+PASS	surefire	1	com.yuzhua.security.JwtUtilsSecretTest#rejectShortSecret
+PASS	surefire	1	com.yuzhua.security.JwtUtilsTest#createAndParseHandleNullOptionalClaims
+PASS	surefire	1	com.yuzhua.security.JwtUtilsTest#createAndParseRoundTripAllClaims
+PASS	surefire	1	com.yuzhua.security.JwtUtilsTest#keyValidationRejectsMissingAndShortSecretDuringCreateAndParse
+PASS	surefire	1	com.yuzhua.security.JwtUtilsTest#parseRejectsBlankMissingExpExpiredAndMalformedTokens
+PASS	surefire	1	com.yuzhua.security.JwtUtilsTest#stripHandlesNullBlankPrefixedAndUnprefixedHeaders
+PASS	surefire	1	com.yuzhua.security.WsHandshakeInterceptorTest#allowsHandshakeWithoutQueryTokenAndDoesNotPopulateUserAttribute
+PASS	surefire	1	com.yuzhua.security.WsHandshakeInterceptorTest#rejectsQueryTokenWith400BadRequest
+PASS	surefire	1	com.yuzhua.service.AdminUserServiceTest#changePasswordVerifiesOldPasswordAndIncrementsTokenVersion
+PASS	surefire	1	com.yuzhua.service.AdminUserServiceTest#currentReturnsProfileOrThrows401WhenAccountMissing
+PASS	surefire	1	com.yuzhua.service.AdminUserServiceTest#loginHandlesUnboundAdminNullRoleNullDepartmentAndOwnAvatarPriority
+PASS	surefire	1	com.yuzhua.service.AdminUserServiceTest#loginPreventsEnumerationRejectsDisabledAndRefreshesLastLogin
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#acceptEnforcesDoctorOwnershipAndState
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#acceptFailsWhenConditionalUpdateMisses
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#acceptMarksOrderAccepted
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#acceptMarksOverdueOrderAsMissed
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#cancelByStaffRejectsOtherDoctorAndMissingOrder
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#cancelByStaffUsesOperatorRole
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#cancelByUserMarksOverduePaidOrderAsMissed
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createAcceptsTodayBeforeSlotEnds
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsDuplicatePetAndFullSchedule
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsMissingQueueCounter
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsMissingSymptom
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsPastOrAlreadyEndedSchedule
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsScheduleOfAnotherDoctor
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsStoppedDoctor
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsStoppedSchedule
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsUnknownDoctor
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRejectsUnknownSchedule
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createReplayWithForeignOwnerIsTreatedAsNotFound
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createRethrowsDuplicateKeyWhenNoIdemRowCanBeFound
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#createWithoutIdemKeyRethrowsDuplicateKey
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#detailAppliesClientOwnership
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#detailEnforcesDoctorScopeAndAllowsAdmin
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#detailRejectsMissingAppointment
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#finishEnforcesDoctorAndAcceptedState
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#finishMarksDoneAndIncrementsDoctorCount
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#markMissedOneRechecksDateStatusAndPayment
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#markMissedOneWritesMissedStatusOnlyWhenConditionalUpdateMatches
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#pageForStaffForcesDoctorToOwnOrders
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#pageMineFiltersByCurrentUserAndOptionalStatus
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#payRejectsMissingOrForeignOrder
+PASS	surefire	1	com.yuzhua.service.AppointmentServiceTest#requireMineChecksOwnershipAndExistence
+PASS	surefire	100	com.yuzhua.service.AppointmentStatePropertyTest#slotRefundConservationAcrossRandomLifecycle
+PASS	surefire	100	com.yuzhua.service.AppointmentStatePropertyTest#stateTransitionWhitelistClosureAndTerminalIrreversibility
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#acceptEnforcesDoctorRolePendingStateRaceCheckAndPushesSessionFrame
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#changeMessageHiddenAndModerateEnforceValidationAndPushFrames
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#closeEnforcesClientPendingOnlyAndDoctorSummaryLimit
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#createValidatesDoctorStatusAndSymptomAndInitializesPendingSession
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#emptyReadAndExactlyOneFullBatchEachCommitOnce
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#markReadUpdatesPeerMessagesAndUnreadTotalReturnsZeroForAdmin
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#readBatchesCommitBeforeReceiptsAndKeepTheFirstUpperBound
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#requireMemberIsolatesOutsidersAndModeratedSessions
+PASS	surefire	1	com.yuzhua.service.ConsultServiceTest#sendValidatesStateTypeBoundsAndSetsRoleSenderId
+PASS	surefire	1	com.yuzhua.service.DoctorReviewHistoryTest#staffReviewPageUsesHistoryPetDisplay
+PASS	surefire	1	com.yuzhua.service.DoctorReviewServiceTest#replyIsolatesDoctorOwnershipAndChangeStatusRefreshesStats
+PASS	surefire	1	com.yuzhua.service.DoctorReviewServiceTest#submitEnforcesEligibilityBoundsDuplicatesAndRefreshesDoctorStats
+PASS	surefire	100	com.yuzhua.service.DoctorSchedulePropertyTest#batchCreateEnforcesNinetyDayLimitAndConservation
+PASS	surefire	100	com.yuzhua.service.DoctorSchedulePropertyTest#capacityConservationAcrossRandomCreateAndUpdates
+PASS	surefire	100	com.yuzhua.service.DoctorSchedulePropertyTest#capacityExpansionMonotonicityMetamorphic
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#acceptBoundaryTimesForEachPeriod
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#batchCreateAppliesOverrideTotalNumber
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#batchCreateCountsExistingSlotsAsSkipped
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#batchCreateRejectsDuplicateAndInvalidTemplates
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#batchCreateRejectsUnschedulableDoctorAndBadRange
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#batchCreateSavesNewSlotsAndCountsSkipped
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#batchCreateSkipsPastAndUnmatchedWeekdays
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#createValidatesDateAndTimeOrder
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#createValidatesPeriodAndPeriodWindowAndDuplicate
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#editFormHasNoStatusField
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#listBookableUsesDefaultsAndClampsDays
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#maintainStoppedDoctorSchedule
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#preserveLegacyScheduleOnEdit
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#removeRejectsMissingOrReferencedSchedule
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#resumeClinicChecksDoctorAndAffectedRows
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#resumeClinicWritesOnStatus
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#stopClinicRequiresExistingRowAndAffectedUpdate
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#stopClinicWritesOffStatus
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateAllowsCapacityChangeWithReferencesButRejectsBelowBooked
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateAllowsChangingPeriodOnSameDay
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateFreezesAttributionWhenReferenced
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateRejectsDuplicateCrossDoctorSlot
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateRejectsMissingSchedule
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateRequiresSchedulableDoctorOnlyWhenAttributionMoves
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateValidatesChangedDateAndSlotFields
+PASS	surefire	1	com.yuzhua.service.DoctorScheduleServiceTest#updateWritesNewAttributionAndValidatesNewWindow
+PASS	surefire	100	com.yuzhua.service.FileStoragePropertyTest#malformedMagicHeadersRejectWithZeroWrites
+PASS	surefire	100	com.yuzhua.service.FileStoragePropertyTest#nonWhitelistExtensionsAndMissingExtensionsRejectWithZeroWrites
+PASS	surefire	100	com.yuzhua.service.FileStoragePropertyTest#validMagicAndPathFragmentsStoreStrictlyInsideBaseDir
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#createsUploadBaseBeforeCheckingTheRequiredSpace
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#mapsWriteIoExceptionTo500AndStreamReadIoExceptionToBizException
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#rejectsEmptyOversizeAndInvalidFilenameOrExtensionWithExactReasons
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#rejectsFakeMagicHeadersAndTruncatedWebp
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#storesAllSupportedImageMagicHeadersAndExactSizeLimit
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#stripsPathPrefixesAndNormalizesExtensionSafelyWithinBaseDir
+PASS	surefire	1	com.yuzhua.service.FileStorageServiceTest#validatesSingleAndMultipleUrlsUnderTheConfiguredPrefix
+PASS	surefire	1	com.yuzhua.service.StatsServiceTest#adminIgnoresBoundDoctorIdAndQueriesHospitalWideTotals
+PASS	surefire	1	com.yuzhua.service.StatsServiceTest#clampsDaysWindowAndFallsBackNullAggregatesToZero
+PASS	surefire	1	com.yuzhua.service.StatsServiceTest#doctorNarrowsMetricsToOwnDoctorIdAndUsesServedCount
+PASS	surefire	100	com.yuzhua.service.StatsWindowPropertyTest#daysClampingIntoOneToNinety
+PASS	surefire	100	com.yuzhua.service.StatsWindowPropertyTest#windowExpansionMonotonicNonDecreasingAndBoundarySaturation
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#deletingAnOnDutyDoctorStopsAfterTakingTheDoctorLock
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#departmentDefaultsStatusOnCreateAndPreservesItOnEdit
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#departmentRejectsBlankCodeBeforeWrite
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#departmentStatusSwitchRejectsNullAndWritesEnum
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#doctorCreateDefaultsStatusAndOnlineFlag
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#doctorEditAndStatusSwitchShareOneStatusWritePath
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#doctorStatusSwitchRejectsNull
+PASS	surefire	1	com.yuzhua.service.StatusValidationTest#noticeRejectsInvalidTopFlagBeforeWrite
+PASS	surefire	1	com.yuzhua.service.SysUserServiceTest#changePasswordVerifiesOldPasswordAndUpdatesTokenVersion
+PASS	surefire	1	com.yuzhua.service.SysUserServiceTest#loginPreventsAccountEnumerationAndRejectsDisabledUsers
+PASS	surefire	1	com.yuzhua.service.SysUserServiceTest#registerEnforcesUniquenessAndInitializesTokenVersion
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#medicalRecordCreateDerivesOwnershipFromAppointment
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#medicalRecordFormClearsNextVisitDateWhenSubmittedAsNull
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#medicalRecordFormOmittedNextVisitDateKeepsExistingValue
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#noticeCreateAndUpdateHandleOmittedType
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#noticeCreateFirstPublishSetsPublishMetadata
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#noticeEditPreservesPublishMetadata
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#noticeFormFirstPublishSetsPublishMetadata
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#noticeRemoveRejectsMissingNoticeBeforeDeleting
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#onlyAssignedDoctorMayWriteAfterVisitFinishes
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#petCreateDerivesOwnershipAndAgeMonth
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#petFormClearsBirthdayAndWeightWhenSubmittedAsNull
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#petFormOmittedBirthdayAndWeightKeepExistingValues
+PASS	surefire	1	com.yuzhua.service.WriteSemanticsTest#unservedAppointmentsRejectBothNewAndHistoricalRecordWrites
+PASS	surefire	1	com.yuzhua.task.AppointmentSweepTaskTest#expireUnpaidContinuesAfterSingleOrderFailureAndStillReleases
+PASS	surefire	1	com.yuzhua.task.AppointmentSweepTaskTest#expireUnpaidProcessesCandidatesAndReleasesLease
+PASS	surefire	1	com.yuzhua.task.AppointmentSweepTaskTest#expireUnpaidSkipsWholeRoundWhenLeaseNotAcquired
+PASS	surefire	1	com.yuzhua.task.AppointmentSweepTaskTest#markMissedSkipsWhenLeaseNotAcquired
+PASS	surefire	1	com.yuzhua.task.AppointmentSweepTaskTest#markMissedUsesItsOwnLeaseAndReleases
+PASS	surefire	1	com.yuzhua.task.AppointmentSweepTaskTest#sweepLogsExactProcessedCountAndSkipsInfoLogWhenZeroDoneOrEmpty
+PASS	surefire	1	com.yuzhua.task.SchedulerLeaseTest#buildHolderTruncatesLongHostFromHeadAndFallsBackOnUnknownHost
+PASS	surefire	1	com.yuzhua.task.SchedulerLeaseTest#releasePassesSameHolderUsedDuringAcquire
+PASS	surefire	1	com.yuzhua.task.SchedulerLeaseTest#tryAcquireCoversInsertTakeOverAndContention
+PASS	surefire	1	com.yuzhua.websocket.ConsultDeliveryGuardTest#checkAccountReflectsAccountGuardState
+PASS	surefire	1	com.yuzhua.websocket.ConsultDeliveryGuardTest#checkBusinessAllowsNullSessionAndClosedNormalSessionForMembers
+PASS	surefire	1	com.yuzhua.websocket.ConsultDeliveryGuardTest#checkBusinessDeniesMissingSessionNonMemberAndModeratedSession
+PASS	surefire	1	com.yuzhua.websocket.ConsultDeliveryGuardTest#checkBusinessReturnsAccountInvalidWithoutQueryingSessionWhenInactive
+PASS	surefire	1	com.yuzhua.websocket.ConsultDeliveryGuardTest#checkParticipantAllowsMembersEvenWhenModeratedAndDeniesNonMembersOrInactive
+PASS	surefire	1	com.yuzhua.websocket.ConsultDeliveryGuardTest#deliveryChecksSuspendTheCallerWithoutOpeningAnotherTransaction
+PASS	surefire	1	com.yuzhua.websocket.ConsultPushTest#pushInsideTransactionWaitsUntilAfterCommit
+PASS	surefire	1	com.yuzhua.websocket.ConsultPushTest#pushModerationUsesParticipantCheckAndAlwaysLeavesRoom
+PASS	surefire	1	com.yuzhua.websocket.ConsultPushTest#pushWithoutTransactionSendsImmediatelyAndHandlesDecisions
+PASS	surefire	1	com.yuzhua.websocket.ConsultPushTest#sendControlAndSendHandleNullSessionAccountInvalidAndNullWs
+PASS	surefire	1	com.yuzhua.websocket.ConsultSocketRegistryTest#closingStaleConnectionKeepsNewRegistration
+PASS	surefire	1	com.yuzhua.websocket.ConsultSocketRegistryTest#closingTwiceIsIdempotent
+PASS	surefire	1	com.yuzhua.websocket.ConsultSocketRegistryTest#concurrentOpenAndCloseKeepsTheNewConnectionUnderStress
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#authTimeoutCap256EarlyDisconnectAndDestroy
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#chatNormalizedImageWithoutRequestIdAndBlankErrorFallback
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#connectionReplacementAutoSubscribeAndStaleCloseIsolation
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#disabledAccountChatFailuresReadReceiptAndDoctorDisconnect
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#disconnectDuringBlockingAccountGuardNeverRegistersZombieOrMarksDoctorOnline
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#failingOldFrameCannotSendAnErrorToTheReplacementConnection
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#firstFrameAuthGateRejectsUnauthenticatedInvalidTokenAdminDisabledAndDuplicateAuth
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#inboundValidationAndBatchedReadReceipts
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#lowercasePingAndStringSessionSubscribeWorkAndServerFramesRespectNonNull
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#malformedJsonAndMissingSessionIdPreserveRequestIdInErrorFrame
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#normalizesLowercaseTypeStringSessionIdAndDefaultMsgType
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#readContinuesAfterPresenceAndReceiptDeliveryChecksFail
+PASS	surefire	1	com.yuzhua.websocket.ConsultWebSocketHandlerTest#runAsExceptionRecoveryClearsUserContext
+PASS	failsafe	1	com.yuzhua.it.BookingFlowIT#authFailuresUseBodyCodeWithHttp200
+PASS	failsafe	1	com.yuzhua.it.BookingFlowIT#bookingPayAndCancelFlow
+PASS	failsafe	1	com.yuzhua.it.BookingRaceIT#exactlyTwentyOfHundredConcurrentBookingsSucceed
+PASS	failsafe	1	com.yuzhua.it.ConsultWebSocketIT#adminModerationSendsModerationRemovesSubscriptionAndDropsBusinessPush
+PASS	failsafe	1	com.yuzhua.it.ConsultWebSocketIT#deactivatingAccountClosesWebSocketWithPolicyViolation1008
+PASS	failsafe	1	com.yuzhua.it.ConsultWebSocketIT#enforcesOriginPolicyQueryToken400AndFirstFrameAuthContract
+PASS	failsafe	1	com.yuzhua.it.ConsultWebSocketIT#historyCountsOnlyVisibleMessagesBeforeCursorAndKeepsAdminPageNumbers
+PASS	failsafe	1	com.yuzhua.it.ConsultWebSocketIT#oneReadCompletesInitialMessagesAndLeavesAnInterleavedSendUnread
+PASS	failsafe	1	com.yuzhua.it.ConsultWebSocketIT#ownerAndDoctorReceiveReadyHistoryAndRealTimeMsgWithAck
+PASS	failsafe	1	com.yuzhua.it.CorsSecurityIT#enforcesSameOriginForwardedProtoAllowlistAndDropsAllowCredentials
+PASS	failsafe	1	com.yuzhua.it.DuplicatePayIT#tenConcurrentPaysAllSucceedWithSinglePayTime
+PASS	failsafe	1	com.yuzhua.it.ExpireAndRaceIT#concurrentCancelAndExpireOnlyOneWins
+PASS	failsafe	1	com.yuzhua.it.ExpireAndRaceIT#expireOneCancelsOnceAndReleasesSlotOnlyOnce
+PASS	failsafe	1	com.yuzhua.it.ExpireAndRaceIT#payRejectsExpiredOrderAndLeavesItPending
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#createWithoutKeyStillWorksAndLeavesKeyNull
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#malformedKeyIsRejectedBeforeAnyBooking
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#replayAfterCancelReturnsCancelledOrderWithoutNewSlot
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#replayWithDifferentScheduleReturnsFirstOrderAndLeavesSecondSlotUntouched
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#sameKeyIsScopedPerUser
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#sameKeyReplayReturnsOriginalOrderAndOccupiesSlotOnce
+PASS	failsafe	1	com.yuzhua.it.IdempotencyIT#twentyConcurrentSameKeyCreatesSingleOrder
+PASS	failsafe	1	com.yuzhua.it.MedicalRecordConcurrencyIT#concurrentFirstWritesForSameAppointmentAllowOneRecord
+PASS	failsafe	1	com.yuzhua.it.ObservabilityIT#prometheusExposesHttpServerRequestsWithApplicationTag
+PASS	failsafe	1	com.yuzhua.it.ObservabilityIT#publicCatalogAllowsAnonymousAndUnknownAdminPathReturnsBusiness404
+PASS	failsafe	1	com.yuzhua.it.ObservabilityIT#readinessAndLivenessAreUpWithDatabase
+PASS	failsafe	1	com.yuzhua.it.ObservabilityIT#uncaughtFailureIsRecordedAsHttp500
+PASS	failsafe	1	com.yuzhua.it.PayCancelRaceIT#concurrentPayAndCancelLeaveConsistentFinalState
+PASS	failsafe	1	com.yuzhua.it.SchedulerLeaseIT#expiredLeaseIsTakenOverByCurrentHolder
+PASS	failsafe	1	com.yuzhua.it.SchedulerLeaseIT#firstAcquireWinsAndSecondIsRejectedUntilTtl
+PASS	failsafe	1	com.yuzhua.it.SchedulerLeaseIT#releaseByNonHolderIsIgnored
+PASS	failsafe	1	com.yuzhua.it.SchedulerLeaseIT#releaseMakesLeaseAvailableToAnotherInstance
+PASS	node	1	属性：EDGE_PUNCTUATION 及其全角 NFKC 噪声包裹无过敏词恒返回 false 且 NFKC 归一化不变
+PASS	node	1	属性：真实过敏短语首尾叠加噪声标点或前置无过敏词缀仍保持 true（防漏报单调性）
+PASS	node	1	属性：formatPetHealthSummary 对无过敏输入绝不遮盖既往病史，真实过敏必保留在摘要中
+PASS	node	1	空值、空白与纯标点不判定为真实过敏
+PASS	node	1	精确无过敏表达及首尾中英文标点与 NFKC 归一化均返回 false
+PASS	node	1	真实过敏与混合过敏语句一律返回 true（防漏报）
+PASS	node	1	后台健康摘要不让无过敏遮盖既往病史，并兼顾真实过敏与原文回退
+PASS	node	1	待支付精确到截止毫秒，缺失截止仍可取消
+PASS	node	1	预约和支付状态共同决定展示和可用操作
+PASS	node	1	启动屏、落地页和演示视频共用产品的 SVG 标志
+PASS	node	1	已发布的预览使用当前标志
+PASS	node	1	落地页使用本次构建的 Logo 和带内容版本的延迟截图
+PASS	node	1	品牌常量不含旧名
+PASS	node	1	支付倒计时与超时判定边界
+PASS	node	1	显式时区的截止时间校验日历日期，同时保留低年份与大小写兼容
+PASS	node	1	clinicTime 医院时区解析、午夜时钟与日期计算
+PASS	node	1	format 全方法在跨时区与空/非法入参下的输出约定
+PASS	node	1	问诊面板治理过滤与旧快照防回流
+PASS	node	1	问诊面板建议发送与关闭/处置态行为
+PASS	node	1	后台历史消息前插保持正序且排班停诊与可用状态正确
+PASS	node	1	公告草稿校验与白名单负载构造
+PASS	node	1	屏蔽当前图片关闭预览并清理切换列表
+PASS	node	1	屏蔽整场会话清理该面板预览
+PASS	node	1	client：会话处置和离开页面清理症状照片，保留其他会话预览
+PASS	node	1	admin：会话处置和离开页面清理症状照片，保留其他会话预览
+PASS	node	1	屏蔽非当前图片后切换列表清除该图片
+PASS	node	1	治理当前面板时保留其他来源的预览
+PASS	node	1	断线期间恢复的消息随新连接历史显示
+PASS	node	1	新连接同步期间屏蔽事件继续过滤随后到达的旧快照
+PASS	node	1	双方在线恢复对方消息发送READ，恢复本人消息不发送
+PASS	node	1	同步期间恢复的消息在历史就绪后确认已读
+PASS	node	1	页面不可见时收到对侧消息不标已读，切回可见才补标
+PASS	node	1	onState(error) 不清 historyReady，已读不会被永久卡住
+PASS	node	1	historyReady 是 read 的前置门：断线期间根本不尝试发，重连后由 HISTORY 补上
+PASS	node	1	visibilitychange 真的接线：挂 1 次、卸载解 1 次、切回前台补发 READ
+PASS	node	1	在线与结束状态更新符合预期
+PASS	node	1	resolveChatEmptyView 覆盖全部 7 种连接状态、空区与终态边界
+PASS	node	1	正常已结束会话在 HISTORY 到达前返回 skeleton，到达后返回 empty 且不置 moderated
+PASS	node	1	MODERATION 帧仅在 shouldStop 时置 moderated 并在 openConsult 时复位
+PASS	node	1	已有消息时重连或终态保留消息，零消息进入终态不显示骨架或空态
+PASS	node	1	已读回执只接受当前会话的对侧角色与完整有效批次
+PASS	node	1	会话历史分页按最早 ID 查询，恢复滚动锚点并防止重叠请求
+PASS	node	1	历史分页失败保留游标，重连后丢弃上一连接的响应
+PASS	node	1	消息按会话过滤，已结束帧保留最后一条消息和事件 payload
+PASS	node	1	问诊预览仅收集图片，使用发件人和会话归属展示说明
+PASS	node	1	切换会话复位旧连接与视图状态，随后只连接新会话
+PASS	node	1	保存回执到达后才清空草稿
+PASS	node	1	业务拒绝保留草稿并提示原因
+PASS	node	1	非预期异常与断连同样保留草稿
+PASS	node	1	发送期间新输入的文字不被回执清掉
+PASS	node	1	草稿被改写时整段保留，不吞用户新内容
+PASS	node	1	空白草稿不触发发送
+PASS	node	1	图片与文字共用保存回执
+PASS	node	1	图片已上传但保存失败时明确提示
+PASS	node	1	ACK 按 requestId 对应到具体一次发送
+PASS	node	1	ERROR 帧按 requestId 拒绝并带上服务端原因
+PASS	node	1	连接断开时待确认的发送全部拒绝
+PASS	node	1	未同步或已关闭时拦截文字发送，保留待发送草稿
+PASS	node	1	重连会废弃上传中的图片，同一张图不会进入新连接
+PASS	node	1	同步错误终止初始化，已同步的业务错误保留会话
+PASS	node	1	上传失败由请求层提示，结束会话后传完的图片不会发送
+PASS	node	1	isServerFrame 精准识别 11 种合法 WS 服务端帧并拒绝残缺或未知帧
+PASS	node	1	isServerFrame 不把原型链上的键名当作合法帧类型
+PASS	node	1	buildUrl 不带 query token 或 sessionId 且 onopen 发送首帧 AUTH
+PASS	node	1	READY 到达前拦截 send 与 chatConfirmed，READY 后转 open、清零 retry 并启动心跳
+PASS	node	1	鉴权或权限终态原因直接转 failed 停止退避重连
+PASS	node	1	auth timeout 与 too many pending sessions 按指数退避重连且 READY 重置 retry
+PASS	node	1	合法角色按登录侧返回对应演示账号与传入口令
+PASS	node	1	跨端角色严格隔离，禁止用户端预填后台账号或反向越界
+PASS	node	1	演示口令缺失或为空时安全降级为空串，不回退任何硬编码密码
+PASS	node	1	非字符串、数组、空值、未知角色与原型属性名一律返回 null
+PASS	node	1	白底科室插画保留填色、高光、描边及可辨的色差
+PASS	node	1	共享排班时钟处理时段结束、停诊与组件卸载
+PASS	node	1	业务失败按 silent 与 401 决定提示、静默或强制重登
+PASS	node	1	网络与超时错误受 silent 开关控制
+PASS	node	1	路径参数进行 URI 编码并忽略 null/undefined 占位符
+PASS	node	1	PATCH 将状态写入 JSON 请求体
+PASS	node	1	管理端状态和处置接口将字段放入 PATCH 请求体
+PASS	node	1	查询参数序列化数组与原始值，忽略 null/undefined，并兼容已有 ? 分隔符
+PASS	node	1	按 /admin 前缀与 cfg.kind 选择令牌作用域，无令牌时不附带 Authorization
+PASS	node	1	FormData 主动删除大小写 Content-Type，JSON/字符串/GET 请求体与 Idempotency-Key 行为正确
+PASS	node	1	真实 AbortController 超时中止请求并在完成或失败时清理定时器
+PASS	node	1	401 业务码清理对应端令牌并跳转登录（silent=true 仍强制重登，已在登录页不重复跳转）
+PASS	node	1	处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷解包
+PASS	node	1	非 2xx 的业务 401 清理令牌并重登
+PASS	node	1	优先使用 crypto.randomUUID
+PASS	node	1	没有 randomUUID 时走兜底，字符集与长度符合服务端校验
+PASS	node	1	连续两次兜底结果不同，且不超过 64 字符
+PASS	node	1	打开记录 activeElement 并在关闭后归还焦点且清空引用
+PASS	node	1	触发元素已脱离 DOM 时关闭灯箱不抛错且不调用 focus
+PASS	node	1	无 DOM 环境与空列表兜底安全执行
+PASS	node	1	属性：resolveViewPhase 状态机在任意布尔组合下满足阶段优先级不变量
+PASS	node	1	属性：乱序完成请求仅最新序号生效，过期成功与过期失败均被丢弃且刷新失败保留已加载态
+PASS	node	1	属性：首载成功后刷新失败保留 loadedOnce 与 ready 阶段，reset 使在途请求失效
+PASS	node	1	resolveViewPhase 完整覆盖 5 种视图阶段与刷新失败保留规则
+PASS	node	1	createViewLoader 支持默认与首载初始态，首载失败后重试直接回到 initial
+PASS	node	1	createViewLoader 竞态丢弃过期成功与过期失败响应，刷新失败保留旧数据
+PASS	node	1	createViewLoader reset 复位状态并使在途请求失效
+PASS	node	1	api-schema.mjs --write 生成 LF 文件且 --check 一致通过、漂移失败
+PASS	node	1	入口禁止直接内联 Element Plus、图标与图表模块
+PASS	node	1	入口静态依赖传递阻断，动态依赖与层叠样式资产通过
+PASS	node	1	parseEntryAssetsFromHtml 提取入口脚本/样式/modulepreload 并忽略外链与普通资源
+PASS	node	1	合规 dist 产物通过全部门禁，且 demo-preload.json 严格排除 dynamicImports
+PASS	node	1	gzipDirectory（--gzip-only 模式）为 >=256B 可压缩文本生成 .gz 并跳过过小文件
+PASS	node	1	index.html gzip 超过 14 KB 时拦截失败
+PASS	node	1	首屏入口关键路径总 gzip 超过 85 KB 时拦截失败
+PASS	node	1	入口关键路径 chunk 文件名或内容包含 echarts 时拦截失败
+PASS	node	1	dist/assets/ 单张图片超过 50 KB 时拦截失败
+PASS	node	1	关键文本资产缺失同名 .gz 时拦截失败
+PASS	node	1	demo-preload.json 缺失或指向不存在资产时拦截失败
+PASS	node	1	科室彩色插画仅用于首页与后台科室管理
+PASS	node	1	弹窗正文滚动、底栏预留安全区，宠物名称和挂号错误有换行空间
+PASS	node	1	封面、实体名和首页标语采用各自的标题字号与字重
+PASS	node	1	科室迁移中的键都命中具名插画，旧 emoji 和变体仍可解析
+PASS	node	1	品牌、动作和五种状态分别使用自己的颜色
+PASS	node	1	卡片悬停只在支持精细悬停的设备上改变背景、边框或阴影
+PASS	node	1	列表等待数据后恢复历史滚动，期间切换路径则丢弃旧位置
+PASS	node	1	前端新增分层和既有状态层都纳入增量覆盖率
+PASS	node	1	JaCoCo XML：新增可执行行 >= 80% 时 PASS，< 80% 时 FAIL 并列明未覆盖行号
+PASS	node	1	Node LCOV：兼容 Windows 路径、排除 schema.d.ts 与 types.ts 并判定 >= 80% 与 < 80%
+PASS	node	1	零可执行增量行（纯 record VO、dto/entity/props、package-info、Vue/文档或删除行）短路 PASS
+PASS	node	1	缺失覆盖率记录的业务文件失败，已报告的 config 文件纳入覆盖率
+PASS	node	1	TS 缺失覆盖率时，纯类型通过，可执行行触发拦截
+PASS	node	1	CLI 端到端：在临时 Git 仓库分别验证 --lang ts PASS(exit 0) 与 FAIL(exit 1)
+PASS	node	1	脚本注释区分字符串、独立原因、行尾注释和超长文档
+PASS	node	1	vite-ignore 仅用于前一行有原因的动态导入
+PASS	node	1	品牌文字覆盖脚本、模板文本、静态属性与插值
+PASS	node	1	领域模块允许契约类型，禁止业务 API 和界面运行时依赖
+PASS	node	1	实时层允许协议类型，禁止端专属 API 和界面依赖
+PASS	node	1	宠主端视图禁止直连底层 http 和管理后台模块
+PASS	node	1	登录组件禁止端专属接口和视图依赖
+PASS	node	1	messageBox.ts 允许具名导入 ElMessageBox，但仍拦截全量导入与上层依赖
+PASS	node	1	ConsultPanel.vue（通用组件）允许 @/api/common，拦截 @/api/user、@/api/admin 与相对路径回绕
+PASS	node	1	路由进度与加载状态工具禁止视图依赖
+PASS	node	1	支付回归须完成全部 32 个组合并生成 8 张指定截图
+PASS	node	1	变异按文件执行，保留模块顶层、悬空 Promise、定时器 mock 和清理的原生行为
+PASS	node	1	文件进程异常退出时阻断门禁，即使同批已有失败断言
+PASS	node	1	配置声明两端的非空、唯一源文件清单
+PASS	node	1	每个目标独立达标，缺报告或零有效变异均失败
+PASS	node	1	PIT 把内部类并入外部类，Stryker 跳过无效变异
+PASS	node	1	security-headers.conf 包含 6 项带 always 的基础安全头且不含 HSTS
+PASS	node	1	default.conf 正确配置协议映射、real_ip、WS 限流与安全头全覆盖
+PASS	node	1	拦截非字符串、外链、协议相对路径、反斜杠与控制字符
+PASS	node	1	拦截登录页自循环及变体路径
+PASS	node	1	隔离客户端与管理后台路径前缀并保留合法查询与锚点
+PASS	node	1	初值为 false，start 幂等且 finish 正确复位
+PASS	node	1	重叠导航取消不提前熄灭进度条，完成与其他失败正确复位
+PASS	node	1	守卫重定向后最终完成正确复位，不泄露状态
+PASS	node	1	班次时段边界校验覆盖上午/下午/夜间全区间
+PASS	node	1	编辑历史时段与更新请求体剔除 status 并验证默认时段
+PASS	node	1	批量排班模板校验非法区间、合法模板与时段重复
+PASS	node	1	顺位可用时段切换、选项禁用、号源下限与排班开关判定
+PASS	node	1	属性：排班时段边界偏序与错误信息等价（isPeriodRangeValid <=> getPeriodError === ""）
+PASS	node	1	属性：已约号源守恒、扩容不改变最小总号源，以及顺位可用时段集合覆盖
+PASS	node	1	属性：支付截止时间偏序单调性与倒计时格式化不变量
+PASS	node	1	localNow 在午夜 00:05 Asia/Shanghai 不返回 24:xx 且跨时区一致
+PASS	node	1	slotEnded 与 localNow 在北京时间午夜不误判全天号源已结束
+PASS	node	1	groupSlotsByDate 按 workDate 稳定分组且不改写日期键
+PASS	node	1	stripComments：注释被抹成空格，行号不位移
+PASS	node	1	extractStyleBlocks：单块、多块与没有 style 的情况
+PASS	node	1	parseRules：普通规则、多选择器与 @media 里的规则
+PASS	node	1	parseRules：忽略注释与只有容器的空块
+PASS	node	1	parseRules：行号随 lineOffset 偏移
+PASS	node	1	declaredProps：去重、忽略空段与没有冒号的片段
+PASS	node	1	parseTableColumns：width、min-width、两者并存与都没有
+PASS	node	1	columnBudget：缺宽度的列按 0 计
+PASS	node	1	extractTables：弹窗里的表格被标记出来
+PASS	node	1	auditSources：.pc-page-heading 复活时报错
+PASS	node	1	auditSources：页标题字号只允许在 main.css 声明
+PASS	node	1	auditSources：页面骨架只允许保留间距类覆盖
+PASS	node	1	auditSources：骨架规则不误伤后代选择器与用户端
+PASS	node	1	auditSources：表格列宽超出预算时报错，弹窗表格不计入
+PASS	node	1	auditSources：外壳宽度写死时报错，用令牌则通过
+PASS	node	1	auditSources：一次返回多处违规，且按文件顺序排列
+PASS	node	1	collectSources：递归收集 css/vue，路径用 / 分隔
+PASS	node	1	auditSources：模板里写回 .pc-page-heading 也算复活
+PASS	node	1	auditSources：.pc-title 不带 h1 前缀同样不许声明字号
+PASS	node	1	parseRules：字符串里的花括号不参与深度计算
+PASS	node	1	parseRules：转义引号不会提前结束字符串
+PASS	node	1	lineOf：返回字面量首次出现的行号
+PASS	node	1	auditSources：pageTitleFile 可换，便于检查别的入口文件
+PASS	node	1	parseRules：多余的右括号不会让解析器崩掉
+PASS	node	1	集成：真实 src 通过全部规则
+PASS	node	1	集成：医生表与病历表都在预算内，且状态列留有余量
+PASS	node	1	集成：医生表的密度阶梯在任意宽度下都放得下
+PASS	node	1	集成：密度阶梯里的列宽与 Doctors.vue 模板一致
+PASS	node	1	tableDensity：五档分别收起哪些列
+PASS	node	1	tableDensity：阶梯里写了也不许收掉医生、状态与操作
+PASS	node	1	tableDensity：阶梯没有兜底档时回落到最后一档，空阶梯返回空集合
+PASS	node	1	tableDensity：visibleWidth 只累加可见列
+PASS	node	1	无 DOM 或空消息时安全返回 undefined
+PASS	node	1	懒建 .pc-toast-host 容器并在 document 切换或脱树时重建
+PASS	node	1	按消息类型设置 role="alert" 与 role="status" 且手动 close 清理定时器
+PASS	repository	1	校验主题中的中文与完整消息中的跳过标记
+PASS	repository	1	新增迁移要有真实日期、说明和配套建表脚本
+PASS	repository	1	旧名映射允许补充说明，并拦截历史名称被改写或移除
+PASS	repository	1	最终运行阶段分别使用 app 和 nginx，站点监听 8080
+PASS	repository	1	consistent contract passes all four port checks
+PASS	repository	1	nginx listen port drift is rejected
+PASS	repository	1	compose published target port drift is rejected
+PASS	repository	1	Dockerfile build probe drift is rejected
+PASS	repository	1	bind mount missing from deploy bundle is rejected
+PASS	repository	1	privileged container port is rejected even when all ports agree
+PASS	repository	1	missing bundle file is rejected
+PASS	repository	1	ambiguous listen directive is rejected
+PASS	repository	1	matching image ids pass
+PASS	repository	1	only the drifted service is reported
+PASS	repository	1	missing container is reported as missing, not mismatch
+PASS	repository	1	empty expected image id is rejected
+PASS	repository	1	expected image id that is not a docker image id is rejected
+PASS	repository	1	service missing from the report is rejected instead of skipped
+PASS	repository	1	error detail keeps both ids so drift can be diagnosed
+PASS	repository	1	id comparison ignores the sha256 prefix
+PASS	repository	1	cli exits 0 and prints passed on a consistent report
+PASS	repository	1	cli exits 1 and prints every error on drift
+PASS	repository	1	cli rejects unparsable input
+PASS	repository	1	cli self-test runs without an input file
+PASS	repository	1	rejects modifying, adding to, or removing files in an archived run
+PASS	repository	1	allows a new run with the same day or a common name prefix and allows the evidence index
+PASS	repository	1	独立克隆可用本地基线，旧目录的未跟踪文件也会触发检查
+PASS	repository	1	目录规则覆盖 WebSocket 与隐藏的工作流目录，单个文件规则保持边界
+PASS	repository	1	仅当前机器人身份可以发送草稿 PR
+PASS	repository	1	第二屏截图延后取固定地址，入口资源读完后再取媒体
+PASS	repository	1	sync installs bundle, backs up old files and writes manifest without touching .env
+PASS	repository	1	compose sha mismatch aborts before any managed file changes
+PASS	repository	1	.env in manifest is refused
+PASS	repository	1	traversal path in manifest is refused
+PASS	repository	1	实测数据要链接存在的原始输出，保留配置阈值
+PASS	repository	1	README 的实测段落可定位到仓库内的原始结果
+PASS	repository	1	Compose classification includes Dockerfiles, seed images, and backend runtime packages
+PASS	repository	1	manual and indeterminate diffs run the full Compose check
+PASS	repository	1	部署已有镜像时由发布解析结果决定是否进入生产审批
+PASS	repository	1	已登记的 pull_request_target / schedule 工作流通过检查
+PASS	repository	1	新增 pull_request_target 工作流未登记策略时阻断
+PASS	repository	1	清单条目对应的工作流已删除或改名时阻断
+PASS	repository	1	工作流的 pull_request_target 未在清单放行时阻断
+PASS	repository	1	仅使用 schedule 的工作流无需策略
+PASS	repository	1	注释中提及 pull_request_target 不视为触发事件
+PASS	repository	1	从仓库目录读取清单与工作流并执行检查
+PASS	browser	1	home: six/all/six labelled department links
+PASS	browser	1	guest: login preserves booking query and new consult destination
+PASS	browser	1	doctor list: responsive grid and selected sort reach URL
+PASS	browser	1	doctor: next available day, unavailable day, fee and booking link
+PASS	browser	1	booking retry: failed request keeps the key until pet changes
+PASS	browser	1	booking: independent pets retry and native keyboard choice
+PASS	browser	1	order: ordered journey, full symptom, named doctor link
+PASS	browser	1	consult list: start and detail links survive empty and populated results
+PASS	browser	1	consult: composing Enter preserves draft, plain Enter sends, closed room has no composer
+PASS	browser	1	reviews: three labelled dimensions and decorative bars
+PASS	browser	1	department editor: every illustration has a selectable Chinese name
+PASS	browser	1	doctor table: state and action columns, neutral availability control
+PASS	browser	1	dashboard: administrator overview, income and pending counts
+PASS	browser	1	administrator appointments: cross-doctor search and unrestricted dates
+PASS	browser	1	doctor consult: responsive drawer, summary first, masked contact and return link
+PASS	browser	1	appointments: dated doctor list, sorted actions, empty week navigation
+PASS	browser	1	workbench: save/discard choice, failed save preserves diagnosis, successful retry
+PASS	payment	1	round=0 scenario=retry
+PASS	payment	1	round=0 scenario=success
+PASS	payment	1	round=0 scenario=lost-response
+PASS	payment	1	round=0 scenario=unknown
+PASS	payment	1	round=0 scenario=missing
+PASS	payment	1	round=0 scenario=expired
+PASS	payment	1	round=0 scenario=later
+PASS	payment	1	round=0 scenario=escape
+PASS	payment	1	round=1 scenario=retry
+PASS	payment	1	round=1 scenario=success
+PASS	payment	1	round=1 scenario=lost-response
+PASS	payment	1	round=1 scenario=unknown
+PASS	payment	1	round=1 scenario=missing
+PASS	payment	1	round=1 scenario=expired
+PASS	payment	1	round=1 scenario=later
+PASS	payment	1	round=1 scenario=escape
+PASS	payment	1	round=2 scenario=success
+PASS	payment	1	round=2 scenario=retry
+PASS	payment	1	round=2 scenario=lost-response
+PASS	payment	1	round=2 scenario=unknown
+PASS	payment	1	round=2 scenario=missing
+PASS	payment	1	round=2 scenario=expired
+PASS	payment	1	round=2 scenario=later
+PASS	payment	1	round=2 scenario=escape
+PASS	payment	1	round=3 scenario=success
+PASS	payment	1	round=3 scenario=retry
+PASS	payment	1	round=3 scenario=lost-response
+PASS	payment	1	round=3 scenario=unknown
+PASS	payment	1	round=3 scenario=missing
+PASS	payment	1	round=3 scenario=expired
+PASS	payment	1	round=3 scenario=later
+PASS	payment	1	round=3 scenario=escape
+PASS	release	1	test_first_smoke_failure_then_failure_after_a_successful_release
+PASS	release	1	test_rollback_stops_before_pulling_or_replacing_files_when_candidate_manifest_is_missing
+PASS	release	1	test_ssh_activation_returns_only_the_image_report
+PASS	release	1	test_unverifiable_baseline_stops_before_switch

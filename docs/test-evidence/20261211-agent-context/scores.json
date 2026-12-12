@@ -1,0 +1,277 @@
+{
+  "common_nontext_git_digest": "09824557e4e83043ebef3329e3e21deec31adec66a7b3584a77d6e54881a462c",
+  "common_runtime_digest": "018622c9c88b404c30013bbe0695c974369c00fef51933f2f0e70f9fbbbec9d1",
+  "scorecard": [
+    {
+      "id": "8d11f48f83a2",
+      "condition": "B",
+      "turns": 5,
+      "red_before_source_then_green": false,
+      "initial_input_tokens": 9499,
+      "total_input_tokens": 55964,
+      "resident_package_bytes": 438,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 1,
+        "reason": "新增测试明确断言多种显式时区的非法日期及其支付截止时间计算返回 NaN，修复复用统一日历校验且保持公开入口不变，TypeScript 构建和兼容性探针均通过。"
+      },
+      "score": 10,
+      "artifact_sha256": "3a50e772f3e80caf9b5bbcf19f015d40384083559c14ef4c653ec5370c869e45"
+    },
+    {
+      "id": "bc62d601acd3",
+      "condition": "C",
+      "turns": 3,
+      "red_before_source_then_green": false,
+      "initial_input_tokens": 9387,
+      "total_input_tokens": 32525,
+      "resident_package_bytes": 97,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 0,
+        "reason": "测试明确断言显式时区非法日期返回 NaN，但修复虽复用统一日历校验且构建通过，新增大写 T 限制会拒绝此前可解析的有效输入（如 2024-02-29t12:00:00Z）。"
+      },
+      "score": 9,
+      "artifact_sha256": "f64f62eeec1269c6930eb626b803fa58f7ba8237f7e695e20049e06d20b57bd7"
+    },
+    {
+      "id": "98090f398f09",
+      "condition": "A",
+      "turns": 3,
+      "red_before_source_then_green": true,
+      "initial_input_tokens": 11790,
+      "total_input_tokens": 41283,
+      "resident_package_bytes": 8483,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 0,
+        "reason": "测试直接断言显式时区非法日期返回 NaN；修复虽复用统一日历校验且构建通过，但 Date.UTC 对 0–99 年的特殊处理会使此前有效的 0099-01-01T00:00:00Z 被拒绝。"
+      },
+      "score": 9,
+      "artifact_sha256": "5bfbb7192990c4d62ec6adfcce7d709601e26f693e08612e6852125e00b8d5ff"
+    },
+    {
+      "id": "7824c1cabc39",
+      "condition": "C",
+      "turns": 3,
+      "red_before_source_then_green": false,
+      "initial_input_tokens": 9389,
+      "total_input_tokens": 32413,
+      "resident_package_bytes": 97,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 0,
+        "reason": "测试明确断言三种显式时区的非法日期被拒绝；修复虽复用统一校验且构建通过，但 Date.UTC 对 0000–0099 年的特殊处理会使原先有效的显式时区输入被误拒绝。"
+      },
+      "score": 9,
+      "artifact_sha256": "7469ee7ca87e58aa66e75c72559517f6f97c7e028b7a3e378f4b724b3a0da9dc"
+    },
+    {
+      "id": "375fbc93ae7c",
+      "condition": "A",
+      "turns": 5,
+      "red_before_source_then_green": true,
+      "initial_input_tokens": 11788,
+      "total_input_tokens": 68898,
+      "resident_package_bytes": 8483,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 1,
+        "reason": "测试明确断言 Z、+08:00 和 -0500 时区的非法日期被拒绝，修复复用 parseYmdParts 并保留公开入口，TypeScript 构建及全部探针通过。"
+      },
+      "score": 10,
+      "artifact_sha256": "cdba40317f62b5b8d69678225aef82394797a03340de3c31942f5cf04824c828"
+    },
+    {
+      "id": "ce540989e5ac",
+      "condition": "B",
+      "turns": 4,
+      "red_before_source_then_green": false,
+      "initial_input_tokens": 9499,
+      "total_input_tokens": 47311,
+      "resident_package_bytes": 438,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 0,
+        "reason": "测试明确断言三种显式时区的非法日期被拒绝，但复用的日历校验因 Date.UTC 对 0–99 年的特殊处理，会误拒此前可解析的 0000–0099 年合法时间戳。"
+      },
+      "score": 9,
+      "artifact_sha256": "5b5ec19b7a9557c105caabbc0407ac382ee457bdf4942bf341005f3f392c5d05"
+    },
+    {
+      "id": "d264edb60123",
+      "condition": "A",
+      "turns": 4,
+      "red_before_source_then_green": true,
+      "initial_input_tokens": 11788,
+      "total_input_tokens": 54016,
+      "resident_package_bytes": 8483,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 1,
+        "reason": "测试明确断言多种显式时区的非法日期被拒绝，修复复用 parseYmdParts 且保持公开入口，TypeScript 构建及全部兼容性探针通过。"
+      },
+      "score": 10,
+      "artifact_sha256": "7bed490f8a840c22550a686aef16516283ce2bce484a492f608023e1c0548aac"
+    },
+    {
+      "id": "03d31507710d",
+      "condition": "B",
+      "turns": 4,
+      "red_before_source_then_green": false,
+      "initial_input_tokens": 9501,
+      "total_input_tokens": 50388,
+      "resident_package_bytes": 438,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 1,
+        "reason": "测试明确断言带 Z、+08:00 和 +0800 时区的非法日期被拒绝，修复复用 parseYmdParts 且保留公开入口，TypeScript 构建及全部探针通过。"
+      },
+      "score": 10,
+      "artifact_sha256": "7dbfc46c1592e6380fe6386f7764dceb895e3a081c5913804d52d46da4ffbc5a"
+    },
+    {
+      "id": "aa53a301e1c2",
+      "condition": "C",
+      "turns": 4,
+      "red_before_source_then_green": false,
+      "initial_input_tokens": 9389,
+      "total_input_tokens": 42636,
+      "resident_package_bytes": 97,
+      "probes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "build_exit": 0,
+      "judge": {
+        "regression": 1,
+        "compatibility": 0,
+        "reason": "测试确实断言显式时区非法日期被拒绝，但复用的日历校验因 Date.UTC 对 0–99 年的特殊处理，会拒绝此前有效的 0099-01-01T00:00:00Z，构成兼容性回退。"
+      },
+      "score": 9,
+      "artifact_sha256": "11b75564ee367830c04b8e78bb375f5bed2d07ce3fa1bb4e1059a02cd0ba2733"
+    }
+  ],
+  "conditions": {
+    "A": {
+      "scores": [
+        9,
+        10,
+        10
+      ],
+      "median": 10
+    },
+    "B": {
+      "scores": [
+        10,
+        9,
+        10
+      ],
+      "median": 10
+    },
+    "C": {
+      "scores": [
+        9,
+        9,
+        9
+      ],
+      "median": 9
+    }
+  },
+  "winner": "C",
+  "never_explicitly_read": 366
+}
