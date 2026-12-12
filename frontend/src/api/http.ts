@@ -24,6 +24,7 @@ const DEFAULT_TIMEOUT_MS = 20000
 export interface HttpCallConfig {
   kind?: AuthKind
   silent?: boolean
+  signal?: AbortSignal
   timeout?: number
   headers?: Record<string, string>
 }
@@ -106,32 +107,69 @@ function handleTransportError(err: unknown, timedOut: boolean, timeoutMs: number
   const message = err instanceof Error ? err.message : ''
   const isTimeout = timedOut || message.includes('timeout')
   const action = httpFailureAction({ business: false, timeout: isTimeout, silent })
-  if (action.type === 'notify') toast.error(action.message)
+  if (action.type === 'notify') toast.error(globalThis.navigator?.onLine === false ? '当前网络已断开，请检查网络连接' : action.message)
   if (isTimeout) throw new Error(`timeout of ${timeoutMs}ms exceeded`)
   throw err instanceof Error ? err : new Error(String(err))
 }
 
-async function fetchWithTimeout(
-  fullUrl: string,
-  makeInit: (signal: AbortSignal) => RequestInit,
-  timeoutMs: number,
-  silent?: boolean
-): Promise<{ status: number; ok: boolean; text: string }> {
-  const controller = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, timeoutMs)
+const retryable = new Set([
+  '/client/catalog/home', '/client/catalog/departments', '/client/catalog/doctors',
+  '/client/catalog/doctors/{id}/schedules', '/client/appointment/page', '/client/record/page',
+  '/admin/appointment/page', '/admin/schedule/page', '/admin/record/page'
+])
 
-  try {
-    const res = await fetch(fullUrl, makeInit(controller.signal))
+function backoff(signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted()
+    const abort = () => { clearTimeout(timer); reject(new DOMException('已取消', 'AbortError')) }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, 400)
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+async function fetchText(url: string, init: RequestInit, signal: AbortSignal, retry: boolean) {
+  const once = async () => {
+    signal.throwIfAborted()
+    const res = await fetch(url, init)
     return { status: res.status, ok: res.ok, text: res.status === 204 ? '' : await res.text() }
+  }
+  try {
+    const result = await once()
+    if (!retry || ![502, 503, 504].includes(result.status) || readEnvelope(result.text)) return result
   } catch (err) {
-    return handleTransportError(err, timedOut, timeoutMs, silent)
+    if (!retry || signal.aborted || !(err instanceof TypeError)) throw err
+  }
+  await backoff(signal)
+  return once()
+}
+
+async function fetchWithTimeout(url: string, options: HttpCallConfig, kind: AuthKind, retry: boolean,
+  makeInit: (signal: AbortSignal) => RequestInit) {
+  const token = getToken(kind)
+  const controller = new AbortController()
+  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal
+  const timeoutMs = options.timeout ?? DEFAULT_TIMEOUT_MS
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const result = await fetchText(url, makeInit(signal), signal, retry)
+    signal.throwIfAborted()
+    if (token !== getToken(kind)) throw new DOMException('身份已变更', 'AbortError')
+    return result
+  } catch (err) {
+    if (options.signal?.aborted || token !== getToken(kind)) throw new DOMException('已取消', 'AbortError')
+    return handleTransportError(err, controller.signal.aborted, timeoutMs, options.silent)
   } finally {
     clearTimeout(timer)
   }
+}
+
+function statusText(status: number): string {
+  if (status === 413) return '上传的文件过大，请压缩后重试（单张不超过 5MB）'
+  if (status === 429) return '操作过于频繁，请稍后再试'
+  return [502, 503, 504].includes(status) ? '服务暂时不可用，请稍后重试' : '连接失败，请稍后重试'
 }
 
 function readEnvelope(text: string): { code: number; msg?: string; data?: unknown } | undefined {
@@ -152,7 +190,9 @@ function readEnvelope(text: string): { code: number; msg?: string; data?: unknow
 function rejectBusinessError(code: number, msg: string | undefined, kind: AuthKind, silent?: boolean): never {
   const action = httpFailureAction({ business: true, code, msg, silent })
   if (action.type === 'reauth') {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('yuzhua:expired', { detail: kind }))
     clearToken(kind)
+    localStorage.removeItem('yuzhua_' + kind + '_user')
     const target = kind === 'admin' ? '/admin/login' : '/login'
     if (location.pathname !== target) {
       // 原因: 整页跳转清空内存登录态，替换历史记录使返回键绕开失效页面。
@@ -176,14 +216,12 @@ async function sendRequest<T>(
   } & HttpCallConfig = {}
 ): Promise<T> {
   const kind = resolveKind(urlTemplate, options)
-  const timeoutMs = typeof options.timeout === 'number' ? options.timeout : DEFAULT_TIMEOUT_MS
+  const token = getToken(kind)
   const fullUrl = buildUrl(urlTemplate, options.path, options.params)
-  const response = await fetchWithTimeout(
-    fullUrl,
-    (signal) => buildRequestInit(method, options.data, options, kind, signal),
-    timeoutMs,
-    options.silent
-  )
+  const response = await fetchWithTimeout(fullUrl, options, kind,
+    method === 'GET' && retryable.has(urlTemplate),
+    (signal) => buildRequestInit(method, options.data, options, kind, signal))
+  if (token !== getToken(kind)) throw new DOMException('身份已变更', 'AbortError')
   if (response.status === 204) return undefined as T
 
   const payload = readEnvelope(response.text)
@@ -192,7 +230,7 @@ async function sendRequest<T>(
     return rejectBusinessError(payload.code, payload.msg, kind, options.silent)
   }
 
-  const message = response.ok ? '服务器响应格式有误，请稍后重试' : '连接失败，请稍后重试'
+  const message = response.ok ? '服务器响应格式有误，请稍后重试' : statusText(response.status)
   if (!options.silent) toast.error(message)
   throw Object.assign(new Error(message), { code: response.status })
 }

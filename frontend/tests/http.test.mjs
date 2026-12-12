@@ -223,7 +223,7 @@ test('真实 AbortController 超时中止请求并在完成或失败时清理定
   }
   globalThis.setTimeout = (fn, ms, ...args) => {
     const handle = realSetTimeout(fn, ms, ...args)
-    if (ms === 3000) handle.unref?.()
+    if (ms === 3000 || ms === 4500) handle.unref?.()
     return handle
   }
   globalThis.document = {
@@ -278,6 +278,7 @@ test('真实 AbortController 超时中止请求并在完成或失败时清理定
     )
     assert.equal(toastText, '')
 
+    globalThis.document = { ...globalThis.document }
     currentFetchImpl = async () => { throw new Error('network timeout') }
     await assert.rejects(() => get('/client/home'), /timeout of 20000ms exceeded/)
     assert.equal(toastText, '请求超时，请稍后重试')
@@ -323,7 +324,7 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
   let toastText = ''
   globalThis.setTimeout = (fn, ms, ...args) => {
     const handle = realSetTimeout(fn, ms, ...args)
-    if (ms === 3000) handle.unref?.()
+    if (ms === 3000 || ms === 4500) handle.unref?.()
     return handle
   }
   globalThis.document = {
@@ -356,11 +357,11 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
     toastText = ''
     currentFetchImpl = async () => new Response('<html>gateway error</html>', { status: 502 })
     await assert.rejects(() => get('/client/home'), (err) => err.code === 502)
-    assert.equal(toastText, '连接失败，请稍后重试')
+    assert.equal(toastText, '服务暂时不可用，请稍后重试')
     toastText = ''
     await assert.rejects(
       () => get('/client/home', undefined, { silent: true }),
-      (err) => err.code === 502 && err.message === '连接失败，请稍后重试'
+      (err) => err.code === 502 && err.message === '服务暂时不可用，请稍后重试'
     )
     assert.equal(toastText, '')
 
@@ -417,4 +418,29 @@ test('非 2xx 的业务 401 清理令牌并重登', async () => {
   )
   assert.equal(storageMap.has('yuzhua_client_token'), false)
   assert.deepEqual(replaceCalls, ['/login?redirect=%2Fappointments%3Ftab%3Dall'])
+})
+
+test('列表重试一次，带阅读量的公告详情不重试', async () => {
+  currentFetchImpl = async () => fetchCalls.length === 1 ? new Response('bad', {status: 503}) : jsonResponse({code: 200, data: 1})
+  assert.equal(await get('/client/catalog/doctors'), 1)
+  assert.equal(fetchCalls.length, 2)
+  currentFetchImpl = async () => { throw new Error('offline') }
+  await assert.rejects(get('/client/catalog/notices/{id}', undefined, {path: {id: 1}}))
+  assert.equal(fetchCalls.length, 3)
+})
+
+test('取消退避和换号后的旧 401 均静默终止', async () => {
+  const c = new AbortController()
+  currentFetchImpl = async () => new Response('bad', {status: 502})
+  const task = get('/client/catalog/doctors', undefined, {signal: c.signal})
+  setTimeout(() => c.abort(), 10)
+  await assert.rejects(task, {name: 'AbortError'})
+  assert.equal(fetchCalls.length, 1)
+  currentFetchImpl = async () => {
+    storageMap.set('yuzhua_admin_token', 'new')
+    return jsonResponse({code: 401})
+  }
+  await assert.rejects(get('/admin/auth/profile'), {name: 'AbortError'})
+  assert.equal(storageMap.get('yuzhua_admin_token'), 'new')
+  assert.deepEqual(replaceCalls, [])
 })

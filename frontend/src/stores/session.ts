@@ -1,4 +1,5 @@
-import { ref, shallowRef } from 'vue'
+import { clearDrafts } from '../utils/drafts.ts'
+import { ref, shallowRef, onScopeDispose } from 'vue'
 import { clearToken, getToken, setToken } from '@/utils/token'
 import type { AuthKind, LoginVo } from '@/api/types'
 
@@ -29,6 +30,7 @@ export function createSession<T extends LoginVo>({ kind, userKey, fetchProfile }
 
   function apply(vo: T): void {
     const nextToken = vo.token ?? ''
+    clearDrafts(kind, vo.id)
     token.value = nextToken
     user.value = vo
     setToken(kind, nextToken)
@@ -37,7 +39,9 @@ export function createSession<T extends LoginVo>({ kind, userKey, fetchProfile }
 
   async function refresh(): Promise<T | null> {
     if (!token.value) return null
+    const started = token.value
     const p = await fetchProfile()
+    if (token.value !== started || getToken(kind) !== started) return null
     const merged = { ...(user.value ?? {}), ...p } as T
     user.value = merged
     localStorage.setItem(userKey, JSON.stringify(merged))
@@ -45,11 +49,31 @@ export function createSession<T extends LoginVo>({ kind, userKey, fetchProfile }
   }
 
   function logout(): void {
+    clearDrafts(kind)
+    localStorage.setItem(userKey + '_logout', String(Date.now()))
     token.value = ''
     user.value = null
     clearToken(kind)
     localStorage.removeItem(userKey)
   }
 
+  function sync(event: StorageEvent) {
+    if (event.key === userKey + '_logout' || !event.key) clearDrafts(kind)
+    const current = getToken(kind)
+    if (current === token.value && event.key !== userKey) return
+    const previous = token.value
+    const next = current ? readStoredUser<T>(userKey) : null
+    if (next) clearDrafts(kind, next.id)
+    token.value = current
+    user.value = next
+    if (current !== previous && location.pathname.startsWith('/admin') === (kind === 'admin')) {
+      window.dispatchEvent(new Event('yuzhua:identity'))
+      location.reload()
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', sync)
+    onScopeDispose(() => window.removeEventListener('storage', sync))
+  }
   return { token, user, apply, refresh, logout }
 }

@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 
 export type ViewPhase = 'initial' | 'refreshing' | 'ready' | 'empty' | 'failed'
 
@@ -13,6 +13,7 @@ export interface ViewLoader {
   loading: Ref<boolean>
   loadedOnce: Ref<boolean>
   failed: Ref<boolean>
+  refreshFailed: Readonly<Ref<boolean>>
   run: <T>(task: () => Promise<T>) => Promise<T | undefined>
   reset: () => void
 }
@@ -54,5 +55,6 @@ export function createViewLoader(initialLoading = false): ViewLoader {
     failed.value = false
   }
 
-  return { loading, loadedOnce, failed, run, reset }
+  const refreshFailed = computed(() => loadedOnce.value && failed.value)
+  return { loading, loadedOnce, failed, refreshFailed, run, reset }
 }
