@@ -31,7 +31,8 @@ class ClinicalServiceTest {
     private final ConsultSessionMapper sessions = mock(ConsultSessionMapper.class);
     private final PetMapper pets = mock(PetMapper.class);
     private final MedicalRecordService records = mock(MedicalRecordService.class);
-    private final ClinicalService service = new ClinicalService(appointments, sessions, pets, records);
+    private final ClinicalService service = new ClinicalService(appointments, sessions, pets, records,
+            org.mockito.Mockito.mock(ClinicalGrantService.class));
 
     @BeforeEach
     void setup() {

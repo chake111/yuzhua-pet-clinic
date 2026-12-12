@@ -289,7 +289,7 @@ onMounted(() => { void load() })
               <div class="bubble">
                 <button v-if="m.msgType === 'IMAGE'" type="button" class="pic-btn" aria-label="放大查看图片"
                         @click="openViewer(m)">
-                  <el-image :src="m.content" fit="cover" class="pic" alt="" />
+                  <el-image :src="$imageUrl(m.content)" fit="cover" class="pic" alt="" />
                 </button>
                 <template v-else-if="m.msgType === 'SUGGEST'">
                   <b>建议到院就医</b><span v-if="m.content">：{{ m.content }}</span>

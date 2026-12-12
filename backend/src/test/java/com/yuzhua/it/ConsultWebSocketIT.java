@@ -310,7 +310,7 @@ class ConsultWebSocketIT extends MySqlITSupport {
         owner.handler.frames.clear();
         doctor.handler.frames.clear();
         consultPush.push(SESSION_ID, new ConsultWsServerFrame.SessionFrame(SESSION_ID, ConsultSessionStatus.CLOSED, null, null));
-        Conn ownerConn = registry.find("CLIENT:" + IT_USER_ID);
+        Conn ownerConn = registry.find("1:CLIENT:" + IT_USER_ID);
         assertThat(ownerConn).isNotNull();
         consultPush.send(ownerConn, SESSION_ID, new ConsultWsServerFrame.SessionFrame(SESSION_ID, ConsultSessionStatus.CLOSED, null, null));
 
@@ -322,8 +322,8 @@ class ConsultWebSocketIT extends MySqlITSupport {
     }
 
     private void seedDoctorAndActiveSession() {
-        jdbc.update("INSERT INTO admin_user (id, username, password, real_name, role, doctor_id, status, token_version) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, 1, 1)",
+        jdbc.update("INSERT INTO admin_user (id, username, password, real_name, role, doctor_id, clinic_id, status, token_version) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, 1, 1, 1)",
                 9002L, "itdoc", SEED_PASSWORD_HASH, "IT医生账号", "DOCTOR", IT_DOCTOR_ID);
         jdbc.update("INSERT INTO consult_session (id, user_id, doctor_id, pet_id, symptom, status, moderate_status) "
                         + "VALUES (?, ?, ?, ?, ?, 1, 0)",

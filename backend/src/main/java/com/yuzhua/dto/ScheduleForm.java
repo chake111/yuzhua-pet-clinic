@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 public record ScheduleForm(
@@ -23,6 +24,13 @@ public record ScheduleForm(
         @NotNull(message = "请填写号源数")
         @Min(value = 1, message = "号源数至少为 1")
         Integer totalNum,
-        @Nullable EnableStatus status
+        @Nullable EnableStatus status,
+        @Nullable LocalDateTime bookingCutoff,
+        @Nullable LocalDateTime checkinOpenAt,
+        @Nullable LocalDateTime checkinDeadline
 ) {
+    public ScheduleForm(Long doctorId, LocalDate workDate, SchedulePeriod period,
+                            LocalTime startTime, LocalTime endTime, Integer totalNum, @Nullable EnableStatus status) {
+        this(doctorId, workDate, period, startTime, endTime, totalNum, status, null, null, null);
+    }
 }

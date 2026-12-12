@@ -51,7 +51,9 @@ elif args[:2] == ["image", "inspect"]:
 elif args[0] == "inspect":
     print(run.read_text().splitlines()[service_names.index(args[-1])])
 elif args[0] == "compose":
-    if "ps" in args:
+    if "exec" in args:
+        print((state / "schema").read_text())
+    elif "ps" in args:
         print(args[-1])
     else:
         image_refs = []
@@ -164,6 +166,35 @@ class ReleaseTest(unittest.TestCase):
                          [ref.split("@")[1] for ref in refs(version)])
         self.assertEqual((self.deploy / ".env").read_text(), "YUZHUA_DB_PASSWORD=local-fixture\n")
         self.assertEqual((self.deploy / "operator-file").read_text(), "keep\n")
+
+    def mark_v5(self, stage, version):
+        (self.state / "schema").write_text(str(version))
+        path = stage[0] / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["requiredDatabaseVersion"] = 5
+        path.write_text(json.dumps(manifest))
+
+    def test_reject_candidate_requiring_new_schema_when_migrations_disabled(self):
+        for attempt, version in enumerate((0, 4), start=1):
+            candidate = self.stage(attempt, "b")
+            self.mark_v5(candidate, version)
+            self.phase("activate", candidate, success=False)
+            self.assert_version("a")
+            self.assertFalse((self.deploy / ".release-snapshots/pending").exists())
+
+    def test_initialized_v5_schema_accepts_new_release(self):
+        candidate = self.stage(1, "b")
+        self.mark_v5(candidate, 5)
+        self.phase("activate", candidate)
+        self.assert_version("b")
+
+    def test_v5_partial_migration_keeps_maintenance_on_rollback(self):
+        candidate = self.stage(1, "b")
+        self.phase("activate", candidate)
+        (self.deploy / ".release-snapshots/v5-migrating").write_text(COMMIT)
+        self.phase("rollback", candidate, success=False)
+        self.assert_version("b")
+        self.assertTrue((self.deploy / ".release-snapshots/pending").exists())
 
     def test_ssh_activation_returns_only_the_image_report(self):
         ids = [ref.split("@")[1] for ref in refs("b")]

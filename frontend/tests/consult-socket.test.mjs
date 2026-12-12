@@ -154,7 +154,7 @@ test('READY 到达前拦截 send 与 chatConfirmed，READY 后转 open、清零 
   assert.equal(frames.length, 1)
   assert.equal(frames[0].type, 'READY')
   assert.equal(scheduledIntervals.length, 1)
-  assert.equal(scheduledIntervals[0].ms, 30000)
+  assert.equal(scheduledIntervals[0].ms, 15000)
 
   assert.equal(socket.send({ type: 'PING' }), true)
   assert.deepEqual(ws.sent.at(-1), { type: 'PING' })

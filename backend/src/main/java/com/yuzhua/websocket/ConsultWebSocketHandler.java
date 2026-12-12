@@ -7,6 +7,8 @@ import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.domain.enums.ConsultMsgType;
 import com.yuzhua.domain.enums.ConsultSenderRole;
 import com.yuzhua.security.AccountGuard;
+import com.yuzhua.coordination.RedisPresence.Action;
+import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.JwtUtils;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
@@ -69,6 +71,8 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     private final AccountGuard accountGuard;
     private final JwtUtils jwtUtils;
     private final long authTimeoutMs;
+    @Autowired
+    private @Nullable ConsultRelay relay;
     private final ConcurrentHashMap<String, PendingAuth> pendingAuths = new ConcurrentHashMap<>();
     private final AtomicInteger pendingCount = new AtomicInteger();
     private final ScheduledExecutorService authTimeoutExecutor;
@@ -152,7 +156,11 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
             handleUnauthenticatedMessage(session, payload);
             return;
         }
-        if (!accountGuard.active(conn.getUser())) {
+        if (registry.find(conn.getKey()) != conn || relay != null && !relay.lease(conn, Action.TOUCH)) {
+            closeQuietly(conn);
+            return;
+        }
+        if (!active(conn.getUser())) {
             WebSocketSession ws = conn.getWs();
             if (ws != null) {
                 closeWithStatus(ws, CloseStatus.POLICY_VIOLATION.withReason("account disabled"));
@@ -239,15 +247,29 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
             failPendingAuth(session, pending, "unauthorized");
             return null;
         }
+        Object expected = session.getAttributes().get(WsHandshakeInterceptor.ATTR_WORKSPACE);
+        if (expected instanceof Long workspace && workspace.longValue() != user.getWorkspaceId()) {
+            failPendingAuth(session, pending, "forbidden");
+            return null;
+        }
         if (!user.isClient() && !user.isDoctor()) {
             failPendingAuth(session, pending, "forbidden");
             return null;
         }
-        if (!accountGuard.active(user)) {
+        if (!active(user)) {
             failPendingAuth(session, pending, "unauthorized");
             return null;
         }
         return user;
+    }
+
+    private boolean active(LoginUser user) {
+        ClinicContext.set(user.getWorkspaceId(), user.getClinicId());
+        try {
+            return accountGuard.active(user);
+        } finally {
+            ClinicContext.clear();
+        }
     }
 
     private void activateSession(WebSocketSession session, LoginUser user, @Nullable Long sessionId) {
@@ -262,6 +284,9 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
             closeQuietly(stale);
         }
         runAs(conn, () -> {
+            if (relay != null) {
+                relay.lease(conn, Action.OPEN);
+            }
             Long doctorId = user.getDoctorId();
             if (user.isDoctor() && doctorId != null) {
                 consultService.markDoctorOnline(doctorId, true);
@@ -367,10 +392,10 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
             case ConsultWsClientFrame.AuthFrame _ ->
                     err(conn, "连接已完成鉴权，无需重复发送 AUTH");
             case ConsultWsClientFrame.SubscribeFrame(Long sessionId) -> subscribe(conn, sessionId);
-            case ConsultWsClientFrame.ChatFrame(Long sessionId, @Nullable ConsultMsgType msgType,
-                                                @Nullable String content, @Nullable String reqId) -> {
+            case ConsultWsClientFrame.ChatFrame request -> {
+                String reqId = request.requestId();
                 try {
-                    chat(conn, sessionId, msgType, content, reqId);
+                    chat(conn, request);
                 } catch (BizException e) {
                     chatFailed(conn, e.getMessage(), reqId);
                 } catch (RuntimeException e) {
@@ -418,7 +443,14 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         if (registry.close(conn.getKey(), conn) == null) {
             return;
         }
+        runAs(conn, () -> offline(conn));
+    }
+
+    private void offline(Conn conn) {
         LoginUser user = conn.getUser();
+        if (relay != null && !relay.lease(conn, Action.CLOSE)) {
+            return;
+        }
         if (!user.isDoctor()) {
             return;
         }
@@ -432,17 +464,24 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     private void subscribe(Conn conn, Long sessionId) {
-        consultService.requireMember(sessionId);
+        var member = consultService.requireMember(sessionId);
         ensureJoined(conn, sessionId);
         List<ConsultMessageVo> recent = consultService.recent(sessionId, RECENT_HISTORY_LIMIT);
         write(conn, sessionId, new ConsultWsServerFrame.HistoryFrame(sessionId, recent));
         boolean doctorOnline = registry.inRoom(sessionId).stream().anyMatch(c -> c.getUser().isDoctor());
+        if (relay != null && member != null) {
+            doctorOnline = relay.doctorConnected(member.getDoctorId(), doctorOnline);
+        }
         write(conn, sessionId, new ConsultWsServerFrame.PresenceFrame(sessionId, doctorOnline));
     }
 
-    private void chat(Conn conn, Long sessionId, @Nullable ConsultMsgType msgType,
-                      @Nullable String content, @Nullable String requestId) {
-        ConsultMessageVo msg = consultService.send(sessionId, msgType, content);
+    private void chat(Conn conn, ConsultWsClientFrame.ChatFrame request) {
+        Long sessionId = request.sessionId();
+        String requestId = request.requestId();
+        ConsultMessageVo msg = request.clientMessageId() == null && request.serviceItemId() == null
+                ? consultService.send(sessionId, request.msgType(), request.content())
+                : consultService.send(sessionId, request.msgType(), request.content(),
+                    request.clientMessageId(), request.serviceItemId());
         ensureJoined(conn, sessionId);
         var frame = new ConsultWsServerFrame.MsgFrame(msg);
         consultPush.sendVerified(conn, frame);
@@ -484,6 +523,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
     }
 
     private void broadcast(Long roomId, ConsultWsServerFrame payload, @Nullable String exceptKey) {
+        consultPush.forward(roomId, payload, exceptKey);
         List<Conn> targets = registry.inRoom(roomId);
         for (Conn c : targets) {
             if (exceptKey == null || !exceptKey.equals(c.getKey())) {
@@ -531,6 +571,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
 
     private void runAs(Conn conn, Runnable body) {
         UserContext.set(conn.getUser());
+        ClinicContext.set(conn.getUser().getWorkspaceId(), conn.getUser().getClinicId());
         try {
             body.run();
         } catch (BizException e) {
@@ -540,6 +581,7 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
             err(conn, "服务处理失败，请稍后重试");
         } finally {
             UserContext.clear();
+            ClinicContext.clear();
         }
     }
 

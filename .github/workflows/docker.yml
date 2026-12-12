@@ -116,6 +116,47 @@ jobs:
           --base-url http://127.0.0.1:8088
           --api-url http://127.0.0.1:8088/api
 
+      - name: 校验模拟网关、发布脚本与 V5 新旧数据库
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        run: |
+          node --test mock-pay-gateway/gateway.test.mjs
+          python3 -B .github/scripts/deploy-release.test.py
+          python3 -B .github/scripts/v5-gate.test.py
+          python3 -B tools/v5-schema-smoke.py
+
+      - name: 双节点演示、文件与支付回归
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        run: |
+          set -euo pipefail
+          for key in SPRING_DATA_REDIS_PASSWORD SPRING_RABBITMQ_PASSWORD YUZHUA_STORAGE_ACCESS_KEY YUZHUA_STORAGE_SECRET_KEY MOCK_GATEWAY_SECRET; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$key" "$value" >> .env
+          done
+          export COMPOSE_FILE=compose.yaml:compose.v5.yaml:compose.v5-ha.yaml
+          echo "COMPOSE_FILE=$COMPOSE_FILE" >> "$GITHUB_ENV"
+          docker compose build mock-pay-gateway
+          docker compose up -d --no-build --wait --wait-timeout 360
+          test "$(docker compose ps -q backend | wc -l)" -eq 2
+          V5_LOCAL_URL=http://127.0.0.1:8088 V5_REQUIRE_STACK=true node tools/v5-demo-check.mjs
+
+      - name: 双节点问诊双向送达
+        if: steps.e2e-filter.outputs.run_e2e == 'true'
+        run: |
+          set -euo pipefail
+          relay=$(docker run --rm -d --network "${COMPOSE_PROJECT_NAME}_default" \
+            -e BACKEND_ONE="$COMPOSE_PROJECT_NAME-backend-1" -e BACKEND_TWO="$COMPOSE_PROJECT_NAME-backend-2" \
+            -p 127.0.0.1:15485:8080 -p 127.0.0.1:15486:8081 \
+            --mount "type=bind,source=$PWD/tools/load/relay.conf.template,target=/etc/nginx/templates/default.conf.template,readonly" \
+            nginx:1.30-alpine)
+          trap 'docker stop "$relay"' EXIT
+          for port in 15485 15486; do
+            # 代理容器创建后，端口可能先于 Nginx 进程可用。启动阶段的连接重置也要在限时内重试。
+            curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 45 --max-time 4 \
+              "http://127.0.0.1:$port/api/actuator/health/readiness" | jq -e '.status == "UP"'
+          done
+          TEST_PORTS=15485,15486 node tools/load/v5-latency.mjs
+
       - name: 失败时收集容器日志与调试产物
         if: failure() && steps.e2e-filter.outputs.run_e2e == 'true'
         run: |

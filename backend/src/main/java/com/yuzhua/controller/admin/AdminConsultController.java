@@ -1,6 +1,9 @@
 package com.yuzhua.controller.admin;
 
 import com.yuzhua.common.EmptyResult;
+import com.yuzhua.common.OptionalResult;
+import com.yuzhua.service.ConsultReferralService;
+import com.yuzhua.vo.ReferralSummaryVo;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -37,6 +40,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminConsultController {
 
     private final ConsultService consultService;
+    private final ConsultReferralService referrals;
+
+    @Operation(operationId = "adminConsultReferralSummary", summary = "在接诊期间查看宠主授权的问诊小结")
+    @GetMapping("/referral/{appointmentId}/summary")
+    @RequireRole(AdminRole.DOCTOR)
+    public OptionalResult<ReferralSummaryVo> summary(@PathVariable Long appointmentId) {
+        return OptionalResult.of(referrals.summary(appointmentId));
+    }
 
     @Operation(operationId = "adminConsultSessions", summary = "我接诊的会话列表（医生）")
     @GetMapping("/sessions")
@@ -54,7 +65,7 @@ public class AdminConsultController {
 
     @Operation(operationId = "adminConsultPage", summary = "全部会话分页（管理员只读 + 处置视图）")
     @GetMapping("/page")
-    @RequireRole(AdminRole.ADMIN)
+    @RequireRole(value = AdminRole.ADMIN, allowClinicAdmin = false)
     public Result<PageResult<ConsultSessionVo>> page(AdminConsultQuery query) {
         return Result.ok(consultService.pageForAdmin(query));
     }
@@ -78,7 +89,7 @@ public class AdminConsultController {
 
     @Operation(operationId = "adminConsultMessages", summary = "会话历史消息，新→旧分页（医生走参与方校验；管理员只读）")
     @GetMapping("/{id}/messages")
-    @RequireRole({AdminRole.DOCTOR, AdminRole.ADMIN})
+    @RequireRole(value = {AdminRole.DOCTOR, AdminRole.ADMIN}, allowClinicAdmin = false)
     public Result<PageResult<ConsultMessageVo>> messages(@PathVariable Long id, @Valid ConsultMessageQuery query) {
         return Result.ok(consultService.historyForViewer(id, query));
     }
@@ -93,7 +104,7 @@ public class AdminConsultController {
 
     @Operation(operationId = "adminConsultHideMessage", summary = "屏蔽 / 恢复一条消息（仅管理员；被屏蔽内容对参与方不可见，审计视图仍可见）")
     @PatchMapping("/message/{msgId}/hidden")
-    @RequireRole(AdminRole.ADMIN)
+    @RequireRole(value = AdminRole.ADMIN, allowClinicAdmin = false)
     public EmptyResult hideMessage(@PathVariable Long msgId, @Valid @RequestBody MessageHiddenForm body) {
         int hidden = body.hidden();
         consultService.changeMessageHidden(msgId, hidden, body.reason());
@@ -102,7 +113,7 @@ public class AdminConsultController {
 
     @Operation(operationId = "adminConsultModerate", summary = "处置会话：1 无效关闭 2 违规屏蔽，0 撤销（仅管理员；非 0 会连带关闭会话）")
     @PatchMapping("/{id}/moderate")
-    @RequireRole(AdminRole.ADMIN)
+    @RequireRole(value = AdminRole.ADMIN, allowClinicAdmin = false)
     public EmptyResult moderate(@PathVariable Long id, @Valid @RequestBody ConsultModerateForm body) {
         ConsultModerationStatus moderateStatus = body.moderateStatus();
         consultService.moderate(id, moderateStatus, body.reason());

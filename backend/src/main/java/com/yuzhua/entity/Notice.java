@@ -19,6 +19,7 @@ public class Notice {
 
     @TableId(type = IdType.AUTO)
     private @Nullable Long id;
+    private @Nullable Long clinicId;
 
     private @Nullable String title;
     private @Nullable String cover;

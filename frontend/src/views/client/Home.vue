@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import AppointmentChanges from './components/AppointmentChanges.vue'
 import EntryIcon from '@/components/EntryIcon.vue'
 import type { HomeVo } from '@/api/types'
-import { homeData } from '@/api/user'
+import { doctors, homeData } from '@/api/user'
+import ClinicPicker from '@/components/ClinicPicker.vue'
+import { clinicId, clinicOrder } from '@/composables/nearby'
 import { NOTICE_TYPE, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 import { createViewLoader } from '@/utils/loadingPhase'
@@ -23,6 +26,29 @@ const showAllDepartments = ref(false)
 const data = reactive<HomeVo>({ departments: [], doctors: [], notices: [] })
 const visibleDepartments = computed(() => showAllDepartments.value ? data.departments : data.departments.slice(0, 6))
 let prefetchConsumed = false
+const localDoctors = ref<HomeVo['doctors']>()
+const recommended = computed(() => localDoctors.value ?? data.doctors)
+const unavailable = ref(false)
+const recommending = ref(false)
+watch([clinicId, clinicOrder], async ([id, order], _, cleanup) => {
+  let stale = false
+  cleanup(() => { stale = true })
+  unavailable.value = false
+  recommending.value = false
+  localDoctors.value = undefined
+  if (!id && !order.length) return
+  localDoctors.value = []
+  recommending.value = true
+  const params = { pageNum: 1, pageSize: 4, hasSlots: true, clinicId: id, clinicOrder: order }
+  try {
+    const page = await doctors(params)
+    if (!stale) localDoctors.value = page.records
+  } catch {
+    if (!stale) unavailable.value = true
+  } finally {
+    if (!stale) recommending.value = false
+  }
+}, { immediate: true })
 
 function takeHomePrefetch(): Promise<HomeVo | null> | null {
   if (prefetchConsumed || typeof window === 'undefined') return null
@@ -65,6 +91,7 @@ onMounted(() => {
 <template>
   <div class="pc-narrow home">
     <LoadFailure v-if="failed" @retry="load(false)" />
+    <AppointmentChanges />
     <section class="hero">
       <h1>为爱宠，找到合适的医生</h1>
       <search>
@@ -109,6 +136,7 @@ onMounted(() => {
         </form>
       </search>
     </section>
+    <ClinicPicker />
 
     <h2 class="pc-section-title">
       就诊科室
@@ -146,10 +174,10 @@ onMounted(() => {
       推荐医生
       <router-link to="/doctors" class="el-link more">查看全部 →</router-link>
     </h2>
-    <div class="doctors" :aria-busy="loading">
-      <DoctorCardSkeleton v-if="loading && !data.doctors.length" single-column />
-      <DoctorCard v-for="d in data.doctors" :key="d.id" :doctor="d" />
-      <div v-if="!failed && !loading && !data.doctors.length" class="pc-empty">暂无出诊医生</div>
+    <div class="doctors" :aria-busy="loading || recommending">
+      <DoctorCardSkeleton v-if="(loading || recommending) && !recommended.length" single-column />
+      <DoctorCard v-for="d in recommended" :key="d.id" :doctor="d" />
+      <div v-if="!failed && !loading && !recommending && !recommended.length" class="pc-empty">{{ unavailable ? '附近推荐加载失败，可查看全部医生' : '暂无出诊医生' }}</div>
     </div>
 
     <h2 class="pc-section-title">

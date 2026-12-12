@@ -213,7 +213,8 @@ class WriteSemanticsTest {
         Wrapper<Pet> updated;
 
         PetSvc() {
-            super(mapper(SysUserMapper.class, name -> null), new FileStorageService(new com.yuzhua.props.AppProperties()));
+            super(mapper(SysUserMapper.class, name -> null), new FileStorageService(new com.yuzhua.props.AppProperties()),
+                    Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class));
         }
 
         @Override
@@ -329,7 +330,10 @@ class WriteSemanticsTest {
 
         ApptService() {
             super(null, null, null, null, null, null, null, null, null,
-                    new FileStorageService(new com.yuzhua.props.AppProperties()));
+                    new FileStorageService(new com.yuzhua.props.AppProperties()), event -> {},
+                    org.mockito.Mockito.mock(AppointmentLedger.class),
+                    org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
+                    org.mockito.Mockito.mock(ClinicalGrantService.class));
         }
 
         @Override

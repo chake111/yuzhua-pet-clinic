@@ -18,6 +18,7 @@ public class ConsultSession {
 
     @TableId(type = IdType.AUTO)
     private @Nullable Long id;
+    private @Nullable Long clinicId;
 
     private @Nullable Long appointmentId;
     private @Nullable Long userId;

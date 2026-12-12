@@ -28,6 +28,11 @@ public final class UserContext {
         return HOLDER.get();
     }
 
+    public static boolean isClinicAdmin() {
+        LoginUser actor = get();
+        return actor != null && actor.isClinicAdmin();
+    }
+
     /** 清理当前线程持有的 ThreadLocal 登录态，防止容器线程池复用串号。 */
     public static void clear() {
         HOLDER.remove();

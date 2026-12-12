@@ -25,6 +25,7 @@ public record DoctorForm(
         @DecimalMin(value = "0", message = "问诊费不能为负数")
         @Nullable BigDecimal consultationFee,
         @Nullable EnableStatus status,
-        @Nullable Integer sort
+        @Nullable Integer sort,
+        @Nullable Long clinicId
 ) {
 }

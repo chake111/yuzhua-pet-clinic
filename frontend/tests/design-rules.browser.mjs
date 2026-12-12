@@ -46,7 +46,7 @@ async function assertSeparated(controls) {
 }
 
 const doctor = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科',
-  rating: 4.5, specialty: '口腔护理', title: '主治医师' }
+  rating: 4.5, reviewCount: 1, specialty: '口腔护理', title: '主治医师' }
 const slots = [0, 3].map((remainNum, i) => ({
   id: i + 10, workDate: '2099-10-' + (21 + i), startTime: '09:00:00', endTime: '12:00:00', period: 1, status: 1, remainNum
 }))
@@ -74,6 +74,7 @@ const history = [{ id: 1, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈�
   msgType: 'SUGGEST', content: '建议到院', createTime: '2026-12-11T10:01:00+08:00' }]
 let messages = 0
 let delivery = 'ack'
+const chatClientIds = []
 const firstChat = Promise.withResolvers()
 await page.routeWebSocket('**/ws/**', socket => {
   socket.onMessage(raw => {
@@ -86,6 +87,7 @@ await page.routeWebSocket('**/ws/**', socket => {
     if (frame.type === 'JOIN') socket.send(JSON.stringify({ type: 'HISTORY', sessionId: frame.sessionId, messages: history }))
     if (frame.type === 'CHAT') {
       messages++
+      chatClientIds.push(frame.clientMessageId)
       firstChat.resolve(frame)
       if (delivery === 'lost') return socket.close()
       if (delivery === 'failed') {
@@ -102,7 +104,10 @@ await page.route('**/api/**', async route => {
   if (page.url().includes('/admin/reviews') && /\/(appointment|pet)\/\d+$/.test(p)) reviewLookups.push(p)
   let data = null
   let code = 200
-  if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
+  if (p.endsWith('/demo/workspaces')) data = { enabled: false, id: 1 }
+  else if (p.endsWith('/catalog/clinics') || p.endsWith('/catalog/services')) data = []
+  else if (p.endsWith('/common/upload/presign')) code = 501
+  else if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
   else if (p.endsWith('/client/auth/login')) data = { id: 1, token: 'design-test', name: '测试' }
   else if (p.endsWith('/departments')) data = departments
   else if (p.endsWith('/doctors')) data = { records: [doctor], total: 12 }
@@ -138,7 +143,7 @@ await page.route('**/api/**', async route => {
     await releaseAccept.promise
   }
   else if (p.endsWith('/appointment/page')) {
-    const records = emptyAppointments ? [] : [appointment, { ...appointment, id: 8, startTime: '09:00', status: 0 }]
+    const records = emptyAppointments ? [] : [appointment, { ...appointment, id: 8, startTime: '09:00', status: 0, checkedInAt: '2099-10-22T08:42:00' }]
     if (completedVisits) {
       records.push({ ...appointment, id: 10, status: 2, appointmentDate: '2099-10-23' },
         { ...appointment, id: 11, status: 2, appointmentDate: '2099-10-23', recordId: 41 },
@@ -219,7 +224,9 @@ async function verifyPreloadError() {
 }
 
 async function verifySymptomUploads() {
+  failPets = false
   await page.goto(address + '/book/1')
+  await page.locator('.pets .pet').first().click()
   const input = page.locator('.booking-page input[type=file]')
   const requests = []
   const images = '**/uploads/symptom-*.png'
@@ -336,6 +343,22 @@ async function verifyDoctorList() {
   assert.ok(await page.getByRole('radio', { name: '评分' }).isChecked())
   await page.setViewportSize({ width: 390, height: 844 })
   console.log('PASS doctor list: responsive grid and selected sort reach URL')
+}
+
+async function verifyUnratedDoctor() {
+  const original = { rating: doctor.rating, reviewCount: doctor.reviewCount }
+  try {
+    Object.assign(doctor, { rating: 5, reviewCount: 0 })
+    for (const path of ['/doctors', '/doctor/1']) {
+      await page.goto(address + path)
+      await page.getByText('暂无评价', { exact: true }).first().waitFor()
+      assert.equal(await page.getByRole('img', { name: '评分 5.0' }).count(), 0)
+      assert.doesNotMatch(await page.locator('body').innerText(), /5\.0 分/)
+    }
+  } finally {
+    Object.assign(doctor, original)
+  }
+  console.log('PASS unrated doctor: zero reviews never display as a five-star rating')
 }
 
 async function verifyDoctorDetail() {
@@ -466,6 +489,16 @@ async function verifyBooking() {
   console.log('PASS booking: independent pets retry and native keyboard choice')
 }
 
+async function confirmAnotherBooking() {
+  page.once('dialog', dialog => {
+    assert.match(dialog.message(), /另约会新建订单/)
+    void dialog.accept()
+  })
+  const another = page.getByRole('button', { name: '另约一次' })
+  await another.click()
+  await another.waitFor({ state: 'hidden' })
+}
+
 async function verifyBookingRetry() {
   const endpoint = '**/api/client/appointment'
   const attempts = []
@@ -479,9 +512,15 @@ async function verifyBookingRetry() {
     const submit = page.getByRole('button', { name: '提交挂号' })
     await page.locator('.booking-page textarea').fill('食欲下降')
     for (let i = 0; i < 3; i++) {
-      if (i === 2) await page.locator('.pets .pet').first().click()
+      if (i === 2) {
+        await confirmAnotherBooking()
+        await page.locator('.pets .pet').first().click()
+        assert.equal(await page.locator('.booking-page textarea').inputValue(), '')
+        await page.locator('.booking-page textarea').fill('另一只宠物复查')
+      }
       const response = page.waitForResponse(res => res.url().endsWith('/client/appointment') && res.request().method() === 'POST')
-      await submit.click()
+      if (i === 1) await page.getByRole('button', { name: '按原内容重试' }).click()
+      else await submit.click()
       await response
       await page.waitForFunction(() => !document.querySelector('.booking-page .go.is-loading'))
     }
@@ -489,7 +528,8 @@ async function verifyBookingRetry() {
     assert.ok(attempts.every(a => a.key && a.key.length <= 64))
     assert.equal(attempts[0].key, attempts[1].key)
     assert.notEqual(attempts[1].key, attempts[2].key)
-    assert.equal(await page.locator('.booking-page textarea').inputValue(), '食欲下降')
+    assert.equal(await page.locator('.booking-page textarea').inputValue(), '另一只宠物复查')
+    await confirmAnotherBooking()
   } finally {
     await page.unroute(endpoint, failOrder)
   }
@@ -584,7 +624,7 @@ async function verifyConsultList() {
     await page.goto(address + '/consult')
     const create = page.getByRole('link', { name: '发起问诊' })
     await create.waitFor()
-    assert.match(await create.getAttribute('href'), /doctors$/)
+    assert.match(await create.getAttribute('href'), /doctors\?serviceMode=ONLINE$/)
     if (listHasConsult) {
       const last = page.locator('a[href="/consult/1"] .last')
       await last.waitFor()
@@ -615,7 +655,7 @@ async function verifyConsult() {
   assert.equal(await box.evaluate(el => getComputedStyle(el).scrollbarWidth), 'thin')
   assert.equal(await box.locator('.msg').last().evaluate(el => getComputedStyle(el).marginBottom), '0px')
   await assertTokenColor(box, 'backgroundColor', 'canvas')
-  assert.match(await page.getByRole('link', { name: '去预约挂号' }).getAttribute('href'), /book\/1$/)
+  assert.match(await page.getByRole('link', { name: '预约原医生' }).getAttribute('href'), /book\/1$/)
   assert.ok(await page.getByRole('button', { name: '图片', exact: true }).isVisible())
   assert.equal(await page.getByRole('button', { name: '建议到院', exact: true }).count(), 0)
   const displayedRows = () => draft.evaluate(el => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)))
@@ -901,10 +941,22 @@ async function verifyDeliveryAndDrafts() {
   await input.press('Enter')
   await page.getByText('结果待核对', {exact:true}).waitFor()
   await page.locator('.message-content').first().waitFor()
-  assert.equal(await retry.count(),0)
+  await page.getByRole('button', { name: '同步记录' }).waitFor()
   assert.equal(messages,before+3)
+  const lostId = chatClientIds.at(-1)
+  assert.ok(lostId)
   delivery = 'ack'
+  await retry.click()
+  await retry.waitFor({state:'detached'})
+  assert.equal(messages,before+4)
+  assert.equal(chatClientIds.at(-1), lostId)
+  delivery = 'lost'
+  await input.fill('已核对，可移除')
+  await input.press('Enter')
   await page.getByRole('button',{name:'移除提示'}).click()
+  delivery = 'ack'
+  await retry.waitFor({state:'detached'})
+  assert.equal(messages,before+5)
   await page.evaluate(() => {
     Object.defineProperty(navigator,'onLine',{value:false,configurable:true})
     window.dispatchEvent(new Event('offline'))
@@ -915,7 +967,7 @@ async function verifyDeliveryAndDrafts() {
     window.dispatchEvent(new Event('online'))
   })
   await page.locator('.pc-offline-bar').waitFor({state:'hidden'})
-  console.log('PASS chat: tab draft, explicit retry, no retry after missing acknowledgement')
+  console.log('PASS chat: tab draft, explicit retry, lost acknowledgement reuses key only on manual retry')
 }
 
 async function verifyNavigation() {
@@ -1074,7 +1126,7 @@ async function verifyBookingIntent() {
     const request = route.request()
     attempts.push({ key: await request.headerValue('idempotency-key'), slot: request.postDataJSON().scheduleId })
     if (attempts.length < 3) return route.abort('failed')
-    await route.fulfill({ json: { code: 200, data: { ...appointment, payStatus: 0, amount: 60 } } })
+    await route.fulfill({ json: { code: 200, data: { ...appointment, status: 0, payStatus: 0, amount: 60 } } })
   })
   try {
     await page.goto(address + '/book/1')
@@ -1085,10 +1137,12 @@ async function verifyBookingIntent() {
     await choices.first().click()
     for (let i = 0; i < 2; i++) {
       const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/client/appointment'))
-      await submit.click()
+      if (i === 0) await submit.click()
+      else await page.getByRole('button', { name: '按原内容重试' }).click()
       await failed
       await page.waitForFunction(() => !document.querySelector('.booking-page .go.is-loading'))
     }
+    await confirmAnotherBooking()
     await choices.last().click()
     await page.evaluate(() => {
       const generate = crypto.randomUUID.bind(crypto)
@@ -1107,7 +1161,10 @@ async function verifyBookingIntent() {
     assert.notEqual(attempts[1].key, attempts[2].key)
     const issued = await page.evaluate(() => window.issuedKeys)
     assert.equal(issued.length, 1)
-    assert.ok(attempts.every(a => a.key !== issued[0]))
+    assert.equal(issued[0], attempts[2].key)
+    assert.notEqual(issued[0], attempts[0].key)
+    const pendingKey = await page.evaluate(() => JSON.parse(sessionStorage.getItem('yuzhua_booking_pending_v1_1')).key)
+    assert.equal(pendingKey, issued[0])
   } finally {
     slots.pop()
     slots[1].remainNum = 0
@@ -1122,6 +1179,7 @@ try {
   await verifyGuestForm()
   await verifyGuestRedirect()
   await verifyDoctorList()
+  await verifyUnratedDoctor()
   await verifyDoctorDetail()
   await verifyBooking()
   await verifyBookingIntent()

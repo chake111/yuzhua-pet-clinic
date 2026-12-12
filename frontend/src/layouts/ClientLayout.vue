@@ -20,7 +20,9 @@ const route = useRoute()
 const router = useRouter()
 const focused = computed(() => ['book', 'consultNew', 'review'].includes(String(route.name)))
 const isConsultRoom = computed(() => route.name === 'consultRoom')
-const viewKey = computed(() => (Object.keys(route.params).length ? route.path : undefined))
+const viewKey = computed(() => route.query.serviceMode === 'ONLINE'
+  ? route.path + '-online'
+  : Object.keys(route.params).length ? route.path : undefined)
 const unread = ref(0)
 const menuId = 'client-user-menu'
 const menuOpen = ref(false)
@@ -136,7 +138,7 @@ watch([unread, () => route.fullPath], () => {
             :aria-expanded="menuOpen"
           >
             <span class="el-avatar el-avatar--circle" style="--el-avatar-size: 26px">
-              <img v-if="store.user?.avatar && !avatarError" :src="store.user.avatar" width="26" height="26" decoding="async" alt="" @error="avatarError = true" />
+              <img v-if="store.user?.avatar && !avatarError" :src="$imageUrl(store.user.avatar)" width="26" height="26" decoding="async" alt="" @error="avatarError = true" />
               <template v-else>{{ store.nickname.slice(0, 1) }}</template>
             </span>
             <em>{{ store.nickname }}</em>

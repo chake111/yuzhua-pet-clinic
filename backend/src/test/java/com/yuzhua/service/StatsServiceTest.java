@@ -75,7 +75,7 @@ class StatsServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new StatsService(appointmentMapper, sysUserMapper, petMapper, doctorMapper, reviewMapper);
+        service = new StatsService(appointmentMapper, doctorMapper, reviewMapper);
         when(appointmentMapper.statDaily(anyInt(), any())).thenReturn(List.of());
         when(appointmentMapper.statStatus(anyInt(), any())).thenReturn(List.of());
         when(appointmentMapper.statDepartment(anyInt(), any())).thenReturn(List.of());
@@ -98,8 +98,10 @@ class StatsServiceTest {
         card.setFinished(4L);
         card.setIncome(new BigDecimal("320.50"));
         when(appointmentMapper.todayCard(null)).thenReturn(card);
-        when(sysUserMapper.selectCount(any())).thenReturn(120L);
-        when(petMapper.selectCount(any())).thenReturn(185L);
+        ServedCount served = new ServedCount();
+        served.setUsers(120L);
+        served.setPets(185L);
+        when(appointmentMapper.countServed(null)).thenReturn(served);
         when(doctorMapper.selectCount(any())).thenReturn(12L, 5L);
         when(reviewMapper.selectCount(any())).thenReturn(4L);
         when(appointmentMapper.selectCount(any())).thenReturn(2L);

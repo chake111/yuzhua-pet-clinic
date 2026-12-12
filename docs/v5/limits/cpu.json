@@ -1,0 +1,127 @@
+[
+  {
+    "name": "baseline",
+    "before": {
+      "usage_usec": 12329083,
+      "user_usec": 11439439,
+      "system_usec": 889643,
+      "nice_usec": 0,
+      "nr_periods": 198,
+      "nr_throttled": 147,
+      "throttled_usec": 24255600,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    },
+    "after": {
+      "usage_usec": 20613809,
+      "user_usec": 19126732,
+      "system_usec": 1487076,
+      "nice_usec": 0,
+      "nr_periods": 302,
+      "nr_throttled": 250,
+      "throttled_usec": 71920961,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    }
+  },
+  {
+    "name": "jit",
+    "before": {
+      "usage_usec": 7174993,
+      "user_usec": 6645044,
+      "system_usec": 529949,
+      "nice_usec": 0,
+      "nr_periods": 126,
+      "nr_throttled": 83,
+      "throttled_usec": 6512012,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    },
+    "after": {
+      "usage_usec": 12399405,
+      "user_usec": 11365818,
+      "system_usec": 1033587,
+      "nice_usec": 0,
+      "nr_periods": 192,
+      "nr_throttled": 146,
+      "throttled_usec": 32378092,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    }
+  },
+  {
+    "name": "sql",
+    "before": {
+      "usage_usec": 11252416,
+      "user_usec": 10717103,
+      "system_usec": 535312,
+      "nice_usec": 0,
+      "nr_periods": 173,
+      "nr_throttled": 135,
+      "throttled_usec": 23653615,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    },
+    "after": {
+      "usage_usec": 17913817,
+      "user_usec": 16849387,
+      "system_usec": 1064429,
+      "nice_usec": 0,
+      "nr_periods": 257,
+      "nr_throttled": 217,
+      "throttled_usec": 81241978,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    }
+  },
+  {
+    "name": "combined",
+    "before": {
+      "usage_usec": 8137308,
+      "user_usec": 7158080,
+      "system_usec": 979228,
+      "nice_usec": 0,
+      "nr_periods": 131,
+      "nr_throttled": 96,
+      "throttled_usec": 7222875,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    },
+    "after": {
+      "usage_usec": 12243977,
+      "user_usec": 10721388,
+      "system_usec": 1522588,
+      "nice_usec": 0,
+      "nr_periods": 185,
+      "nr_throttled": 144,
+      "throttled_usec": 37820241,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    }
+  },
+  {
+    "name": "candidate",
+    "before": {
+      "usage_usec": 9805323,
+      "user_usec": 8959405,
+      "system_usec": 845917,
+      "nice_usec": 0,
+      "nr_periods": 170,
+      "nr_throttled": 117,
+      "throttled_usec": 9401539,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    },
+    "after": {
+      "usage_usec": 14607691,
+      "user_usec": 13105016,
+      "system_usec": 1502674,
+      "nice_usec": 0,
+      "nr_periods": 232,
+      "nr_throttled": 172,
+      "throttled_usec": 41744411,
+      "nr_bursts": 0,
+      "burst_usec": 0
+    }
+  }
+]

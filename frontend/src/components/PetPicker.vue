@@ -53,7 +53,7 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
     <label v-for="p in pets" :key="p.id" class="pet" :class="{ on: modelValue === p.id }">
       <input :checked="modelValue === p.id" type="radio" :name="radioName" :value="p.id" class="pet-radio"
              :aria-label="p.name" @change="p.id != null && $emit('update:modelValue', p.id)" />
-      <el-avatar :size="38" shape="square" :src="p.avatar" class="pa" alt="">{{ p.name?.[0] }}</el-avatar>
+      <el-avatar :size="38" shape="square" :src="$imageUrl(p.avatar)" class="pa" alt="">{{ p.name?.[0] }}</el-avatar>
       <span class="pinfo">
         <span class="pn">{{ p.name }}</span>
         <span class="pd">{{ p.species }} {{ text(PET_GENDER, p.gender) }} {{ ageText(p) }}</span>

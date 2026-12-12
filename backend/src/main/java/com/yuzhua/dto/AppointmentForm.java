@@ -14,6 +14,14 @@ public record AppointmentForm(
         @NotNull(message = "请描述症状")
         @Size(max = 500, message = "症状描述不超过 500 字")
         String symptom,
-        @Nullable String images
+        @Nullable String images,
+        @Nullable String conditionVersion,
+        @Nullable Boolean shareHistory,
+        @Nullable Long referralId,
+        @Nullable Boolean shareSummary,
+        @Nullable Long serviceItemId
 ) {
+    public AppointmentForm(Long petId, Long doctorId, Long scheduleId, String symptom, @Nullable String images) {
+        this(petId, doctorId, scheduleId, symptom, images, null, null, null, null, null);
+    }
 }

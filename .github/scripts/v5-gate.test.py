@@ -1,0 +1,105 @@
+"""Verify V5 evidence checks and first activation with an isolated fake compose process."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("gate", ROOT / "deploy/v5/gate.py")
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+SHA = "a" * 40
+
+
+class GateTest(unittest.TestCase):
+    def setUp(self):
+        self.expected = {"commit": SHA, "images": {"db": "mysql@sha256:" + "a" * 64}}
+        self.proof = {"candidate": self.expected, "elapsed": 7200, "samples": 121, "maxGapSeconds": 65,
+                      "cpuCount": 2, "memoryBytes": 2 * 1024**3}
+
+    def test_evidence_is_bound_to_candidate_duration_and_sample_continuity(self):
+        gate.verify(self.proof, self.expected)
+        for change in ({"elapsed": 7199}, {"samples": 1}, {"maxGapSeconds": 121}, {"cpuCount": 4},
+                       {"candidate": {**self.expected, "images": {}}}, {"candidate": {"commit": "b" * 40}}):
+            with self.assertRaises(SystemExit):
+                gate.verify({**self.proof, **change}, self.expected)
+
+    def test_two_hours_must_fit_the_sample_count_and_largest_interval(self):
+        gate.verify({**self.proof, "samples": 61, "maxGapSeconds": 120}, self.expected)
+        for change in ({"samples": 2}, {"samples": 60, "maxGapSeconds": 120},
+                       {"samples": 242}, {"samples": 121.5}, {"maxGapSeconds": 0}):
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                gate.verify({**self.proof, **change}, self.expected)
+
+    def test_measurement_begins_when_all_services_first_pass(self):
+        clock = [0]
+
+        def inspect(*_):
+            clock[0] += 10
+            return {"db": "one"}
+
+        def sleep(seconds):
+            clock[0] += seconds
+
+        with patch.object(gate, "output", return_value="4 4294967296"), \
+                patch.object(gate, "sample", side_effect=inspect), \
+                patch.object(gate.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(gate.time, "sleep", side_effect=sleep):
+            proof = gate.record(self.expected)
+        self.assertEqual(proof["elapsed"], 7200)
+        self.assertEqual(proof["samples"], 181)
+        self.assertEqual(proof["maxGapSeconds"], 40)
+        gate.verify(proof, self.expected)
+
+    def test_live_checks_reject_oom_restart_unhealthy_image_drift_and_budget_drift(self):
+        info = {"State": {"Running": True, "OOMKilled": False, "Health": {"Status": "healthy"}},
+                "RestartCount": 0, "Image": SHA, "HostConfig": {"Memory": 420 * 1024 * 1024}}
+        with patch.object(gate, "output", side_effect=["one", json.dumps([info]), SHA]):
+            self.assertEqual(gate.sample(self.expected["images"]), {"db": "one"})
+        for change in ({"State": {**info["State"], "OOMKilled": True}}, {"RestartCount": 1},
+                       {"State": {**info["State"], "Health": {"Status": "unhealthy"}}},
+                       {"HostConfig": {"Memory": 123}}, {"Image": "wrong"}):
+            with patch.object(gate, "output", side_effect=["one", json.dumps([{**info, **change}]), SHA]):
+                with self.assertRaises(SystemExit):
+                    gate.sample(self.expected["images"])
+
+    def test_missing_seal_or_backup_never_executes_mutations(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            state = folder / ".release-snapshots"
+            state.mkdir()
+            docker = folder / "docker"
+            docker.write_text("#!/bin/sh\necho \"$@\" >> actions\n")
+            docker.chmod(0o700)
+            gate_script = folder / "deploy/v5/gate.py"
+            gate_script.parent.mkdir(parents=True)
+            gate_script.write_text("")
+            migrations = folder / "sql/migrations"
+            migrations.mkdir(parents=True)
+            for part in "abcd":
+                (migrations / f"20261212_v5_{part}.sql").write_text("SELECT 1;")
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+            cmd = ["bash", str(ROOT / "deploy/v5/activate.sh"), SHA, "4"]
+
+            def execute():
+                return subprocess.run(cmd, cwd=folder, env=env, capture_output=True, timeout=10)
+
+            self.assertNotEqual(execute().returncode, 0)
+            (state / "v5-sealed").write_text(SHA)
+            self.assertNotEqual(execute().returncode, 0)
+            self.assertFalse((folder / "actions").exists())
+            (state / "v5-backup.sha256").write_bytes(subprocess.check_output(
+                ["sha256sum", ".release-snapshots/v5-sealed"], cwd=folder))
+            self.assertEqual(execute().returncode, 0)
+            self.assertEqual((state / "v5-live").read_text().strip(), SHA)
+            self.assertEqual((folder / "actions").read_text().count("exec -T db"), 4)
+            self.assertEqual(execute().returncode, 0)
+            self.assertEqual((folder / "actions").read_text().count("exec -T db"), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

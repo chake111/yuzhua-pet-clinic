@@ -1,0 +1,144 @@
+x-v5: &v5-default
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+
+services:
+  db:
+    image: ${YUZHUA_MYSQL_IMAGE:-mysql:8.4}
+    mem_limit: 420m
+    command:
+      - --default-time-zone=+08:00
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --innodb-buffer-pool-size=96M
+      - --max-connections=40
+      - --temptable-max-ram=16M
+      - --performance-schema=OFF
+
+  redis:
+    <<: *v5-default
+    image: ${YUZHUA_REDIS_IMAGE:-redis:7.4-alpine}
+    mem_limit: 96m
+    environment:
+      REDISCLI_AUTH: ${SPRING_DATA_REDIS_PASSWORD:?set SPRING_DATA_REDIS_PASSWORD}
+    command: ["sh", "-ec", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --maxmemory 48mb --maxmemory-policy noeviction --appendonly yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+  rabbitmq:
+    <<: *v5-default
+    image: ${YUZHUA_MQ_IMAGE:-rabbitmq:4.1-alpine}
+    mem_limit: 240m
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${SPRING_RABBITMQ_USERNAME:-petapp}
+      RABBITMQ_DEFAULT_PASS: ${SPRING_RABBITMQ_PASSWORD:?set SPRING_RABBITMQ_PASSWORD}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +A 4 -rabbit vm_memory_high_watermark 0.62"
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
+      interval: 30s
+      timeout: 12s
+      retries: 8
+      start_period: 40s
+
+  seaweedfs:
+    <<: *v5-default
+    image: ${YUZHUA_STORAGE_IMAGE:-chrislusf/seaweedfs:4.57}
+    mem_limit: 200m
+    environment:
+      AWS_ACCESS_KEY_ID: ${YUZHUA_STORAGE_ACCESS_KEY:?set YUZHUA_STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${YUZHUA_STORAGE_SECRET_KEY:?set YUZHUA_STORAGE_SECRET_KEY}
+      S3_BUCKET: storage
+      GOMEMLIMIT: 140MiB
+      GOMAXPROCS: 2
+    entrypoint: ["weed"]
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-admin.ui=false", "-webdav=false", "-mq.broker=false", "-master.telemetry=false"]
+    volumes:
+      - weed_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && nc -z 127.0.0.1 8333"]
+      interval: 15s
+      timeout: 6s
+      retries: 10
+      start_period: 45s
+
+  mock-pay-gateway:
+    <<: *v5-default
+    image: ${YUZHUA_MOCK_GATEWAY_IMAGE:-yuzhua-mock-gateway:local}
+    build:
+      context: ./mock-pay-gateway
+    mem_limit: 64m
+    environment:
+      MOCK_GATEWAY_SECRET: ${MOCK_GATEWAY_SECRET:?set MOCK_GATEWAY_SECRET}
+      MOCK_NOTIFY_URL: http://backend:8081/api/payment/callback/mock
+      MOCK_FAULTS: "false"
+      NODE_OPTIONS: --max-old-space-size=24
+    volumes:
+      - gateway_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  backend:
+    mem_limit: 560m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx260m -XX:MaxDirectMemorySize=48m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=${YUZHUA_JIT_TIER:-1} -Duser.timezone=Asia/Shanghai"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "10"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+      YUZHUA_STORAGE_ENABLED: "true"
+      YUZHUA_DEMO_ENABLED: "true"
+      YUZHUA_STORAGE_ENDPOINT: http://seaweedfs:8333
+      YUZHUA_STORAGE_PUBLIC_ORIGIN: ${YUZHUA_STORAGE_PUBLIC_ORIGIN:-http://127.0.0.1:8088}
+      YUZHUA_STORAGE_ACCESS_KEY: ${YUZHUA_STORAGE_ACCESS_KEY:?set YUZHUA_STORAGE_ACCESS_KEY}
+      YUZHUA_STORAGE_SECRET_KEY: ${YUZHUA_STORAGE_SECRET_KEY:?set YUZHUA_STORAGE_SECRET_KEY}
+      YUZHUA_REDIS_ENABLED: "true"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${SPRING_DATA_REDIS_PASSWORD:?set SPRING_DATA_REDIS_PASSWORD}
+      YUZHUA_BOOKING_PREDEDUCT: "${YUZHUA_BOOKING_PREDEDUCT:-false}"
+      YUZHUA_RATE_LIMIT_ENABLED: "true"
+      MOCK_GATEWAY_SECRET: ${MOCK_GATEWAY_SECRET:?set MOCK_GATEWAY_SECRET}
+      MOCK_GATEWAY_URL: http://mock-pay-gateway:8090
+      YUZHUA_PAYMENT_ENABLED: "true"
+      YUZHUA_MQ_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${SPRING_RABBITMQ_USERNAME:-petapp}
+      SPRING_RABBITMQ_PASSWORD: ${SPRING_RABBITMQ_PASSWORD:?set SPRING_RABBITMQ_PASSWORD}
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_SELLER_ID: ${ALIPAY_SELLER_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+      ALIPAY_PUBLIC_KEY: ${ALIPAY_PUBLIC_KEY:-}
+      ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      mock-pay-gateway:
+        condition: service_healthy
+
+  web:
+    mem_limit: 64m
+
+volumes:
+  redis_data:
+  rabbit_data:
+  weed_data:
+  gateway_data:

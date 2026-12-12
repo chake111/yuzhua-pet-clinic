@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#f7f7f7">
   <title>愈爪演示 · 宠物医院预约与在线问诊</title>
-  <meta name="description" content="愈爪是单家宠物医院的预约与在线图文问诊。宠主、医生、管理三端可直接进入，不用注册。">
+  <meta name="description" content="愈爪提供宠物医院预约与图文问诊演示。每位访客拥有独立的体验数据。">
   <link rel="icon" href="../../frontend/src/assets/logo.svg" type="image/svg+xml">
   <style>
     :root {
@@ -362,7 +362,7 @@
         <span class="ln">医生接诊、写病历</span>
         <span class="ln">管理员看全院</span>
       </h1>
-      <p class="lead"><span class="ln">愈爪是单家宠物医院的预约和问诊。</span><span class="ln">三端同一套数据，不用注册。</span></p>
+      <p class="lead"><span class="ln">体验宠物预约和图文问诊。</span><span class="ln">四种身份共用你的独立体验空间。</span></p>
       <div class="stamp-row">
         <a class="stamp" href="https://www.bilibili.com/video/BV17tyazJEVD/" target="_blank" rel="noopener noreferrer">看演示<span class="sr-only">（哔哩哔哩，新窗口打开）</span></a>
       </div>
@@ -370,31 +370,37 @@
         <li>
           <a href="/login?demo=user">
             <span class="who">进入宠主端</span>
-            <span class="meta"><span class="id">zhangsan</span><span class="arr" aria-hidden="true">→</span></span>
+            <span class="meta"><span class="id">预约问诊</span><span class="arr" aria-hidden="true">→</span></span>
           </a>
         </li>
         <li>
           <a href="/admin/login?demo=doctor&redirect=/admin/my-schedule">
             <span class="who">进入医生端</span>
-            <span class="meta"><span class="id">doctor01</span><span class="arr" aria-hidden="true">→</span></span>
+            <span class="meta"><span class="id">接诊完诊</span><span class="arr" aria-hidden="true">→</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="/admin/login?demo=reception&redirect=/admin/appointments">
+            <span class="who">进入院区前台</span>
+            <span class="meta"><span class="id">报到与排班</span><span class="arr" aria-hidden="true">→</span></span>
           </a>
         </li>
         <li>
           <a href="/admin/login?demo=admin&redirect=/admin/dashboard">
-            <span class="who">进入管理端</span>
-            <span class="meta"><span class="id">admin</span><span class="arr" aria-hidden="true">→</span></span>
+            <span class="who">进入总部管理</span>
+            <span class="meta"><span class="id">集团运营</span><span class="arr" aria-hidden="true">→</span></span>
           </a>
         </li>
       </ul>
       <p class="fine">
-        <span>点击上方三端入口自动填入账号与<span class="nowrap">密码（<strong class="pw" id="pw">Yuzhua@2026</strong>）</span></span>
+        <span>请选择体验身份并使用虚构资料。示例院区地址仅供演示。</span>
       </p>
     </div>
   </article>
 
   <article class="paper next">
     <div class="fold">
-      <h2>三端的界面</h2>
+      <h2>预约与接诊</h2>
 
       <section class="rise">
         <h3>宠主端</h3>

@@ -46,14 +46,18 @@ class AppointmentSweepTaskTest {
 
     private AppointmentSweepTask task;
     private Logger taskLogger;
+    private Level previousLevel;
     private ListAppender<ILoggingEvent> logAppender;
 
     @BeforeEach
     void setUp() {
-        task = new AppointmentSweepTask(appointmentService, schedulerLease, props);
+        task = new AppointmentSweepTask(appointmentService, schedulerLease, props,
+                org.mockito.Mockito.mock(com.yuzhua.service.PaymentRecovery.class));
         when(props.getScheduler()).thenReturn(schedulerConfig);
         when(schedulerConfig.getLeaseSeconds()).thenReturn(300L);
         taskLogger = (Logger) LoggerFactory.getLogger(AppointmentSweepTask.class);
+        previousLevel = taskLogger.getLevel();
+        taskLogger.setLevel(Level.INFO);
         logAppender = new ListAppender<>();
         logAppender.start();
         taskLogger.addAppender(logAppender);
@@ -62,6 +66,8 @@ class AppointmentSweepTaskTest {
     @AfterEach
     void tearDown() {
         taskLogger.detachAppender(logAppender);
+        taskLogger.setLevel(previousLevel);
+        logAppender.stop();
     }
 
     @Test

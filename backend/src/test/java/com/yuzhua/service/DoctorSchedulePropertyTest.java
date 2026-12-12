@@ -409,7 +409,8 @@ class DoctorSchedulePropertyTest {
         private final class InMemoryScheduleService extends DoctorScheduleService {
 
             private InMemoryScheduleService(DoctorMapper dm, AppointmentMapper am, DepartmentMapper dpm) {
-                super(dm, am, dpm);
+                super(dm, am, dpm, event -> {},
+                    org.mockito.Mockito.mock(BookingConditions.class));
             }
 
             @Override

@@ -39,7 +39,7 @@ const on = (to: string): boolean => route.path === to
   <!-- 原因: 个人中心子页共用此外壳容器，统一控制页面边距 -->
   <div class="pc-narrow">
     <section class="pc-card prof">
-      <el-avatar :size="52" :src="store.user?.avatar" alt="">{{ store.nickname?.[0] }}</el-avatar>
+      <el-avatar :size="52" :src="$imageUrl(store.user?.avatar)" alt="">{{ store.nickname?.[0] }}</el-avatar>
       <div class="txt">
         <b>{{ store.nickname || '未命名用户' }}</b>
         <span class="pc-muted">{{ maskPhone(store.user?.phone) }} 账号 {{ store.user?.username }}</span>

@@ -31,8 +31,12 @@ function shanghaiDate(offsetDays = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(Date.now() + 86400000 * offsetDays))
 }
 
-function shanghaiHour() {
-  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(new Date()))
+function shanghaiTime(offsetMinutes = 0) {
+  const date = new Date(Date.now() + offsetMinutes * 60_000)
+  const zone = { timeZone: 'Asia/Shanghai' }
+  const day = new Intl.DateTimeFormat('en-CA', zone).format(date)
+  const time = new Intl.DateTimeFormat('en-GB', { ...zone, timeStyle: 'medium', hour12: false }).format(date)
+  return day + ' ' + time
 }
 
 function createApiClient(apiBase, tokens) {
@@ -49,36 +53,30 @@ function createApiClient(apiBase, tokens) {
   }
 }
 
-function createScheduleSlot(api, workDate, period) {
-  const [startTime, endTime] = PERIOD_HOURS[period]
-  return api('admin', 'POST', '/admin/schedule', {
-    doctorId: 1, workDate, period, startTime, endTime, totalNum: 10, status: 1
-  })
-}
-
-function pickOpenSlot(occupied, start) {
-  for (let offset = 6; offset >= 1; offset--) {
-    const workDate = shanghaiDate(offset)
-    const freePeriod = [3, 2, 1].find((period) => !occupied.has(`${workDate}:${period}`))
-    if (freePeriod) return { workDate, period: freePeriod }
-  }
-  if (shanghaiHour() < 21 && !occupied.has(`${start}:3`)) {
-    return { workDate: start, period: 3 }
-  }
-  return null
-}
-
 async function ensureSchedule(api) {
-  const today = shanghaiDate(0)
-  const end = shanghaiDate(6)
-  const adminPage = await api('admin', 'GET', `/admin/schedule/page?doctorId=1&start=${today}&end=${end}&pageNum=1&pageSize=50`)
-  const occupied = new Set((adminPage?.records || []).map((r) => `${r.workDate}:${r.period}`))
-  const openSlot = pickOpenSlot(occupied, today)
-  if (openSlot) return createScheduleSlot(api, openSlot.workDate, openSlot.period)
-  const schedules = await api('zhangsan', 'GET', '/client/catalog/doctors/1/schedules')
-  const fallback = schedules.filter((s) => s.status === 1 && s.remainNum > 0 && s.workDate > today).at(-1)
-  if (!fallback) throw new Error('standalone 模式无法创建或找到可用的未来排班')
-  return fallback
+  const today = shanghaiDate()
+  const until = shanghaiDate(29)
+  const page = await api('admin', 'GET',
+    `/admin/schedule/page?doctorId=1&start=${today}&end=${until}&pageNum=1&pageSize=100`)
+  const slots = page.records
+  const open = slots.find(s => s.status === 1 && s.remainNum > 0 &&
+    s.checkinOpenAt <= shanghaiTime() && shanghaiTime(10) < s.bookingCutoff)
+  if (open) return open
+
+  // 隔离库以当前时钟开放报到，优先使用当天足以完成支付、核实和到院的空班次。
+  const occupied = new Set(slots.map(s => s.workDate + ':' + s.period))
+  for (let offset = 0; offset < 30; offset++) {
+    const workDate = shanghaiDate(offset)
+    for (const period of [1, 2, 3]) {
+      const [startTime, endTime] = PERIOD_HOURS[period]
+      if (occupied.has(workDate + ':' + period) || workDate + ' ' + endTime <= shanghaiTime(120)) continue
+      return api('admin', 'POST', '/admin/schedule', {
+        doctorId: 1, workDate, period, startTime, endTime, totalNum: 10, status: 1,
+        bookingCutoff: shanghaiTime(20), checkinOpenAt: shanghaiTime(-2), checkinDeadline: workDate + ' ' + endTime
+      })
+    }
+  }
+  throw new Error('隔离排班没有可用的报到窗口')
 }
 
 const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -132,6 +130,10 @@ async function runAppointmentFlow({ u, d, base, api, petName, scheduleId }) {
   await u.waitForURL(`**/order/${order.id}`)
   assert.equal((await api('zhangsan', 'GET', `/client/appointment/${order.id}`)).payStatus, 1)
   console.log('PASS UI-book-pay', order.id)
+  await api('doctor01', 'POST', `/admin/appointment/${order.id}/check-in`)
+  const checked = await api('doctor01', 'GET', `/admin/appointment/${order.id}`)
+  assert.ok(checked.checkedInAt, '到院报到应已写入')
+  console.log('PASS API-check-in', order.id)
   await d.goto(`${base}/admin/workbench/${order.id}`)
   await d.getByRole('button', { name: '开始接诊', exact: true }).click()
   await d.locator('.el-form-item').filter({ hasText: '诊断结论' }).locator('textarea').fill('浏览器验证诊断')
@@ -182,8 +184,14 @@ async function runConsultFlow({ u, d, base, api, petName }) {
   await d.getByRole('button', { name: '发送消息' }).click()
   await u.getByText('医生回复验证', { exact: true }).waitFor()
   await d.getByRole('button', { name: '建议到院', exact: true }).click()
+  await d.locator('[role="dialog"] .el-select').click()
+  await d.getByRole('option').first().click()
   await d.getByRole('button', { name: '发送建议', exact: true }).click()
-  await u.getByRole('link', { name: /挂号|预约/ }).last().waitFor()
+  const original = u.getByRole('link', { name: '预约原医生', exact: true }).last()
+  await original.waitFor()
+  const referral = new URL(await original.getAttribute('href'), base)
+  for (const field of ['petId', 'referralId', 'serviceItemId']) assert.ok(Number(referral.searchParams.get(field)) > 0)
+  await u.getByRole('link', { name: '查找附近医生', exact: true }).last().waitFor()
   await u.reload()
   await u.getByText('医生回复验证', { exact: true }).waitFor()
   await d.setViewportSize({ width: 390, height: 844 })
@@ -214,14 +222,14 @@ async function main() {
   const errors = []
   const results = []
   const api = createApiClient(opts.apiBase, tokens)
-  for (const who of ['admin', 'zhangsan']) {
-    tokens[who] = (await api(who, 'POST', `/${who === 'admin' ? 'admin' : 'client'}/auth/login`, { username: who, password: '123456' })).token
+  for (const who of ['admin', 'doctor01', 'zhangsan']) {
+    tokens[who] = (await api(who, 'POST', `/${who === 'zhangsan' ? 'client' : 'admin'}/auth/login`, { username: who, password: '123456' })).token
   }
   const petName = '浏览器测试' + Date.now().toString(36)
   await api('zhangsan', 'POST', '/client/pet', { name: petName, species: '猫' })
   const sch = await ensureSchedule(api)
 
-  const { browser } = await launchBrowser()
+  const { browser } = await launchBrowser({ headless: true })
   const owner = await browser.newContext({ viewport: { width: 1365, height: 900 } })
   const doctor = await browser.newContext({ viewport: { width: 1365, height: 900 } })
   const u = await owner.newPage()

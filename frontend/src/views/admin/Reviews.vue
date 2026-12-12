@@ -188,7 +188,7 @@ const closeOpen = useDialogDirtyGuard(open, () => reply.value)
       <template v-else>
         <article v-for="r in rows" :key="r.id" class="pc-card rev">
           <header>
-            <el-avatar :size="32" :src="r.userAvatar">{{ r.userNickname?.[0] }}</el-avatar>
+            <el-avatar :size="32" :src="$imageUrl(r.userAvatar)">{{ r.userNickname?.[0] }}</el-avatar>
             <div class="who">
               <b>{{ r.userNickname }}</b>
             </div>

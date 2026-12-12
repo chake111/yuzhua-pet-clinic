@@ -4,6 +4,8 @@ import { createRenderer, nextTick, reactive, ref, shallowRef, effectScope } from
 import { matchedRouteKey, routerKey, routeLocationKey } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { useDialogDirtyGuard } from '../src/composables/useDialogDirtyGuard.ts'
+import { bookingIntent } from '../src/domain/bookingIntent.ts'
+import { usePetDraft } from '../src/composables/usePetDraft.ts'
 import { useFormDraft } from '../src/composables/useFormDraft.ts'
 import { useSafeBack } from '../src/composables/useSafeBack.ts'
 import { useRouteQuerySync } from '../src/composables/useRouteQuerySync.ts'
@@ -154,4 +156,46 @@ test('共享未读请求，待接诊和有未读消息的会话分别计数，�
   await clinicalHistory(11,{appointmentId:9})
   assert.match(requests[2],/11\/clinical\?sessionId=42/)
   assert.match(requests[3],/pet\/11\?appointmentId=9/)
+})
+
+test('换宠物时立即保存原症状和图片，新宠物重置授权，切回时只恢复本宠物草稿', t => {
+  globals(t)
+  localStorage.yuzhua_client_token = 'pet-test'
+  window.confirm = () => true
+  const form = reactive({ petId: 11, symptom: '', images: '' })
+  let details
+  const { app } = setupPage(t, () => {
+    details = usePetDraft(form, 'book:7', 13)
+  })
+  details.draft.start()
+  form.symptom = '症状一'
+  form.images = '附件一'
+  details.shareHistory.value = true
+  details.shareSummary.value = true
+  form.petId = 12
+  assert.deepEqual([form.symptom, form.images, details.shareHistory.value, details.shareSummary.value], ['', '', false, false])
+  form.symptom = '症状二'
+  form.petId = 11
+  assert.deepEqual([form.symptom, form.images], ['症状一', '附件一'])
+  assert.equal(draftStore('client', 13, 'consult:7:pet:11').read(), null)
+  assert.equal(draftStore('client', 14, 'book:7:pet:11').read(), null)
+  app.unmount()
+})
+
+test('丢失响应时刷新能恢复旧键和原始负载，换账号不可读，迟到回执不清除另约意图', t => {
+  globals(t)
+  const input = { doctorId: 7, petId: 1, scheduleId: 2, symptom: '模拟', conditionVersion: '9' }
+  const first = bookingIntent(11).start(input, '测试时间')
+  input.symptom = '修改中'
+  const refreshed = bookingIntent(11)
+  assert.equal(refreshed.read().key, first.key)
+  assert.equal(refreshed.retry(first).symptom, '模拟')
+  assert.equal(bookingIntent(12).read(), null)
+  assert.throws(() => refreshed.start(input, '另一个院区'), /核对/)
+  refreshed.clear(first)
+  const next = refreshed.start(input, '另约')
+  refreshed.clear(first)
+  assert.equal(refreshed.read().key, next.key)
+  refreshed.clear(next)
+  assert.equal(refreshed.read(), null)
 })

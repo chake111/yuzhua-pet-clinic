@@ -35,21 +35,21 @@ public class AdminRecordController {
     private final MedicalRecordService recordService;
 
     @Operation(operationId = "adminRecordPage", summary = "病历分页（医生账号自动限定为本人）")
-    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @RequireRole(value = {AdminRole.ADMIN, AdminRole.DOCTOR}, allowClinicAdmin = false)
     @GetMapping("/page")
     public Result<PageResult<MedicalRecordVo>> page(RecordQuery query) {
         return Result.ok(recordService.pageForStaff(query));
     }
 
     @Operation(operationId = "adminRecordOfAppointment", summary = "某张预约单上的病历，未写则为空")
-    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @RequireRole(value = {AdminRole.ADMIN, AdminRole.DOCTOR}, allowClinicAdmin = false)
     @GetMapping("/appointment/{appointmentId}")
     public OptionalResult<MedicalRecordVo> ofAppointment(@PathVariable Long appointmentId) {
         return OptionalResult.of(recordService.ofAppointmentForStaff(appointmentId));
     }
 
     @Operation(operationId = "adminRecordDetail", summary = "病历详情")
-    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @RequireRole(value = {AdminRole.ADMIN, AdminRole.DOCTOR}, allowClinicAdmin = false)
     @GetMapping("/{id}")
     public Result<MedicalRecordVo> detail(@PathVariable Long id) {
         return Result.ok(recordService.detail(id));
@@ -63,7 +63,7 @@ public class AdminRecordController {
     }
 
     @Operation(operationId = "adminPetRecordHistory", summary = "当前接诊的宠物既往病历")
-    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @RequireRole(value = {AdminRole.ADMIN, AdminRole.DOCTOR}, allowClinicAdmin = false)
     @GetMapping("/pet/{petId}")
     public Result<PageResult<MedicalRecordVo>> history(@PathVariable Long petId,
             @RequestParam(required = false) @Nullable Long appointmentId,

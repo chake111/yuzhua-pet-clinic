@@ -6,6 +6,9 @@ import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
 import com.yuzhua.domain.enums.EnableStatus;
 import com.yuzhua.dto.PageQuery;
+import com.yuzhua.dto.CancelForm;
+import com.yuzhua.service.ClinicCancellationService;
+import com.yuzhua.vo.ClinicCancellationVo;
 import com.yuzhua.dto.ScheduleBatchForm;
 import com.yuzhua.dto.ScheduleEditForm;
 import com.yuzhua.dto.ScheduleForm;
@@ -41,6 +44,13 @@ import java.time.LocalDate;
 public class ScheduleController {
 
     private final DoctorScheduleService scheduleService;
+    private final ClinicCancellationService cancellations;
+
+    @Operation(operationId = "adminScheduleCancelClinic", summary = "整场停诊，关闭待诊预约并发起退款")
+    @PostMapping("/{id}/cancel-clinic")
+    public Result<ClinicCancellationVo> cancelClinic(@PathVariable Long id, @Valid @RequestBody CancelForm req) {
+        return Result.ok(cancellations.cancel(id, req.reason()));
+    }
 
     @Operation(operationId = "adminSchedulePage", summary = "排班分页")
     @GetMapping("/page")
@@ -76,11 +86,11 @@ public class ScheduleController {
         return EmptyResult.ok("已保存");
     }
 
-    @Operation(operationId = "adminScheduleStop", summary = "停诊：关号但保留已成交预约")
+    @Operation(operationId = "adminScheduleStop", summary = "停止放号，保留已有预约")
     @PutMapping("/{id}/stop")
     public EmptyResult stop(@PathVariable Long id) {
         scheduleService.stopClinic(id);
-        return EmptyResult.ok("已停诊");
+        return EmptyResult.ok("已停止放号");
     }
 
     @Operation(operationId = "adminScheduleResume", summary = "恢复排班出诊状态，保留当前号源余量")

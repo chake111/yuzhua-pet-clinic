@@ -125,7 +125,7 @@ onMounted(() => {
       </div>
       <template v-else-if="order?.status === 2 && !order.isReviewed">
         <section class="pc-card who">
-          <el-avatar :size="44" :src="order.doctorAvatar" alt="">{{ order.doctorName?.[0] }}</el-avatar>
+          <el-avatar :size="44" :src="$imageUrl(order.doctorAvatar)" alt="">{{ order.doctorName?.[0] }}</el-avatar>
           <div class="w1">
             <b>{{ order.doctorName }}</b>
             <span class="pc-muted">{{ order.doctorTitle }} {{ order.departmentName }}</span>
@@ -148,7 +148,7 @@ onMounted(() => {
           <el-input ref="comment" v-model="form.content" @input="invalid = false" type="textarea" :rows="5" maxlength="500" show-word-limit
                     aria-label="就诊体验" placeholder="分享医生沟通、候诊和诊疗过程中的感受" />
           <p class="lb sub">上传图片</p>
-          <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" />
+          <ImageUpload purpose="REVIEW" @pending="uploadPending = $event" v-model="form.images" :max="6" />
           <label class="anon">
             <el-switch v-model="form.isAnonymous" :active-value="1" :inactive-value="0" aria-label="匿名评价" />
             <span class="pc-muted">匿名评价</span>

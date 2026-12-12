@@ -1,0 +1,6 @@
+services:
+  backend:
+    environment:
+      YUZHUA_BOOKING_PREDEDUCT: "${YUZHUA_BOOKING_PREDEDUCT:-true}"
+    deploy:
+      replicas: 2

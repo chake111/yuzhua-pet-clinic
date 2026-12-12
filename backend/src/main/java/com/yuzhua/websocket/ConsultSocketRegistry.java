@@ -17,10 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 在线连接登记表。
  *
- * 刻意做成内存结构而不是"会话粘在某个节点上"：单店单机部署，
- * 没有水平扩容需求，所以不需要 Redis 发布订阅来转发消息。
- * 一旦要上多实例，把这个类抽成接口、换一种实现即可，协议层不用动。
- *
+ * 本节点维护真实连接。Redis 负责跨节点代次和在线租约。
  * 一个账号只保留一条连接：同一账号重复连接时后来者顶掉前者
  * （前端刷新页面就会重连，两条连接会让消息重复推送）。
  */
@@ -33,6 +30,7 @@ public class ConsultSocketRegistry implements DoctorPresenceGateway {
     @RequiredArgsConstructor
     public static class Conn {
         private final String key;
+        private final String generation = java.util.UUID.randomUUID().toString();
         private final LoginUser user;
         private final @Nullable WebSocketSession ws;
         private final Set<Long> rooms = ConcurrentHashMap.newKeySet();
@@ -41,7 +39,7 @@ public class ConsultSocketRegistry implements DoctorPresenceGateway {
     /** 生成账号维度连接键（供 {@link #open} 顶替旧连接并防跨端碰撞）；{@code typ} 为空回退 {@code "UNKNOWN"}，{@code id} 须非空以免碰撞成 {@code typ + ":null"}。 */
     public static String keyOf(LoginUser u) {
         String typ = u.getTyp() == null ? "UNKNOWN" : u.getTyp().code();
-        return typ + ":" + u.getId();
+        return u.getWorkspaceId() + ":" + typ + ":" + u.getId();
     }
 
     /** 原子替换同账号键的映射（非幂等，重复登记必顶替前连接）；仅返回旧连接而不关闭，调用方须主动关闭以防重复推送。 */
@@ -77,6 +75,10 @@ public class ConsultSocketRegistry implements DoctorPresenceGateway {
      */
     public boolean leaveRoom(Conn conn, Long roomId) {
         return conn.getRooms().remove(roomId);
+    }
+
+    List<Conn> snapshot() {
+        return List.copyOf(conns.values());
     }
 
     /** 返回当前订阅了指定会话房间的连接快照列表。 */

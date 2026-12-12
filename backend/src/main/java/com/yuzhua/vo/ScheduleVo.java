@@ -28,6 +28,13 @@ public record ScheduleVo(
         @Nullable String departmentName,
         @Nullable BigDecimal consultationFee,
         @Nullable Boolean doctorAvailable,
-        @Nullable Long refNum
+        @Nullable Long refNum,
+        @Nullable LocalDateTime bookingCutoff,
+        @Nullable LocalDateTime checkinOpenAt,
+        @Nullable LocalDateTime checkinDeadline,
+        @Nullable LocalDateTime clinicCancelledAt,
+        LocalDateTime serverTime,
+        @Nullable String conditionVersion,
+        @Nullable Long clinicId
 ) {
 }

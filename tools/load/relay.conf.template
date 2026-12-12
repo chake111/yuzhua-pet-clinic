@@ -1,0 +1,27 @@
+# Temporary loopback-only proxy for the two-node timing probe.
+map $server_port $target_host {
+  8080 ${BACKEND_ONE};
+  8081 ${BACKEND_TWO};
+}
+map $http_host $incoming_port {
+  default 80;
+  ~:(?<requested_port>[0-9]+)$ $requested_port;
+}
+server {
+  listen 8080;
+  listen 8081;
+  resolver 127.0.0.11 valid=3s;
+  access_log off;
+  location /api/ {
+    proxy_pass http://$target_host:8081;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto http;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Port $incoming_port;
+    proxy_set_header Forwarded "";
+  }
+}

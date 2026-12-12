@@ -21,6 +21,7 @@ public class AdminUser {
 
     @TableId(type = IdType.AUTO)
     private @Nullable Long id;
+    private @Nullable Long clinicId;
 
     private @Nullable String username;
 

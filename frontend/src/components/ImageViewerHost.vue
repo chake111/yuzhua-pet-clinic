@@ -105,7 +105,7 @@ watch([active, viewerKey, () => imageViewer.index], async () => {
 
 <template>
   <el-image-viewer v-if="active" :key="viewerKey"
-                   :url-list="imageViewer.urls" :initial-index="imageViewer.index"
+                   :url-list="imageViewer.urls.map($imageUrl)" :initial-index="imageViewer.index"
                    :infinite="multi" :zoom-rate="1.15" :max-scale="7" :min-scale="0.3"
                    teleported hide-on-click-modal
                    @close="closeImageViewer" @switch="onViewerSwitch">

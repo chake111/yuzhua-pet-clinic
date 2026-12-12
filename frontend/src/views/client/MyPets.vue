@@ -109,7 +109,7 @@ onMounted(() => {
       <template v-else>
         <article v-for="p in rows" :key="p.id" class="pc-card pet">
           <header class="identity">
-            <el-avatar :size="56" :src="p.avatar" shape="square" class="avatar" alt="">{{ p.name?.[0] }}</el-avatar>
+            <el-avatar :size="56" :src="$imageUrl(p.avatar)" shape="square" class="avatar" alt="">{{ p.name?.[0] }}</el-avatar>
             <div class="info">
               <h2>{{ p.name }}</h2>
               <p class="breed pc-muted">{{ p.species }} · {{ p.breed || '品种未填' }}</p>

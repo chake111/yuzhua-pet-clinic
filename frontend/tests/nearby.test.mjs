@@ -1,0 +1,65 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  area, chooseArea, clinicId, clinicMap, clinicOrder, clinics, confirmClinicDistance,
+  distanceLabel, locate, mode, straightLineKm, useExample
+} from '../src/composables/nearby.ts'
+
+const point = { latitude: 31.1, longitude: 121.1 }
+const near = { ...point, id: 2, name: '北院', area: '北', status: 1 }
+const far = { ...point, latitude: 32, id: 1, name: '南院', area: '南', status: 1, address: '测试路' }
+clinics.value = [far, near, { ...near, id: 3, status: 0 }]
+
+function geo(getCurrentPosition) {
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+}
+
+test('定位回调迟到时保持手选，模拟位置不触发当前地点距离提醒', async () => {
+  let resolve
+  geo(fn => { resolve = fn })
+  locate()
+  assert.equal(mode.value, 'pending')
+  chooseArea('南', 1)
+  resolve({ coords: point })
+  assert.equal(mode.value, 'manual')
+  assert.equal(area.value, '南')
+  assert.equal(clinicId.value, 1)
+  assert.deepEqual(clinicOrder.value, [1])
+  assert.equal(distanceLabel(far), '')
+  assert.equal(await confirmClinicDistance(far.id, 2), true)
+  useExample(near)
+  assert.match(distanceLabel(far), /模拟/)
+  assert.equal(await confirmClinicDistance(far.id, 2), true)
+})
+
+test('拒绝、超时和浏览器异常时仍可继续浏览', () => {
+  for (const [code, expected] of [[1, 'denied'], [2, 'unavailable'], [3, 'unavailable']]) {
+    geo((_, fail) => fail({ code }))
+    locate(true)
+    assert.equal(mode.value, expected)
+    assert.deepEqual(clinicOrder.value, [])
+  }
+  geo(() => { throw Error('denied') })
+  locate(true)
+  assert.equal(mode.value, 'unavailable')
+})
+
+test('只传营业院区排序，地图只带目标坐标，远距确认允许取消和重试', async () => {
+  let prompts = 0
+  globalThis.window = { confirm: () => ++prompts > 1 }
+  geo(fn => fn({ coords: point }))
+  locate(true)
+  assert.deepEqual(clinicOrder.value, [2, 1])
+  assert.equal(straightLineKm(point, near), 0)
+  assert.match(distanceLabel(near), /0 米/)
+  assert.match(distanceLabel(far), /100.1 公里/)
+  assert.equal(new URL(clinicMap(far)).searchParams.get('position'), '121.1,32')
+  assert.equal(await confirmClinicDistance(near.id, 1), true)
+  assert.equal(await confirmClinicDistance(far.id, 1), false)
+  assert.equal(await confirmClinicDistance(far.id, 1), true)
+  assert.equal(await confirmClinicDistance(far.id, 1), true)
+  assert.equal(prompts, 2)
+  assert.equal(await confirmClinicDistance(far.id, 2), true)
+  assert.equal(prompts, 3)
+  delete globalThis.window
+})

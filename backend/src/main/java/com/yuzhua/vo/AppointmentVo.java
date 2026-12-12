@@ -51,6 +51,16 @@ public record AppointmentVo(
         @Nullable LocalDateTime payDeadline,
         @Nullable Long recordId,
         @Nullable String userNickname,
-        @Nullable String userPhone
+        @Nullable String userPhone,
+        @Nullable LocalDateTime bookingCutoff,
+        @Nullable LocalDateTime checkinOpenAt,
+        @Nullable LocalDateTime checkinDeadline,
+        @Nullable LocalDateTime checkedInAt,
+        String checkinStatus,
+        @Nullable String refundStatus,
+        @Nullable String paymentState,
+        boolean paymentEnabled,
+        @Nullable Long serviceItemId,
+        LocalDateTime serverTime
 ) {
 }

@@ -13,10 +13,13 @@ import com.yuzhua.entity.Pet;
 import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
+import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
+import com.yuzhua.security.WorkspaceRegistry;
 import com.yuzhua.vo.PetVo;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
 
     private final SysUserMapper sysUserMapper;
     private final FileStorageService fileStorage;
+    private final JdbcTemplate db;
 
     public List<PetVo> listMine() {
         return list(Wrappers.<Pet>lambdaQuery()
@@ -49,6 +53,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     /** 事务内校验并创建当前登录用户的宠物档案，有生日时按生日推算月龄。 */
     @Transactional
     public PetVo create(PetForm form) {
+        WorkspaceRegistry.requireActiveForWrite(db, ClinicContext.workspaceId());
         validate(form);
         Pet pet = new Pet();
         pet.setUserId(UserContext.requireId());
@@ -69,6 +74,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         pet.setMedicalHistory(form.getMedicalHistory());
         pet.setRemark(form.getRemark());
         save(pet);
+        fileStorage.bind(pet.getAvatar(), "PET", pet.getId(), null);
         return toVo(pet, null);
     }
 
@@ -85,11 +91,12 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     @Transactional
     public void remove(Long id) {
         requireOwned(id);
-        removeById(id);
+        archive(id);
     }
 
     public Pet requireOwned(Long id) {
-        Pet pet = getById(id);
+        WorkspaceRegistry.requireActiveForWrite(db, ClinicContext.workspaceId());
+        Pet pet = baseMapper.lockPet(id);
         if (pet == null || !Objects.equals(pet.getUserId(), UserContext.requireId())) {
             throw BizException.notFound("宠物档案");
         }
@@ -97,7 +104,7 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     }
 
     public List<PetVo> listByUser(Long userId) {
-        return list(Wrappers.<Pet>lambdaQuery()
+        return list(ServiceRelationships.pets(Wrappers.<Pet>lambdaQuery())
                 .eq(Pet::getUserId, userId)
                 .orderByDesc(Pet::getCreateTime))
                 .stream()
@@ -108,9 +115,9 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
 
     public PageResult<PetVo> pageForAdmin(PetQuery q) {
         String kw = q.getKeyword() == null || q.getKeyword().isBlank() ? null : q.getKeyword().trim();
-        LambdaQueryWrapper<Pet> qw = Wrappers.<Pet>lambdaQuery();
+        LambdaQueryWrapper<Pet> qw = ServiceRelationships.pets(Wrappers.<Pet>lambdaQuery());
         if (kw != null) {
-            List<Long> ownerIds = sysUserMapper.selectList(Wrappers.<SysUser>lambdaQuery()
+            List<Long> ownerIds = sysUserMapper.selectList(ServiceRelationships.users(Wrappers.<SysUser>lambdaQuery())
                             .like(SysUser::getNickname, kw)
                             .or().like(SysUser::getPhone, kw))
                     .stream().map(SysUser::getId).toList();
@@ -167,13 +174,21 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
                 .set(form.isBirthdaySubmitted(), Pet::getBirthday, form.getBirthday())
                 .set(clearManualAge && row.getAgeMonth() == null, Pet::getAgeMonth, null)
                 .set(form.isWeightSubmitted(), Pet::getWeight, form.getWeight()));
+        fileStorage.bind(row.getAvatar(), "PET", id, null);
     }
 
     /** 后台逻辑删除宠物档案（不校验本人归属）；历史业务单仍保留末次宠物展示信息。 */
     @Transactional
     public void removeByAdmin(Long id) {
-        if (getById(id) == null) {
+        if (baseMapper.lockPet(id) == null) {
             throw BizException.notFound("宠物档案");
+        }
+        archive(id);
+    }
+
+    private void archive(Long id) {
+        if (baseMapper.activeVisit(id) != null || baseMapper.activeChat(id) != null) {
+            throw new BizException("该宠物仍有预约或问诊，请先处理后再删除档案");
         }
         removeById(id);
     }
@@ -209,6 +224,12 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     }
 
     public static PetVo toVo(Pet p, @Nullable SysUser owner) {
+        if (UserContext.isClinicAdmin()) {
+            return new PetVo(Objects.requireNonNull(p.getId()), Objects.requireNonNull(p.getUserId()),
+                    Objects.requireNonNull(p.getName()), Objects.requireNonNull(p.getSpecies()),
+                    p.getBreed(), p.getGender(), null, p.getAgeMonth(), null, null, null, null, null, null,
+                    null, null, null, null, owner == null ? null : owner.getNickname(), owner == null ? null : owner.getPhone());
+        }
         return new PetVo(
                 Objects.requireNonNull(p.getId()),
                 Objects.requireNonNull(p.getUserId()),

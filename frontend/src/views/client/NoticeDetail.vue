@@ -60,7 +60,7 @@ onMounted(() => {
           </div>
           <button v-if="row.cover" type="button" class="cover-btn" :aria-label="`放大查看封面：${row.title}`"
                   @click="openImageViewer(row.cover, 0, { title: row.title })">
-            <el-image :src="row.cover" fit="cover" class="cover" alt="" />
+            <el-image :src="$imageUrl(row.cover)" fit="cover" class="cover" alt="" />
           </button>
           <p v-if="row.summary" class="sum">{{ row.summary }}</p>
           <div class="body">{{ row.content }}</div>

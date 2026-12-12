@@ -9,6 +9,7 @@ public enum CancelSource implements CodedEnum<String> {
     USER("USER"),
     DOCTOR("DOCTOR"),
     ADMIN("ADMIN"),
+    CLINIC("CLINIC"),
     SYSTEM("SYSTEM");
 
     @EnumValue

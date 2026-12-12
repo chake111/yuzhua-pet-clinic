@@ -272,7 +272,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
           </el-col>
         </el-row>
         <el-form-item label="封面">
-          <ImageUpload v-model="form.cover" :max="1" kind="admin" />
+          <ImageUpload purpose="NOTICE" v-model="form.cover" :max="1" kind="admin" />
         </el-form-item>
         <el-form-item label="摘要"><el-input v-model="form.summary" type="textarea" :rows="2" maxlength="120" show-word-limit /></el-form-item>
         <el-form-item label="正文" :required="form.status === 1">

@@ -39,6 +39,25 @@ public class FileStorageService {
 
     private final AppProperties props;
     private final UsableSpace usableSpace;
+    private @Nullable FileBinder binder;
+
+    @Autowired(required = false)
+    void configureBinder(FileBinder binder) {
+        this.binder = binder;
+    }
+
+    public void bind(@Nullable String urls, String purpose, @Nullable Long targetId, @Nullable Long clinicId) {
+        if (urls == null || urls.isBlank()) return;
+        for (String ref : urls.split(",", -1)) {
+            if (ref.startsWith(FileBinder.PREFIX)) {
+                FileBinder binding = binder;
+                if (binding == null || targetId == null) throw new BizException("图片绑定失败，请重新上传");
+                binding.bind(ref, purpose, targetId, clinicId);
+            } else {
+                requireUploadUrl(ref);
+            }
+        }
+    }
 
     @Autowired
     public FileStorageService(AppProperties props) {
@@ -56,6 +75,7 @@ public class FileStorageService {
     }
 
     public String store(MultipartFile file) {
+        if (binder != null) throw new BizException("请使用临时上传链接");
         if (file == null || file.isEmpty()) {
             throw new BizException("请选择要上传的文件");
         }
@@ -104,7 +124,9 @@ public class FileStorageService {
     }
 
     private void requireUploadUrl(String url) {
+        if (binder != null && url.matches("/api/common/files/[a-f0-9]{32}/access")) return;
         String prefix = props.getUpload().getUrlPrefix() + "/";
+        if (binder != null && !url.startsWith(prefix + "seed/")) throw new BizException("请重新上传图片");
         if (url.startsWith(prefix)) {
             String path = url.substring(prefix.length());
             if (UPLOAD_PATH.matcher(path).matches() && !path.startsWith("/") && !path.endsWith("/")
@@ -117,24 +139,28 @@ public class FileStorageService {
 
     private void requireImageHeader(MultipartFile file, String ext) {
         try (InputStream input = file.getInputStream()) {
-            byte[] header = input.readNBytes(IMAGE_HEADER_READ_BYTES);
-            String text = new String(header, StandardCharsets.ISO_8859_1);
-            boolean matches = switch (ext) {
-                case "jpg", "jpeg" -> header.length >= JPEG_MAGIC_LEN
-                        && (header[0] & UNSIGNED_BYTE_MASK) == JPEG_SOI_0
-                        && (header[1] & UNSIGNED_BYTE_MASK) == JPEG_SOI_1
-                        && (header[2] & UNSIGNED_BYTE_MASK) == JPEG_SOI_0;
-                case "png" -> text.startsWith("\u0089PNG\r\n\u001a\n");
-                case "gif" -> text.startsWith("GIF87a") || text.startsWith("GIF89a");
-                case "webp" -> header.length == IMAGE_HEADER_READ_BYTES
-                        && text.startsWith("RIFF") && text.substring(WEBP_TAG_OFFSET).equals("WEBP");
-                default -> false;
-            };
-            if (!matches) {
-                throw new BizException("图片内容与文件格式不符，请重新选择图片");
-            }
+            requireImageHeader(input.readNBytes(IMAGE_HEADER_READ_BYTES), ext);
         } catch (IOException e) {
             throw new BizException("无法读取图片，请重新选择");
+        }
+    }
+
+    static void requireImageHeader(byte[] data, String ext) {
+        byte[] header = java.util.Arrays.copyOf(data, Math.min(data.length, IMAGE_HEADER_READ_BYTES));
+        String text = new String(header, StandardCharsets.ISO_8859_1);
+        boolean matches = switch (ext) {
+            case "jpg", "jpeg" -> header.length >= JPEG_MAGIC_LEN
+                    && (header[0] & UNSIGNED_BYTE_MASK) == JPEG_SOI_0
+                    && (header[1] & UNSIGNED_BYTE_MASK) == JPEG_SOI_1
+                    && (header[2] & UNSIGNED_BYTE_MASK) == JPEG_SOI_0;
+            case "png" -> text.startsWith("\u0089PNG\r\n\u001a\n");
+            case "gif" -> text.startsWith("GIF87a") || text.startsWith("GIF89a");
+            case "webp" -> header.length == IMAGE_HEADER_READ_BYTES
+                    && text.startsWith("RIFF") && text.substring(WEBP_TAG_OFFSET).equals("WEBP");
+            default -> false;
+        };
+        if (!matches) {
+            throw new BizException("图片内容与文件格式不符，请重新选择图片");
         }
     }
 

@@ -1,0 +1,68 @@
+"""Exercise the release database gate on a disposable, network-isolated MySQL."""
+import pathlib
+import re
+import secrets
+import subprocess
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BASE = "a5cc270"
+SCRIPT = (ROOT / ".github/scripts/deploy-release.sh").read_text(encoding="utf-8")
+PROBE = SCRIPT.split("<<'SQL'\n", 1)[1].split("\nSQL\n", 1)[0].encode()
+
+
+def run(*args, **opts):
+    return subprocess.check_output(args, cwd=ROOT, timeout=100, **opts)
+
+
+def test():
+    parts = [(ROOT / f"sql/migrations/20261212_v5_{part}.sql").read_text(encoding="utf-8") for part in "abcd"]
+    init = (ROOT / "sql/01_schema.sql").read_text(encoding="utf-8").split("-- V5 generated migrations\n", 1)
+    if len(init) != 2 or init[1].strip() != "\n".join(parts).strip():
+        raise RuntimeError("fresh schema and incremental migrations have diverged")
+    password = secrets.token_hex(20)
+    container = run("docker", "run", "--rm", "--network", "none", "--detach",
+                    "--tmpfs", "/var/lib/mysql", "-e", "MYSQL_ROOT_PASSWORD=" + password,
+                    "mysql:8.4").decode().strip()
+    if not re.fullmatch("[0-9a-f]{64}", container):
+        raise RuntimeError("missing fixture id")
+
+    def sql(data, *args):
+        return run("docker", "exec", "-i", "-e", "MYSQL_PWD=" + password, container,
+                   "mysql", "-h127.0.0.1", "-uroot", "--default-character-set=utf8mb4",
+                   "--batch", "--skip-column-names", *args, input=data).strip()
+
+    def verify(version):
+        actual = sql(PROBE, "yuzhua")
+        if actual != str(version).encode():
+            raise RuntimeError(f"expected {version}, got {actual!r}")
+        print("Schema detector", version)
+        if version == 5:
+            checks = (ROOT / "sql/checks/v5-consistency.sql").read_bytes()
+            failures = sql(checks, "yuzhua")
+            if failures:
+                raise RuntimeError(f"data consistency check failed: {failures!r}")
+
+    try:
+        for _ in range(100):
+            ready = subprocess.run(["docker", "exec", "-e", "MYSQL_PWD=" + password, container,
+                                    "mysqladmin", "-uroot", "-h127.0.0.1", "ping"],
+                                   capture_output=True, timeout=10)
+            if ready.returncode == 0:
+                break
+            time.sleep(1)
+        for name in ("01_schema.sql", "02_data.sql"):
+            sql(run("git", "show", f"{BASE}:sql/{name}"))
+        verify(4)
+        for part in "abcd":
+            sql((ROOT / f"sql/migrations/20261212_v5_{part}.sql").read_bytes(), "yuzhua")
+            verify(5 if part == "d" else 0)
+        for name in ("01_schema.sql", "02_data.sql"):
+            sql((ROOT / "sql" / name).read_bytes())
+        verify(5)
+    finally:
+        run("docker", "stop", container)
+
+
+if __name__ == "__main__":
+    test()

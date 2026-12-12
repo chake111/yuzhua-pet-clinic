@@ -3,6 +3,7 @@ package com.yuzhua.task;
 import com.yuzhua.common.TraceIdFilter;
 import com.yuzhua.props.AppProperties;
 import com.yuzhua.service.AppointmentService;
+import com.yuzhua.service.PaymentRecovery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -25,6 +26,13 @@ public class AppointmentSweepTask {
     private final AppointmentService appointmentService;
     private final SchedulerLease schedulerLease;
     private final AppProperties props;
+    private final PaymentRecovery recovery;
+
+    @Scheduled(fixedDelay = 5000, initialDelay = 2000)
+    public void visitDeadlines() {
+        TraceIdFilter.runWithTraceId(() -> withLease("appointment.visit-deadline", () ->
+                recovery.missedVisits().forEach(recovery::process)));
+    }
 
     /** 按固定延迟清扫超时未支付订单并释放号源；单笔失败不影响同批后续订单。 */
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
@@ -33,7 +41,7 @@ public class AppointmentSweepTask {
                 sweep("未支付超时", appointmentService.unpaidOverdueIds(), appointmentService::expireOne)));
     }
 
-    /** 每日 00:30 及应用就绪后将过就诊日仍待接诊的已支付订单标为未到诊（不退号不退款）。 */
+    /** 应用就绪及每日补扫历史预约，报到截止和履约状态由服务层复核。 */
     @Scheduled(cron = "0 30 0 * * ?")
     @EventListener(ApplicationReadyEvent.class)
     public void markMissed() {

@@ -13,6 +13,7 @@ import { dayLabel, money, toDate } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import type { DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
+import { clinicMap, clinics, distanceLabel, listClinics, locate } from '@/composables/nearby'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -23,6 +24,12 @@ const store = useUserStore()
 const id = Number(route.params.id)
 
 const doctor = ref<DoctorVo | null>(null)
+const online = route.query.serviceMode === 'ONLINE'
+const clinic = computed(() => clinics.value.find(c => c.id === doctor.value?.clinicId))
+if (!online) onMounted(() => {
+  locate()
+  void listClinics().catch(() => undefined)
+})
 const loader = createViewLoader(true)
 const phase = computed(() =>
   resolveViewPhase({
@@ -41,7 +48,7 @@ const slots = ref<ScheduleVo[]>([])
 const reviews = ref<ReviewVo[]>([])
 const reviewTotal = ref(0)
 const reviewPage = ref(1)
-const days = ref(7)
+const days = ref(route.query.date ? 30 : 7)
 
 const { groupedDays: grouped, isBookable: bookable, isEnded } = useDoctorSchedules(slots, { doctorStatus: computed(() => doctor.value?.status) })
 const specialty = computed(() =>
@@ -52,11 +59,11 @@ function dayRemain(g: DateSlotGroup<ScheduleVo>): number {
   return g.list.reduce((n, s) => n + (bookable(s) ? (s.remainNum ?? 0) : 0), 0)
 }
 
-const selectedDate = ref('')
+const selectedDate = ref(typeof route.query.date === 'string' ? route.query.date : '')
 const currentDay = computed(() => grouped.value.find((g) => g.date === selectedDate.value) || null)
 
 function firstBookable(list?: readonly ScheduleVo[]): ScheduleVo | null {
-  return (list || []).find(bookable) || null
+  return (list || []).find(s => bookable(s) && (!route.query.period || s.period === Number(route.query.period))) || null
 }
 const nextSlot = computed(() => firstBookable(currentDay.value?.list))
 
@@ -79,20 +86,23 @@ function pickDate(): void {
   selectedDate.value = first?.date || ''
 }
 
+function visitPath(scheduleId?: number) {
+  const { petId, referralId, serviceItemId } = route.query
+  return router.resolve({ path: '/book/' + id, query: { scheduleId, petId, referralId, serviceItemId } }).fullPath
+}
+
 function goBook(s: ScheduleVo): void {
   if (!bookable(s)) return
   if (!store.logged) {
     ElMessage.info('请先登录后挂号')
-    void router.push({ path: '/login', query: { redirect: `/book/${id}?scheduleId=${s.id}` } })
+    void router.push({ path: '/login', query: { redirect: visitPath(s.id) } })
     return
   }
-  void router.push(`/book/${id}?scheduleId=${s.id}`)
+  void router.push(visitPath(s.id))
 }
 
-const consultPath = computed(() => `/consult/new/${id}`)
-const bookNextPath = computed(() =>
-  nextSlot.value ? `/book/${id}?scheduleId=${nextSlot.value.id}` : `/book/${id}`
-)
+const consultPath = computed(() => router.resolve({ path: '/consult/new/' + id, query: { petId: route.query.petId } }).fullPath)
+const bookNextPath = computed(() => visitPath(nextSlot.value?.id))
 
 function onCtaClick(
   event: MouseEvent,
@@ -133,7 +143,7 @@ onMounted(() => {
 
 async function load(): Promise<void> {
   const res = await loader.run(async () => {
-    const [d, s] = await Promise.all([doctorDetail(id), doctorSchedules(id, { days: days.value })])
+    const [d, s] = await Promise.all([doctorDetail(id), online ? [] : doctorSchedules(id, { days: days.value })])
     if (!d) return { d: null, s: s || [], rev: null, revFailed: false }
     try {
       const page = await doctorReviews(id, { pageNum: reviewPage.value, pageSize: 5 })
@@ -192,7 +202,7 @@ async function load(): Promise<void> {
     <template v-else-if="doctor">
       <section class="pc-card profile">
         <div class="profile-main">
-          <el-avatar :size="76" :src="doctor.avatar" class="ava" alt="">{{ doctor.name?.[0] }}</el-avatar>
+          <el-avatar :size="76" :src="$imageUrl(doctor.avatar)" class="ava" alt="">{{ doctor.name?.[0] }}</el-avatar>
           <div class="who">
             <h1>
               {{ doctor.name }}
@@ -206,11 +216,11 @@ async function load(): Promise<void> {
           </div>
         </div>
         <p class="rating">
-          <span class="rate-group">
+          <span v-if="doctor.reviewCount" class="rate-group">
             <el-rate :model-value="Number(doctor.rating) || 0" disabled size="small" allow-half />
             <b>{{ Number(doctor.rating || 0).toFixed(1) }} 分</b>
           </span>
-          <span class="pc-muted">{{ doctor.reviewCount || 0 }} 条评价</span>
+          <span class="pc-muted">{{ doctor.reviewCount ? doctor.reviewCount + ' 条评价' : '暂无评价' }}</span>
           <span class="pc-muted">累计接诊 {{ doctor.appointmentCount || 0 }} 次</span>
         </p>
         <div v-if="specialty.length" class="specialty">
@@ -219,6 +229,11 @@ async function load(): Promise<void> {
         </div>
       </section>
 
+      <template v-if="!online">
+      <p v-if="clinic" class="pc-muted">
+        {{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}
+        <a class="el-link" :href="clinicMap(clinic)" target="_blank" rel="noopener noreferrer">虚构院区 · 地图示例</a>
+      </p>
       <div class="sec">
         <h2>近期号源</h2>
         <el-select v-model="days" aria-label="排班日期范围" class="day-range" @change="load">
@@ -252,6 +267,7 @@ async function load(): Promise<void> {
         </template>
         <EmptyState v-else description="近期暂无可预约时段" />
       </div>
+      </template>
 
       <div class="sec">
         <h2>医生简介</h2>
@@ -260,12 +276,12 @@ async function load(): Promise<void> {
 
       <div class="sec">
         <h2 ref="reviewHeading">就诊评价</h2>
-        <span class="pc-muted">{{ Number(doctor.rating || 0).toFixed(1) }} · {{ reviewTotal }} 条</span>
+        <span v-if="reviewTotal && doctor.reviewCount" class="pc-muted">{{ Number(doctor.rating || 0).toFixed(1) }} · {{ reviewTotal }} 条</span>
       </div>
       <div class="revs" :aria-busy="reviewLoading" :class="{ 'pc-refreshing': reviewLoading }">
         <article v-for="r in reviews" :key="r.id" class="rev">
           <div class="rev-h">
-            <el-avatar :size="32" :src="r.userAvatar" alt="">{{ r.userNickname?.[0] }}</el-avatar>
+            <el-avatar :size="32" :src="$imageUrl(r.userAvatar)" alt="">{{ r.userNickname?.[0] }}</el-avatar>
             <div class="rev-who">
               <div class="rev-name">
                 <b>{{ r.userNickname }}</b>
@@ -291,7 +307,7 @@ async function load(): Promise<void> {
       </div>
 
       <div class="cta-bar pc-cta-bar">
-        <p class="fee">
+        <p v-if="!online" class="fee">
           <span>到院问诊费</span>
           <b>{{ money(doctor.consultationFee) }}</b>
         </p>
@@ -299,7 +315,7 @@ async function load(): Promise<void> {
         <router-link v-else :to="consultPath" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" size="large" class="consult" @click="onCtaClick($event, navigate, consultPath, '请先登录后发起图文问诊')">图文问诊 免费</el-button>
         </router-link>
-        <router-link v-if="doctor.status === 1" :to="bookNextPath" custom v-slot="{ href, navigate }">
+        <router-link v-if="!online && doctor.status === 1" :to="bookNextPath" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" size="large" type="primary" class="go" @click="onCtaClick($event, navigate, bookNextPath, '请先登录后挂号')">立即挂号</el-button>
         </router-link>
       </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PaymentTicket from './components/PaymentTicket.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
@@ -163,12 +164,15 @@ const cancelByLabel = computed(() => {
   const by = order.value?.cancelBy
   if (by === 'USER') return '你取消了预约'
   if (by === 'DOCTOR') return '医生取消了预约'
+  if (by === 'CLINIC') return '院方停诊，预约已取消'
   if (by === 'ADMIN') return '医院取消了预约'
   if (by === 'SYSTEM') return '超时未支付，系统自动取消'
   return '预约已取消'
 })
 
+const payOpen = ref(false)
 function paymentNotice(o: AppointmentVo): OrderNotice {
+  if (o.paymentState === 'VERIFYING') return { tone: 'warning', body: '正在核实原支付，最多保留号源两分钟。请勿重复付款。' }
   if (missingDeadline.value) {
     return { tone: 'warning', lead: '暂时无法支付', body: '没有获取到支付截止时间，请稍后刷新重试。' }
   }
@@ -184,8 +188,10 @@ function paymentNotice(o: AppointmentVo): OrderNotice {
 
 function cancelNotice(o: AppointmentVo): OrderNotice {
   const parts: string[] = []
+  if (o.refundStatus === 'PENDING') parts.push('原路退款中，可以另约。 ')
+  if (o.refundStatus === 'MANUAL') parts.push('退款需要人工核实，请联系院方。 ')
   if (o.cancelTime) parts.push(`取消于 ${toDateTime(o.cancelTime)}。`)
-  if (viewState.value?.payment === 'refunded') parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
+  if (viewState.value?.payment === 'refunded' || o.refundStatus === 'REFUNDED') parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
   if (o.cancelReason) parts.push(`原因：${o.cancelReason}`)
   return { tone: 'terminated', body: parts.join('') }
 }
@@ -196,6 +202,8 @@ const notice = computed<OrderNotice | null>(() => {
   if (!o || !view) return null
   if (view.needsPayment) return paymentNotice(o)
   if (view.canCancel) {
+    if (o.checkedInAt) return { tone: 'quiet', body: '已报到，请等候接诊。' }
+    if (o.checkinOpenAt && o.checkinDeadline) return { tone: 'quiet', body: '请在 ' + toDateTime(o.checkinOpenAt) + ' 至 ' + toDateTime(o.checkinDeadline) + ' 到院报到。', action: { kind: 'action', label: '取消预约', onClick: () => { void cancel() } } }
     return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { kind: 'action', label: '取消预约', onClick: () => { void cancel() } } }
   }
   if (view.stage === 'accepted') {
@@ -257,6 +265,10 @@ async function load(): Promise<void> {
 
 async function pay(): Promise<void> {
   if (busy.value || !paymentAllowed.value) return
+  if (order.value?.paymentEnabled) {
+    payOpen.value = true
+    return
+  }
   action.value = 'pay'
   try {
     await payAppointment(id)
@@ -298,7 +310,7 @@ onMounted(() => {
   timer = setInterval(() => {
     now.value = Date.now()
     if (document.hidden || loader.loading.value) return
-    if (order.value?.status === 0 && order.value.payStatus === 1 && now.value >= pollAt) {
+    if (((order.value?.status === 0 && order.value.payStatus === 1) || order.value?.refundStatus === 'PENDING') && now.value >= pollAt) {
       pollAt = now.value + (++pollCount < 6 ? 5000 : 30000)
       void load()
     }
@@ -382,6 +394,9 @@ onBeforeUnmount(() => {
         <span v-if="order.queueNo" class="queue">{{ queueLabel }}<b>{{ order.queueNo }}</b></span>
       </div>
 
+      <PaymentTicket v-model="payOpen" :order="order" @closed="load" />
+      <router-link v-if="order.status === 3 && order.cancelReason?.startsWith('院方停诊')" class="go"
+        :to="{ path: '/doctors', query: { departmentId: order.departmentId, serviceItemId: order.serviceItemId } }">改约同科室、同服务的其他医生</router-link>
       <ol class="rail" :class="`t-${viewState?.statusTone}`" :style="{ '--steps': rail.length }" aria-label="预约进度">
         <li
           v-for="(step, i) in rail"
@@ -402,7 +417,7 @@ onBeforeUnmount(() => {
         <div class="row">
           <dt>医生</dt>
           <dd class="doc">
-            <el-avatar :size="32" :src="order.doctorAvatar" alt="">{{ order.doctorName?.[0] }}</el-avatar>
+            <el-avatar :size="32" :src="$imageUrl(order.doctorAvatar)" alt="">{{ order.doctorName?.[0] }}</el-avatar>
             <span class="n">
               <b>{{ order.doctorName }}</b>
               <em v-if="doctorMeta">{{ doctorMeta }}</em>
@@ -413,7 +428,7 @@ onBeforeUnmount(() => {
         <div class="row">
           <dt>宠物</dt>
           <dd class="pet">
-            <el-avatar :size="28" shape="square" :src="order.petAvatar" alt="">{{ order.petName?.[0] }}</el-avatar>
+            <el-avatar :size="28" shape="square" :src="$imageUrl(order.petAvatar)" alt="">{{ order.petName?.[0] }}</el-avatar>
             <b>{{ order.petName }}</b>
             <em>{{ petMeta }}</em>
           </dd>
