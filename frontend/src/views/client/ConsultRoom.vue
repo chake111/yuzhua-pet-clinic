@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -24,19 +25,34 @@ const loading = ref(true)
 const detailsOpen = ref(false)
 const presence = ref('')
 const viewportHeight = ref<number | null>(null)
-// 原因: 关闭问诊后递增 key 强制面板重挂，从库中拉取最新系统消息
-const panelKey = ref(0)
+let revision = 0
 
 const closed = computed(() => session.value?.status === 2)
 
+async function revalidate() {
+  const version = ++revision
+  try {
+    const data = await consultDetail(id)
+    if (version !== revision) return
+    session.value = data
+    failed.value = false
+  } catch (error) {
+    if (version !== revision) return
+    if ([401, 403, 404].includes((error as {code: number}).code)) {
+      session.value = null
+      detailsOpen.value = false
+    }
+    failed.value = true
+    throw error
+  }
+}
+
 async function load(): Promise<void> {
   loading.value = true
-  failed.value = false
   try {
-    session.value = await consultDetail(id)
+    await revalidate()
   } catch {
-    session.value = null
-    failed.value = true
+    // 原因: revalidate 已设置错误态，保留可重试入口
   } finally {
     loading.value = false
   }
@@ -53,7 +69,6 @@ async function closeSession(): Promise<void> {
   await closeConsult(id)
   ElMessage.success('已关闭')
   await load()
-  panelKey.value += 1
 }
 
 function resizeViewport(): void {
@@ -69,6 +84,7 @@ onMounted(() => {
   void load()
   resizeViewport()
   window.visualViewport?.addEventListener('resize', resizeViewport)
+  window.visualViewport?.addEventListener('scroll', resizeViewport)
 })
 onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resizeViewport))
 
@@ -97,7 +113,7 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
     <div class="panel" :aria-busy="!session && loading">
       <LoadFailure v-if="!session && failed" @retry="load" />
       <ChatSkeleton v-else-if="!session && loading" shell kind="client" />
-      <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
+      <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="useUserStore().userId" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
                     :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
                     @status-changed="load" @presence-changed="onPresenceChanged" />
       <EmptyState v-else description="找不到这个问诊会话">

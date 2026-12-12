@@ -25,10 +25,10 @@ watch([() => imageViewer.open, () => imageViewer.index], async () => {
 </script>
 
 <template>
-  <el-image-viewer v-if="imageViewer.open"
+  <el-image-viewer v-if="imageViewer.open && !imageViewer.suspended"
                    :url-list="imageViewer.urls" :initial-index="imageViewer.index"
                    :infinite="multi" :zoom-rate="1.15" :max-scale="7" :min-scale="0.3"
-                   teleport hide-on-click-modal
+                   teleported hide-on-click-modal
                    @close="closeImageViewer" @switch="onViewerSwitch">
     <template #viewer-error="{ src }">
       <div class="failed">
@@ -39,7 +39,7 @@ watch([() => imageViewer.open, () => imageViewer.index], async () => {
       </div>
     </template>
 
-    <div v-if="imageViewer.title || hint" class="cap">
+    <div v-if="imageViewer.title || hint" class="cap" aria-live="polite">
       <b v-if="imageViewer.title">{{ imageViewer.title }}</b>
       <span v-if="hint">{{ hint }}</span>
     </div>

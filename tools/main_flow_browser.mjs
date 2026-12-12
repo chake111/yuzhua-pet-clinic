@@ -168,6 +168,7 @@ async function runConsultFlow({ u, d, base, api, petName }) {
     mimeType: 'image/png',
     buffer: Buffer.from(TINY_PNG_BASE64, 'base64')
   })
+  await u.getByRole('button', { name: '确认发送' }).click()
   const shot = u.locator('button.shot').first()
   await shot.waitFor()
   await shot.click()

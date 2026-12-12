@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 export type ImageViewerOwner = string | symbol | null
 
 export interface ImageViewerState {
+  suspended: boolean
   open: boolean
   urls: string[]
   captions: string[]
@@ -18,6 +19,7 @@ export interface OpenImageViewerOptions {
 }
 
 const viewer = reactive<ImageViewerState>({
+  suspended: false,
   open: false,
   urls: [],
   captions: [],
@@ -43,6 +45,7 @@ export function openImageViewer(
   triggerEl = typeof document !== 'undefined' && typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement
     ? document.activeElement
     : null
+  viewer.suspended = false
   viewer.urls = list
   viewer.captions = captions.length === list.length ? captions.map((c) => c || '') : list.map(() => '')
   viewer.title = title
