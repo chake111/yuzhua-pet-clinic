@@ -328,8 +328,13 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     public PageResult<AppointmentVo> pageMine(@Nullable AppointmentStatus status, PageQuery q) {
+        return pageMine(status, q, null);
+    }
+
+    public PageResult<AppointmentVo> pageMine(@Nullable AppointmentStatus status, PageQuery q, @Nullable Long petId) {
         LambdaQueryWrapper<Appointment> qw = Wrappers.<Appointment>lambdaQuery()
                 .eq(Appointment::getUserId, UserContext.requireId())
+                .eq(petId != null, Appointment::getPetId, petId)
                 .eq(status != null, Appointment::getStatus, status)
                 .orderByDesc(Appointment::getCreateTime);
         return voPage(page(new Page<>(q.getPageNum(), q.getPageSize()), qw), false);
@@ -358,6 +363,13 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 .orderByDesc(Appointment::getAppointmentDate)
                 .orderByAsc(Appointment::getPeriod)
                 .orderByAsc(Appointment::getQueueNo);
+        String keyword = q.getKeyword();
+        if (keyword != null && !keyword.isBlank()) {
+            String term = "%" + keyword.trim() + "%";
+            qw.and(w -> w.like(Appointment::getOrderNo, keyword.trim())
+                    .or().apply("pet_id IN (SELECT id FROM pet WHERE name LIKE {0})", term)
+                    .or().apply("user_id IN (SELECT id FROM sys_user WHERE deleted = 0 AND (nickname LIKE {0} OR phone LIKE {0}))", term));
+        }
         return voPage(page(new Page<>(q.getPageNum(), q.getPageSize()), qw), true);
     }
 

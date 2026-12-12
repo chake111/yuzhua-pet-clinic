@@ -17,6 +17,7 @@ const router = useRouter()
 const loader = createViewLoader(true)
 const loading = loader.loading
 const failed = loader.failed
+const searchInput = ref<HTMLInputElement>()
 const keyword = ref('')
 const showAllDepartments = ref(false)
 const data = reactive<HomeVo>({ departments: [], doctors: [], notices: [] })
@@ -53,7 +54,7 @@ function submitSearch(): void {
 
 function clearKeyword(): void {
   keyword.value = ''
-  submitSearch()
+  searchInput.value?.focus()
 }
 
 onMounted(() => {
@@ -75,7 +76,7 @@ onMounted(() => {
               </span>
             </span>
             <input
-              v-model="keyword"
+              ref="searchInput" v-model="keyword"
               class="el-input__inner"
               type="search"
               name="q"

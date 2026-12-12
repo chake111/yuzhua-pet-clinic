@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useTableColumns } from '@/composables/useTableColumns'
+const { container, visible, pin } = useTableColumns([['医生', 158], ['操作', 180], ['号源', 150], ['就诊日期', 180], ['时段', 150], ['状态', 92], ['科室', 100], ['问诊费', 92]])
+import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
+import { useRoute } from 'vue-router'
+import { previewBatch } from '@/domain/batchPreview'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, ScheduleVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -63,16 +69,27 @@ const loader = createViewLoader(true)
 const { loading } = loader
 const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const doctors = ref<DoctorOption[]>([])
-const range = ref<string[]>([])
+const route = useRoute()
+const openBatchInitially = route.query.batch === '1'
+const range = ref<string[]>(typeof route.query.start === 'string' && typeof route.query.end === 'string' ? [route.query.start, route.query.end] : [])
+const matrix = ref(false)
+const canStop = (row: ScheduleVo) => row.status === 1
+const selected = ref<ScheduleVo[]>([])
+const week = computed(() => Array.from({ length: 7 }, (_, i) => addClinicDays(appliedRange[0] || clinicToday(), i)))
+const doctorsInView = computed(() => [...new Set(rows.value.map(row => row.doctorId))])
+function slotsFor(doctor: number | undefined, day: string) {
+  return rows.value.filter(row => row.doctorId === doctor && row.workDate === day)
+}
 const shortcuts = [
   { text: '今天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(clinicToday()); return [d, d] } },
   { text: '未来 7 天', value: (): [Date, Date] => { const t = clinicToday(); return [clinicDateToLocalDate(t), clinicDateToLocalDate(addClinicDays(t, 6))] } }
 ]
 
 const q = reactive<ScheduleFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: ScheduleFilterState = { ...q }
-let appliedRange: string[] = []
+const appliedRange = reactive<string[]>([...range.value])
 
 const editOpen = ref(false)
 const batchOpen = ref(false)
@@ -93,27 +110,70 @@ const blankBatch = (): BatchDraft => ({
 })
 const batch = reactive<BatchDraft>(blankBatch())
 
+function showBatch() {
+  if (batchOpen.value) return
+  Object.assign(batch, blankBatch(), { doctorId: q.doctorId || doctors.value[0]?.id || null })
+  batchOpen.value = true
+}
+watch(() => route.query.batch, flag => {
+  if (flag !== '1') return
+  showBatch()
+  filters.sync({ start: appliedRange[0], end: appliedRange[1] })
+})
+
 const periodRange = (v: number) => getPeriodRange(v)
 const periodError = (p: SchedulePeriodItem): string => getPeriodError(p, text(PERIOD, p.period))
 const periodTime = (v: number) => getPeriodDefaultTimes(v)
 
+async function allSlots(query: Parameters<typeof schedulePage>[0]) {
+  const params = { ...query, pageSize: 100 }
+  const first = await schedulePage({ ...params, pageNum: 1 })
+  const records = [...first.records]
+  for (let pageNum = 2; pageNum <= Math.ceil(first.total / params.pageSize); pageNum++) {
+    const next = await schedulePage({ ...params, pageNum })
+    if (next.total !== first.total) throw new Error('排班数据已变化，请刷新')
+    records.push(...next.records)
+  }
+  if (new Set(records.map(slot => slot.id)).size !== first.total) throw new Error('排班数据已变化，请刷新')
+  return { ...first, records }
+}
+
 async function load(): Promise<void> {
-  const page = await loader.run(() => schedulePage({
+  filters.sync({ start: appliedRange[0], end: appliedRange[1] })
+  const request = matrix.value ? allSlots : schedulePage
+  const page = await loader.run(() => request({
     pageNum: q.pageNum,
     pageSize: q.pageSize,
+    ascending: true,
     doctorId: applied.doctorId ?? undefined,
     status: applied.status ?? undefined,
-    start: appliedRange[0] || undefined,
-    end: appliedRange[1] || undefined
+    start: appliedRange[0] || clinicToday(),
+    end: matrix.value ? week.value[6] : appliedRange[1] || undefined
   }))
   if (!page) return
+  selected.value = []
   rows.value = page.records
   total.value = page.total
 }
 
+function changeView() {
+  matrix.value = !matrix.value
+  rows.value = []
+  total.value = 0
+  selected.value = []
+  loader.reset()
+  search()
+}
+
+function reset() {
+  filters.reset()
+  range.value = []
+  search()
+}
+
 function search(): void {
   applied = { ...q }
-  appliedRange = [...(range.value || [])]
+  appliedRange.splice(0, appliedRange.length, ...(range.value || []))
   q.pageNum = 1
   void load()
 }
@@ -180,6 +240,56 @@ async function submit(): Promise<void> {
   }
 }
 
+const planned = computed(() => {
+  try {
+    const result = previewBatch(batch, [])
+    return '计划 ' + result.created + ' 个时段，共 ' + result.total + ' 个号。提交前将核查重复排班。'
+  } catch { return '请先选择日期范围，最多 90 天' }
+})
+async function preview() {
+  const snapshot = JSON.stringify(batch)
+  previewBatch(batch, [])
+  const { records: rows } = await allSlots({ doctorId: batch.doctorId!, start: batch.startDate, end: batch.endDate })
+  const summary = previewBatch(batch, rows)
+  const ok = await ElMessageBox.confirm(
+    '预计新增 ' + summary.created + ' 个时段，共 ' + summary.total + ' 个号，跳过 ' + summary.skipped + ' 个重复时段。最终以提交结果为准。',
+    '排班预览', { confirmButtonText: '确认生成', cancelButtonText: '继续调整' }
+  ).then(() => true).catch(() => false)
+  return ok && batchOpen.value && snapshot === JSON.stringify(batch)
+}
+
+async function adjust(row: ScheduleVo, totalNum: number) {
+  if (busy.value || !row.doctorId || !row.workDate || !row.period || !row.startTime || !row.endTime) return
+  busy.value = true
+  try {
+    await updateSchedule(row.id, { doctorId: row.doctorId, workDate: row.workDate, period: row.period,
+      startTime: row.startTime, endTime: row.endTime, totalNum, expectedTotalNum: row.totalNum })
+    ElMessage.success('号源已更新')
+  } finally {
+    busy.value = false
+    void load()
+  }
+}
+
+async function stopSelected() {
+  const ids = selected.value.filter(row => row.status === 1).map(row => row.id)
+  if (!ids.length || busy.value) return
+  const ok = await ElMessageBox.confirm('确认停诊选中的 ' + ids.length + ' 个时段？', '批量停诊').then(() => true).catch(() => false)
+  if (!ok) return
+  busy.value = true
+  const failed: number[] = []
+  try {
+    for (const id of ids) {
+      try { await stopSchedule(id) } catch { failed.push(id) }
+    }
+    if (failed.length) ElMessage.warning('停诊成功 ' + (ids.length - failed.length) + ' 个，失败时段 ' + failed.join('、'))
+    else ElMessage.success('已停诊 ' + ids.length + ' 个时段')
+  } finally {
+    busy.value = false
+    void load()
+  }
+}
+
 async function submitBatch(): Promise<void> {
   const error = validateBatchTemplates(batch, (p) => text(PERIOD, p))
   if (error) {
@@ -189,6 +299,7 @@ async function submitBatch(): Promise<void> {
   if (!batch.doctorId) return
   busy.value = true
   try {
+    if (!await preview().catch((e: Error) => { ElMessage.warning(e.message); return false })) return
     const r = await batchSchedule({
       doctorId: batch.doctorId,
       startDate: batch.startDate,
@@ -242,81 +353,104 @@ async function del(row: ScheduleVo): Promise<void> {
 }
 
 onMounted(() => {
+  if (openBatchInitially) showBatch()
   void doctorPage({ pageNum: 1, pageSize: 100 })
     .then((p) => { doctors.value = p.records.filter((d): d is DoctorOption => d.id != null) })
     .catch(() => {})
   void load()
 })
+const closeEditOpen = useDialogDirtyGuard(editOpen, () => form)
+const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
 </script>
 
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-select v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
+      <el-select @change="search" v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
         <el-option v-for="d in doctors" :key="d.id" :label="`${d.name}（${d.departmentName}）`" :value="d.id" />
       </el-select>
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w120">
+      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w120">
         <el-option v-for="o in options(WORK_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-date-picker v-model="range" :shortcuts="shortcuts" type="daterange" value-format="YYYY-MM-DD" clearable
+      <el-date-picker v-model="range" @change="search" :shortcuts="shortcuts" type="daterange" value-format="YYYY-MM-DD" clearable
                       start-placeholder="排班开始日期" end-placeholder="排班结束日期" class="w250" />
+      <el-button @click="changeView">{{ matrix ? '返回列表' : '周排班' }}</el-button>
+      <el-button v-if="!matrix" :disabled="!selected.length || busy" @click="stopSelected">批量停诊</el-button>
+      <el-button @click="reset">重置</el-button>
       <el-button :loading="loading" @click="search">查询</el-button>
       <div class="sp" />
-      <el-button @click="batchOpen = true; Object.assign(batch, blankBatch(), { doctorId: q.doctorId || doctors[0]?.id || null })">
+      <el-button @click="showBatch">
         批量排班
       </el-button>
       <el-button type="primary" @click="openCreate">新建时段</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
-    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-schedules-summary" :aria-busy="loading">
+    <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-schedules-summary" :aria-busy="loading">
       <div id="admin-schedules-summary" class="admin-list-summary"><b>排班时段</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 个</span></div>
-      <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+      <table v-if="matrix" class="week-grid">
+        <thead><tr><th>医生</th><th v-for="date in week" :key="date">{{ date.slice(5) }}</th></tr></thead>
+        <tbody>
+          <tr v-for="doctor in doctorsInView" :key="doctor">
+            <th>{{ rows.find(r => r.doctorId === doctor)?.doctorName }}</th>
+            <td v-for="date in week" :key="date">
+              <el-button v-for="slot in slotsFor(doctor, date)" :key="slot.id" link @click="openEdit(slot)">
+                {{ text(PERIOD, slot.period) }} {{ slot.status === 1 ? '余' + slot.remainNum : '停诊' }}
+              </el-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <el-table v-else :data="rows" @selection-change="selected = $event"  :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
           <span v-else-if="phase === 'empty'">该区间还没有排班</span>
         </template>
-        <el-table-column label="医生" min-width="120">
+        <el-table-column type="selection" width="38" :selectable="canStop" />
+        <el-table-column label="医生"  min-width="120">
           <template #default="{ row }"><div class="schedule-stack"><b>{{ row.doctorName }}</b><span class="pc-muted">{{ row.doctorTitle }}</span></div></template>
         </el-table-column>
-        <el-table-column label="科室" min-width="100" prop="departmentName" />
-        <el-table-column label="就诊日期" min-width="180">
+        <el-table-column v-if="visible.has('科室')" label="科室" min-width="100" prop="departmentName" />
+        <el-table-column v-if="visible.has('就诊日期')" label="就诊日期" min-width="180">
           <template #default="{ row }">{{ toDate(row.workDate) }} <span class="pc-muted">{{ dayLabel(row.workDate) }}</span></template>
         </el-table-column>
-        <el-table-column label="时段" min-width="150">
+        <el-table-column v-if="visible.has('时段')" label="时段" min-width="150">
           <template #default="{ row }">{{ text(PERIOD, row.period) }} {{ row.startTime?.slice(0, 5) }}-{{ row.endTime?.slice(0, 5) }}</template>
         </el-table-column>
-        <el-table-column label="号源" min-width="150">
+        <el-table-column v-if="visible.has('号源')" label="号源" min-width="150">
           <template #default="{ row }">
-            <span>剩余 <b>{{ row.remainNum }}</b> / {{ row.totalNum }}</span>
+            <span>剩 {{ row.remainNum }} / {{ row.totalNum }}</span>
+            <el-button link :disabled="busy || row.totalNum <= computeMinTotalNum(row)" aria-label="减少一个号" @click="adjust(row as ScheduleVo, row.totalNum - 1)">−</el-button>
+            <el-button link :disabled="busy || row.totalNum >= 200" aria-label="增加一个号" @click="adjust(row as ScheduleVo, row.totalNum + 1)">+</el-button>
           </template>
         </el-table-column>
-        <el-table-column label="问诊费" width="92">
+        <el-table-column v-if="visible.has('问诊费')" label="问诊费" width="92">
           <template #default="{ row }">¥ {{ row.consultationFee }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="92">
+        <el-table-column v-if="visible.has('状态')" label="状态" width="92">
           <template #default="{ row }">
             <StatusChip :tone="tagType(WORK_STATUS, row.status)">{{ text(WORK_STATUS, row.status) }}</StatusChip>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="180" :fixed="pin ? 'right' : false" >
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row as ScheduleVo)">调整</el-button>
-            <el-button link :type="row.status === 1 ? 'warning' : 'success'" size="small"
+            <el-button link size="small"
                        :disabled="isScheduleSlotDisabled(row)"
                        :title="isScheduleSlotDisabled(row) ? '请先恢复医生出诊' : ''" @click="toggleStop(row as ScheduleVo)">
               {{ row.status === 1 ? '停诊' : '恢复' }}
             </el-button>
-            <el-button link type="danger" size="small" @click="del(row as ScheduleVo)">删除</el-button>
+            <el-button link type="danger" size="small" :disabled="row.refNum > 0" :title="row.refNum > 0 ? '已有预约，请改为停诊' : ''" @click="del(row as ScheduleVo)" >删除</el-button>
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+      <el-pagination v-if="!matrix && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="editOpen" :title="editing ? '调整排班' : '新建时段'" width="480px">
+    <el-dialog :close-on-click-modal="false" v-model="editOpen" :before-close="closeEditOpen" :title="editing ? '调整排班' : '新建时段'" width="min(480px, 96vw)">
       <el-form :model="form" label-width="86px">
         <h2 class="form-section">医生与就诊安排</h2>
         <el-form-item label="医生" required>
@@ -359,12 +493,12 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editOpen = false">取消</el-button>
+        <el-button @click="closeEditOpen">取消</el-button>
         <el-button type="primary" :loading="busy" @click="submit">保存</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="batchOpen" title="批量排班" width="620px" top="6vh">
+    <el-dialog v-model="batchOpen" :close-on-click-modal="false" :before-close="closeBatchOpen" title="批量排班" width="min(620px, 96vw)" top="6vh">
       <el-form :model="batch" label-width="100px">
         <el-form-item label="医生" required>
           <el-select v-model="batch.doctorId" filterable class="full">
@@ -406,7 +540,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="batchOpen = false">取消</el-button>
+        <p class="pc-muted" role="status">{{ planned }}</p>
+        <el-button @click="closeBatchOpen">取消</el-button>
         <el-button type="primary" :loading="busy" @click="submitBatch">生成排班</el-button>
       </template>
     </el-dialog>
@@ -414,6 +549,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.week-grid { width: 100%; border-collapse: collapse; }
+.week-grid :is(td, th) { border-bottom: 1px solid var(--color-hairline); text-align: center; padding: 12px 4px; }
+.week-grid .el-button { display: block; margin: 6px auto; }
 .sp { flex: 1; }
 .w90 { width: 90px; }
 .w110 { width: 110px; }

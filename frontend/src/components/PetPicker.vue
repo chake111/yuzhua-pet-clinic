@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasRealAllergy } from '@/domain/allergy'
 import EmptyState from '@/components/EmptyState.vue'
 import { Plus, Select } from '@element-plus/icons-vue'
 import { PET_GENDER, text } from '@/utils/dict'
@@ -22,7 +23,11 @@ defineEmits<{
 }>()
 
 function ageText(p: PetVo): string {
-  return (p.ageMonth == null || (!p.birthday && p.ageMonth === 0)) ? '月龄未填' : `${p.ageMonth} 个月`
+  if (p.ageMonth == null) return '月龄未填'
+  const years = Math.floor(p.ageMonth / 12)
+  const months = p.ageMonth % 12
+  if (!years) return months + ' 个月'
+  return years + ' 岁' + (months ? ' ' + months + ' 个月' : '')
 }
 </script>
 
@@ -52,6 +57,7 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
       <span class="pinfo">
         <span class="pn">{{ p.name }}</span>
         <span class="pd">{{ p.species }} {{ text(PET_GENDER, p.gender) }} {{ ageText(p) }}</span>
+        <strong v-if="hasRealAllergy(p.allergy)">过敏史 · {{ p.allergy }}</strong>
       </span>
       <span class="mark" :class="{ on: modelValue === p.id }" aria-hidden="true">
         <el-icon v-if="modelValue === p.id"><Select /></el-icon>

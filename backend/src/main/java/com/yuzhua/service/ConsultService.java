@@ -251,13 +251,15 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     }
 
     private PageResult<ConsultMessageVo> pageHistory(Long sessionId, ConsultMessageQuery q, boolean includeHidden) {
+        if (q.getBeforeId() != null && q.getAfterId() != null) throw new BizException("消息游标不能同时使用");
         Page<ConsultMessage> page = messageMapper.selectPage(new Page<>(q.getPageNum(), q.getPageSize()),
                 Wrappers.<ConsultMessage>lambdaQuery()
                         .eq(ConsultMessage::getSessionId, sessionId)
                         .lt(q.getBeforeId() != null, ConsultMessage::getId, q.getBeforeId())
+                        .gt(q.getAfterId() != null, ConsultMessage::getId, q.getAfterId())
                         // 原因: 管理员审计视图保留已屏蔽消息便于合规追溯，参与方视图过滤屏蔽行
                         .eq(!includeHidden, ConsultMessage::getHidden, ConsultMessage.HIDE_NO)
-                        .orderByDesc(ConsultMessage::getId));
+                        .orderBy(true, q.getAfterId() != null, ConsultMessage::getId));
         return PageResult.of(page, ConsultService::toMessageVo);
     }
 

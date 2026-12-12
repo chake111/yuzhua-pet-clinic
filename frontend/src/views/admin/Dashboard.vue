@@ -32,7 +32,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DashboardVo, Schema } from '@/api/types'
-import { consultUnread, dashboard } from '@/api/admin'
+import type { AppointmentVo } from '@/api/types'
+import { appointmentPage, dashboard } from '@/api/admin'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, tagType, text } from '@/utils/dict'
@@ -181,7 +182,7 @@ async function loadUnread(): Promise<void> {
   unreadLoading.value = true
   unreadFailed.value = false
   try {
-    const count = await consultUnread()
+    const count = await store.refreshUnread()
     if (current === unreadRequestId) unreadCount.value = count
   } catch {
     if (current === unreadRequestId) {
@@ -193,11 +194,33 @@ async function loadUnread(): Promise<void> {
   }
 }
 
+const queue = ref<AppointmentVo[]>([])
+const queueFailed = ref(false)
+async function loadQueue() {
+  if (document.hidden || !store.isDoctor) return
+  try {
+    queue.value = (await appointmentPage({
+      pageNum: 1, pageSize: 5, status: 0, payStatus: 1, start: today(), end: today()
+    })).records
+    queueFailed.value = false
+  } catch {
+    queueFailed.value = true
+  }
+}
+const refreshQueue = () => { void loadQueue() }
+let timer: ReturnType<typeof setInterval>
 onMounted(() => {
+  if (store.isDoctor) {
+    refreshQueue()
+    timer = setInterval(refreshQueue, 30000)
+    document.addEventListener('visibilitychange', refreshQueue)
+  }
   void load()
   if (store.isDoctor) void loadUnread()
 })
 onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshQueue)
   chartRunId++
   unreadRequestId++
   loader.reset()
@@ -262,11 +285,20 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <section class="pc-card pending" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <section v-if="store.isDoctor" class="pc-card queue">
+          <h2>今日候诊</h2>
+          <router-link to="/admin/consult">问诊待接诊 {{ store.pending }} · 有未读消息 {{ store.unread }}</router-link>
+          <el-button v-if="queueFailed" link @click="loadQueue">刷新候诊失败，重试</el-button>
+          <p v-else-if="!queue.length">暂无已支付候诊预约</p>
+          <router-link v-for="visit in queue" :key="visit.id" :to="'/admin/workbench/' + visit.id">
+            {{ visit.startTime?.slice(0, 5) }} · {{ visit.queueNo }} 号 · {{ visit.petName }} · 查看接诊资料 →
+          </router-link>
+        </section>
+        <section class="pc-card pending"  :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <h2>待关注事项</h2>
           <div class="pending-item">
             <span>待回复评价</span><b>{{ vo.reviewPendingReply }}</b>
-            <router-link to="/admin/reviews" custom v-slot="{ href, navigate }">
+            <router-link to="/admin/reviews?status=1&amp;replied=false" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" @click="navigate">查看评价</el-button>
             </router-link>
           </div>
@@ -387,4 +419,6 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 650px) { .kpis { grid-template-columns: minmax(0, 1fr); } .pending-item { flex-wrap: wrap; } }
 .archive-summary { margin: 0 0 4px; font-size: 13px; }
+.queue { display: grid; gap: 12px; margin: 16px 0; }
+.queue a { color: var(--color-action); font-size: 14px; }
 </style>

@@ -14,6 +14,8 @@ import DoctorCardSkeleton from '@/components/DoctorCardSkeleton.vue'
 interface DoctorFilterState {
   keyword: string
   departmentId: number | null
+  onlineOnly: boolean
+  hasSlots: boolean
   sort: string
   pageNum: number
   pageSize: number
@@ -39,6 +41,8 @@ const phase = computed(() =>
 const q = reactive<DoctorFilterState>({
   keyword: typeof route.query.keyword === 'string' ? route.query.keyword : '',
   departmentId: typeof route.query.departmentId === 'string' && route.query.departmentId ? Number(route.query.departmentId) : null,
+  onlineOnly: route.query.onlineOnly === '1',
+  hasSlots: route.query.hasSlots === '1',
   sort: typeof route.query.sort === 'string' ? route.query.sort : '',
   pageNum: Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1),
   pageSize: 10
@@ -51,11 +55,13 @@ async function load(): Promise<void> {
       doctors({
         keyword: q.keyword || undefined,
         departmentId: q.departmentId ?? undefined,
+        onlineOnly: q.onlineOnly || undefined,
+        hasSlots: q.hasSlots || undefined,
         sort: q.sort || undefined,
         pageNum: q.pageNum,
         pageSize: q.pageSize
       }),
-      departments()
+      dept.value.length ? dept.value : departments()
     ])
   })
   if (!res) return
@@ -72,7 +78,7 @@ function reset(): void {
 
 function patchUrl() {
   return router.replace({
-    query: { keyword: q.keyword || undefined, departmentId: q.departmentId || undefined, sort: q.sort || undefined, page: q.pageNum > 1 ? q.pageNum : undefined }
+    query: { onlineOnly: q.onlineOnly ? '1' : undefined, hasSlots: q.hasSlots ? '1' : undefined, keyword: q.keyword || undefined, departmentId: q.departmentId || undefined, sort: q.sort || undefined, page: q.pageNum > 1 ? q.pageNum : undefined }
   })
 }
 
@@ -83,6 +89,7 @@ onMounted(() => {
 
 <template>
   <div class="pc-narrow doctor-list">
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div class="list-heading">
       <h1 class="pc-title">找医生</h1>
@@ -100,9 +107,12 @@ onMounted(() => {
       </el-select>
       <el-radio-group v-model="q.sort" size="small" @change="reset">
         <el-radio-button value="">综合</el-radio-button>
+        <el-radio-button value="fee_asc">挂号费 ↑</el-radio-button>
         <el-radio-button value="rating">评分</el-radio-button>
         <el-radio-button value="appointment">接诊量</el-radio-button>
       </el-radio-group>
+      <el-checkbox v-model="q.onlineOnly" @change="reset">仅看在线</el-checkbox>
+      <el-checkbox v-model="q.hasSlots" @change="reset">近 7 天有号</el-checkbox>
     </div>
 
     <div class="result" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFormDraft } from '@/composables/useFormDraft'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { LoginVo, UserVo } from '@/api/types'
@@ -20,12 +21,14 @@ interface ProfileFormState {
 }
 
 const store = useUserStore()
+const uploading = ref(false)
 const saving = ref(false)
 
 const form = reactive<ProfileFormState>({
   nickname: '', avatar: '', phone: '', email: '', gender: 0, city: '', address: ''
 })
 
+const draft = useFormDraft(form, 'profile', store.userId)
 const rules: FormRules<ProfileFormState> = {
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }, { max: 20, message: '昵称不超过 20 字', trigger: 'blur' }],
   phone: [{ pattern: /^$|^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }],
@@ -49,14 +52,16 @@ function guardComposing(event: Event | KeyboardEvent): void {
 }
 
 async function save(): Promise<void> {
-  if (saving.value) return
+  if (saving.value || uploading.value) return
   const valid = await ref0.value?.validate().catch(() => false)
   if (!valid) return
   saving.value = true
   try {
+    const submitted = JSON.stringify(form)
     await updateProfile({ ...form, gender: Number(form.gender) })
+    draft.saved(submitted)
     await store.refresh()
-    fill(store.user)
+    if (!draft.dirty()) { fill(store.user); draft.saved() }
     ElMessage.success('资料已保存')
   } finally {
     saving.value = false
@@ -64,8 +69,10 @@ async function save(): Promise<void> {
 }
 
 onMounted(async () => {
+  fill(store.user)
+  draft.start()
   const me = await store.refresh().catch(() => store.user)
-  fill(me)
+  if (!draft.dirty()) { fill(me); draft.saved() }
 })
 </script>
 
@@ -76,7 +83,7 @@ onMounted(async () => {
       <h2>基本资料</h2>
       <el-form ref="ref0" :model="form" :rules="rules" label-width="72px" label-position="top" size="small" @submit.prevent="save">
         <el-form-item label="头像">
-          <ImageUpload v-model="form.avatar" :max="1" />
+          <ImageUpload @pending="uploading = $event" v-model="form.avatar" :max="1" />
         </el-form-item>
         <el-row :gutter="12">
           <el-col :xs="24" :sm="12"><el-form-item label="昵称" prop="nickname"><el-input v-model="form.nickname" name="nickname" autocomplete="nickname" maxlength="20" @keydown.enter="guardComposing" /></el-form-item></el-col>

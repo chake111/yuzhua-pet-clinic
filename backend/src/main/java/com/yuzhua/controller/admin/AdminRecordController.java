@@ -1,6 +1,10 @@
 package com.yuzhua.controller.admin;
 
 import com.yuzhua.common.OptionalResult;
+import com.yuzhua.dto.PageQuery;
+import com.yuzhua.service.ClinicalService;
+import org.jspecify.annotations.Nullable;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -27,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminRecordController {
 
+    private final ClinicalService clinicalService;
     private final MedicalRecordService recordService;
 
     @Operation(operationId = "adminRecordPage", summary = "病历分页（医生账号自动限定为本人）")
@@ -55,5 +60,14 @@ public class AdminRecordController {
     @PostMapping("/appointment/{appointmentId}")
     public Result<MedicalRecordVo> save(@PathVariable Long appointmentId, @Valid @RequestBody MedicalRecordForm req) {
         return Result.ok("病历已保存", recordService.saveOrUpdateForAppointment(appointmentId, req));
+    }
+
+    @Operation(operationId = "adminPetRecordHistory", summary = "当前接诊的宠物既往病历")
+    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @GetMapping("/pet/{petId}")
+    public Result<PageResult<MedicalRecordVo>> history(@PathVariable Long petId,
+            @RequestParam(required = false) @Nullable Long appointmentId,
+            @RequestParam(required = false) @Nullable Long sessionId, PageQuery query) {
+        return Result.ok(clinicalService.history(petId, appointmentId, sessionId, query));
     }
 }

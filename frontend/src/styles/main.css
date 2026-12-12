@@ -515,7 +515,7 @@ body.client-mode h1.pc-title { margin: 8px 0 20px; font-size: var(--font-title);
    display:flex 跟着从 .pc-title 基类继承下来：标题右侧的“全部科室 / 查看全部”靠
    margin-left:auto 贴右边缘，丢掉 flex 会让它们挤回标题文字后面。 */
 body.client-mode .pc-section-title { display: flex; align-items: center; gap: 8px; margin: 20px 0 12px; font-size: var(--font-section); font-weight: 700; line-height: 1.5; }
-body.client-mode :is(a, button, [role="button"], [role="tab"]):focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+body.client-mode :is(a, button, [role="button"], [role="tab"], [tabindex="0"], select, input[type="radio"], input[type="checkbox"]):focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
 
 /* 标识仍用品牌红，承载白字的操作使用较深色阶（令牌在 :root，后台同样可达）。 */
 body.client-mode {
@@ -569,7 +569,7 @@ body.client-mode .el-message {
   box-shadow: var(--shadow-card);
 }
 @media (prefers-reduced-motion: reduce) {
-  body.client-mode *, body.client-mode *::before, body.client-mode *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  body.client-mode *, body.client-mode *::before, body.client-mode *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
 /* 已确认的用户端密度：长内容自然换行，辅助信息不挤占主操作。 */
@@ -664,3 +664,10 @@ body.client-mode .el-button:is(.is-link, .is-text) { white-space: normal; height
     outline-offset: -2px;
   }
 }
+
+.pc-toast-host button { background: transparent; color: inherit; border: 0; cursor: pointer; padding: 6px; }
+.pc-toast-host button::before { content: '×'; font-size: 18px; }
+.pc-toast-host .el-message__content { line-height: 1.45; overflow-wrap: anywhere; }
+body:has(.pc-toast-host > div) > .el-message { top: auto !important; bottom: 80px; }
+.pc-offline-bar { z-index: 3100; position: fixed; inset: 0 0 auto; padding: 6px; background: var(--color-ink); color: var(--color-canvas); text-align: center; }
+body:has(.pc-offline-bar) .pc-toast-host { top: 48px; }

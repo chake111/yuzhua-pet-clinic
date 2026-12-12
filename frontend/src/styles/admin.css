@@ -72,7 +72,7 @@ body.admin-mode :is(.el-input__inner, .el-textarea__inner, .el-select__input, .e
   body.admin-mode .el-dialog { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  body.admin-mode *, body.admin-mode *::before, body.admin-mode *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  body.admin-mode *, body.admin-mode *::before, body.admin-mode *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 @media print {
   body.admin-mode { background: white; }
@@ -88,4 +88,8 @@ body.admin-mode :is(.el-input__inner, .el-textarea__inner, .el-select__input, .e
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+}
+
+@media (max-width: 700px) {
+  body.admin-mode :is(.el-input__inner, .el-textarea__inner) { font-size: 16px; }
 }

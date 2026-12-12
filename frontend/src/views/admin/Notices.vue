@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
@@ -36,6 +38,7 @@ const total = ref(0)
 const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<NoticeFilterState>({ pageNum: 1, pageSize: 20, type: null, status: null, keyword: '' })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: NoticeFilterState = { ...q }
 
@@ -46,6 +49,7 @@ const blank = (): NoticeDraft => ({ title: '', cover: '', summary: '', content: 
 const form = ref<NoticeDraft>(blank())
 
 async function load(): Promise<void> {
+  filters.sync()
   const page = await loader.run(() =>
     noticePage({
       pageNum: q.pageNum,
@@ -60,13 +64,20 @@ async function load(): Promise<void> {
   total.value = page.total
 }
 
+function reset() {
+  filters.reset()
+  search()
+}
+
 function search(): void {
   applied = { ...q }
   q.pageNum = 1
   void load()
 }
 
+let editSeq = 0
 function openCreate(): void {
+  editSeq++
   editing.value = null
   form.value = blank()
   open.value = true
@@ -74,8 +85,10 @@ function openCreate(): void {
 
 async function openEdit(row: NoticeVo): Promise<void> {
   if (row.id == null) return
-  editing.value = row
+  const seq = ++editSeq
   const detail = await noticeDetail(row.id)
+  if (seq !== editSeq) return
+  editing.value = row
   const d = blank()
   form.value = {
     title: detail.title ?? d.title,
@@ -124,7 +137,18 @@ async function setStatus(row: NoticeVo, status: Schema<'NoticeStatus'>): Promise
   void load()
 }
 
+const topping = ref<number | null>(null)
 async function toggleTop(row: NoticeVo): Promise<void> {
+  if (row.id == null || topping.value !== null) return
+  topping.value = row.id
+  try {
+    await changeTop(row)
+  } finally {
+    topping.value = null
+  }
+}
+
+async function changeTop(row: NoticeVo): Promise<void> {
   if (row.id == null) return
   // 原因: 更新接口为全量覆盖而列表行不含正文，置顶前须拉取完整详情防清空正文
   const full = await noticeDetail(row.id)
@@ -152,19 +176,21 @@ async function del(row: NoticeVo): Promise<void> {
 }
 
 onMounted(() => { void load() })
+const closeOpen = useDialogDirtyGuard(open, () => form.value)
 </script>
 
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-input v-model="q.keyword" placeholder="搜标题 / 摘要" clearable class="w200" :prefix-icon="Search"
+      <el-input @clear="search" v-model="q.keyword" placeholder="搜公告标题" clearable class="w200" :prefix-icon="Search"
                 @keyup.enter="search" />
-      <el-select v-model="q.type" placeholder="全部类型" clearable class="w130">
+      <el-select @change="search" v-model="q.type" placeholder="全部类型" clearable class="w130">
         <el-option v-for="o in options(NOTICE_TYPE)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w130">
+      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w130">
         <el-option v-for="o in options(NOTICE_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
+      <el-button @click="reset">重置</el-button>
       <el-button :loading="loader.loading.value" @click="search">查询</el-button>
       <div class="sp" />
       <el-button type="primary" @click="openCreate">新建内容</el-button>
@@ -176,7 +202,8 @@ onMounted(() => { void load() })
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有内容' : ''">
           <template #empty>
@@ -204,7 +231,7 @@ onMounted(() => { void load() })
           </template>
         </el-table-column>
         <el-table-column label="发布/更新" width="112">
-          <template #default="{ row }">{{ toDate(row.publishTime || row.updateTime) }}</template>
+          <template #default="{ row }">{{ toDate(row.publishTime || row.createTime) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
@@ -212,7 +239,7 @@ onMounted(() => { void load() })
             <el-button v-if="row.status !== 1" link type="success" size="small" @click="setStatus(row as NoticeVo, 1)">发布</el-button>
             <el-button v-if="row.status === 1" link type="warning" size="small" @click="setStatus(row as NoticeVo, 2)">下架</el-button>
             <el-button v-if="row.status === 1" link size="small" @click="setStatus(row as NoticeVo, 0)">转草稿</el-button>
-            <el-button link size="small" @click="toggleTop(row as NoticeVo)">{{ row.topFlag === 1 ? '取消置顶' : '置顶' }}</el-button>
+            <el-button link size="small" :loading="topping === row.id" @click="toggleTop(row as NoticeVo)">{{ row.topFlag === 1 ? '取消置顶' : '置顶' }}</el-button>
             <el-button link type="danger" size="small" @click="del(row as NoticeVo)">删除</el-button>
           </template>
         </el-table-column>
@@ -222,7 +249,7 @@ onMounted(() => { void load() })
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="open" :title="editing ? '编辑内容' : '新建内容'" width="720px" top="5vh">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" :title="editing ? '编辑内容' : '新建内容'" width="min(720px, 96vw)" top="5vh">
       <el-form :model="form" label-width="72px">
         <el-form-item label="标题" required><el-input v-model="form.title" maxlength="60" show-word-limit /></el-form-item>
         <el-row :gutter="12">
@@ -254,7 +281,7 @@ onMounted(() => { void load() })
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="open = false">取消</el-button>
+        <el-button @click="closeOpen">取消</el-button>
         <el-button type="primary" :loading="busy" @click="submit">保存</el-button>
       </template>
     </el-dialog>

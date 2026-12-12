@@ -1,4 +1,5 @@
 import type { ConsultMessageVo, ConsultWsServerFrame, Schema } from '../api/types.ts'
+import { reconcileHistory } from './reconcileHistory.ts'
 import type { ConsultConnState } from '../realtime/consultSocket.ts'
 
 export type ConsultKind = 'client' | 'admin'
@@ -19,6 +20,8 @@ export interface StateBox<T> {
 }
 
 export interface ConsultSocketLike {
+  reconnect?: () => void
+  readonly recoverable?: boolean
   connect(sessionId: number): void
   close(): void
   read(): boolean
@@ -26,13 +29,17 @@ export interface ConsultSocketLike {
 }
 
 export interface ConsultPanelDeps {
+  revalidate?: () => Promise<void>
+  canRead?: () => boolean
+  onIncoming?: () => void
+  pending?: (content: string, type: Schema<'ConsultMsgType'>) => (error?: unknown) => void
   getProps: () => ConsultPanelPropsSnapshot
   emit: (event: 'statusChanged' | 'presenceChanged', payload: unknown) => void
   notify: { warning: (msg: string) => void; error: (msg: string) => void; success: (msg: string) => void }
   uploadFile: (file: File, kind: ConsultKind) => Promise<{ url: string }>
   fetchMessages: (
     sessionId: number,
-    query: { pageNum: number; pageSize: number; beforeId?: number }
+    query: { pageNum: number; pageSize: number; beforeId?: number; afterId?: number }
   ) => Promise<{ records: readonly ConsultMessageVo[]; total: number }>
   createSocket: (options: {
     kind: ConsultKind
@@ -183,8 +190,10 @@ function pushOrQueueMessage(ctx: InternalCtx, msg: ConsultMessageVo): boolean {
     ctx.pendingMessages.push(msg)
     return false
   }
+  const fresh = !ctx.rows.value.some(row => row.id === msg.id) && !ctx.hiddenIds.has(msg.id)
   ctx.rows.value = mergeConsultMessages(ctx.rows.value, [msg], ctx.hiddenIds, ctx.confirmedReadIds)
-  ctx.deps.onScrollBottom?.()
+  if (fresh && ctx.deps.canRead?.() === false && msg.senderRole !== ctx.myRole()) ctx.deps.onIncoming?.()
+  else if (fresh) ctx.deps.onScrollBottom?.()
   return true
 }
 
@@ -221,26 +230,51 @@ function isMessageItem(message: ConsultMessageVo | undefined): message is Consul
   return typeof message?.id === 'number'
 }
 
+function commitHistory(ctx: InternalCtx, messages: readonly ConsultMessageVo[]) {
+  const snap = applyHistorySnapshot({
+    currentRows: ctx.rows.value,
+    pendingRows: ctx.pendingMessages,
+    hiddenIds: ctx.hiddenIds,
+    confirmedReadIds: ctx.confirmedReadIds
+  }, messages, ctx.pageSize)
+  const ids = new Set(snap.rows.map(m => m.id))
+  if (ctx.rows.value.some(m => m.msgType === 'IMAGE' && !ids.has(m.id))) {
+    ctx.deps.closeImageViewerFor(ctx.resolveOwner())
+  }
+  ctx.rows.value = snap.rows
+  ctx.pendingMessages = []
+  ctx.hasMore.value = snap.hasMore || messages.length > ctx.pageSize
+  ctx.historyReady.value = true
+  if (ctx.deps.canRead?.() !== false) ctx.deps.onScrollBottom?.()
+  ctx.markReadIfSeen()
+}
+
+async function resync(ctx: InternalCtx, snapshot: readonly ConsultMessageVo[]) {
+  const version = ++ctx.epoch
+  const sid = ctx.deps.getProps().sessionId
+  ctx.historyReady.value = false
+  ctx.loadingMore.value = false
+  try {
+    await ctx.deps.revalidate?.()
+    const messages = await reconcileHistory(ctx.rows.value, snapshot, async query => {
+      if (version !== ctx.epoch) throw new Error('会话已切换')
+      const page = await ctx.deps.fetchMessages(sid, { ...query, pageNum: 1 })
+      return page.records.filter(m => isMessageItem(m) && m.sessionId === sid)
+    })
+    if (version === ctx.epoch) commitHistory(ctx, messages)
+  } catch {
+    if (version !== ctx.epoch) return
+    ctx.stop()
+    ctx.state.value = 'sync-failed'
+  }
+}
+
 function createFrameHandlers(ctx: InternalCtx) {
   return {
     HISTORY: (f: Schema<'HistoryFrame'>) => {
-      const snap = applyHistorySnapshot(
-        {
-          currentRows: ctx.rows.value,
-          pendingRows: ctx.pendingMessages,
-          hiddenIds: ctx.hiddenIds,
-          confirmedReadIds: ctx.confirmedReadIds
-        },
-        (f.messages ?? []).filter(isMessageItem),
-        ctx.pageSize
-      )
-      ctx.rows.value = snap.rows
-      ctx.pendingMessages = []
-      ctx.hasMore.value = snap.hasMore
-      ctx.historyReady.value = true
-      ctx.deps.onScrollBottom?.()
-      // 原因: 服务端在 SUBSCRIBE 仅补发历史，已读回执需在渲染后按页面可见性决定是否触发
-      ctx.markReadIfSeen()
+      const messages = (f.messages ?? []).filter(isMessageItem)
+      if (ctx.deps.revalidate && ctx.rows.value.length) void resync(ctx, messages)
+      else commitHistory(ctx, messages)
     },
     MSG: (f: Schema<'MsgFrame'>) => {
       if (!isMessageItem(f.message) || f.message.sessionId !== ctx.deps.getProps().sessionId) return
@@ -292,6 +326,22 @@ function canSendConsultMessage(ctx: InternalCtx, readyMessage: string): boolean 
   return true
 }
 
+async function deliver(ctx: InternalCtx, content: string, type: Schema<'ConsultMsgType'>) {
+  const socket = ctx.sock
+  if (!socket) throw new Error('连接已断开')
+  const complete = ctx.deps.pending?.(content, type)
+  try {
+    const message = await socket.chatConfirmed(content, type) as ConsultMessageVo | undefined
+    if (socket === ctx.sock && isMessageItem(message) && message.sessionId === ctx.deps.getProps().sessionId) {
+      pushOrQueueMessage(ctx, message)
+    }
+    complete?.()
+  } catch (error) {
+    complete?.(error)
+    throw error
+  }
+}
+
 async function sendTextMessage(ctx: InternalCtx): Promise<void> {
   if (!canSendConsultMessage(ctx, '会话尚未就绪，请稍后重试；连接已终止时请刷新页面')) return
   const sent = ctx.draft.value
@@ -299,8 +349,9 @@ async function sendTextMessage(ctx: InternalCtx): Promise<void> {
   if (!content || ctx.sending.value || !ctx.sock) return
   ctx.sending.value = true
   try {
-    await ctx.sock.chatConfirmed(content, 'TEXT')
-    ctx.draft.value = applyAckFrame(ctx.draft.value, sent)
+    if (ctx.deps.pending) ctx.draft.value = ''
+    await deliver(ctx, content, 'TEXT')
+    if (!ctx.deps.pending) ctx.draft.value = applyAckFrame(ctx.draft.value, sent)
   } catch (error) {
     ctx.deps.notify.error(error instanceof Error ? error.message : '发送失败')
   } finally {
@@ -316,7 +367,7 @@ async function sendImageMessage(ctx: InternalCtx, file: File | undefined): Promi
   try {
     const uploaded = await uploadSafely(ctx, file)
     if (!uploaded || version !== ctx.epoch || sender !== ctx.sock || ctx.isRoomClosed() || !sender) return
-    await deliverImageMessage(ctx, sender, uploaded.url)
+    await deliverImageMessage(ctx, uploaded.url)
   } finally {
     ctx.sendingImage.value = false
   }
@@ -327,7 +378,7 @@ async function sendSuggestMessage(ctx: InternalCtx): Promise<void> {
   if (ctx.suggesting.value || !ctx.sock) return
   ctx.suggesting.value = true
   try {
-    await ctx.sock.chatConfirmed(ctx.suggestNote.value.trim(), 'SUGGEST')
+    await deliver(ctx, ctx.suggestNote.value.trim(), 'SUGGEST')
     ctx.suggestOpen.value = false
     ctx.suggestNote.value = ''
     ctx.deps.notify.success('已发送到院建议')
@@ -355,9 +406,9 @@ async function uploadSafely(ctx: InternalCtx, file: File): Promise<{ url: string
   }
 }
 
-async function deliverImageMessage(ctx: InternalCtx, sender: ConsultSocketLike, url: string): Promise<void> {
+async function deliverImageMessage(ctx: InternalCtx, url: string): Promise<void> {
   try {
-    await sender.chatConfirmed(url, 'IMAGE')
+    await deliver(ctx, url, 'IMAGE')
   } catch (error) {
     const reason = error instanceof Error ? error.message : '发送失败'
     ctx.deps.notify.error(`图片未发送：${reason}`)
@@ -430,7 +481,7 @@ function createInitialCtx(deps: ConsultPanelDeps): InternalCtx {
     isRoomClosed: () => deps.getProps().closed || ctx.serverClosed.value,
     markReadIfSeen: () => {
       // 原因: 后台标签页或断线重连 HISTORY 未渲染前不可发送 READ，避免替用户误标已读
-      if (!ctx.pageVisible.value || !ctx.historyReady.value) return
+      if (!ctx.pageVisible.value || !ctx.historyReady.value || deps.canRead?.() === false) return
       ctx.sock?.read()
     },
     stop: () => {
@@ -476,6 +527,7 @@ function createConnectionActions(ctx: InternalCtx) {
     ctx.state.value = nextState
     if (nextState === 'connect') {
       ctx.hiddenIds.clear()
+    } else if (nextState === 'replaced' || nextState === 'failed') {
       ctx.deps.closeImageViewerFor(ctx.resolveOwner())
     }
     if (nextState === 'open') return
@@ -558,6 +610,7 @@ export function createConsultPanelController(deps: ConsultPanelDeps) {
     unmount,
     loadEarlier: () => loadEarlierMessages(ctx),
     openShot: (message: ConsultMessageVo) => openShotViewer(ctx, message),
+    retry: (content: string, type: Schema<'ConsultMsgType'>) => deliver(ctx, content, type),
     send: messaging.send,
     sendImageFile: messaging.sendImageFile,
     suggest: messaging.suggest

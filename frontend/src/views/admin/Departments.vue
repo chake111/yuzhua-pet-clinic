@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useTableColumns } from '@/composables/useTableColumns'
+const { container, visible, pin } = useTableColumns([['科室', 130], ['操作', 170], ['状态', 90], ['编码', 110], ['说明', 240], ['创建', 110], ['排序', 80], ['图标', 70]])
+import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { DepartmentVo, Schema } from '@/api/types'
@@ -19,7 +23,14 @@ const total = ref(0)
 const loader = createViewLoader(true)
 const { loading } = loader
 const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
-const q = reactive({ pageNum: 1, pageSize: 20 })
+const q = reactive({ pageNum: 1, pageSize: 20, keyword: '' })
+const filters = useRouteQuerySync(q)
+function reset() {
+  filters.reset()
+  search()
+}
+
+function search() { q.pageNum = 1; void load() }
 
 const open = ref(false)
 const editing = ref<DepartmentVo | null>(null)
@@ -28,7 +39,8 @@ const blank = (): Schema<'DepartmentForm'> => ({ name: '', code: '', icon: 'stet
 const form = ref<Schema<'DepartmentForm'>>(blank())
 
 async function load(): Promise<void> {
-  const page = await loader.run(() => departmentPage({ pageNum: q.pageNum, pageSize: q.pageSize }))
+  filters.sync()
+  const page = await loader.run(() => departmentPage({ keyword: q.keyword.trim() || undefined, pageNum: q.pageNum, pageSize: q.pageSize }))
   if (!page) return
   rows.value = page.records
   total.value = page.total
@@ -94,26 +106,31 @@ async function del(row: DepartmentVo): Promise<void> {
 }
 
 onMounted(() => { void load() })
+const closeOpen = useDialogDirtyGuard(open, () => form.value)
 </script>
 
 <template>
   <div class="page">
     <div class="pc-card filter">
+      <el-input @clear="search" v-model="q.keyword" placeholder="科室关键词" clearable class="w220" @keyup.enter="search" />
+      <el-button @click="reset">重置</el-button>
+      <el-button @click="search">查询</el-button>
       <div class="sp" />
       <el-button :loading="loading" @click="load">刷新</el-button>
       <el-button type="primary" @click="openCreate">新增科室</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
-    <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-departments-summary" :aria-busy="loading">
+    <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-departments-summary" :aria-busy="loading">
       <div id="admin-departments-summary" class="admin-list-summary"><b>科室列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
           <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
           <span v-else-if="phase === 'empty'">还没有科室</span>
         </template>
-        <el-table-column label="图标" width="70">
+        <el-table-column v-if="visible.has('图标')" label="图标" width="70">
           <template #default="{ row }">
             <span class="ico"><DeptIcon :name="row.icon" :size="24" /></span>
           </template>
@@ -121,22 +138,22 @@ onMounted(() => { void load() })
         <el-table-column label="科室" min-width="130">
           <template #default="{ row }"><b>{{ row.name }}</b></template>
         </el-table-column>
-        <el-table-column label="编码" min-width="110">
+        <el-table-column v-if="visible.has('编码')" label="编码" min-width="110">
           <template #default="{ row }"><span class="code">{{ row.code }}</span></template>
         </el-table-column>
-        <el-table-column label="说明" min-width="240">
+        <el-table-column v-if="visible.has('说明')" label="说明" min-width="240">
           <template #default="{ row }"><span class="pc-muted">{{ row.description || '—' }}</span></template>
         </el-table-column>
-        <el-table-column label="排序" width="80" prop="sort" />
-        <el-table-column label="状态" width="90">
+        <el-table-column v-if="visible.has('排序')" label="排序" width="80" prop="sort" />
+        <el-table-column v-if="visible.has('状态')" label="状态" width="90">
           <template #default="{ row }">
             <StatusChip :tone="tagType(ACCOUNT_STATUS, row.status)">{{ text(ACCOUNT_STATUS, row.status) }}</StatusChip>
           </template>
         </el-table-column>
-        <el-table-column label="创建" width="110">
+        <el-table-column v-if="visible.has('创建')" label="创建" width="110">
           <template #default="{ row }">{{ toDate(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="操作" width="170" :fixed="pin ? 'right' : false" >
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row as DepartmentVo)">编辑</el-button>
             <el-button link :type="row.status === 1 ? 'warning' : 'success'" size="small" @click="toggle(row as DepartmentVo)">
@@ -150,7 +167,7 @@ onMounted(() => { void load() })
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="open" :title="editing ? `编辑   ${editing.name}` : '新增科室'" width="520px">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" :title="editing ? `编辑   ${editing.name}` : '新增科室'" width="min(520px, 96vw)">
       <el-form :model="form" label-width="80px">
         <el-form-item label="名称" required><el-input v-model="form.name" maxlength="20" /></el-form-item>
         <el-form-item label="编码" required>
@@ -175,7 +192,7 @@ onMounted(() => { void load() })
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="open = false">取消</el-button>
+        <el-button @click="closeOpen">取消</el-button>
         <el-button type="primary" :loading="busy" @click="submit">保存</el-button>
       </template>
     </el-dialog>

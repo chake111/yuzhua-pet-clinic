@@ -73,18 +73,25 @@ const history = [{ id: 1, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈�
 { id: 2, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈医生',
   msgType: 'SUGGEST', content: '建议到院', createTime: '2026-12-11T10:01:00+08:00' }]
 let messages = 0
+let delivery = 'ack'
 const firstChat = Promise.withResolvers()
 await page.routeWebSocket('**/ws/**', socket => {
   socket.onMessage(raw => {
     const frame = JSON.parse(String(raw))
     if (frame.type === 'AUTH') {
       socket.send(JSON.stringify({ type: 'READY', name: '测试' }))
+      if (delivery === 'sync-failed') return socket.send(JSON.stringify({type:'ERROR',msg:'历史同步失败'}))
       if (frame.sessionId) socket.send(JSON.stringify({ type: 'HISTORY', sessionId: frame.sessionId, messages: history }))
     }
     if (frame.type === 'JOIN') socket.send(JSON.stringify({ type: 'HISTORY', sessionId: frame.sessionId, messages: history }))
     if (frame.type === 'CHAT') {
       messages++
       firstChat.resolve(frame)
+      if (delivery === 'lost') return socket.close()
+      if (delivery === 'failed') {
+        socket.send(JSON.stringify({type:'ERROR', requestId:frame.requestId, msg:'明确发送失败'}))
+        return
+      }
       socket.send(JSON.stringify({ type: 'ACK', sessionId: 1, requestId: frame.requestId,
         message: { id: 80, sessionId: 1, content: frame.content, msgType: 'TEXT' } }))
     }
@@ -111,6 +118,16 @@ await page.route('**/api/**', async route => {
   else if (p.endsWith('/sessions/1')) data = { id: 1, doctorId: 1, status: closed ? 2 : 1, petName: '奶糖', doctorName: doctor.name,
     userNickname: '宠主甲', userPhone: '13800000000', summary: '按时复诊', symptom: '食欲下降', images: '/uploads/symptom.png' }
   else if (p.endsWith('/sessions') && listHasConsult) data = { records: [{ id: 1, status: 1, doctorName: doctor.name, symptom: '食欲下降' }], total: 1 }
+  else if (p.endsWith('/admin/schedule/page')) {
+    const query = new URL(route.request().url()).searchParams
+    const size = Number(query.get('pageSize'))
+    const offset = (Number(query.get('pageNum')) - 1) * size
+    const total = query.has('end') ? 101 : 0
+    const records = Array.from({length:total},(_,i)=>({
+      id:i+1, doctorId:i+1, doctorName:'医生'+(i+1), workDate:query.get('start'), period:1, status:1, remainNum:5
+    })).slice(offset,offset+size)
+    data = {records, total}
+  }
   else if (p.endsWith('/doctor/page')) data = { records: [doctor], total: 1 }
   else if (p.endsWith('/admin/doctor/1')) data = { ...doctor, createTime: '2026-05-21T09:00:00+08:00' }
   else if (p.endsWith('/stats/dashboard')) data = { todayIncome: 60, todayOrders: 2, reviewPendingReply: 3, unpaidTimeoutRisk: 1, trend: [{ day: '2026-10-12', cnt: 2, income: 60 }] }
@@ -137,7 +154,9 @@ await page.route('**/api/**', async route => {
       }
       else data = { id: 4, ...route.request().postDataJSON() }
     }
-  } else if (p.endsWith('/appointment/9')) data = appointment
+  } else if (p.endsWith('/appointment/9')) data = { ...appointment, petId:1 }
+  else if (p.endsWith('/pet/1/clinical')) data = {id:1,name:'奶糖',species:'猫',allergy:'测试过敏史'}
+  else if (p.endsWith('/record/pet/1')) data = { records:[{id:1,doctorName:'其他医生',diagnosis:'复诊记录'}], total:1 }
   else if (p.endsWith('/profile')) data = { id: 1, role, nickname: '测试' }
   else if (p.endsWith('/page') || p.endsWith('/sessions')) data = { records: [], total: 0 }
   else if (p.endsWith('/unread')) data = 0
@@ -203,30 +222,48 @@ async function verifySymptomUploads() {
   await page.goto(address + '/book/1')
   const input = page.locator('.booking-page input[type=file]')
   const requests = []
+  const images = '**/uploads/symptom-*.png'
+  await page.route(images, route => route.fulfill({ contentType:'image/png', body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') }))
+  let active = 0, peak = 0
   const upload = '**/api/common/upload'
   const names = Array.from({ length: 7 }, (_, i) => 'symptom-' + i + '.png')
   await page.route(upload, async route => {
-    const index = requests.length
-    const count = await page.locator('.img-up .thumb').count()
-    requests.push({ count, file: route.request().postDataBuffer().toString().match(/filename="([^"]+)"/)?.[1] })
-    await route.fulfill({ json: { code: 200, data: { url: '/uploads/' + names[index] } } })
+    const file = route.request().postDataBuffer().toString().match(/filename="([^"]+)"/)?.[1]
+    requests.push(file)
+    active++
+    peak = Math.max(peak, active)
+    await new Promise(resolve => setTimeout(resolve, file === names[0] ? 150 : 30))
+    active--
+    await route.fulfill({ json: { code: 200, data: { url: '/uploads/' + file } } })
   })
   try {
-    await input.setInputFiles(names.map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from('fixture') })))
+    await input.setInputFiles(names.map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })))
     await page.locator('.img-up .thumb').nth(5).waitFor()
-    assert.deepEqual(requests, names.slice(0, 6).map((file, count) => ({ file, count })))
+    await page.locator('.img-up .thumb[data-state=done]').nth(5).waitFor()
+    assert.deepEqual(requests.sort(), names.slice(0, 6))
+    assert.equal(peak, 2)
+    await page.locator('.img-up .thumb').last().scrollIntoViewIfNeeded()
+    await page.locator('.img-up .thumb img').nth(5).waitFor()
+    assert.deepEqual(await page.locator('.img-up .thumb img').evaluateAll(images => images.map(img => img.src.split('/').pop())), names.slice(0, 6))
     assert.equal(await page.locator('.img-up .add').count(), 0)
     await page.locator('.img-up .del').first().click()
     await page.locator('.img-up .add').waitFor()
     assert.equal(await page.locator('.img-up .thumb').count(), 5)
   } finally {
+    await page.unroute(images)
     await page.unroute(upload)
   }
-  console.log('PASS uploads: seven selected, six sequential multipart posts, removing one frees a slot')
+  console.log('PASS uploads: seven selected, six ordered, two concurrent multipart posts, removing one frees a slot')
 }
 
 async function verifyHome() {
   await page.goto(address)
+  const search = page.locator('search input')
+  await search.fill('清空搜索')
+  await page.locator('search .el-input__clear').click()
+  assert.equal(await search.inputValue(), '')
+  assert.ok(await search.evaluate(el => document.activeElement === el))
+  assert.equal(new URL(page.url()).pathname, '/')
   const cards = page.locator('#home-departments a')
   await cards.first().waitFor()
   assert.equal(await cards.count(), 6)
@@ -459,6 +496,52 @@ async function verifyBookingRetry() {
   console.log('PASS booking retry: failed request keeps the key until pet changes')
 }
 
+async function verifyListPayments() {
+  const api = '**/api/client/appointment/**'
+  const orders = [11,12].map(id=>({ ...appointment,id,orderNo:'TICKET-'+id,status:0,payStatus:0,
+    amount:id,payDeadline:new Date(Date.now()+600000).toISOString() }))
+  const paid = []
+  let rechecked = 0
+  await page.route(api,async route=>{
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/page')) return route.fulfill({json:{code:200,data:{records:orders,total:2}}})
+    if (path.endsWith('/12/pay')) {
+      paid.push(12)
+      orders[1].payStatus=1
+      return route.abort('failed')
+    }
+    if (path.endsWith('/12')) {
+      rechecked++
+      return route.fulfill({json:{code:200,data:orders[1]}})
+    }
+    return route.fallback()
+  })
+  try {
+    await page.goto(address + '/me/orders')
+    const pay = page.getByRole('button',{name:'支付',exact:true})
+    const close = async selector=>{
+      const reload = page.waitForResponse(res=>res.url().includes('/client/appointment/page'))
+      await page.locator(selector).click()
+      await reload
+    }
+    await pay.first().click()
+    assert.equal(await page.locator('.ticket-order b').innerText(),'TICKET-11')
+    await close('.ticket-later')
+    assert.deepEqual(paid,[])
+    await pay.last().click()
+    await page.getByText('TICKET-12',{exact:true}).and(page.locator('.ticket-order b')).waitFor()
+    await page.locator('.ticket-primary').click()
+    await page.getByRole('heading',{name:'预约已生效'}).waitFor()
+    await close('.ticket-primary')
+    await pay.nth(1).waitFor({state:'hidden'})
+    assert.deepEqual(paid,[12])
+    assert.equal(rechecked,1)
+  } finally {
+    await page.unroute(api)
+  }
+  console.log('PASS order list: switching tickets, lost payment response, recheck and refresh')
+}
+
 async function verifyOrder() {
   await page.goto(address + '/me/orders')
   const entry = page.locator('.order a[href="/order/9"]').filter({ hasText: '详情' })
@@ -507,6 +590,7 @@ async function verifyConsultList() {
       await last.waitFor()
       assert.equal(await last.evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap')
     } else {
+      assert.match(await page.locator('.el-empty__description').innerText(), /免费图文问诊/)
       const empty = page.locator('.el-empty__description p')
       await empty.waitFor()
       assert.equal(await empty.evaluate(el => getComputedStyle(el).fontSize), '14px')
@@ -707,8 +791,9 @@ async function verifyAppointments() {
   }
   await page.waitForFunction(() => !document.querySelector('.appt-row .is-loading'))
   assert.equal(acceptCount, 1)
+  await page.waitForURL(/\/admin\/workbench\/\d+/)
   completedVisits = true
-  await page.reload()
+  await page.goBack()
   await rows.nth(3).waitFor()
   assert.match(await page.getByRole('link', { name: '写病历', exact: true }).getAttribute('href'), /workbench\/10$/)
   assert.match(await page.getByRole('link', { name: '查看病历', exact: true }).getAttribute('href'), /workbench\/11$/)
@@ -730,10 +815,34 @@ async function verifyAppointments() {
   console.log('PASS appointments: dated doctor list, sorted actions, empty week navigation')
 }
 
+async function verifyRecordUpload() {
+  const pattern = '**/api/common/upload'
+  await page.route(pattern, route=>route.fulfill({json:{code:500,msg:'上传失败'}}))
+  try {
+    await page.locator('.img-up input[type=file]').setInputFiles({
+      name:'test.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
+    })
+    const retry=page.locator('.img-up .retry:not(.is-loading)')
+    await retry.waitFor()
+    assert.ok(await retry.isEnabled())
+    assert.ok(await page.getByRole('button',{name:'保存病历'}).isDisabled())
+    await page.locator('.img-up .del').click()
+    await page.locator('.img-up .thumb').waitFor({state:'hidden'})
+  } finally {
+    await page.unroute(pattern)
+  }
+}
+
 async function verifyWorkbench() {
   await page.goto(address + '/admin/workbench/9')
   const diagnosis = page.locator('section[aria-labelledby="diagnosis-title"] textarea')
   await page.getByText('病历尚未填写', { exact: true }).waitFor()
+  await page.locator('.clinical .alert').filter({hasText:'测试过敏史'}).waitFor()
+  await page.getByRole('button',{name:/查看既往病历/}).click()
+  await page.getByText(/诊断 · 复诊记录/).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({state:'hidden'})
+  await verifyRecordUpload()
   await page.getByRole('button', { name: '结束就诊', exact: true }).click()
   await page.getByRole('dialog').getByText(/结束后仍可补写/).waitFor()
   await page.getByRole('dialog').getByRole('button', { name: '继续编辑' }).click()
@@ -758,10 +867,118 @@ async function verifyWorkbench() {
   await page.getByRole('button', { name: '继续编辑' }).click()
   assert.equal(await diagnosis.inputValue(), '回归检查')
   saveFails = false
-  await page.getByRole('button', { name: '保存病历' }).click()
+  await page.keyboard.press('Control+s')
   await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some(el => el.textContent.includes('保存病历') && el.disabled))
   await page.getByText('病历已保存', { exact: true }).first().waitFor()
   console.log('PASS workbench: save/discard choice, failed save preserves diagnosis, successful retry')
+}
+
+async function verifyDeliveryAndDrafts() {
+  closed = false
+  await page.goto(address + '/consult/1')
+  const input = page.getByRole('textbox', { name:'问诊消息' })
+  await page.locator('.message-content').first().waitFor()
+  await input.fill('临时保留的症状描述')
+  delivery = 'sync-failed'
+  await page.reload()
+  const reconnect = page.getByRole('button',{name:'重新连接'})
+  await reconnect.waitFor()
+  delivery = 'ack'
+  await reconnect.click()
+  await page.locator('.message-content').first().waitFor()
+  assert.equal(await input.inputValue(),'临时保留的症状描述')
+  const before = messages
+  delivery = 'failed'
+  await input.press('Enter')
+  const retry = page.getByRole('button', { name:'重发', exact:true })
+  await retry.waitFor()
+  delivery = 'ack'
+  await retry.click()
+  await retry.waitFor({state:'detached'})
+  assert.equal(messages,before+2)
+  delivery = 'lost'
+  await input.fill('回执中断')
+  await input.press('Enter')
+  await page.getByText('结果待核对', {exact:true}).waitFor()
+  await page.locator('.message-content').first().waitFor()
+  assert.equal(await retry.count(),0)
+  assert.equal(messages,before+3)
+  delivery = 'ack'
+  await page.getByRole('button',{name:'移除提示'}).click()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator,'onLine',{value:false,configurable:true})
+    window.dispatchEvent(new Event('offline'))
+  })
+  await page.locator('.pc-offline-bar').waitFor()
+  await page.evaluate(() => {
+    delete navigator.onLine
+    window.dispatchEvent(new Event('online'))
+  })
+  await page.locator('.pc-offline-bar').waitFor({state:'hidden'})
+  console.log('PASS chat: tab draft, explicit retry, no retry after missing acknowledgement')
+}
+
+async function verifyNavigation() {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(address + '/admin/appointments')
+  await page.locator('.fold').click()
+  await page.getByRole('navigation',{name:'后台导航'}).waitFor()
+  assert.ok(await page.locator('.main').evaluate(el=>el.clientWidth >= 360 && el.inert))
+  await page.keyboard.press('Escape')
+  await page.locator('.side').waitFor({state:'hidden'})
+  await page.keyboard.press('Control+k')
+  const command = page.getByRole('textbox',{name:'查找功能'})
+  await command.fill('wzHH')
+  assert.equal(await page.getByRole('button',{name:'批量排班'}).count(),0)
+  await command.press('Enter')
+  await page.waitForURL(/\/admin\/consult$/)
+  await page.setViewportSize({width:1280,height:800})
+  await page.addInitScript(()=>{
+    if (location.pathname !== '/admin/consult/1') return
+    window.roomShifts=[]
+    new PerformanceObserver(list=>{
+      for (const entry of list.getEntries()) for (const source of entry.sources) {
+        if (source.node?.classList?.contains('consult-page') && source.previousRect.left!==source.currentRect.left) {
+          window.roomShifts.push(source.currentRect.left-source.previousRect.left)
+        }
+      }
+    }).observe({type:'layout-shift',buffered:true})
+  })
+  await page.goto(address + '/admin/consult/1')
+  const sessions = page.getByRole('navigation',{name:'切换问诊'})
+  await sessions.waitFor()
+  assert.equal(await sessions.evaluate(el=>el.offsetWidth),280)
+  await page.locator('.message-content').first().waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.roomShifts),[])
+  await sessions.getByRole('button',{name:'刷新问诊列表'}).click()
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await page.setViewportSize({width:390,height:844})
+  await sessions.waitFor({state:'hidden'})
+  await page.goto(address + '/book/1')
+  await page.locator('.booking-page').waitFor()
+  assert.equal(await page.getByRole('navigation',{name:'主导航'}).count(),0)
+  role='ADMIN'
+  await page.evaluate(()=>sessionStorage.setItem('fixtureRole','ADMIN'))
+  await page.goto(address + '/admin/schedule?batch=1')
+  await page.getByRole('dialog',{name:'批量排班'}).waitFor()
+  await page.waitForURL(url=>!url.searchParams.has('batch'))
+  await page.getByRole('dialog',{name:'批量排班'}).getByRole('button',{name:'取消'}).click()
+  await page.locator('.el-dialog').waitFor({state:'hidden'})
+  await page.getByRole('button',{name:'周排班'}).click()
+  await page.locator('.week-grid tbody tr').first().waitFor()
+  assert.equal(await page.locator('.week-grid tbody tr').count(),101)
+  assert.equal(await page.locator('.el-pagination').count(),0)
+  await page.goto(address + '/admin/reviews')
+  await page.locator('.filter').first().waitFor()
+  await page.keyboard.press('Control+k')
+  await command.fill('whfpj')
+  const filtered = page.waitForRequest(req=>{
+    const url = new URL(req.url())
+    return url.pathname.endsWith('/review/page') && url.searchParams.get('status')==='1' && url.searchParams.get('replied')==='false'
+  })
+  await command.press('Enter')
+  await filtered
+  console.log('PASS navigation: role-filtered keyboard commands, drawer, split view and focused forms')
 }
 
 async function verifyListSkeleton() {
@@ -909,6 +1126,7 @@ try {
   await verifyBooking()
   await verifyBookingIntent()
   await verifyOrder()
+  await verifyListPayments()
   await verifyConsultList()
   await verifyConsult()
   await verifyReviews()
@@ -920,6 +1138,8 @@ try {
   await verifyConsultDrawer()
   await verifyAppointments()
   await verifyWorkbench()
+  await verifyNavigation()
+  await verifyDeliveryAndDrafts()
   await verifySymptomUploads()
   await verifyLanding()
   await verifyPreloadError()

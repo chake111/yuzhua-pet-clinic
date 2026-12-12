@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import ImageUpload from '@/components/ImageUpload.vue'
+const avatarBusy = ref(false)
+import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
@@ -53,6 +57,7 @@ const { loading } = loader
 const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const depts = ref<DepartmentOption[]>([])
 const q = reactive<DoctorFilterState>({ pageNum: 1, pageSize: 20, keyword: '', departmentId: null, status: null, sort: '' })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: DoctorFilterState = { ...q }
 
@@ -64,6 +69,7 @@ const form = ref<DoctorDraft>(blank())
 const specialtyTags = ref<string[]>([])
 
 async function load(): Promise<void> {
+  filters.sync()
   const page = await loader.run(() => doctorPage({
     pageNum: q.pageNum,
     pageSize: q.pageSize,
@@ -75,6 +81,11 @@ async function load(): Promise<void> {
   if (!page) return
   rows.value = page.records
   total.value = page.total
+}
+
+function reset() {
+  filters.reset()
+  search()
 }
 
 function search(): void {
@@ -131,6 +142,7 @@ async function openEdit(row: DoctorVo): Promise<void> {
 }
 
 async function submit(): Promise<void> {
+  if (avatarBusy.value) return
   if (!form.value.name.trim()) {
     ElMessage.warning('请填写医生姓名')
     return
@@ -225,28 +237,31 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => observer?.disconnect())
+const closeOpen = useDialogDirtyGuard(open, () => form.value)
 </script>
 
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-input v-model="q.keyword" placeholder="姓名 / 擅长 / 职称" clearable class="w200" :prefix-icon="Search"
+      <el-input @clear="search" v-model="q.keyword" placeholder="姓名 / 擅长 / 职称" clearable class="w200" :prefix-icon="Search"
                 @keyup.enter="search" />
-      <el-select v-model="q.departmentId" placeholder="全部科室" clearable class="w140">
+      <el-select @change="search" v-model="q.departmentId" placeholder="全部科室" clearable class="w140">
         <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
       </el-select>
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w120">
+      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w120">
         <el-option v-for="o in options(WORK_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-model="q.sort" placeholder="默认序" clearable class="w120">
+      <el-select @change="search" v-model="q.sort" placeholder="默认序" clearable class="w120">
         <el-option label="评分优先" value="rating" />
         <el-option label="接诊量优先" value="appointment" />
       </el-select>
+      <el-button @click="reset">重置</el-button>
       <el-button :loading="loading" @click="search">查询</el-button>
       <div class="sp" />
       <el-button type="primary" @click="openCreate">新增医生</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="tableCard" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-doctors-summary" :aria-busy="loading">
@@ -316,28 +331,28 @@ onBeforeUnmount(() => observer?.disconnect())
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="open" :title="editing ? `编辑   ${editing.name}` : '新增医生'" width="620px" top="5vh">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" :title="editing ? `编辑   ${editing.name}` : '新增医生'" width="min(620px, 96vw)" top="5vh">
       <el-form :model="form" label-width="86px">
         <el-row :gutter="12">
-          <el-col :span="12"><el-form-item label="姓名" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12"><el-form-item label="姓名" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
             <el-form-item label="所属科室" required>
               <el-select v-model="form.departmentId" class="full">
                 <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12"><el-form-item label="职称"><el-input v-model="form.title" maxlength="20" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="从业年限"><el-input-number v-model="form.workYears" :min="0" :max="60" class="full" controls-position="right" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="问诊费"><el-input-number v-model="form.consultationFee" :min="0" :max="9999" :precision="2" class="full" controls-position="right" /></el-form-item></el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12"><el-form-item label="职称"><el-input v-model="form.title" maxlength="20" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="从业年限"><el-input-number v-model="form.workYears" :min="0" :max="60" class="full" controls-position="right" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="问诊费"><el-input-number v-model="form.consultationFee" :min="0" :max="9999" :precision="2" class="full" controls-position="right" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
             <el-form-item label="性别">
               <el-radio-group v-model="form.gender"><el-radio :value="1">男</el-radio><el-radio :value="2">女</el-radio></el-radio-group>
             </el-form-item>
           </el-col>
-          <el-col :span="12"><el-form-item label="联系电话"><el-input v-model="form.phone" maxlength="11" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="排序"><el-input-number v-model="form.sort" :min="0" :max="999" class="full" controls-position="right" /></el-form-item></el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12"><el-form-item label="联系电话"><el-input v-model="form.phone" maxlength="11" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="排序"><el-input-number v-model="form.sort" :min="0" :max="999" class="full" controls-position="right" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
             <el-form-item label="状态">
               <el-radio-group v-model="form.status">
                 <el-radio v-for="o in options(WORK_STATUS)" :key="o.value" :value="o.value">{{ o.label }}</el-radio>
@@ -349,15 +364,15 @@ onBeforeUnmount(() => observer?.disconnect())
           <el-select v-model="specialtyTags" multiple filterable allow-create default-first-option
                      placeholder="输入后回车添加，如 猫内科 / 皮肤病" class="full" />
         </el-form-item>
-        <el-form-item label="头像链接"><el-input v-model="form.avatar" placeholder="请输入图片链接（选填）" /></el-form-item>
+        <el-form-item label="头像"><ImageUpload v-model="form.avatar" :max="1" kind="admin" @pending="avatarBusy = $event" /></el-form-item>
         <el-form-item label="简介"><el-input v-model="form.introduction" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item>
         <el-form-item v-if="editing && form.createTime" label="录入时间">
           <span class="pc-muted">{{ toDate(form.createTime) }}</span>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="open = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submit">保存</el-button>
+        <el-button @click="closeOpen">取消</el-button>
+        <el-button type="primary" :loading="busy" :disabled="avatarBusy" @click="submit">保存</el-button>
       </template>
     </el-dialog>
   </div>

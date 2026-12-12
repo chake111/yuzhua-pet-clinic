@@ -69,13 +69,13 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     }
 
     public PageResult<ScheduleVo> pageAdmin(@Nullable Long doctorId, @Nullable LocalDate start, @Nullable LocalDate end,
-                                            @Nullable EnableStatus status, PageQuery query) {
+                                            @Nullable EnableStatus status, PageQuery query, boolean ascending) {
         LambdaQueryWrapper<DoctorSchedule> qw = Wrappers.<DoctorSchedule>lambdaQuery()
                 .eq(doctorId != null, DoctorSchedule::getDoctorId, doctorId)
                 .ge(start != null, DoctorSchedule::getWorkDate, start)
                 .le(end != null, DoctorSchedule::getWorkDate, end)
                 .eq(status != null, DoctorSchedule::getStatus, status)
-                .orderByDesc(DoctorSchedule::getWorkDate)
+                .orderBy(true, ascending, DoctorSchedule::getWorkDate)
                 .orderByAsc(DoctorSchedule::getPeriod)
                 .orderByAsc(DoctorSchedule::getDoctorId);
         Page<DoctorSchedule> page = page(new Page<>(query.getPageNum(), query.getPageSize()), qw);
@@ -124,6 +124,10 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         DoctorSchedule cur = baseMapper.selectByIdForUpdate(id);
         if (cur == null) {
             throw BizException.notFound("排班");
+        }
+        if (req.expectedTotalNum() != null && (!req.expectedTotalNum().equals(cur.getTotalNum())
+                || !isSameSlot(cur, req) || isTimeChanged(cur, req))) {
+            throw new BizException("排班已变更，请刷新后重新核对");
         }
         validateUpdateFields(id, cur, req);
         int booked = appointmentMapper.selectCount(Wrappers.<Appointment>lambdaQuery()

@@ -14,11 +14,16 @@ export function useDoctorSchedules(schedules: Ref<ScheduleVo[]>, options: Doctor
     schedules.value.filter((slot) => typeof slot.workDate === 'string')
   ))
   let timer: ReturnType<typeof setInterval> | undefined
+  function refreshClock() { nowTick.value = localNow() }
   onMounted(() => {
+    globalThis.document?.addEventListener('visibilitychange', refreshClock)
     nowTick.value = localNow()
     timer = setInterval(() => { nowTick.value = localNow() }, options.intervalMs ?? 60_000)
   })
-  onBeforeUnmount(() => clearInterval(timer))
+  onBeforeUnmount(() => {
+    clearInterval(timer)
+    globalThis.document?.removeEventListener('visibilitychange', refreshClock)
+  })
 
   function isEnded(slot: ScheduleVo, now = nowTick.value): boolean {
     return slotEnded(slot, now.date, now.hhmm)

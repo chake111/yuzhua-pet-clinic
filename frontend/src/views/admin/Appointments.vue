@@ -40,13 +40,16 @@ const loader = createViewLoader(true)
 const { loading } = loader
 const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const doctors = ref<DoctorOption[]>([])
+const keyword = ref('')
+const defaultToday = store.isDoctor && !['day', 'start', 'end', 'status', 'payStatus', 'keyword', 'doctorId']
+  .some(key => queryStr(route.query[key]).trim())
 const initDay = queryStr(route.query.day)
 const initStart = queryStr(route.query.start)
 const initEnd = queryStr(route.query.end)
 const range = ref<string[]>(
   initDay ? [initDay, initDay]
     : initStart && initEnd ? [initStart, initEnd]
-      : store.isDoctor ? [today(), today()] : []
+      : defaultToday ? [today(), today()] : []
 )
 const actingId = ref<number | null>(null)
 const shortcuts = [
@@ -65,6 +68,7 @@ const q = reactive<FilterState>({
 
 async function load(): Promise<void> {
   const page = await loader.run(() => appointmentPage({
+    keyword: keyword.value.trim() || undefined,
     pageNum: Math.max(1, numberParam(route.query.page, 1) ?? 1),
     pageSize: q.pageSize,
     status: (numberParam(route.query.status) ?? undefined) as Schema<'AppointmentStatus'> | undefined,
@@ -92,10 +96,16 @@ function search(): void {
   if (q.status !== null) query.status = String(q.status)
   if (q.payStatus !== null) query.payStatus = String(q.payStatus)
   if (q.doctorId !== null) query.doctorId = String(q.doctorId)
-  if (range.value[0] && range.value[1]) Object.assign(query, { start: range.value[0], end: range.value[1] })
+  if (range.value?.[0] && range.value[1]) Object.assign(query, { start: range.value[0], end: range.value[1] })
   applyQuery(query)
 }
+function quickDate(offset: number, days = 1) {
+  const day = addClinicDays(today(), offset)
+  range.value = [day, addClinicDays(day, days - 1)]
+  search()
+}
 function reset(): void {
+  keyword.value = ''
   Object.assign(q, { status: null, payStatus: null, doctorId: null })
   // 原因: 医生默认视图为今日接诊清单，重置时回到今天而非全量日期
   range.value = store.isDoctor ? [today(), today()] : []
@@ -169,7 +179,7 @@ async function run(row: AppointmentVo, action: (id: number) => Promise<void>): P
 const doAccept = (row: AppointmentVo): Promise<void> => run(row, async (id) => {
   await accept(id)
   ElMessage.success('已开始接诊')
-  void load()
+  await router.push({ path: '/admin/workbench/' + id, query: { returnTo: route.fullPath } })
 })
 
 async function doFinish(row: AppointmentVo): Promise<void> {
@@ -205,7 +215,7 @@ onMounted(() => {
     return
   }
   // 原因: 默认未带日期参数时补齐今日筛选并写入地址栏，便于刷新与分享保留条件
-  if (!route.query.day && !(route.query.start && route.query.end)) {
+  if (defaultToday) {
     void router.replace({
       path: '/admin/appointments',
       query: { ...route.query, start: today(), end: today() }
@@ -219,22 +229,32 @@ onMounted(() => {
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w130">
+      <el-input v-model="keyword" clearable placeholder="订单号、宠物或主人" class="w150" @clear="search" @keyup.enter="search" />
+      <el-segmented v-if="store.isDoctor && (q.status ?? 0) <= 2" :model-value="q.status ?? -1" aria-label="接诊状态"
+                    :options="[{label:'全部',value:-1},{label:'待接诊',value:0},{label:'就诊中',value:1},{label:'已完成',value:2}]"
+                    @change="q.status = $event === -1 ? null : $event; search()" />
+      <el-select v-else @change="search" v-model="q.status" placeholder="全部状态" clearable class="w130">
         <el-option v-for="o in options(APPT_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-model="q.payStatus" placeholder="全部支付" clearable class="w130">
+      <el-select @change="search" v-model="q.payStatus" placeholder="全部支付" clearable class="w130">
         <el-option v-for="o in options(PAY_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-if="store.isAdmin" v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
+      <el-select v-if="store.isAdmin" @change="search" v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
         <el-option v-for="d in doctors" :key="d.id" :label="`${d.name}（${d.title}）`" :value="d.id" />
       </el-select>
-      <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" :shortcuts="shortcuts" start-placeholder="就诊开始日期"
+      <el-button-group v-if="store.isDoctor">
+        <el-button @click="quickDate(0)">今天</el-button>
+        <el-button @click="quickDate(1)">明天</el-button>
+        <el-button @click="quickDate(0, 7)">未来 7 天</el-button>
+      </el-button-group>
+      <el-date-picker @change="search" v-model="range"  type="daterange" value-format="YYYY-MM-DD" :shortcuts="shortcuts" start-placeholder="就诊开始日期"
                       end-placeholder="就诊结束日期" class="w240" />
       <div class="sp" />
       <el-button @click="reset">重置</el-button>
       <el-button type="primary" :loading="loading" @click="search">查询</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else-if="store.isDoctor" class="pc-card appt-card" :aria-busy="loading">
@@ -341,7 +361,7 @@ onMounted(() => {
             <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
             </router-link>
-            <el-button v-if="row.status === 0" link type="danger" size="small" @click="doCancel(row as AppointmentVo)">取消</el-button>
+            <el-button v-if="row.status === 0" link type="danger" size="small" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
           </template>
         </el-table-column>
       </el-table>

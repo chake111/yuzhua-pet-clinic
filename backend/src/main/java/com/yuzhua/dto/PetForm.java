@@ -20,7 +20,15 @@ public class PetForm {
     private @Nullable Integer gender;
     @Schema(nullable = true)
     private @Nullable LocalDate birthday;
+    @Schema(nullable = true)
     private @Nullable Integer ageMonth;
+    @JsonIgnore
+    private boolean ageMonthSubmitted;
+
+    public void setAgeMonth(@Nullable Integer ageMonth) {
+        this.ageMonth = ageMonth;
+        this.ageMonthSubmitted = true;
+    }
     @Schema(nullable = true)
     private @Nullable BigDecimal weight;
     private @Nullable String color;

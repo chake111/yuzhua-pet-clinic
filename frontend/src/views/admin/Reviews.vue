@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import EmptyState from '@/components/EmptyState.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { readFilters } from '@/domain/adminFilters'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, ReviewVo, Schema } from '@/api/types'
@@ -31,7 +34,10 @@ const phase = computed(() => resolveViewPhase({
   loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0
 }))
 const doctors = ref<DoctorOption[]>([])
-const q = reactive<ReviewFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
+const unanswered = ref(route.query.replied === 'false')
+const defaults: ReviewFilterState = { pageNum: 1, pageSize: 20, doctorId: null, status: null }
+const q = reactive({ ...defaults })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: ReviewFilterState = { ...q }
 
@@ -41,11 +47,13 @@ const busy = ref(false)
 const reply = ref('')
 
 async function load(): Promise<void> {
+  filters.sync({ replied: unanswered.value ? 'false' : undefined })
   const page = await loader.run(() =>
     reviewPage({
       pageNum: q.pageNum,
       pageSize: q.pageSize,
       doctorId: applied.doctorId ?? undefined,
+      replied: unanswered.value ? false : undefined,
       status: applied.status ?? undefined
     })
   )
@@ -54,6 +62,17 @@ async function load(): Promise<void> {
   total.value = page.total
 }
 
+watch(() => route.query, query => {
+  if (route.path !== '/admin/reviews') return
+  const next = { ...defaults, ...readFilters(defaults, query) }
+  const pending = query.replied === 'false'
+  if (pending === unanswered.value && next.status === applied.status && next.doctorId === applied.doctorId && next.pageNum === q.pageNum) return
+  Object.assign(q, next)
+  unanswered.value = pending
+  applied = { ...q }
+  void load()
+})
+
 function search(): void {
   applied = { ...q }
   q.pageNum = 1
@@ -61,6 +80,7 @@ function search(): void {
 }
 
 function reset(): void {
+  unanswered.value = false
   q.doctorId = null
   q.status = null
   search()
@@ -121,6 +141,7 @@ onMounted(() => {
   }
   void load()
 })
+const closeOpen = useDialogDirtyGuard(open, () => reply.value)
 </script>
 
 <template>
@@ -129,10 +150,11 @@ onMounted(() => {
       <el-select v-if="store.isAdmin" v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
         <el-option v-for="d in doctors" :key="d.id" :label="d.name" :value="d.id" />
       </el-select>
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w130">
+      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w130">
         <el-option v-for="o in options(REVIEW_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
       <div class="sp" />
+      <el-checkbox v-model="unanswered" @change="search">仅看未回复</el-checkbox>
       <el-button @click="reset">重置</el-button>
       <el-button type="primary" :loading="loader.loading.value" @click="search">查询</el-button>
     </div>
@@ -144,7 +166,8 @@ onMounted(() => {
     </div>
 
     <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <template v-else-if="phase === 'initial'">
         <div v-for="i in 4" :key="i" class="pc-card sk-card sk-rev" aria-hidden="true">
           <div class="sk-row">
@@ -218,12 +241,12 @@ onMounted(() => {
     <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                    :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
 
-    <el-dialog v-model="open" title="回复评价" width="520px">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" title="回复评价" width="min(520px, 96vw)">
       <p v-if="editing" class="quote">{{ editing.content || '（用户未填写内容）' }}</p>
       <el-input v-model="reply" type="textarea" :rows="4" maxlength="300" show-word-limit
                 placeholder="请输入回复，将公开展示在医生主页" />
       <template #footer>
-        <el-button @click="open = false">取消</el-button>
+        <el-button @click="closeOpen">取消</el-button>
         <el-button type="primary" :loading="busy" @click="submit">发布回复</el-button>
       </template>
     </el-dialog>

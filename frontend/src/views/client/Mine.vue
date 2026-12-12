@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { markRaw, onMounted, type Component } from 'vue'
-import { useRoute } from 'vue-router'
+import { toast } from '@/utils/toast'
+import { useRouter, useRoute } from 'vue-router'
 import { Notebook, Setting, Sunny, Tickets } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/client'
 import { maskPhone } from '@/utils/format'
@@ -12,6 +13,12 @@ interface MineNavItem {
 }
 
 const store = useUserStore()
+const router = useRouter()
+function logout() {
+  store.logout()
+  toast.info('已退出登录')
+  void router.replace('/')
+}
 const route = useRoute()
 
 const nav: MineNavItem[] = [
@@ -23,7 +30,7 @@ const nav: MineNavItem[] = [
 
 onMounted(() => {
   // 原因: 首屏先渲染本地缓存资料避免阻塞，再静默刷新最新用户信息
-  void store.refresh().catch(() => {})
+  if (route.name !== 'my-profile') void store.refresh().catch(() => {})
 })
 const on = (to: string): boolean => route.path === to
 </script>
@@ -47,10 +54,12 @@ const on = (to: string): boolean => route.path === to
     </nav>
 
     <router-view />
+    <el-button class="sign-out" @click="logout">退出登录</el-button>
   </div>
 </template>
 
 <style scoped>
+.sign-out { display: flex; margin: 24px auto; }
 .prof { display: flex; align-items: center; gap: 12px; }
 .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .txt b { font-size: 16px; font-weight: 600; color: var(--color-ink); }

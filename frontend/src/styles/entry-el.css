@@ -520,7 +520,7 @@
     --el-rate-icon-margin: 6px;
     --el-rate-void-color: var(--el-border-color-darker);
     --el-rate-fill-color: #f7ba2a;
-    --el-rate-disabled-void-color: var(--el-fill-color);
+    --el-rate-disabled-void-color: var(--color-hairline);
     --el-rate-text-color: var(--el-text-color-primary);
     display: inline-flex;
     align-items: center;

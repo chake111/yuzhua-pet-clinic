@@ -571,6 +571,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/pet/{id}/clinical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前接诊的宠物临床资料 */
+        get: operations["adminPetClinical"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/record/appointment/{appointmentId}": {
         parameters: {
             query?: never;
@@ -598,6 +615,23 @@ export interface paths {
         };
         /** 病历分页（医生账号自动限定为本人） */
         get: operations["adminRecordPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/record/pet/{petId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前接诊的宠物既往病历 */
+        get: operations["adminPetRecordHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1511,6 +1545,28 @@ export interface components {
              */
             type: "CHAT";
         };
+        ClinicalPetVo: {
+            /** Format: int32 */
+            ageMonth?: number;
+            allergy?: string;
+            /** Format: date */
+            birthday?: string;
+            breed?: string;
+            /** Format: int32 */
+            dewormFlag?: number;
+            /** Format: int32 */
+            gender?: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            isNeutered?: number;
+            medicalHistory?: string;
+            name: string;
+            species: string;
+            /** Format: int32 */
+            vaccineStatus?: number;
+            weight?: number;
+        };
         ConsultCloseForm: {
             summary?: string;
         };
@@ -1692,6 +1748,8 @@ export interface components {
             /** Format: int32 */
             appointmentCount?: number;
             avatar?: string;
+            /** Format: int32 */
+            bookableRemain?: number;
             consultationFee?: number;
             /** Format: date-time */
             createTime?: string;
@@ -1705,6 +1763,11 @@ export interface components {
             id: number;
             introduction?: string;
             name: string;
+            /** Format: date */
+            nextSlotDate?: string;
+            nextSlotPeriod?: components["schemas"]["SchedulePeriod"];
+            /** Format: int32 */
+            nextSlotRemain?: number;
             /** Format: int32 */
             onlineStatus?: number;
             rating?: number;
@@ -2049,7 +2112,7 @@ export interface components {
         };
         PetForm: {
             /** Format: int32 */
-            ageMonth?: number;
+            ageMonth?: number | null;
             allergy?: string;
             avatar?: string;
             /** Format: date */
@@ -2181,6 +2244,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["AppointmentVo"];
+            msg: string;
+        };
+        ResultClinicalPetVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["ClinicalPetVo"];
             msg: string;
         };
         ResultConsultSessionVo: {
@@ -2436,6 +2505,8 @@ export interface components {
             doctorId: number;
             /** Format: time-local */
             endTime: string;
+            /** Format: int32 */
+            expectedTotalNum?: number;
             period: components["schemas"]["SchedulePeriod"];
             /** Format: time-local */
             startTime: string;
@@ -2576,6 +2647,7 @@ export interface operations {
     adminAppointmentPage: {
         parameters: {
             query?: {
+                keyword?: string | null;
                 doctorId?: number | null;
                 userId?: number | null;
                 status?: components["schemas"]["AppointmentStatus"];
@@ -2932,6 +3004,7 @@ export interface operations {
         parameters: {
             query?: {
                 beforeId?: number | null;
+                afterId?: number | null;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -3153,6 +3226,8 @@ export interface operations {
                 departmentId?: number | null;
                 keyword?: string | null;
                 sort?: string | null;
+                onlineOnly?: boolean | null;
+                hasSlots?: boolean | null;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -3509,6 +3584,31 @@ export interface operations {
             };
         };
     };
+    adminPetClinical: {
+        parameters: {
+            query?: {
+                appointmentId?: number | null;
+                sessionId?: number | null;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultClinicalPetVo"];
+                };
+            };
+        };
+    };
     adminRecordOfAppointment: {
         parameters: {
             query?: never;
@@ -3583,6 +3683,33 @@ export interface operations {
             };
         };
     };
+    adminPetRecordHistory: {
+        parameters: {
+            query?: {
+                appointmentId?: number | null;
+                sessionId?: number | null;
+                pageNum?: number | null;
+                pageSize?: number | null;
+            };
+            header?: never;
+            path: {
+                petId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultPageResultMedicalRecordVo"];
+                };
+            };
+        };
+    };
     adminRecordDetail: {
         parameters: {
             query?: never;
@@ -3610,6 +3737,7 @@ export interface operations {
             query?: {
                 doctorId?: number | null;
                 status?: components["schemas"]["EnableStatus"];
+                replied?: boolean | null;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -3737,6 +3865,7 @@ export interface operations {
                 start?: string | null;
                 end?: string | null;
                 status?: components["schemas"]["EnableStatus"];
+                ascending?: boolean;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -3974,6 +4103,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["AppointmentStatus"];
+                petId?: number | null;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -4228,6 +4358,8 @@ export interface operations {
                 departmentId?: number | null;
                 keyword?: string | null;
                 sort?: string | null;
+                onlineOnly?: boolean | null;
+                hasSlots?: boolean | null;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -4503,6 +4635,7 @@ export interface operations {
         parameters: {
             query?: {
                 beforeId?: number | null;
+                afterId?: number | null;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };
@@ -4622,6 +4755,7 @@ export interface operations {
             query?: {
                 pageNum?: number | null;
                 pageSize?: number | null;
+                petId?: number | null;
             };
             header?: never;
             path?: never;

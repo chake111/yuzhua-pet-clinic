@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { PictureFilled } from '@element-plus/icons-vue'
 import { closeImageViewer, imageViewer, onViewerSwitch } from '@/utils/imageViewer'
 
@@ -18,28 +18,107 @@ const altText = computed(() => {
   return multi.value ? `${name}（第 ${imageViewer.index + 1} 张，共 ${imageViewer.urls.length} 张）` : name
 })
 
-watch([() => imageViewer.open, () => imageViewer.index], async () => {
+const viewerKey = ref(0)
+let startX = 0
+let startY = 0
+let distance = 0
+let lastTap = 0
+let scaled = false
+const active = computed(() => imageViewer.open && !imageViewer.suspended)
+function action(index: number) {
+  document.querySelectorAll<HTMLElement>('.el-image-viewer__actions .el-icon')[index]?.click()
+  if (index < 2) scaled = true
+}
+function reset() {
+  viewerKey.value++
+  scaled = false
+}
+function keydown(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+  switch (event.key.toLowerCase()) {
+    case '-': action(0); break
+    case '=':
+    case '+': action(1); break
+    case '0': reset(); break
+    case 'r': action(4); break
+    default: return
+  }
+  event.preventDefault()
+}
+function gap(touches: TouchList) {
+  const [a, b] = [touches[0], touches[1]]
+  return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0
+}
+function start(event: TouchEvent) {
+  const t = event.touches[0]
+  if (!t) return
+  startX = t.clientX
+  startY = t.clientY
+  distance = gap(event.touches)
+}
+function move(event: TouchEvent) {
+  if (!distance || event.touches.length !== 2) return
+  event.preventDefault()
+  const next = gap(event.touches)
+  if (Math.abs(next - distance) < 15) return
+  action(next > distance ? 1 : 0)
+  distance = next
+}
+function zoomTap() {
+  if (scaled) return reset()
+  for (let i = 0; i < 5; i++) action(1)
+}
+function end(event: TouchEvent) {
+  const t = event.changedTouches[0]
+  if (distance || !t || event.touches.length || !(event.target instanceof HTMLImageElement)) return
+  const dx = t.clientX - startX
+  const dy = t.clientY - startY
+  if (!scaled && multi.value && Math.abs(dx) > Math.max(55, Math.abs(dy) * 2)) {
+    document.querySelector<HTMLElement>('.el-image-viewer__' + (dx < 0 ? 'next' : 'prev'))?.click()
+  } else if (Math.hypot(dx, dy) < 12) {
+    if (Date.now() - lastTap < 320) zoomTap()
+    lastTap = Date.now()
+  }
+}
+function detach() {
+  window.removeEventListener('keydown', keydown)
+  document.removeEventListener('touchstart', start)
+  document.removeEventListener('touchmove', move)
+  document.removeEventListener('touchend', end)
+}
+watch(active, enabled => {
+  detach()
+  scaled = false
+  if (!enabled) return
+  window.addEventListener('keydown', keydown)
+  document.addEventListener('touchstart', start, { passive: true })
+  document.addEventListener('touchmove', move, { passive: false })
+  document.addEventListener('touchend', end)
+}, { immediate: true })
+onBeforeUnmount(detach)
+watch([active, viewerKey, () => imageViewer.index], async () => {
   await nextTick()
-  document.querySelector('.el-image-viewer__img')?.setAttribute('alt', altText.value)
+  scaled = false
+  document.querySelectorAll('.el-image-viewer__img')[imageViewer.index]?.setAttribute('alt', altText.value)
 }, { immediate: true })
 </script>
 
 <template>
-  <el-image-viewer v-if="imageViewer.open"
+  <el-image-viewer v-if="active" :key="viewerKey"
                    :url-list="imageViewer.urls" :initial-index="imageViewer.index"
                    :infinite="multi" :zoom-rate="1.15" :max-scale="7" :min-scale="0.3"
-                   teleport hide-on-click-modal
+                   teleported hide-on-click-modal
                    @close="closeImageViewer" @switch="onViewerSwitch">
     <template #viewer-error="{ src }">
       <div class="failed">
         <el-icon :size="36"><PictureFilled /></el-icon>
         <b>这张图没能加载出来</b>
         <p class="file">{{ fileName(src) }}</p>
-        <span class="tip">这张图暂时加载不出来，可以让对方重新发送</span>
+        <span class="tip">{{ imageViewer.errorHint || '请检查网络或稍后重新打开图片' }}</span>
       </div>
     </template>
 
-    <div v-if="imageViewer.title || hint" class="cap">
+    <div v-if="imageViewer.title || hint" class="cap" aria-live="polite">
       <b v-if="imageViewer.title">{{ imageViewer.title }}</b>
       <span v-if="hint">{{ hint }}</span>
     </div>
@@ -47,6 +126,7 @@ watch([() => imageViewer.open, () => imageViewer.index], async () => {
 </template>
 
 <style scoped>
+:global(.el-image-viewer__canvas) { touch-action: none; }
 /* 顶栏留给关闭按钮，说明放左上角；pointer-events 关掉，别挡住拖图 */
 .cap {
   position: absolute; top: 28px; left: 32px; max-width: 58%;

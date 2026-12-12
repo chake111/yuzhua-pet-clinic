@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSafeBack } from '@/composables/useSafeBack'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -31,14 +32,18 @@ const phase = computed(() =>
     hasData: Boolean(doctor.value)
   })
 )
+const back = useSafeBack('/doctors')
+const reviewHeading = ref<HTMLElement>()
+const reviewLoading = ref(false)
+let reviewRequest = 0
 const reviewsFailed = ref(false)
 const slots = ref<ScheduleVo[]>([])
 const reviews = ref<ReviewVo[]>([])
 const reviewTotal = ref(0)
 const reviewPage = ref(1)
-const days = 7
+const days = ref(7)
 
-const { groupedDays: grouped, isBookable: bookable, isEnded } = useDoctorSchedules(slots)
+const { groupedDays: grouped, isBookable: bookable, isEnded } = useDoctorSchedules(slots, { doctorStatus: computed(() => doctor.value?.status) })
 const specialty = computed(() =>
   (doctor.value?.specialty || '').split(',').map((s) => s.trim()).filter(Boolean)
 )
@@ -106,13 +111,19 @@ function onCtaClick(
 }
 
 async function loadReviews(): Promise<void> {
+  const current = ++reviewRequest
+  reviewLoading.value = true
   reviewsFailed.value = false
   try {
     const page = await doctorReviews(id, { pageNum: reviewPage.value, pageSize: 5 })
+    if (current !== reviewRequest) return
+    reviewHeading.value?.scrollIntoView({ block: 'start' })
     reviews.value = page.records
     reviewTotal.value = page.total
   } catch {
-    reviewsFailed.value = true
+    if (current === reviewRequest) reviewsFailed.value = true
+  } finally {
+    if (current === reviewRequest) reviewLoading.value = false
   }
 }
 
@@ -122,7 +133,7 @@ onMounted(() => {
 
 async function load(): Promise<void> {
   const res = await loader.run(async () => {
-    const [d, s] = await Promise.all([doctorDetail(id), doctorSchedules(id, { days })])
+    const [d, s] = await Promise.all([doctorDetail(id), doctorSchedules(id, { days: days.value })])
     if (!d) return { d: null, s: s || [], rev: null, revFailed: false }
     try {
       const page = await doctorReviews(id, { pageNum: reviewPage.value, pageSize: 5 })
@@ -146,6 +157,7 @@ async function load(): Promise<void> {
 
 <template>
   <div class="pc-narrow has-cta doctor-detail" :aria-busy="loader.loading.value">
+    <el-button link @click="back">← 返回</el-button>
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div v-else-if="phase === 'initial'" class="sk-detail" aria-hidden="true">
       <div class="pc-card sk-card sk-prof">
@@ -196,7 +208,7 @@ async function load(): Promise<void> {
         <p class="rating">
           <span class="rate-group">
             <el-rate :model-value="Number(doctor.rating) || 0" disabled size="small" allow-half />
-            <b>{{ Number(doctor.rating).toFixed(1) }} 分</b>
+            <b>{{ Number(doctor.rating || 0).toFixed(1) }} 分</b>
           </span>
           <span class="pc-muted">{{ doctor.reviewCount || 0 }} 条评价</span>
           <span class="pc-muted">累计接诊 {{ doctor.appointmentCount || 0 }} 次</span>
@@ -209,7 +221,9 @@ async function load(): Promise<void> {
 
       <div class="sec">
         <h2>近期号源</h2>
-        <span class="pc-muted">未来 {{ days }} 天</span>
+        <el-select v-model="days" aria-label="排班日期范围" class="day-range" @change="load">
+          <el-option v-for="n in [7, 14, 30]" :key="n" :value="n" :label="'未来 ' + n + ' 天'" />
+        </el-select>
       </div>
       <div class="sched pc-card">
         <template v-if="grouped.length">
@@ -231,7 +245,7 @@ async function load(): Promise<void> {
                       @click="goBook(s)">
                 <span class="pd">{{ text(PERIOD, s.period) }}</span>
                 <span class="tm">{{ s.startTime?.slice(0, 5) }}–{{ s.endTime?.slice(0, 5) }}</span>
-                <span class="rm">{{ slotState(s) }}</span>
+                <span class="rm">{{ slotState(s) }}<span v-if="bookable(s)" aria-hidden="true"> ›</span></span>
               </button>
             </div>
           </Transition>
@@ -245,10 +259,10 @@ async function load(): Promise<void> {
       <p class="intro">{{ doctor.introduction || '这位医生还没有填写简介。' }}</p>
 
       <div class="sec">
-        <h2>就诊评价</h2>
-        <span class="pc-muted">{{ Number(doctor.rating).toFixed(1) }} · {{ reviewTotal }} 条</span>
+        <h2 ref="reviewHeading">就诊评价</h2>
+        <span class="pc-muted">{{ Number(doctor.rating || 0).toFixed(1) }} · {{ reviewTotal }} 条</span>
       </div>
-      <div class="revs">
+      <div class="revs" :aria-busy="reviewLoading" :class="{ 'pc-refreshing': reviewLoading }">
         <article v-for="r in reviews" :key="r.id" class="rev">
           <div class="rev-h">
             <el-avatar :size="32" :src="r.userAvatar" alt="">{{ r.userNickname?.[0] }}</el-avatar>
@@ -281,10 +295,11 @@ async function load(): Promise<void> {
           <span>到院问诊费</span>
           <b>{{ money(doctor.consultationFee) }}</b>
         </p>
-        <router-link :to="consultPath" custom v-slot="{ href, navigate }">
+        <span v-if="doctor.status !== 1" role="status">医生已停诊</span>
+        <router-link v-else :to="consultPath" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" size="large" class="consult" @click="onCtaClick($event, navigate, consultPath, '请先登录后发起图文问诊')">图文问诊 免费</el-button>
         </router-link>
-        <router-link :to="bookNextPath" custom v-slot="{ href, navigate }">
+        <router-link v-if="doctor.status === 1" :to="bookNextPath" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" size="large" type="primary" class="go" @click="onCtaClick($event, navigate, bookNextPath, '请先登录后挂号')">立即挂号</el-button>
         </router-link>
       </div>
@@ -294,6 +309,7 @@ async function load(): Promise<void> {
 </template>
 
 <style scoped>
+.day-range { width: 126px; }
 .doctor-detail { padding: 20px var(--page-margin) calc(var(--cta-bar-height) + 24px); }
 
 /* —— 医生身份：头像、姓名和评分沿同一条左对齐基线，比居中的模板式资料卡好扫 —— */

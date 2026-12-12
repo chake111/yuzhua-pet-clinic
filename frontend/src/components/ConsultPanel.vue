@@ -3,6 +3,9 @@ import EmptyState from '@/components/EmptyState.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
+import { draftStore } from '@/utils/drafts'
+import { imageViewer } from '@/utils/imageViewer'
+import { prepareImage, imageError } from '@/utils/imagePreprocess'
 import { uploadFile } from '@/api/common'
 import type { ConsultMessageVo, QueryParams, Schema } from '@/api/types'
 import { toClock, toDate, toDateTime } from '@/utils/format'
@@ -23,6 +26,8 @@ const emit = defineEmits<{
 }>()
 
 const props = withDefaults(defineProps<{
+  account?: number
+  revalidate: () => Promise<void>
   sessionId: number
   kind?: ConsultKind
   closed?: boolean
@@ -45,6 +50,88 @@ const box = ref<HTMLElement | null>(null)
 const file = ref<HTMLInputElement | null>(null)
 const previewOwner: ConsultPreviewOwner = props.previewOwner ?? Symbol('consult-preview')
 
+const near = ref(true)
+const incoming = ref(0)
+const checking = ref(false)
+const deliveryStore = draftStore(props.kind, props.account, 'delivery:' + props.sessionId)
+let restoring = false
+const chatDraft = draftStore(props.kind, props.account, 'chat:' + props.sessionId)
+const preview = ref('')
+const selection = shallowRef<File>()
+const sendingPhoto = ref(false)
+type Pending = { key: number; content: string; type: Schema<'ConsultMsgType'>; state: '发送中' | '发送失败' | '结果待核对' }
+const outbox = ref<Pending[]>([])
+let sequence = 0
+function dismiss(key: number) { outbox.value = outbox.value.filter(row => row.key !== key) }
+function pending(content: string, type: Pending['type']) {
+  const key = --sequence
+  outbox.value.push({ key, content, type, state: '发送中' })
+  void scrollBottom()
+  return (error?: unknown) => {
+    const row = outbox.value.find(m => m.key === key)
+    if (!row || !error) return dismiss(key)
+    const uncertain = error instanceof Error && 'uncertain' in error
+    row.state = uncertain ? '结果待核对' : '发送失败'
+    if (uncertain && historyReady.value) void synchronize()
+  }
+}
+
+async function synchronize() {
+  if (checking.value) return
+  checking.value = true
+  const sock = ctrl.getSock()
+  try {
+    const page = await props.fetchMessages(props.sessionId, { pageNum: 1, pageSize: 20 })
+    if (sock === ctrl.getSock() && historyReady.value) {
+      const messages = [...page.records].reverse()
+      ctrl.onFrame({ type: 'HISTORY', sessionId: props.sessionId, messages })
+    }
+  } catch {
+    // 原因: 网络失败时继续保留待核对提示
+  } finally { checking.value = false }
+}
+
+let disposed = false
+async function retrySync() {
+  if (checking.value || state.value !== 'sync-failed') return
+  checking.value = true
+  try {
+    await props.revalidate()
+    await nextTick()
+    if (disposed || state.value !== 'sync-failed') return
+    const text = draft.value
+    const note = ctrl.suggestNote.value
+    restoring = true
+    ctrl.openConsult()
+    draft.value = text
+    ctrl.suggestNote.value = note
+  } catch {
+    // 原因: 核对会话失败时保留当前输入和重试入口
+  } finally {
+    restoring = false
+    checking.value = false
+  }
+}
+
+async function retry(row: Pending) {
+  if (row.state !== '发送失败' || !historyReady.value || roomClosed.value) return
+  dismiss(row.key)
+  try { await ctrl.retry(row.content, row.type) } catch {
+    // 原因: 失败原因和操作由新生成的消息气泡展示
+  }
+}
+
+function onScroll() {
+  const el = box.value
+  if (!el || !historyReady.value) return
+  const wasNear = near.value
+  near.value = el.scrollHeight - el.clientHeight - el.scrollTop <= 120
+  if (near.value && (!wasNear || incoming.value)) {
+    incoming.value = 0
+    ctrl.markReadIfSeen()
+  }
+}
+
 async function scrollBottom(): Promise<void> {
   await nextTick()
   if (box.value) box.value.scrollTop = box.value.scrollHeight
@@ -64,10 +151,20 @@ const ctrl = createConsultPanelController({
     else emit('presenceChanged', payload)
   },
   notify: ElMessage,
-  uploadFile,
+  uploadFile: async (file, kind) => {
+    const image = await prepareImage(file).catch(error => {
+      ElMessage.error('无法读取图片，请重新选择')
+      throw error
+    })
+    return uploadFile(image, kind)
+  },
+  pending,
+  canRead: () => near.value,
+  onIncoming: () => { incoming.value++ },
+  revalidate: () => props.revalidate(),
   fetchMessages: (sessionId, query) => props.fetchMessages(sessionId, query),
   createSocket: (options) => new ConsultSocket(options),
-  openImageViewer,
+  openImageViewer: (urls, index, options) => openImageViewer(urls, index, { ...options, errorHint: '请检查网络，或让对方重新发送' }),
   closeImageViewerFor,
   toDateTime,
   getDoc: () => globalThis.document,
@@ -99,7 +196,7 @@ const moreLabel = computed(() => `加载更早的消息（已载入 ${rows.value
 const roomClosed = computed(() => props.closed || serverClosed.value)
 const emptyView = computed(() => resolveChatEmptyView(state.value, historyReady.value, rows.value.length, moderated.value))
 const presence = computed(() => {
-  if (roomClosed.value || !historyReady.value || state.value !== 'open') return ''
+  if (props.kind === 'admin' || roomClosed.value || !historyReady.value || state.value !== 'open') return ''
   return online.value ? `${props.peerLabel}在线` : `${props.peerLabel}暂时离线，可先留言`
 })
 watch(presence, (value) => emit('presenceChanged', value), { immediate: true })
@@ -119,43 +216,119 @@ function onSendKeydown(event: Event | KeyboardEvent): void {
   void send()
 }
 
-async function sendImage(e: Event): Promise<void> {
-  const target = e.target as HTMLInputElement | null
-  if (!target) return
-  const picked = target.files?.[0]
-  target.value = ''
-  await ctrl.sendImageFile(picked)
+function pickImage(picked?: File) {
+  if (!picked || roomClosed.value || sendingPhoto.value) return
+  const error = imageError(picked)
+  if (error) return ElMessage.warning(error)
+  clearSelection()
+  selection.value = picked
+  preview.value = URL.createObjectURL(picked)
 }
 
-watch(() => [props.sessionId, props.kind], () => ctrl.openConsult())
-watch(roomClosed, (closed) => { if (closed) suggestOpen.value = false })
-onMounted(() => ctrl.mount())
-onBeforeUnmount(() => ctrl.unmount())
+function clearSelection() {
+  if (preview.value) URL.revokeObjectURL(preview.value)
+  preview.value = ''
+  selection.value = undefined
+}
+
+function sendImage() {
+  pickImage(file.value?.files?.[0])
+  if (file.value) file.value.value = ''
+}
+
+async function confirmPhoto() {
+  sendingPhoto.value = true
+  try { await ctrl.sendImageFile(selection.value) } finally {
+    sendingPhoto.value = false
+    clearSelection()
+  }
+}
+
+function grouped(i: number) {
+  const prev = rows.value[i - 1]
+  const m = rows.value[i]
+  return !!prev && !!m && !showDate(i) && m.senderRole === prev.senderRole &&
+    Date.parse(m.createTime || '') - Date.parse(prev.createTime || '') < 180000
+}
+
+function dateLabel(date?: string) {
+  const now = new Date()
+  if (toDate(date) === toDate(now.toISOString())) return '今天'
+  now.setDate(now.getDate() - 1)
+  return toDate(date) === toDate(now.toISOString()) ? '昨天' : toDate(date)
+}
+
+function restoreOutbox() {
+  if (roomClosed.value) return
+  const state = deliveryStore.read()
+  if (!state) return
+  restoring = true
+  try {
+    const items = JSON.parse(state.data) as Pending[]
+    for (const item of items) {
+      if (typeof item.content !== 'string' || !['TEXT', 'IMAGE', 'SUGGEST'].includes(item.type)) continue
+      const status = item.state === '发送失败' ? '发送失败' : '结果待核对'
+      outbox.value.push({ key: --sequence, content: item.content, type: item.type, state: status })
+    }
+  } catch { deliveryStore.remove() } finally { restoring = false }
+}
+watch(outbox, items => {
+  if (restoring) return
+  if (!items.length || roomClosed.value) deliveryStore.remove()
+  else deliveryStore.save(JSON.stringify(items))
+}, { deep: true, flush: 'sync' })
+watch(historyReady, ready => {
+  if (imageViewer.owner === previewOwner) imageViewer.suspended = !ready
+})
+watch(draft, value => { if (!restoring && !roomClosed.value) chatDraft.save(value) }, { flush: 'sync' })
+watch(roomClosed, closed => {
+  if (closed) {
+    suggestOpen.value = false
+    clearSelection()
+    outbox.value = []
+    draft.value = ''
+    chatDraft.remove()
+  }
+}, { immediate: true })
+onMounted(() => {
+  ctrl.mount()
+  restoreOutbox()
+  restoring = true
+  draft.value = chatDraft.read()?.data || ''
+  restoring = false
+})
+onBeforeUnmount(() => {
+  disposed = true
+  ctrl.unmount()
+  clearSelection()
+})
 </script>
 
 <template>
-  <div class="room focus-room" :class="{ 'client-room': kind === 'client', 'doctor-room': kind === 'admin' }">
+  <div class="room focus-room" @paste="pickImage($event.clipboardData?.files[0])" @dragover.prevent @drop.prevent="pickImage($event.dataTransfer?.files[0])" :class="{ 'client-room': kind === 'client', 'doctor-room': kind === 'admin' }">
     <div v-if="!historyReady || state !== 'open'" class="state" role="status">
       <StatusChip v-if="state === 'replaced'" tone="warning">此账号已在其他页面连接，请刷新后重新进入</StatusChip>
-      <StatusChip v-else-if="state === 'failed'" tone="danger">连接已终止，请刷新页面重试</StatusChip>
-      <StatusChip v-else-if="state === 'sync-failed'" tone="danger">会话同步失败，请刷新页面重试</StatusChip>
+      <StatusChip v-else-if="state === 'failed'" tone="danger">连接已中断，请重新连接或登录</StatusChip>
+      <StatusChip v-else-if="state === 'sync-failed'" tone="danger">会话同步失败</StatusChip>
       <StatusChip v-else-if="state === 'close'" tone="warning">连接断开，正在重连…</StatusChip>
       <StatusChip v-else tone="warning">正在同步会话…</StatusChip>
+      <el-button v-if="state === 'sync-failed'" :loading="checking" link @click="retrySync">重新连接</el-button>
+      <el-button v-if="state === 'failed' && ctrl.getSock()?.recoverable" link @click="ctrl.getSock()?.reconnect?.()">重新连接</el-button>
     </div>
 
-    <div ref="box" class="box" tabindex="0" role="log" aria-label="问诊消息记录" :aria-busy="emptyView === 'skeleton'">
+    <div ref="box" @scroll.passive="onScroll"  class="box" tabindex="0" role="log" aria-label="问诊消息记录" :aria-busy="emptyView === 'skeleton'">
       <div v-if="hasMore" class="more">
         <el-button link :disabled="!historyReady" :loading="loadingMore" @click="loadEarlier">{{ moreLabel }}</el-button>
       </div>
 
-      <template v-for="(m, i) in rows" :key="m.id">
-        <p v-if="showDate(i)" class="sep">{{ toDate(m.createTime) }}</p>
+      <template v-for="(m, i) in historyReady ? rows : []" :key="m.id">
+        <p v-if="showDate(i)" class="sep">{{ dateLabel(m.createTime) }}</p>
 
         <div v-if="m.msgType === 'SYSTEM'" class="sys">{{ m.content }}</div>
 
         <div v-else class="msg" :class="{ mine: isMine(m) }">
           <div class="message-content">
-            <div class="message-meta">
+            <div v-if="!grouped(i)" class="message-meta">
               <span>{{ m.senderName || (m.senderRole === 'DOCTOR' ? '医生' : '宠物主人') }}</span>
               <time>{{ toClock(m.createTime) }}</time>
               <span v-if="isMine(m)">{{ m.isRead ? '已读' : '已送达' }}</span>
@@ -163,7 +336,7 @@ onBeforeUnmount(() => ctrl.unmount())
           <div class="bubble">
             <button v-if="m.msgType === 'IMAGE'" type="button" class="shot" aria-label="放大查看这张患部照片"
                     @click="openShot(m)">
-              <img :src="m.content" class="pic" alt="患部照片" loading="lazy" />
+              <img :src="m.content" class="pic" @load="near && scrollBottom()" alt="患部照片" loading="lazy" />
               <span class="hov"><el-icon :size="16"><ZoomIn /></el-icon></span>
             </button>
             <template v-else-if="m.msgType === 'SUGGEST'">
@@ -184,12 +357,27 @@ onBeforeUnmount(() => ctrl.unmount())
         </div>
       </template>
 
+      <div v-for="item in outbox" :key="item.key" class="msg mine">
+        <div class="bubble" role="status">
+          <p>{{ item.type === 'IMAGE' ? '图片' : item.content }}</p>
+          <small>{{ item.state }}</small>
+          <el-button v-if="item.state === '发送失败'" link :disabled="!historyReady" @click="retry(item)">重发</el-button>
+          <el-button v-if="item.state === '结果待核对'" link :loading="checking" :disabled="!historyReady" @click="synchronize">同步记录</el-button>
+          <el-button v-if="item.state !== '发送中'" link @click="dismiss(item.key)">移除提示</el-button>
+        </div>
+      </div>
       <ChatSkeleton v-if="emptyView === 'skeleton'" />
-      <EmptyState v-else-if="emptyView === 'empty'" size="compact"
+      <EmptyState v-else-if="emptyView === 'empty' && !outbox.length" size="compact"
                 :description="kind === 'client' ? '还没有消息，先说说宠物的情况' : (closed ? '暂无聊天记录' : '暂无消息，可先查看病情资料')" />
     </div>
 
+    <el-button v-if="incoming" class="new-messages" @click="scrollBottom">{{ incoming }} 条新消息 ↓</el-button>
     <div class="editor">
+      <div v-if="preview" class="photo-check">
+        <img :src="preview" alt="待发送图片" height="72" />
+        <el-button :disabled="sendingPhoto" @click="clearSelection">取消</el-button>
+        <el-button :loading="sendingPhoto" :disabled="!historyReady" @click="confirmPhoto">确认发送</el-button>
+      </div>
       <template v-if="roomClosed">
         <p class="pc-muted over">{{ kind === 'client' ? '本次问诊已结束，如需再问请到医生主页重新发起。' : '本次问诊已结束，可查看聊天记录与病情资料。' }}</p>
       </template>
@@ -200,7 +388,13 @@ onBeforeUnmount(() => ctrl.unmount())
         <div class="reply-tools">
           <el-button :disabled="!historyReady" @click="file?.click()"><el-icon><Picture /></el-icon>图片</el-button>
           <el-button v-if="kind === 'admin'" :disabled="!historyReady" @click="suggestOpen = true"><el-icon><Calendar /></el-icon>建议到院</el-button>
-          <input ref="file" type="file" accept="image/*" hidden @change="sendImage" />
+          <el-dropdown v-if="kind === 'admin'" trigger="click" @command="draft = (draft + $event).slice(0, 1000)">
+            <el-button>常用语</el-button>
+            <template #dropdown><el-dropdown-menu>
+              <el-dropdown-item v-for="phrase in ['症状出现多久了？', '最近食欲和精神状态如何？', '方便补充一张清晰的患处照片吗？']" :key="phrase" :command="phrase">{{ phrase }}</el-dropdown-item>
+            </el-dropdown-menu></template>
+          </el-dropdown>
+          <input ref="file"  type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="sendImage" />
           <span class="reply-hint pc-muted">Enter 发送 · Shift+Enter 换行</span>
           <span v-if="draft.length >= 900" class="reply-count pc-muted">{{ draft.length }} / 1000</span>
           <el-button class="send-button" type="primary" circle aria-label="发送消息" title="发送消息"
@@ -222,6 +416,11 @@ onBeforeUnmount(() => ctrl.unmount())
 </template>
 
 <style scoped>
+.new-messages { align-self: center; }
+.photo-check { display: flex; align-items: center; gap: 6px; }
+.photo-check img { max-width: 35%; object-fit: contain; }
+.focus-room .shot { min-height: 80px; }
+.focus-room .reply-tools { flex-wrap: wrap; }
 .message-content { display: contents; }
 .room { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .state { display: flex; gap: 8px; align-items: center; padding-bottom: 8px; flex-wrap: wrap; }
@@ -293,7 +492,7 @@ onBeforeUnmount(() => ctrl.unmount())
 .focus-room .mine .message-content { align-items: flex-end; }
 .message-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--color-muted); flex-wrap: wrap; }
 .mine .message-meta { justify-content: flex-end; }
-.focus-room .bubble { width: fit-content; max-width: 100%; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--color-primary) 10%, var(--color-canvas)); border-radius: 18px; background: color-mix(in srgb, var(--color-primary-soft) 45%, var(--color-canvas)); }
+.focus-room .bubble { width: fit-content; max-width: 100%; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--color-primary) 10%, var(--color-canvas)); border-radius: 18px; background: var(--color-surface-soft); }
 .focus-room .mine .bubble { background: var(--color-primary-soft); border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-canvas)); color: var(--color-ink); }
 .focus-room .bubble p { font-size: 16px; line-height: 1.85; overflow-wrap: anywhere; }
 .focus-room .shot { width: fit-content; max-width: 100%; }

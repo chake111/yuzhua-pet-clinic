@@ -1,8 +1,8 @@
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { login as adminLogin, profile as adminProfile } from '@/api/admin'
+import { consultSessions, consultUnread, login as adminLogin, profile as adminProfile } from '../api/admin.ts'
 import type { LoginVo, RequestBody } from '@/api/types'
-import { createSession } from '@/stores/session'
+import { createSession } from './session.ts'
 
 const USER_KEY = 'yuzhua_admin_user'
 
@@ -26,5 +26,25 @@ export const useAdminStore = defineStore('admin', () => {
     return vo
   }
 
-  return { token, user, logged, role, isAdmin, isDoctor, doctorId, name, login, apply, refresh, logout }
+  const unread = ref(0)
+  const pending = ref(0)
+  let loading: Promise<number> | undefined
+  function refreshUnread() {
+    if (!isDoctor.value || !token.value) {
+      unread.value = pending.value = 0
+      return Promise.resolve(0)
+    }
+    if (loading) return loading
+    const identity = token.value
+    loading = Promise.all([consultUnread(), consultSessions({ status: 0, pageNum: 1, pageSize: 1 })])
+      .then(([count, queue]) => {
+        if (identity !== token.value) return 0
+        pending.value = queue.total
+        unread.value = count || 0
+        return unread.value
+      }).finally(() => { loading = undefined })
+    return loading
+  }
+
+  return { unread, pending, refreshUnread, token, user, logged, role, isAdmin, isDoctor, doctorId, name, login, apply, refresh, logout }
 })

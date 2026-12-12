@@ -32,7 +32,7 @@ withDefaults(
       />
     </div>
     <div class="el-empty__description">
-      <p>{{ description }}</p>
+      <slot name="description"><p>{{ description }}</p></slot>
     </div>
     <div v-if="$slots.default" class="el-empty__bottom">
       <slot />

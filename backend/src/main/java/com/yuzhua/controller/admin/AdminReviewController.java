@@ -39,8 +39,9 @@ public class AdminReviewController {
     @GetMapping("/page")
     public Result<PageResult<ReviewVo>> page(@RequestParam(required = false) @Nullable Long doctorId,
                                              @RequestParam(required = false) @Nullable EnableStatus status,
+                                             @RequestParam(required = false) @Nullable Boolean replied,
                                              PageQuery query) {
-        return Result.ok(reviewService.pageForStaff(doctorId, status, query));
+        return Result.ok(reviewService.pageForStaff(doctorId, status, query, replied));
     }
 
     @Operation(operationId = "adminReviewReply", summary = "回复评价")

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -15,6 +15,7 @@ import StatusChip from '@/components/StatusChip.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
+const router = useRouter()
 const store = useAdminStore()
 const id = Number(route.params.id)
 const row = ref<AppointmentVo | null>(null)
@@ -46,6 +47,8 @@ async function act(kind: 'accept' | 'finish' | 'cancel'): Promise<void> {
   if (kind === 'accept') {
     await accept(id)
     ElMessage.success('已开始接诊')
+    await router.push({ path: '/admin/workbench/' + id, query: { returnTo: returnTo.value } })
+    return
   } else if (kind === 'finish') {
     await finish(id)
     ElMessage.success('本次就诊已完成')

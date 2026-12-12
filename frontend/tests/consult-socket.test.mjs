@@ -200,3 +200,24 @@ test('auth timeout 与 too many pending sessions 按指数退避重连且 READY 
 
   socket.close()
 })
+
+test('PONG 取消心跳截止计时，半开连接关闭后可重连', () => {
+  const socket = new ConsultSocket({})
+  socket.connect(9)
+  const ws = sockets[0]
+  ws.onopen()
+  ws.onmessage({ data: JSON.stringify({ type: 'READY', name: '张三' }) })
+  scheduledIntervals.at(-1).fn()
+  const timer = scheduledTimeouts.at(-1)
+  assert.equal(timer.ms, 10000)
+  ws.onmessage({ data: JSON.stringify({type: 'PONG'}) })
+  assert.equal(timer.cleared, true)
+  scheduledIntervals.at(-1).fn()
+  scheduledTimeouts.at(-1).fn()
+  assert.equal(ws.closed, true)
+  socket.reconnect()
+  assert.equal(sockets.length, 2)
+  socket.close()
+  socket.reconnect()
+  assert.equal(sockets.length, 2)
+})

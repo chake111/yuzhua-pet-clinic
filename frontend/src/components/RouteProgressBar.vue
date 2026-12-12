@@ -3,6 +3,7 @@ import { routeProgressActive } from '@/utils/routeProgress'
 </script>
 
 <template>
+  <span class="sr-only" role="status">{{ routeProgressActive ? '正在加载页面' : '' }}</span>
   <div class="route-progress" :class="{ 'is-active': routeProgressActive }" aria-hidden="true">
     <span class="route-progress__bar" />
   </div>

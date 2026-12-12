@@ -86,8 +86,9 @@ onMounted(() => {
 
         <EmptyState v-if="phase === 'empty'" description="暂无问诊会话">
           <template #description>
-            <p class="pc-muted">选择医生，即可发起免费图文问诊</p>
+            <p class="pc-muted">选择医生，发起免费图文问诊</p>
           </template>
+          <router-link to="/doctors" class="el-button">去找医生</router-link>
         </EmptyState>
       </template>
     </div>

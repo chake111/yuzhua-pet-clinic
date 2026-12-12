@@ -5,6 +5,7 @@ import { BRAND } from '@/brand.ts'
 
 defineProps<{
   staff?: boolean
+  heading?: string
 }>()
 </script>
 
@@ -38,7 +39,7 @@ defineProps<{
         <section class="login-card" aria-labelledby="login-heading">
           <div class="heading">
             <span class="eyebrow">{{ staff ? '医生 · 管理员' : '宠物主人' }}</span>
-            <h1 id="login-heading">{{ staff ? '开启今天的守护' : '欢迎回来' }}</h1>
+            <h1 id="login-heading">{{ heading || (staff ? '开启今天的守护' : '欢迎回来') }}</h1>
             <p>{{ staff ? '登录医院工作台，照顾每一份信任。' : '陪伴它的每一天，都值得用心照顾。' }}</p>
           </div>
           <slot />

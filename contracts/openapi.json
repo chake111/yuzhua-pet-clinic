@@ -376,6 +376,58 @@
         "required" : [ "sessionId", "type" ],
         "type" : "object"
       },
+      "ClinicalPetVo" : {
+        "properties" : {
+          "ageMonth" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "allergy" : {
+            "type" : "string"
+          },
+          "birthday" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "breed" : {
+            "type" : "string"
+          },
+          "dewormFlag" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gender" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "isNeutered" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "medicalHistory" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "species" : {
+            "type" : "string"
+          },
+          "vaccineStatus" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "weight" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "id", "name", "species" ],
+        "type" : "object"
+      },
       "ConsultCloseForm" : {
         "properties" : {
           "summary" : {
@@ -876,6 +928,10 @@
           "avatar" : {
             "type" : "string"
           },
+          "bookableRemain" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "consultationFee" : {
             "type" : "number"
           },
@@ -906,6 +962,17 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "nextSlotDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "nextSlotPeriod" : {
+            "$ref" : "#/components/schemas/SchedulePeriod"
+          },
+          "nextSlotRemain" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "onlineStatus" : {
             "format" : "int32",
@@ -1740,7 +1807,7 @@
         "properties" : {
           "ageMonth" : {
             "format" : "int32",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "allergy" : {
             "type" : "string"
@@ -2042,6 +2109,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AppointmentVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultClinicalPetVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ClinicalPetVo"
           },
           "msg" : {
             "type" : "string"
@@ -2724,6 +2807,10 @@
             "format" : "time-local",
             "type" : "string"
           },
+          "expectedTotalNum" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "period" : {
             "$ref" : "#/components/schemas/SchedulePeriod"
           },
@@ -3043,6 +3130,13 @@
       "get" : {
         "operationId" : "adminAppointmentPage",
         "parameters" : [ {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
           "in" : "query",
           "name" : "doctorId",
           "required" : false,
@@ -3592,6 +3686,15 @@
           }
         }, {
           "in" : "query",
+          "name" : "afterId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "pageNum",
           "required" : false,
           "schema" : {
@@ -3914,6 +4017,20 @@
           "required" : false,
           "schema" : {
             "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "onlineOnly",
+          "required" : false,
+          "schema" : {
+            "type" : [ "boolean", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "hasSlots",
+          "required" : false,
+          "schema" : {
+            "type" : [ "boolean", "null" ]
           }
         }, {
           "in" : "query",
@@ -4425,6 +4542,50 @@
         "tags" : [ "管理后台-宠物档案" ]
       }
     },
+    "/admin/pet/{id}/clinical" : {
+      "get" : {
+        "operationId" : "adminPetClinical",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "appointmentId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sessionId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultClinicalPetVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "当前接诊的宠物临床资料",
+        "tags" : [ "管理后台-宠物档案" ]
+      }
+    },
     "/admin/record/appointment/{appointmentId}" : {
       "get" : {
         "operationId" : "adminRecordOfAppointment",
@@ -4548,6 +4709,66 @@
         "tags" : [ "管理后台-病历处方" ]
       }
     },
+    "/admin/record/pet/{petId}" : {
+      "get" : {
+        "operationId" : "adminPetRecordHistory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "petId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "appointmentId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "sessionId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageNum",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPageResultMedicalRecordVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "当前接诊的宠物既往病历",
+        "tags" : [ "管理后台-病历处方" ]
+      }
+    },
     "/admin/record/{id}" : {
       "get" : {
         "operationId" : "adminRecordDetail",
@@ -4593,6 +4814,13 @@
           "required" : false,
           "schema" : {
             "$ref" : "#/components/schemas/EnableStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "replied",
+          "required" : false,
+          "schema" : {
+            "type" : [ "boolean", "null" ]
           }
         }, {
           "in" : "query",
@@ -4794,6 +5022,14 @@
           "required" : false,
           "schema" : {
             "$ref" : "#/components/schemas/EnableStatus"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ascending",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
           }
         }, {
           "in" : "query",
@@ -5142,6 +5378,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "petId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "pageNum",
           "required" : false,
           "schema" : {
@@ -5470,6 +5714,20 @@
           "required" : false,
           "schema" : {
             "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "onlineOnly",
+          "required" : false,
+          "schema" : {
+            "type" : [ "boolean", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "hasSlots",
+          "required" : false,
+          "schema" : {
+            "type" : [ "boolean", "null" ]
           }
         }, {
           "in" : "query",
@@ -5884,6 +6142,15 @@
           }
         }, {
           "in" : "query",
+          "name" : "afterId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "pageNum",
           "required" : false,
           "schema" : {
@@ -6042,6 +6309,14 @@
           "required" : false,
           "schema" : {
             "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "petId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
             "type" : [ "integer", "null" ]
           }
         } ],

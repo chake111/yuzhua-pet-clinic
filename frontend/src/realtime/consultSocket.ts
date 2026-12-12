@@ -4,9 +4,7 @@ import type { AuthKind, ConsultWsClientFrame, ConsultWsServerFrame, Schema } fro
 /**
  * 问诊 WebSocket 连接与会话同步状态联合类型。
  *
- * `connect`、`open`、`close`、`error` 为可恢复阶段（退避重连在 `close` 与 `connect` 间流转）；
- * `replaced`（同账号异页顶替）、`failed`（缺 token、鉴权/权限终态拒收或重连 4 次耗尽）与
- * `sync-failed`（首包 HISTORY 同步失败）为不可恢复终态，上层须停止自动重连并提示刷新。
+ * 顶替与鉴权拒绝终止连接。网络故障采用有限退避，恢复联网或手动点击后可再尝试。
  */
 export type ConsultConnState =
   | 'connect'
@@ -122,6 +120,8 @@ export class ConsultSocket {
   private ws: WebSocket | null = null
   private authenticated = false
   private pingTimer: ReturnType<typeof setInterval> | null = null
+  private pongTimer?: ReturnType<typeof setTimeout>
+  private readonly onOnline = () => this.reconnect()
   private retry = 0
   private dead = false
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -132,6 +132,15 @@ export class ConsultSocket {
     this.kind = kind
     this.onFrame = onFrame ?? (() => {})
     this.onState = onState ?? (() => {})
+    globalThis.addEventListener?.('online', this.onOnline)
+  }
+
+  get recoverable() { return !this.dead && !this.ws }
+
+  reconnect(): void {
+    if (!this.recoverable) return
+    this.retry = 0
+    this.connect()
   }
 
   buildUrl(): string {
@@ -193,6 +202,7 @@ export class ConsultSocket {
         return
       }
     }
+    if (parsed.type === 'PONG') clearTimeout(this.pongTimer)
     if (parsed.type === 'READY') {
       this.authenticated = true
       this.retry = 0
@@ -220,25 +230,33 @@ export class ConsultSocket {
       this.onState('failed')
       return
     }
-    // 原因: 连续重连 4 次仍失败后转入 failed 终态，避免服务不可用时无限指数退避重试
-    if (this.retry >= 4) {
-      this.dead = true
+    if (this.retry >= 6) {
       this.onState('failed')
       return
     }
     this.onState('close')
-    const wait = 500 * 2 ** this.retry++
+    const wait = Math.min(12000, 500 * 2 ** this.retry++)
     this.timer = setTimeout(() => this.connect(), wait)
   }
 
   startPing(): void {
     this.stopPing()
     // 原因: 空闲连接会被代理中间层切断，需每 30 秒发送 PING 保活
-    this.pingTimer = setInterval(() => this.send({ type: 'PING' }), 30000)
+    this.pingTimer = setInterval(() => {
+      const peer = this.ws
+      this.send({ type: 'PING' })
+      this.pongTimer = setTimeout(() => {
+        if (peer && this.ws === peer) {
+          peer.close()
+          this.handleClose('')
+        }
+      }, 10000)
+    }, 30000)
   }
 
   stopPing(): void {
     if (this.pingTimer !== null) clearInterval(this.pingTimer)
+    clearTimeout(this.pongTimer)
     this.pingTimer = null
   }
 
@@ -262,7 +280,7 @@ export class ConsultSocket {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(requestId)
-        reject(new Error('尚未收到保存回执，请核对聊天记录后重试'))
+        reject(Object.assign(new Error('尚未收到保存回执，请核对聊天记录'), { uncertain: true }))
       }, 10000)
       this.pending.set(requestId, { resolve, reject, timer })
       if (!this.send({ type: 'CHAT', sessionId, msgType, content, requestId })) this.rejectPending()
@@ -272,7 +290,7 @@ export class ConsultSocket {
   rejectPending(): void {
     for (const request of this.pending.values()) {
       clearTimeout(request.timer)
-      request.reject(new Error('连接已断开，请核对聊天记录后重试'))
+      request.reject(Object.assign(new Error('连接已断开，请核对聊天记录'), { uncertain: true }))
     }
     this.pending.clear()
   }
@@ -283,6 +301,7 @@ export class ConsultSocket {
   }
 
   close(): void {
+    globalThis.removeEventListener?.('online', this.onOnline)
     this.rejectPending()
     this.dead = true
     this.authenticated = false

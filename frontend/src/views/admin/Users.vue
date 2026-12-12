@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
@@ -23,6 +24,7 @@ const total = ref(0)
 const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<UserFilterState>({ pageNum: 1, pageSize: 20, keyword: '', status: null })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: UserFilterState = { ...q }
 
@@ -31,6 +33,7 @@ const det = ref<UserDetailVo | null>(null)
 const busy = ref(false)
 
 async function load(): Promise<void> {
+  filters.sync()
   const page = await loader.run(() =>
     userPage({
       pageNum: q.pageNum,
@@ -44,20 +47,29 @@ async function load(): Promise<void> {
   total.value = page.total
 }
 
+function reset() {
+  filters.reset()
+  search()
+}
+
 function search(): void {
   applied = { ...q }
   q.pageNum = 1
   void load()
 }
 
+let editSeq = 0
 async function openDetail(row: UserVo): Promise<void> {
   if (row.id == null) return
+  const version = ++editSeq
   busy.value = true
   try {
-    det.value = await userDetail(row.id)
+    const result = await userDetail(row.id)
+    if (version !== editSeq) return
+    det.value = result
     open.value = true
   } finally {
-    busy.value = false
+    if (version === editSeq) busy.value = false
   }
 }
 
@@ -82,11 +94,12 @@ onMounted(() => { void load() })
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-input v-model="q.keyword" placeholder="昵称 / 手机号 / 账号" clearable class="w220"
+      <el-input @clear="search" v-model="q.keyword" placeholder="昵称 / 手机号 / 账号" clearable class="w220"
                 :prefix-icon="Search" @keyup.enter="search" />
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w120">
+      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w120">
         <el-option v-for="o in options(ACCOUNT_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
+      <el-button @click="reset">重置</el-button>
       <el-button :loading="loader.loading.value" @click="search">查询</el-button>
       <div class="sp" />
     </div>
@@ -97,7 +110,8 @@ onMounted(() => { void load() })
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的宠物主人' : ''">
           <template #empty>
@@ -134,7 +148,7 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDetail(row as UserVo)">详情</el-button>
+            <el-button link type="primary" size="small" :loading="busy" @click="openDetail(row as UserVo)">详情</el-button>
             <el-button link :type="row.status === 1 ? 'danger' : 'success'" size="small" @click="toggle(row as UserVo)">
               {{ row.status === 1 ? '禁用' : '恢复' }}
             </el-button>
@@ -146,7 +160,7 @@ onMounted(() => { void load() })
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-drawer v-model="open" :title="`用户详情   ${det?.user?.nickname || det?.user?.username || ''}`" size="620px">
+    <el-drawer v-model="open" :title="`用户详情   ${det?.user?.nickname || det?.user?.username || ''}`" size="min(620px, 100vw)">
       <template v-if="det">
         <el-descriptions :column="2" border size="small" class="blk">
           <el-descriptions-item label="账号">{{ det.user.username }}</el-descriptions-item>
@@ -177,6 +191,9 @@ onMounted(() => { void load() })
 
         <h2 class="blk">预约记录（最近 {{ det.appointments.length }} 条）</h2>
         <el-table :data="det.appointments" size="small" empty-text="还没有预约记录">
+          <el-table-column label="详情" width="72">
+            <template #default="{ row }"><router-link :to="'/admin/appointment/' + row.id">查看</router-link></template>
+          </el-table-column>
           <el-table-column label="就诊日期" width="100">
             <template #default="{ row }">{{ toDate(row.appointmentDate) }}</template>
           </el-table-column>

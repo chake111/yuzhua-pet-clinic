@@ -15,5 +15,7 @@ public class ClientDoctorQuery extends PageQuery {
     private @Nullable String keyword;
 
     private @Nullable String sort;
+    private @Nullable Boolean onlineOnly;
+    private @Nullable Boolean hasSlots;
 
 }

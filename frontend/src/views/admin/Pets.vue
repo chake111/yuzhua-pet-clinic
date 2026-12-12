@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import ImageUpload from '@/components/ImageUpload.vue'
+const avatarBusy = ref(false)
+import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
@@ -7,7 +11,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import { petPage, removePet, updatePet } from '@/api/admin'
 import { DEWORM, PET_GENDER, SPECIES, VACCINE, options, tagType, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
-import { formatPetHealthSummary } from '@/domain/allergy'
+import { formatPetHealthSummary, hasRealAllergy } from '@/domain/allergy'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -23,6 +27,7 @@ const total = ref(0)
 const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<PetFilterState>({ pageNum: 1, pageSize: 20, keyword: '' })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: PetFilterState = { ...q }
 
@@ -33,6 +38,7 @@ const blank = (): PetForm => ({ name: '', species: '' })
 const form = ref<PetForm>(blank())
 
 async function load(): Promise<void> {
+  filters.sync()
   const page = await loader.run(() =>
     petPage({
       pageNum: q.pageNum,
@@ -43,6 +49,11 @@ async function load(): Promise<void> {
   if (!page) return
   rows.value = page.records
   total.value = page.total
+}
+
+function reset() {
+  filters.reset()
+  search()
 }
 
 function search(): void {
@@ -75,6 +86,7 @@ function openEdit(row: PetVo): void {
 }
 
 async function submit(): Promise<void> {
+  if (avatarBusy.value) return
   if (editing.value?.id == null) return
   if (!form.value.name?.trim()) {
     ElMessage.warning('请填写宠物昵称')
@@ -115,13 +127,15 @@ async function del(row: PetVo): Promise<void> {
 }
 
 onMounted(() => { void load() })
+const closeOpen = useDialogDirtyGuard(open, () => form.value)
 </script>
 
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-input v-model="q.keyword" placeholder="宠物名 / 主人昵称 / 手机号" clearable class="w240"
+      <el-input @clear="search" v-model="q.keyword" placeholder="宠物名 / 主人昵称 / 手机号" clearable class="w240"
                 :prefix-icon="Search" @keyup.enter="search" />
+      <el-button @click="reset">重置</el-button>
       <el-button :loading="loader.loading.value" @click="search">查询</el-button>
       <div class="sp" />
     </div>
@@ -132,7 +146,8 @@ onMounted(() => { void load() })
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的宠物' : ''">
           <template #empty>
@@ -170,7 +185,7 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="健康摘要" min-width="180">
           <template #default="{ row }">
-            <span class="pc-muted">{{ formatPetHealthSummary(row.allergy, row.medicalHistory) }}</span>
+            <span :class="hasRealAllergy(row.allergy) ? 'allergy-alert' : 'pc-muted'">{{ formatPetHealthSummary(row.allergy, row.medicalHistory) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="录入" width="110">
@@ -188,61 +203,61 @@ onMounted(() => { void load() })
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="open" :title="`编辑   ${editing?.name || ''}`" width="640px" top="5vh">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" :title="`编辑   ${editing?.name || ''}`" width="min(640px, 96vw)" top="5vh">
       <el-form :model="form" label-width="86px">
         <el-row :gutter="12">
-          <el-col :span="12"><el-form-item label="昵称" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12"><el-form-item label="昵称" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
             <el-form-item label="物种" required>
               <el-select v-model="form.species" class="full">
                 <el-option v-for="s in SPECIES" :key="s" :label="s" :value="s" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12"><el-form-item label="品种"><el-input v-model="form.breed" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12"><el-form-item label="品种"><el-input v-model="form.breed" maxlength="30" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
             <el-form-item label="性别">
               <el-radio-group v-model="form.gender">
                 <el-radio v-for="o in options(PET_GENDER)" :key="o.value" :value="o.value">{{ o.label }}</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="出生日期">
               <el-date-picker v-model="form.birthday" type="date" value-format="YYYY-MM-DD" class="full" placeholder="选填" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="月龄">
               <el-input-number v-model="form.ageMonth" :disabled="!!form.birthday" :min="0" :max="360" class="full" controls-position="right" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="体重 kg">
               <el-input-number v-model="form.weight" :min="0" :max="200" :precision="2" class="full" controls-position="right" />
             </el-form-item>
           </el-col>
-          <el-col :span="12"><el-form-item label="毛色"><el-input v-model="form.color" maxlength="20" /></el-form-item></el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12"><el-form-item label="毛色"><el-input v-model="form.color" maxlength="20" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
             <el-form-item label="免疫状态">
               <el-select v-model="form.vaccineStatus" class="full">
                 <el-option v-for="o in options(VACCINE)" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="驱虫">
               <el-select v-model="form.dewormFlag" class="full">
                 <el-option v-for="o in options(DEWORM)" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="是否绝育">
               <el-switch v-model="form.isNeutered" :active-value="1" :inactive-value="0" />
             </el-form-item>
           </el-col>
-          <el-col :span="12"><el-form-item label="头像链接"><el-input v-model="form.avatar" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="头像"><ImageUpload v-model="form.avatar" :max="1" kind="admin" @pending="avatarBusy = $event" /></el-form-item></el-col>
         </el-row>
         <el-form-item label="过敏史"><el-input v-model="form.allergy" maxlength="200" /></el-form-item>
         <el-form-item label="既往病史"><el-input v-model="form.medicalHistory" type="textarea" :rows="2" maxlength="500" /></el-form-item>
@@ -250,14 +265,15 @@ onMounted(() => { void load() })
       </el-form>
       <p class="pc-muted note">填写出生日期后，月龄按出生日期计算。</p>
       <template #footer>
-        <el-button @click="open = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submit">保存</el-button>
+        <el-button @click="closeOpen">取消</el-button>
+        <el-button type="primary" :loading="busy" :disabled="avatarBusy" @click="submit">保存</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <style scoped>
+.allergy-alert { color: var(--color-danger); font-weight: 600; }
 .sp { flex: 1; }
 .w240 { width: 240px; }
 .who { display: flex; align-items: center; gap: 8px; }
