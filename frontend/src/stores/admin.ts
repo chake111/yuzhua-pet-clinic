@@ -1,8 +1,8 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { consultSessions, consultUnread, login as adminLogin, profile as adminProfile } from '@/api/admin'
+import { consultSessions, consultUnread, login as adminLogin, profile as adminProfile } from '../api/admin.ts'
 import type { LoginVo, RequestBody } from '@/api/types'
-import { createSession } from '@/stores/session'
+import { createSession } from './session.ts'
 
 const USER_KEY = 'yuzhua_admin_user'
 

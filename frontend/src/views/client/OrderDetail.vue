@@ -421,8 +421,8 @@ onBeforeUnmount(() => {
           <dd class="tnum">{{ toDateTime(order.createTime) }}</dd>
         </div>
         <div class="row">
-          <dt>预约单号</dt>
-          <dd class="mono">{{ order.orderNo }} <el-button link @click="copyOrder(order.orderNo || '')">复制</el-button></dd>
+          <dt>预约单号 <el-button link @click="copyOrder(order.orderNo || '')">复制</el-button></dt>
+          <dd class="mono">{{ order.orderNo }}</dd>
         </div>
       </dl>
 

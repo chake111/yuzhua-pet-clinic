@@ -1,6 +1,6 @@
 import { clearDrafts } from '../utils/drafts.ts'
 import { ref, shallowRef, onScopeDispose } from 'vue'
-import { clearToken, getToken, setToken } from '@/utils/token'
+import { clearToken, getToken, setToken } from '../utils/token.ts'
 import type { AuthKind, LoginVo } from '@/api/types'
 
 interface CreateSessionOptions<T extends LoginVo> {

@@ -283,3 +283,63 @@ test('上传失败由请求层提示，结束会话后传完的图片不会发�
   assert.equal(p.sendingImage.value, false)
   assert.deepEqual(sends, [])
 })
+
+test('未读计数忽略重复帧，回执并入服务端记录，断线核对历史并清除隐藏图', async () => {
+  const msg = (id, senderRole = 'DOCTOR') => ({id,sessionId:9,senderRole,msgType:'TEXT',content:'x'})
+  let unread = 0, pending = 0, checked = 0, closed = 0, bottom = 0
+  const p = panel('client', {
+    onIncoming: () => unread++, canRead: () => false, onScrollBottom: () => bottom++,
+    pending: () => { pending++; return () => pending-- },
+    revalidate: async () => { checked++ },
+    closeImageViewerFor: () => { closed++ },
+    fetchMessages: async (sid,q) => {
+      assert.equal(sid,9)
+      return { records:q.afterId?[msg(7),msg(8)]:[msg(1),msg(2,'USER')], total:2 }
+    }
+  })
+  const first = {type:'MSG',message:msg(1)}
+  p.onFrame(first)
+  p.onFrame(first)
+  assert.equal(unread,1)
+  assert.equal(bottom,0)
+  behaviour = async () => msg(2,'USER')
+  p.draft.value = 'x'
+  const promise = p.send()
+  assert.equal(p.draft.value,'')
+  assert.equal(pending,1)
+  await promise
+  assert.equal(pending,0)
+  assert.equal(bottom,1)
+  p.onFrame({type:'MSG', message:{...msg(3),msgType:'IMAGE'}})
+  assert.equal(p.rows.value.length,3)
+  const before = closed
+  p.onState('close')
+  p.onState('connect')
+  assert.equal(closed,before)
+  p.onState('open')
+  p.onFrame({type:'HISTORY',sessionId:9,messages:Array.from({length:20},(_,i)=>msg(i+8))})
+  assert.equal(p.historyReady.value,false)
+  p.onFrame({type:'MSG',message:msg(28)})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(p.historyReady.value,true)
+  assert.equal(checked,1)
+  assert.equal(closed,before+1)
+  assert.deepEqual(p.rows.value.map(m=>m.id),[1,2,...Array.from({length:22},(_,i)=>i+7)])
+  await p.retry('x','TEXT')
+  assert.equal(p.rows.value.length,24)
+  p.stop()
+})
+
+test('重验失败或重验中会话受到管理时拒绝回填', async () => {
+  for (const stopped of [true,false]) {
+    const p = panel('client',{revalidate:async()=>{throw Error('denied')}})
+    const frame={type:'HISTORY',sessionId:9,messages:[{id:1, sessionId:9}]}
+    p.onFrame(frame)
+    p.onFrame(frame)
+    if (stopped) p.onFrame({type:'MODERATION',sessionId:9,moderateStatus:1})
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(p.historyReady.value,false)
+    if (stopped) assert.deepEqual(p.rows.value,[])
+    else assert.equal(p.state.value,'sync-failed')
+  }
+})
