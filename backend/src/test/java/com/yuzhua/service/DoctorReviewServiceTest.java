@@ -89,9 +89,9 @@ class DoctorReviewServiceTest {
         assertThat(catchThrowable(() -> service.submit(new ReviewForm(11L, 0, null, null, null, null, null))))
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("1-5");
-        assertThat(catchThrowable(() -> service.submit(new ReviewForm(11L, 4, null, null, "  ", null, null))))
+        assertThat(catchThrowable(() -> service.submit(new ReviewForm(11L, 3, null, null, "  ", null, null))))
                 .isInstanceOf(BizException.class)
-                .hasMessageContaining("低于 5 星");
+                .hasMessageContaining("三星及以下");
 
         Appointment appt = finishedAppointment();
         UserContext.set(new LoginUser(1L, "client", "用户", null, TokenType.CLIENT, UserRole.USER, null, 1, null));

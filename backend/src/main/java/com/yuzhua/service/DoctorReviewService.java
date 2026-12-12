@@ -40,6 +40,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorReview> {
 
+    private static final int COMMENT_REQUIRED_MAX = 3;
     private static final int MIN_RATING = 1;
     private static final int MAX_RATING = 5;
 
@@ -65,8 +66,8 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         if (req.rating() == null || req.rating() < MIN_RATING || req.rating() > MAX_RATING) {
             throw new BizException("评分为 1-5 星");
         }
-        if (req.rating() < MAX_RATING && (req.content() == null || req.content().isBlank())) {
-            throw new BizException("低于 5 星请填写评价说明");
+        if (req.rating() <= COMMENT_REQUIRED_MAX && (req.content() == null || req.content().isBlank())) {
+            throw new BizException("三星及以下请填写评价说明");
         }
         if (req.appointmentId() == null) {
             throw new BizException("缺少预约单");
@@ -172,12 +173,19 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
     }
 
     public PageResult<ReviewVo> pageForStaff(@Nullable Long doctorId, @Nullable EnableStatus status, PageQuery q) {
+        return pageForStaff(doctorId, status, q, null);
+    }
+
+    public PageResult<ReviewVo> pageForStaff(@Nullable Long doctorId, @Nullable EnableStatus status, PageQuery q,
+                                              @Nullable Boolean replied) {
         LoginUser u = UserContext.require();
         Long scoped = u.isDoctor() ? UserContext.requireDoctorId() : doctorId;
         LambdaQueryWrapper<DoctorReview> qw = Wrappers.<DoctorReview>lambdaQuery()
                 .eq(scoped != null, DoctorReview::getDoctorId, scoped)
                 .eq(status != null, DoctorReview::getStatus, status)
                 .orderByDesc(DoctorReview::getCreateTime);
+        if (Boolean.TRUE.equals(replied)) qw.isNotNull(DoctorReview::getReply).ne(DoctorReview::getReply, "");
+        if (Boolean.FALSE.equals(replied)) qw.and(w -> w.isNull(DoctorReview::getReply).or().eq(DoctorReview::getReply, ""));
         return toVoPage(page(new Page<>(q.getPageNum(), q.getPageSize()), qw), false);
     }
 

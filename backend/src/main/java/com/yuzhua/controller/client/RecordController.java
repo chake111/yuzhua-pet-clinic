@@ -1,5 +1,7 @@
 package com.yuzhua.controller.client;
 
+import org.jspecify.annotations.Nullable;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.dto.PageQuery;
@@ -24,8 +26,8 @@ public class RecordController {
 
     @Operation(operationId = "clientRecordPage", summary = "我的病历分页")
     @GetMapping("/page")
-    public Result<PageResult<MedicalRecordVo>> page(PageQuery query) {
-        return Result.ok(recordService.pageMine(query));
+    public Result<PageResult<MedicalRecordVo>> page(PageQuery query, @RequestParam(required = false) @Nullable Long petId) {
+        return Result.ok(recordService.pageMine(query, petId));
     }
 
     @Operation(operationId = "clientRecordDetail", summary = "病历详情（含宠物与医生名字）")

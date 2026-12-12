@@ -36,6 +36,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +48,7 @@ import java.util.Objects;
 public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
 
     private static final int MAX_TOP_LIMIT = 50;
+    private static final int LAST_SLOT_DAY = 6;
     private static final int DEFAULT_SORT = 99;
     private static final BigDecimal MAX_CONSULTATION_FEE = new BigDecimal("9999");
 
@@ -75,13 +78,19 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                         .like(Doctor::getName, q.getKeyword())
                         .or().like(Doctor::getSpecialty, q.getKeyword())
                         .or().like(Doctor::getTitle, q.getKeyword()));
+        LocalDateTime now = LocalDateTime.now();
+        qw.eq(Boolean.TRUE.equals(q.getOnlineOnly()), Doctor::getOnlineStatus, 1);
+        if (Boolean.TRUE.equals(q.getHasSlots())) {
+            qw.eq(Doctor::getStatus, EnableStatus.ENABLED)
+                    .apply("id IN (SELECT doctor_id FROM doctor_schedule WHERE status = 1 AND remain_num > 0 "
+                            + "AND work_date BETWEEN {0} AND {1} AND (work_date > {0} OR end_time >= {2}))",
+                            now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY), now.toLocalTime());
+        }
         applySort(qw, q.getSort());
 
         Page<Doctor> page = page(new Page<>(q.getPageNum(), q.getPageSize()), qw);
         Map<Long, Department> dict = departmentNames(page.getRecords());
-        List<DoctorVo> rows = page.getRecords().stream()
-                .map(d -> toVo(d, dict))
-                .toList();
+        List<DoctorVo> rows = catalog(page.getRecords(), dict, now);
         return PageResult.of(page, rows);
     }
 
@@ -124,7 +133,28 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                 .orderByDesc(Doctor::getRating)
                 .last("LIMIT " + Math.max(1, Math.min(limit, MAX_TOP_LIMIT))));
         Map<Long, Department> dict = departmentNames(list);
-        return list.stream().map(d -> toVo(d, dict)).toList();
+        return catalog(list, dict, LocalDateTime.now());
+    }
+
+    private List<DoctorVo> catalog(List<Doctor> doctors, Map<Long, Department> dict, LocalDateTime now) {
+        if (doctors.isEmpty()) return List.of();
+        var schedules = scheduleMapper.selectList(Wrappers.<DoctorSchedule>lambdaQuery()
+                .in(DoctorSchedule::getDoctorId, BatchLookup.ids(doctors, Doctor::getId))
+                .eq(DoctorSchedule::getStatus, EnableStatus.ENABLED)
+                .gt(DoctorSchedule::getRemainNum, 0)
+                .between(DoctorSchedule::getWorkDate, now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY))
+                .and(w -> w.gt(DoctorSchedule::getWorkDate, now.toLocalDate()).or().ge(DoctorSchedule::getEndTime, now.toLocalTime()))
+                .orderByAsc(DoctorSchedule::getWorkDate).orderByAsc(DoctorSchedule::getPeriod));
+        Map<Long, DoctorSchedule> first = new HashMap<>();
+        Map<Long, Integer> totals = new HashMap<>();
+        for (DoctorSchedule slot : schedules) {
+            Long id = Objects.requireNonNull(slot.getDoctorId());
+            first.putIfAbsent(id, slot);
+            totals.merge(id, Objects.requireNonNull(slot.getRemainNum()), Integer::sum);
+        }
+        return doctors.stream().map(d -> d.getStatus() == EnableStatus.ENABLED
+                ? toVo(d, dict, first.get(d.getId()), totals.getOrDefault(d.getId(), 0))
+                : toVo(d, dict)).toList();
     }
 
     public Doctor require(Long id) {
@@ -258,6 +288,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
 
     private void applySort(LambdaQueryWrapper<Doctor> qw, @Nullable String sort) {
         switch (sort == null ? "" : sort) {
+            case "fee_asc" -> qw.orderByAsc(Doctor::getConsultationFee).orderByAsc(Doctor::getId);
             case "rating" -> qw.orderByDesc(Doctor::getRating).orderByDesc(Doctor::getReviewCount);
             case "appointment" -> qw.orderByDesc(Doctor::getAppointmentCount);
             default -> qw.orderByAsc(Doctor::getSort).orderByAsc(Doctor::getId);
@@ -293,6 +324,11 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     private static DoctorVo toVo(Doctor d, Map<Long, Department> dict) {
+        return toVo(d, dict, null, null);
+    }
+
+    private static DoctorVo toVo(Doctor d, Map<Long, Department> dict,
+                                  @Nullable DoctorSchedule first, @Nullable Integer total) {
         Department dept = dict.get(d.getDepartmentId());
         return new DoctorVo(
                 Objects.requireNonNull(d.getId()),
@@ -313,7 +349,11 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                 d.getSort(),
                 d.getCreateTime(),
                 dept == null ? null : dept.getName(),
-                dept == null ? null : dept.getIcon()
+                dept == null ? null : dept.getIcon(),
+                first == null ? null : first.getWorkDate(),
+                first == null ? null : first.getPeriod(),
+                first == null ? null : first.getRemainNum(),
+                total
         );
     }
 }

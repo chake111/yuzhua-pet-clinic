@@ -105,9 +105,23 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
         return r;
     }
 
+    PageResult<MedicalRecordVo> clinicalHistory(Long petId, Long userId, @Nullable Long currentId, PageQuery q) {
+        LambdaQueryWrapper<MedicalRecord> query = Wrappers.<MedicalRecord>lambdaQuery()
+                .eq(MedicalRecord::getPetId, petId).eq(MedicalRecord::getUserId, userId)
+                .ne(currentId != null, MedicalRecord::getAppointmentId, currentId)
+                .orderByDesc(MedicalRecord::getVisitDate).orderByDesc(MedicalRecord::getId);
+        IPage<MedicalRecord> result = page(new Page<>(q.getPageNum(), q.getPageSize()), query);
+        return PageResult.of(result, fillNames(result.getRecords()));
+    }
+
     public PageResult<MedicalRecordVo> pageMine(PageQuery q) {
+        return pageMine(q, null);
+    }
+
+    public PageResult<MedicalRecordVo> pageMine(PageQuery q, @Nullable Long petId) {
         LambdaQueryWrapper<MedicalRecord> qw = Wrappers.<MedicalRecord>lambdaQuery()
                 .eq(MedicalRecord::getUserId, UserContext.requireId())
+                .eq(petId != null, MedicalRecord::getPetId, petId)
                 .orderByDesc(MedicalRecord::getVisitDate)
                 .orderByDesc(MedicalRecord::getId);
         IPage<MedicalRecord> page = page(new Page<>(q.getPageNum(), q.getPageSize()), qw);

@@ -1,6 +1,8 @@
 package com.yuzhua.vo;
 
 import com.yuzhua.domain.enums.EnableStatus;
+import com.yuzhua.domain.enums.SchedulePeriod;
+import java.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
@@ -25,6 +27,10 @@ public record DoctorVo(
         @Nullable Integer sort,
         @Nullable LocalDateTime createTime,
         @Nullable String departmentName,
-        @Nullable String departmentIcon
+        @Nullable String departmentIcon,
+        @Nullable LocalDate nextSlotDate,
+        @Nullable SchedulePeriod nextSlotPeriod,
+        @Nullable Integer nextSlotRemain,
+        @Nullable Integer bookableRemain
 ) {
 }

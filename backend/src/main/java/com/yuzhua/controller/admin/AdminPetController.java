@@ -1,6 +1,10 @@
 package com.yuzhua.controller.admin;
 
 import com.yuzhua.common.EmptyResult;
+import com.yuzhua.vo.ClinicalPetVo;
+import com.yuzhua.service.ClinicalService;
+import org.jspecify.annotations.Nullable;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.yuzhua.common.PageResult;
 import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
@@ -29,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequireRole(AdminRole.ADMIN)
 public class AdminPetController {
 
+    private final ClinicalService clinicalService;
     private final PetService petService;
 
     @Operation(operationId = "adminPetPage", summary = "宠物分页（宠物名/主人昵称/手机号）")
@@ -49,5 +54,14 @@ public class AdminPetController {
     public EmptyResult remove(@PathVariable Long id) {
         petService.removeByAdmin(id);
         return EmptyResult.ok("已删除");
+    }
+
+    @Operation(operationId = "adminPetClinical", summary = "当前接诊的宠物临床资料")
+    @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})
+    @GetMapping("/{id}/clinical")
+    public Result<ClinicalPetVo> clinical(@PathVariable Long id,
+            @RequestParam(required = false) @Nullable Long appointmentId,
+            @RequestParam(required = false) @Nullable Long sessionId) {
+        return Result.ok(clinicalService.clinical(id, appointmentId, sessionId));
     }
 }

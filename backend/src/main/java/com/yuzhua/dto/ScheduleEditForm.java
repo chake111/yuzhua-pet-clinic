@@ -1,6 +1,7 @@
 package com.yuzhua.dto;
 
 import com.yuzhua.domain.enums.SchedulePeriod;
+import org.jspecify.annotations.Nullable;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -20,6 +21,11 @@ public record ScheduleEditForm(
         LocalTime endTime,
         @NotNull(message = "请填写号源数")
         @Min(value = 1, message = "号源数至少为 1")
-        Integer totalNum
+        Integer totalNum,
+        @Nullable Integer expectedTotalNum
 ) {
+    public ScheduleEditForm(Long doctorId, LocalDate workDate, SchedulePeriod period,
+                            LocalTime startTime, LocalTime endTime, Integer totalNum) {
+        this(doctorId, workDate, period, startTime, endTime, totalNum, null);
+    }
 }

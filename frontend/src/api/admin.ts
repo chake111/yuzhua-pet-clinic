@@ -91,3 +91,8 @@ export const hideConsultMessage = (msgId: number, hidden: number, reason?: strin
   patch('/admin/consult/message/{msgId}/hidden', { hidden, reason }, { path: { msgId } })
 export const moderateConsult = (id: number, moderateStatus: Schema<'ConsultModerationStatus'>, reason?: string) =>
   patch('/admin/consult/{id}/moderate', { moderateStatus, reason }, { path: { id } })
+
+export const clinicalPet = (id: number, params: QueryParams<'/admin/pet/{id}/clinical', 'get'>) =>
+  get('/admin/pet/{id}/clinical', params, { path: { id } })
+export const clinicalHistory = (petId: number, params: QueryParams<'/admin/record/pet/{petId}', 'get'>) =>
+  get('/admin/record/pet/{petId}', params, { path: { petId } })

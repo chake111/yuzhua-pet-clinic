@@ -15,6 +15,7 @@ import java.time.LocalDate;
 @ParameterObject
 public class AppointmentQuery extends PageQuery {
 
+    private @Nullable String keyword;
     private @Nullable Long doctorId;
     private @Nullable Long userId;
     private @Nullable AppointmentStatus status;

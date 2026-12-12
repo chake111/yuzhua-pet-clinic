@@ -79,6 +79,8 @@ class EndpointAuthMatrixTest {
             PUT /admin/notice/{id} ADMIN_ONLY
             PATCH /admin/notice/{id}/status ADMIN_ONLY
             GET /admin/pet/page ADMIN_ONLY
+            GET /admin/pet/{id}/clinical STAFF_ANY
+            GET /admin/record/pet/{petId} STAFF_ANY
             DELETE /admin/pet/{id} ADMIN_ONLY
             PUT /admin/pet/{id} ADMIN_ONLY
             GET /admin/record/appointment/{appointmentId} STAFF_ANY
@@ -158,7 +160,7 @@ class EndpointAuthMatrixTest {
             }
         });
         List<String> expected = MATRIX.lines().toList();
-        assertThat(expected).hasSize(90);
+        assertThat(expected).hasSize(92);
         assertThat(registered).containsExactlyInAnyOrderElementsOf(expected.stream()
                 .map(row -> row.substring(0, row.lastIndexOf(' '))).toList());
 

@@ -159,10 +159,13 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         row.setMedicalHistory(form.getMedicalHistory());
         row.setRemark(form.getRemark());
         LocalDate birthday = form.isBirthdaySubmitted() ? form.getBirthday() : own.getBirthday();
-        row.setAgeMonth(deriveAgeMonth(birthday, form.getAgeMonth() == null ? own.getAgeMonth() : form.getAgeMonth()));
+        boolean clearManualAge = form.isAgeMonthSubmitted() && form.getAgeMonth() == null && own.getBirthday() == null;
+        Integer fallback = form.getAgeMonth() != null || clearManualAge ? form.getAgeMonth() : own.getAgeMonth();
+        row.setAgeMonth(deriveAgeMonth(birthday, fallback));
         // 原因: 省略字段交由 MP NOT_NULL 策略保留，仅显式提交的字段才写进 SET 以支持清空为 null
         update(row, Wrappers.<Pet>lambdaUpdate().eq(Pet::getId, id)
                 .set(form.isBirthdaySubmitted(), Pet::getBirthday, form.getBirthday())
+                .set(clearManualAge && row.getAgeMonth() == null, Pet::getAgeMonth, null)
                 .set(form.isWeightSubmitted(), Pet::getWeight, form.getWeight()));
     }
 
