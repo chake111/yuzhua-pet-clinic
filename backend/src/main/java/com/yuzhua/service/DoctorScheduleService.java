@@ -34,8 +34,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -442,7 +440,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 d == null ? null : d.getConsultationFee(),
                 d != null && d.getStatus() == EnableStatus.ENABLED,
                 refNum, times.cutoff(), times.open(), times.deadline(), s.getClinicCancelledAt(),
-                LocalDateTime.now(ZoneId.systemDefault()), conditions.display(s, d, terms), s.getClinicId()
+                VisitTimes.now(), conditions.display(s, d, terms), s.getClinicId()
         );
     }
 

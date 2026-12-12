@@ -264,12 +264,11 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         if (a.getPayStatus() == PayStatus.PAID) {
             return detailOf(a, false);
         }
-        if (expired(a, currentTime())) {
+        LocalDateTime now = currentTime();
+        if (expired(a, now)) {
             throw new BizException("订单已超过 " + props.getPayTimeoutMinutes() + " 分钟未支付，请重新预约");
         }
         requireActiveDoctor(a);
-        // 原因: 取一次当前时刻用于落库与响应回填，保持 payTime 一致
-        LocalDateTime now = LocalDateTime.now();
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getPayStatus, PayStatus.PAID)
                 .set(Appointment::getPayTime, now)
@@ -328,7 +327,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 .set(Appointment::getStatus, AppointmentStatus.CANCELLED)
                 .set(Appointment::getCancelReason, reason)
                 .set(Appointment::getCancelBy, by)
-                .set(Appointment::getCancelTime, LocalDateTime.now())
+                .set(Appointment::getCancelTime, currentTime())
                 .set(Appointment::getPaymentState, "CLOSED")
                 .set(paid, Appointment::getRefundStatus, refundNo != null ? "PENDING" : "LEGACY_MOCK")
                 .set(paid && refundNo == null, Appointment::getPayStatus, PayStatus.REFUNDED)
@@ -361,7 +360,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         requireActiveDoctor(a);
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.ACCEPTED)
-                .set(Appointment::getAcceptTime, LocalDateTime.now())
+                .set(Appointment::getAcceptTime, currentTime())
                 .eq(Appointment::getId, id)
                 .eq(Appointment::getStatus, AppointmentStatus.PENDING)) == 0) {
             throw new BizException("该预约状态已变化，请刷新后重试");
@@ -381,7 +380,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         AppointmentPolicy.assertCanFinish(a.getStatus());
         if (baseMapper.update(null, Wrappers.<Appointment>lambdaUpdate()
                 .set(Appointment::getStatus, AppointmentStatus.FINISHED)
-                .set(Appointment::getFinishTime, LocalDateTime.now())
+                .set(Appointment::getFinishTime, currentTime())
                 .eq(Appointment::getId, id)
                 .eq(Appointment::getStatus, AppointmentStatus.ACCEPTED)) == 0) {
             throw new BizException("该预约状态已变化，请刷新后重试");
@@ -503,7 +502,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
 
     public List<Long> unpaidOverdueIds() {
         return baseMapper.selectUnpaidOverdueIds(
-                LocalDateTime.now().minusMinutes(props.getPayTimeoutMinutes()));
+                currentTime().minusMinutes(props.getPayTimeoutMinutes()));
     }
 
     /**
@@ -514,11 +513,13 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     public boolean expireOne(Long id) {
         Appointment a = baseMapper.selectByIdForUpdate(id);
         if (a == null || a.getStatus() != AppointmentStatus.PENDING
-                || a.getPayStatus() != PayStatus.UNPAID
-                || !expired(a, currentTime())) {
+                || a.getPayStatus() != PayStatus.UNPAID) {
             return false;
         }
         LocalDateTime now = currentTime();
+        if (!expired(a, now)) {
+            return false;
+        }
         if (a.getExpiresAt() != null && now.isBefore(a.getExpiresAt().plusMinutes(VisitWindow.VERIFICATION_MINUTES))
                 && ledger.holdForVerification(a, now)) {
             return false;
@@ -593,7 +594,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         if (a.getCheckinDeadline() != null) {
             return !currentTime().isBefore(a.getCheckinDeadline());
         }
-        return AppointmentPolicy.isVisitOverdue(a.getStatus(), a.getPayStatus(), a.getAppointmentDate(), LocalDate.now());
+        return AppointmentPolicy.isVisitOverdue(a.getStatus(), a.getPayStatus(), a.getAppointmentDate(), currentTime().toLocalDate());
     }
 
     private void requireVisitNotOverdue(Appointment a) {
@@ -624,21 +625,23 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         if (workDate == null || endTime == null) {
             throw new BizException("排班时段数据异常");
         }
-        LocalDate today = LocalDate.now();
+        LocalDateTime now = currentTime();
+        LocalDate today = now.toLocalDate();
         if (workDate.isBefore(today)) {
             throw new BizException("该时段已过期");
         }
-        if (!SchedulePolicy.isSlotBookable(workDate, endTime, today, LocalTime.now())) {
+        if (!SchedulePolicy.isSlotBookable(workDate, endTime, today, now.toLocalTime())) {
             throw new BizException("该时段的门诊已经结束，请改约其他时间");
         }
-        if (sch.getClinicCancelledAt() != null || !VisitTimes.window(sch).bookable(currentTime())) {
+        if (sch.getClinicCancelledAt() != null || !VisitTimes.window(sch).bookable(now)) {
             throw new BizException("该时段已截止预约，请改约其他时间");
         }
     }
 
 
     private LocalDateTime currentTime() {
-        return paymentEnabled ? ledger.now() : LocalDateTime.now(java.time.ZoneId.systemDefault());
+        // 模拟付款和异步交易都与数据库中的预约、报到和清扫截止时间比较。
+        return ledger.now();
     }
 
     private boolean expired(Appointment a, LocalDateTime now) {
@@ -787,7 +790,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 u == null ? null : u.getPhone(),
                 a.getBookingCutoff(), a.getCheckinOpenAt(), a.getCheckinDeadline(), a.getCheckedInAt(),
                 a.getCheckedInAt() == null ? "NOT_CHECKED_IN" : "CHECKED_IN",
-                a.getRefundStatus(), a.getPaymentState(), paymentEnabled, a.getServiceItemId(), LocalDateTime.now()
+                a.getRefundStatus(), a.getPaymentState(), paymentEnabled, a.getServiceItemId(), VisitTimes.now()
         );
     }
 

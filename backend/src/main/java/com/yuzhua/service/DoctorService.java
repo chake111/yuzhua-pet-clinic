@@ -110,7 +110,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                         .like(Doctor::getName, q.getKeyword())
                         .or().like(Doctor::getSpecialty, q.getKeyword())
                         .or().like(Doctor::getTitle, q.getKeyword()));
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = VisitTimes.now();
         if (Boolean.TRUE.equals(q.getOnlineOnly())) {
             var active = activeDoctors();
             if (active == null) {
@@ -221,13 +221,13 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     public List<DoctorVo> listTopVisible(int limit) {
         var query = Wrappers.<Doctor>query();
         var visible = query.lambda().eq(Doctor::getStatus, EnableStatus.ENABLED);
-        filterVisit(new ClientDoctorQuery(), visible, LocalDateTime.now());
+        filterVisit(new ClientDoctorQuery(), visible, VisitTimes.now());
         visible.orderByAsc(Doctor::getSort);
         preferReviewed(query);
         List<Doctor> list = list(visible.orderByDesc(Doctor::getRating).orderByAsc(Doctor::getId)
                 .last("LIMIT " + Math.max(1, Math.min(limit, MAX_TOP_LIMIT))));
         Map<Long, Department> dict = departmentNames(list);
-        return catalog(list, dict, LocalDateTime.now(), new ClientDoctorQuery());
+        return catalog(list, dict, VisitTimes.now(), new ClientDoctorQuery());
     }
 
     private List<DoctorVo> catalog(List<Doctor> doctors, Map<Long, Department> dict, LocalDateTime now,

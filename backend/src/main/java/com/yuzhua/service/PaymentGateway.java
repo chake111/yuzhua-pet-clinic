@@ -10,7 +10,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 public interface PaymentGateway {
-    ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    ZoneId ZONE = VisitTimes.ZONE;
 
     record Receipt(String payNo, BigDecimal amount, String tradeNo, LocalDateTime paidAt) {}
 

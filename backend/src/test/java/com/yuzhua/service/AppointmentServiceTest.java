@@ -115,9 +115,11 @@ class AppointmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        var ledger = org.mockito.Mockito.mock(AppointmentLedger.class);
+        when(ledger.now()).thenAnswer(invocation -> LocalDateTime.now());
         service = new AppointmentService(petService, petMapper, doctorMapper, departmentMapper,
                 scheduleMapper, sysUserMapper, recordMapper, props, txManager,
-                new FileStorageService(props), event -> {}, org.mockito.Mockito.mock(AppointmentLedger.class),
+                new FileStorageService(props), event -> {}, ledger,
                 org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
                 org.mockito.Mockito.mock(ClinicalGrantService.class));
         ReflectionTestUtils.setField(service, "baseMapper", appointmentMapper);

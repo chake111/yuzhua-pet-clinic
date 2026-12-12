@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 /** 关联预约仅传递建议和用户明确选择的小结，同一建议只允许有一笔未取消的挂号。 */
@@ -100,7 +101,7 @@ public class ConsultReferralService {
                   AND CURRENT_TIMESTAMP<DATE_ADD(a.accept_time, INTERVAL 24 HOUR)
                   AND s.summary IS NOT NULL AND s.summary<>''
                 """, (rs, row) -> new ReferralSummaryVo(Objects.requireNonNull(rs.getString("summary")),
-                Objects.requireNonNull(rs.getString("name")), Objects.requireNonNull(rs.getTimestamp("expires_at")).toLocalDateTime()),
+                Objects.requireNonNull(rs.getString("name")), Objects.requireNonNull(rs.getObject("expires_at", LocalDateTime.class))),
                 ClinicContext.workspaceId(), appointmentId, UserContext.requireDoctorId(), ClinicContext.clinicId());
         return results.isEmpty() ? null : results.getFirst();
     }

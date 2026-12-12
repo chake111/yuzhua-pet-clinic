@@ -151,7 +151,9 @@ jobs:
             nginx:1.30-alpine)
           trap 'docker stop "$relay"' EXIT
           for port in 15485 15486; do
-            curl -fsS --retry 8 --retry-connrefused "http://127.0.0.1:$port/api/actuator/health/readiness"
+            # 代理容器创建后，端口可能先于 Nginx 进程可用。启动阶段的连接重置也要在限时内重试。
+            curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 45 --max-time 4 \
+              "http://127.0.0.1:$port/api/actuator/health/readiness" | jq -e '.status == "UP"'
           done
           TEST_PORTS=15485,15486 node tools/load/v5-latency.mjs
 

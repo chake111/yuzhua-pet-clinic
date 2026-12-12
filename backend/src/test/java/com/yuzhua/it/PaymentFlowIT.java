@@ -55,6 +55,16 @@ class PaymentFlowIT extends MySqlITSupport {
     }
 
     @Test
+    void paymentDeadlinesMatchTheDatabaseWallClock() {
+        var order = store.reserve(new PaymentForm(901L, "MOCK"));
+        var deadline = queryDateTime("SELECT expires_at FROM appointment WHERE id=901");
+        assertEquals(deadline, order.expiresAt());
+        assertEquals(deadline, store.read(order.payNo()).expiresAt());
+        backdate(3);
+        assertTrue(appointments.expireOne(901L));
+    }
+
+    @Test
     void duplicateAndSecondChannelEachHaveOneOutcome() {
         var first = store.reserve(new PaymentForm(901L, "MOCK"));
         var second = store.reserve(new PaymentForm(901L, "ALIPAY"));

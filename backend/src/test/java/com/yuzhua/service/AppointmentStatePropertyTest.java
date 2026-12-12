@@ -538,6 +538,12 @@ class AppointmentStatePropertyTest {
             return copy;
         }
 
+        private static AppointmentLedger testLedger() {
+            var ledger = org.mockito.Mockito.mock(AppointmentLedger.class);
+            org.mockito.Mockito.when(ledger.now()).thenAnswer(invocation -> PbtSupport.now());
+            return ledger;
+        }
+
         private final class InMemoryAppointmentService extends AppointmentService {
 
             private InMemoryAppointmentService(PetService ps, PetMapper pm, DoctorMapper dm,
@@ -546,7 +552,7 @@ class AppointmentStatePropertyTest {
                                                MedicalRecordMapper mrm, AppProperties p,
                                                PlatformTransactionManager tm) {
                 super(ps, pm, dm, dpm, sm, sum, mrm, p, tm, new FileStorageService(p), event -> {},
-                        org.mockito.Mockito.mock(AppointmentLedger.class),
+                        testLedger(),
                     org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
                     org.mockito.Mockito.mock(ClinicalGrantService.class));
             }

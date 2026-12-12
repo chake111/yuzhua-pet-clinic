@@ -1,2 +1,4 @@
-// 原因: 复用网关独立故障用例，确保前端 CI 的 Node 22 测试覆盖实际 SQLite 账本。
-import '../../mock-pay-gateway/gateway.test.mjs'
+// 原因: Stryker 只把 frontend 复制到 .stryker-tmp/sandbox-*/，网关与真实账本用例仍在仓库根目录。
+const base = new URL('../../', import.meta.url)
+const root = base.pathname.endsWith('/.stryker-tmp/') ? new URL('../../', base) : base
+await import(new URL('mock-pay-gateway/gateway.test.mjs', root))

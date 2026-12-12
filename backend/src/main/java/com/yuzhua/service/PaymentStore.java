@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -92,7 +93,7 @@ public class PaymentStore {
     private static PaymentVo map(ResultSet rs, int row) throws SQLException {
         return new PaymentVo(rs.getString("pay_no"), rs.getLong("appointment_id"), rs.getString("channel"),
                 rs.getString("status"), rs.getBigDecimal("amount"), rs.getString("checkout_url"),
-                rs.getTimestamp("expires_at").toLocalDateTime(), rs.getString("refund_status"));
+                rs.getObject("expires_at", LocalDateTime.class), rs.getString("refund_status"));
     }
 
     private Appointment lock(Long appointmentId) {
