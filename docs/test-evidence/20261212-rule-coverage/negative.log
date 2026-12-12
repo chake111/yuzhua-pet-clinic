@@ -1,0 +1,24 @@
+PASS home: six/all/six labelled department links
+PASS guest: login preserves booking query and new consult destination
+PASS doctor list: responsive grid and selected sort reach URL
+PASS doctor: next available day, unavailable day, fee and booking link
+PASS booking retry: failed request keeps the key until pet changes
+PASS booking: independent pets retry and native keyboard choice
+PASS order: ordered journey, full symptom, named doctor link
+PASS consult list: start and detail links survive empty and populated results
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+'' !== '输入法草稿'
+    at verifyConsult (frontend/tests/design-rules.browser.mjs:469:10)
+    at async frontend/tests/design-rules.browser.mjs:694:3 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: '',
+  expected: '输入法草稿',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+Node.js v22.23.2
+PASS: removing the IME guard caused the expected draft assertion to fail
