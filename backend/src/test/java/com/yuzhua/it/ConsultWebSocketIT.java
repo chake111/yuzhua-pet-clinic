@@ -43,6 +43,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -180,6 +181,34 @@ class ConsultWebSocketIT extends MySqlITSupport {
     }
 
     @Test
+    void historyCountsOnlyVisibleMessagesBeforeCursorAndKeepsAdminPageNumbers() throws Exception {
+        seedDoctorAndActiveSession();
+        jdbc.batchUpdate("""
+                INSERT INTO consult_message (id, session_id, sender_id, sender_role, content, hidden)
+                VALUES (?, ?, ?, 'USER', 'history', ?)
+                """, IntStream.rangeClosed(1, 6)
+                .mapToObj(id -> new Object[]{id, SESSION_ID, IT_USER_ID, id == 4 ? 1 : 0}).toList());
+        String owner = loginToken(mockMvc, "ituser");
+        String admin = loginAdminToken(mockMvc, "itadmin");
+        mockMvc.perform(get("/client/consult/{id}/messages", SESSION_ID)
+                        .header(authHeaderName(), bearer(owner))
+                        .param("beforeId", "5").param("pageSize", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.records.length()").value(2))
+                .andExpect(jsonPath("$.data.records[0].id").value(3))
+                .andExpect(jsonPath("$.data.records[1].id").value(2));
+        mockMvc.perform(get("/admin/consult/{id}/messages", SESSION_ID)
+                        .header(authHeaderName(), bearer(admin))
+                        .param("pageNum", "2").param("pageSize", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(6))
+                .andExpect(jsonPath("$.data.current").value(2))
+                .andExpect(jsonPath("$.data.records[0].id").value(4))
+                .andExpect(jsonPath("$.data.records[1].id").value(3));
+    }
+
+    @Test
     void oneReadCompletesInitialMessagesAndLeavesAnInterleavedSendUnread() throws Exception {
         seedDoctorAndActiveSession();
         jdbc.batchUpdate("""
@@ -209,7 +238,14 @@ class ConsultWebSocketIT extends MySqlITSupport {
         WsPeer owner = connect(loginToken(mockMvc, "ituser"), SESSION_ID);
         WsPeer doctor = connect(loginAdminToken(mockMvc, "itdoc"), SESSION_ID);
         owner.handler.awaitFrame(frame -> "HISTORY".equals(typeOf(frame)));
-        doctor.handler.awaitFrame(frame -> "HISTORY".equals(typeOf(frame)));
+        JsonNode messages = doctor.handler.awaitFrame(frame -> "HISTORY".equals(typeOf(frame))).path("messages");
+        assertThat(messages.size()).isEqualTo(20);
+        assertThat(messages.get(0).path("id").asLong()).isEqualTo(482L);
+        assertThat(messages.get(19).path("id").asLong()).isEqualTo(501L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM consult_message WHERE is_read = 1", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT doctor_unread FROM consult_session WHERE id = ?", Integer.class,
+                SESSION_ID)).isEqualTo(501);
         doctor.session.sendMessage(new TextMessage("{\"type\":\"READ\",\"sessionId\":" + SESSION_ID + "}"));
 
         List<Long> readIds = new ArrayList<>();
