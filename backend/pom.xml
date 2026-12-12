@@ -18,6 +18,7 @@
     <description>愈爪|宠物医院预约与在线问诊平台 - 后端服务</description>
 
     <properties>
+        <jacoco.dataFile>${project.build.directory}/jacoco.exec</jacoco.dataFile>
         <java.version>25</java.version>
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
         <!-- mybatis 3.5.19 传递依赖的 ognl 3.4.4 存在 CVE-2026-113730，显式提升到已修复版本 -->
@@ -359,6 +360,8 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <!-- 工作区单次采样时，核心门禁与 XML 报告读取同一份执行数据。 -->
+                            <dataFile>${jacoco.dataFile}</dataFile>
                             <rules>
                                 <rule>
                                     <element>CLASS</element>
