@@ -1,10 +1,12 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import textwrap
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -273,6 +275,28 @@ class WorkflowSmokeTest(unittest.TestCase):
                                         cwd=tmp, env=dict(os.environ, BAD=defect, TMPDIR=tmp),
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1 if defect else 0, result.stderr)
+
+    def test_deploy_workflow_bash_syntax(self):
+        lines = (SCRIPTS.parent / "workflows/deploy.yml").read_text(encoding="utf8").splitlines()
+        checked = 0
+        for index, line in enumerate(lines):
+            match = re.fullmatch(r"( *(?:- )?)run: *(.*)", line)
+            if not match:
+                continue
+            script = match[2]
+            if script.startswith("|"):
+                body = []
+                for row in lines[index + 1:]:
+                    if row.strip() and len(row) - len(row.lstrip()) <= len(match[1]):
+                        break
+                    body.append(row)
+                script = textwrap.dedent("\n".join(body))
+            with self.subTest(line=index + 1):
+                self.assertTrue(script.strip())
+                result = subprocess.run(["bash", "-n"], input=script, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            checked += 1
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 
 const root = new URL('../../', import.meta.url)
 const read = file => readFileSync(new URL(file, root), 'utf8')
@@ -80,4 +81,29 @@ test('L2 verifies both stacks, checks both coverage bases, enforces mutations an
 test('A failed gate propagates its exit code and stops subsequent checks', () => {
   assert.deepEqual(trace('l2', 'linux', 'verify'), ['mvn --batch-mode --no-transfer-progress verify'])
   assert.equal(trace('l1', 'win32', 'lint').at(-1), 'npm --prefix frontend run lint')
+})
+
+test('CI runs repository tests before policy, deployment and image self-checks', async () => {
+  const ci = read('.github/workflows/ci.yml')
+  assert.match(ci, /^\s*run: node \.github\/scripts\/frontend-ci\.mjs\s*$/m)
+  const runner = read('.github/scripts/frontend-ci.mjs')
+  const source = runner.slice(runner.indexOf('const chains ='), runner.indexOf('const queue ='))
+  const commands = []
+  const chains = runInNewContext(source + '\nchains', {
+    npm: async () => {},
+    paymentRegression: async () => {},
+    node: 'node', mutationRunner: 'command', base: 'base',
+    run: async (_, executable, args) => { commands.push([executable, ...args].join(' ')) },
+  })
+  const groups = []
+  for (const chain of chains) {
+    const start = commands.length
+    await chain()
+    const checks = commands.slice(start).filter(cmd => cmd.includes('.github/scripts/'))
+    if (checks.length) groups.push(checks)
+  }
+  assert.deepEqual(groups, [gates])
+  assert.ok(commands.includes('npx --yes jscpd'))
+  assert.ok(commands.includes('node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --base base --min 80'))
+  assert.ok(commands.includes('node tools/run-incremental-mutation.mjs --lang ts --mode enforce --runner command'))
 })
