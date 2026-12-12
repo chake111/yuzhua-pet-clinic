@@ -1,0 +1,35 @@
+﻿item,value
+parent,f0e40253b948d9566b802a30e6df09e0e1778224
+scored_tree,30513646ead6bbad7c5f7207df7dddebd2cc2620
+l2_start,f0b60dd2466967ff54fda65511f16e45449af0fd
+l2_repository_phase,30513646ead6bbad7c5f7207df7dddebd2cc2620
+l1,30513646ead6bbad7c5f7207df7dddebd2cc2620
+controls,python -B docs/test-evidence/20261212-assertion-audit/controls.py
+probes,node docs/test-evidence/20261212-assertion-audit/probe.mjs
+shell_probes,python3 -B docs/test-evidence/20261212-assertion-audit/shell-probe.py
+check,python -B docs/test-evidence/20261212-assertion-audit/audit.py --check
+prior_passes,20261212-rule-coverage/cases.log 或 browser.log 的行号
+keys_1_571,20261212-rule-coverage/cases.log 行号
+keys_572_620,case-keys.csv，597 合并 32 项支付组合
+run_lines,cases.log 行号，参数化用例合并统计
+review_line,review.csv 行号，后缀 - 表示原关联未证实，~ 表示原关联部分支持
+assertion_sites,focus.csv 指定的行，其他关联列出方法和已核对辅助函数中的检查位置
+mutation_failures,PIT 首个杀死变异的测试或 Stryker 报告中失败的 TAP 用例计数
+targeted_probes,内存副本或临时工作流注入故障时触发目标用例的次数
+prior_rows,此前引用该用例的陈述数
+current_rows,本次引用该用例的陈述数
+prior_lines,此前用例在基线提交中的行范围，与本次方法和辅助函数的 SHA256 一致
+prior_case_keys,189
+current_case_keys,330
+new_cases,48
+executions,1609
+links.csv.gz,逐条关联到 assertions.csv 的 key，focused=1 表示逐行选取了检查位置
+prior_pairs,1471
+current_pairs,1510
+retained_pairs,653
+D,直接验证
+P,部分验证
+M,人工或环境条件
+H,历史或方案记录
+I,无独立规则
+S,已被取代

@@ -1,0 +1,3 @@
+PASS 620 baseline syntax failures 0
+PASS 620 inline syntax failures 1
+PASS 620 multiline syntax failures 1

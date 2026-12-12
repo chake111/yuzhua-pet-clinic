@@ -1,0 +1,8 @@
+﻿tool,file,killed,survived,not_covered
+PIT,AppointmentPolicy.java,19,0,0
+PIT,AuthInterceptor.java,38,11,2
+PIT,ConsultPolicy.java,39,0,0
+PIT,SchedulePolicy.java,21,0,0
+Stryker,src/domain/appointmentViewState.ts,40,0,0
+Stryker,src/domain/consultPanelState.ts,454,107,0
+Stryker,src/domain/paymentDeadline.ts,53,8,0

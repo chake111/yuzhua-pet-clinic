@@ -1,0 +1,13 @@
+test_case_names_and_check_locations_are_not_interchangeable (__main__.AuditControls.test_case_names_and_check_locations_are_not_interchangeable) ... ok
+test_changed_assertion_body_invalidates_snapshot (__main__.AuditControls.test_changed_assertion_body_invalidates_snapshot) ... ok
+test_kill_requires_failure_evidence (__main__.AuditControls.test_kill_requires_failure_evidence) ... ok
+test_missing_or_double_counted_statement (__main__.AuditControls.test_missing_or_double_counted_statement) ... ok
+test_rewritten_original_is_detected_even_if_new_checks_pass (__main__.AuditControls.test_rewritten_original_is_detected_even_if_new_checks_pass) ... ok
+test_unchanged_totals_do_not_prove_a_prior_test_ran (__main__.AuditControls.test_unchanged_totals_do_not_prove_a_prior_test_ran) ... ok
+test_unsupported_direct_claim (__main__.AuditControls.test_unsupported_direct_claim) ... ok
+test_wrong_method_or_wrong_assertion (__main__.AuditControls.test_wrong_method_or_wrong_assertion) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.352s
+
+OK

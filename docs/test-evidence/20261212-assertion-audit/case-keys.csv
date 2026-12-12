@@ -1,0 +1,50 @@
+key,case
+572,com.yuzhua.it.RuleBoundariesIT#emptyAppointmentPageHasExactWireDefaults
+573,com.yuzhua.it.RuleBoundariesIT#editingDoctorCannotOverwriteAggregates
+574,com.yuzhua.it.RuleBoundariesIT#omittedNoticeStatusDefaultsToDraftThenPreservesPublication
+575,com.yuzhua.it.RuleBoundariesIT#cancellationReleasesCapacityWithoutReusingQueueNumber
+576,com.yuzhua.it.RuleBoundariesIT#failedInsertRollsBackCapacityAndCounterTogether
+577,com.yuzhua.it.SchemaReplayIT#schemaAndSeedReplayWithConsistentCapacityAndLogicalReferences
+578,"Nginx separates versioned assets, demo media, mutable entry points and private manifest"
+579,Web build publishes precompressed dist and accepts HTTP 1.0 gzip upstream
+580,Compose accepts both image overrides and retains local build defaults
+581,PR validation remains read-only and summarizes the control plane on failure
+582,"Scheduled scans keep both CodeQL languages, SARIF and blocking Trivy steps"
+583,Trivy exceptions stay file-specific and scan configuration has an owner
+584,L0 excludes repository meta tests and frontend verify includes them before building
+585,"L1 runs Maven test, static checks, all frontend tests, policy and Compose validation"
+586,"L2 verifies both stacks, checks both coverage bases, enforces mutations and checks duplication"
+587,A failed gate propagates its exit code and stops subsequent checks
+588,"uploads: seven selected, six sequential multipart posts, removing one frees a slot"
+589,"landing: viewport, type, links, assets and contained mobile scrolling"
+590,preload: reload once per 30 seconds and tolerate blocked storage
+591,com.yuzhua.it.ClinicalInvariantsIT#repeatedConsultationsAndClosureLeaveOrdersAndCapacityUntouched
+592,com.yuzhua.it.ClinicalInvariantsIT#missedSweepStartsOnReadyAndRunsDailyOnlyAfterTheVisitDate
+593,com.yuzhua.it.ClinicalInvariantsIT#recordUniquenessIncludesSoftDeletedRows
+594,com.yuzhua.it.ClinicalInvariantsIT#nullKeysCoexistButAUserCannotRepeatANonNullKey
+595,com.yuzhua.it.ClinicalInvariantsIT#appointmentPriceComesFromTheCurrentDoctorEvenForForgedAmounts
+596,com.yuzhua.it.ClinicalInvariantsIT#realContainerLimitsWebSocketTextToSixteenKiB
+597,payment: all 32 combinations
+598,Landing skips preloading on save-data and slow-2g and reveals sections once
+599,"Home prefetch starts in the head only on root and handles failed HTTP, application and network results"
+600,Boot shell is noninteractive without page headings or client navigation
+601,Superseded navigation leaves progress active until the newer route settles
+602,test_public_smoke_rejects_each_broken_entry_response
+603,Deployment requires a manual main run and successful manifest resolution before production
+604,"Status dictionaries supply matching options, labels and tones and pages cannot copy numeric status maps"
+605,Logical references use column comments and preserve unspecified targets without guessing
+606,Block suppression directives are rejected even when ESLint would ignore the rest of the file
+607,com.yuzhua.service.AppointmentServiceTest#replayUnderScheduleLockPrecedesValidationOfChangedInputs
+608,com.yuzhua.service.AppointmentServiceTest#failedValidationRechecksTheIdempotencyKeyOnlyAfterRollback
+609,com.yuzhua.support.PbtSupportTest#trialSequencesAreReproducibleAndMutationRunsUseTheShortPrefix
+610,skeleton: real doctor data alone satisfies the screenshot selector at both widths
+611,"guest form: prefill does not submit, mobile password can be revealed and validated"
+612,chart failure: chunk failure keeps summary and exposes local retry
+613,"Schema uses a department icon key, a single staff role and no persisted palette"
+614,"WebSocket access logs select only method, path without query and status"
+615,Smoke exhaustion fails the deploy job even when its rollback succeeds
+616,com.yuzhua.service.AppointmentServiceTest#duplicateInsertRollsBackBeforeReadingTheWinner
+617,com.yuzhua.service.WriteSemanticsTest#firstWriteAndRevisionLockTheAppointmentBeforeReadingTheRecord
+618,"booking intent: transport retry reuses key, slot change and success rotate it"
+619,"CI runs repository tests before policy, deployment and image self-checks"
+620,test_deploy_workflow_bash_syntax
