@@ -21,6 +21,19 @@ test('脚本注释区分字符串、独立原因、行尾注释和超长文档',
   assert.equal(result.messages.filter(m => m.ruleId === 'source/comment-form').length, 3)
 })
 
+test('vite-ignore 仅用于前一行有原因的动态导入', async () => {
+  const code = [
+    'const url = "/assets/runtime.js"',
+    '// 原因: 文件名由运行时清单提供',
+    'void import(/* @vite-ignore */ url)',
+    'void import(/* @vite-ignore */ url)',
+    '// 原因: 普通调用不能使用导入指令',
+    'void String(/* @vite-ignore */ url)'
+  ].join('\n')
+  const [result] = await eslint.lintText(code, { filePath: resolve(FRONTEND_ROOT, 'src/utils/clinicTime.ts') })
+  assert.deepEqual(result.messages.filter(m => m.ruleId === 'source/comment-form').map(m => m.line), [4, 6])
+})
+
 test('品牌文字覆盖脚本、模板文本、静态属性与插值', async () => {
   const sfc = `<template><p title="${BRAND.name}">${BRAND.tagline} {{ '${BRAND.name}' }}</p></template>
 <script setup>const title = \`欢迎${BRAND.name}\`; void title</script>`

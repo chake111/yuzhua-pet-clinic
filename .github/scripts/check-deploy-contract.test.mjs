@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeDeployContract } from './check-deploy-contract.mjs'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { analyzeDeployContract, runDeployContractCheck } from './check-deploy-contract.mjs'
 
 const nginxConf = 'server {\n    listen 8080;\n    server_name _;\n}\n'
 const webDockerfile = [
@@ -37,6 +39,19 @@ function input(overrides = {}) {
     ...overrides,
   }
 }
+
+test('最终运行阶段分别使用 app 和 nginx，站点监听 8080', () => {
+  const root = new URL('../../', import.meta.url)
+  for (const [path, user] of [['backend/Dockerfile', 'app'], ['deploy/web/Dockerfile', 'nginx']]) {
+    const dockerfile = readFileSync(new URL(path, root), 'utf8')
+    const stage = dockerfile.split(/^[ \t]*FROM[ \t]+/im).at(-1)
+    const users = [...stage.matchAll(/^[ \t]*USER[ \t]+(\S+)/gim)]
+    assert.equal(users.at(-1)?.[1], user, path)
+  }
+  const contract = runDeployContractCheck({ repoDir: fileURLToPath(root) })
+  assert.ok(contract.ok, contract.errors.join('\n'))
+  assert.deepEqual(contract.ports.nginx, [8080])
+})
 
 test('consistent contract passes all four port checks', () => {
   const result = analyzeDeployContract(input())
