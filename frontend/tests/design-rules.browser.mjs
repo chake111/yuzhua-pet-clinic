@@ -203,18 +203,25 @@ async function verifySymptomUploads() {
   await page.goto(address + '/book/1')
   const input = page.locator('.booking-page input[type=file]')
   const requests = []
+  let active = 0, peak = 0
   const upload = '**/api/common/upload'
   const names = Array.from({ length: 7 }, (_, i) => 'symptom-' + i + '.png')
   await page.route(upload, async route => {
-    const index = requests.length
-    const count = await page.locator('.img-up .thumb').count()
-    requests.push({ count, file: route.request().postDataBuffer().toString().match(/filename="([^"]+)"/)?.[1] })
-    await route.fulfill({ json: { code: 200, data: { url: '/uploads/' + names[index] } } })
+    const file = route.request().postDataBuffer().toString().match(/filename="([^"]+)"/)?.[1]
+    requests.push(file)
+    active++
+    peak = Math.max(peak, active)
+    await new Promise(resolve => setTimeout(resolve, file === names[0] ? 150 : 30))
+    active--
+    await route.fulfill({ json: { code: 200, data: { url: '/uploads/' + file } } })
   })
   try {
-    await input.setInputFiles(names.map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from('fixture') })))
+    await input.setInputFiles(names.map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })))
     await page.locator('.img-up .thumb').nth(5).waitFor()
-    assert.deepEqual(requests, names.slice(0, 6).map((file, count) => ({ file, count })))
+    await page.locator('.img-up .thumb[data-state=done]').nth(5).waitFor()
+    assert.deepEqual(requests.sort(), names.slice(0, 6))
+    assert.equal(peak, 2)
+    assert.deepEqual(await page.locator('.img-up .thumb img').evaluateAll(images => images.map(img => img.src.split('/').pop())), names.slice(0, 6))
     assert.equal(await page.locator('.img-up .add').count(), 0)
     await page.locator('.img-up .del').first().click()
     await page.locator('.img-up .add').waitFor()
@@ -222,11 +229,17 @@ async function verifySymptomUploads() {
   } finally {
     await page.unroute(upload)
   }
-  console.log('PASS uploads: seven selected, six sequential multipart posts, removing one frees a slot')
+  console.log('PASS uploads: seven selected, six ordered, two concurrent multipart posts, removing one frees a slot')
 }
 
 async function verifyHome() {
   await page.goto(address)
+  const search = page.locator('search input')
+  await search.fill('清空搜索')
+  await page.locator('search .el-input__clear').click()
+  assert.equal(await search.inputValue(), '')
+  assert.ok(await search.evaluate(el => document.activeElement === el))
+  assert.equal(new URL(page.url()).pathname, '/')
   const cards = page.locator('#home-departments a')
   await cards.first().waitFor()
   assert.equal(await cards.count(), 6)
@@ -507,6 +520,7 @@ async function verifyConsultList() {
       await last.waitFor()
       assert.equal(await last.evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap')
     } else {
+      assert.match(await page.locator('.el-empty__description').innerText(), /免费图文问诊/)
       const empty = page.locator('.el-empty__description p')
       await empty.waitFor()
       assert.equal(await empty.evaluate(el => getComputedStyle(el).fontSize), '14px')
@@ -707,8 +721,9 @@ async function verifyAppointments() {
   }
   await page.waitForFunction(() => !document.querySelector('.appt-row .is-loading'))
   assert.equal(acceptCount, 1)
+  await page.waitForURL(/\/admin\/workbench\/\d+/)
   completedVisits = true
-  await page.reload()
+  await page.goBack()
   await rows.nth(3).waitFor()
   assert.match(await page.getByRole('link', { name: '写病历', exact: true }).getAttribute('href'), /workbench\/10$/)
   assert.match(await page.getByRole('link', { name: '查看病历', exact: true }).getAttribute('href'), /workbench\/11$/)

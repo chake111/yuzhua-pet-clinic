@@ -48,3 +48,14 @@ export function visibleWidth(
   const hidden = hiddenColumns(width, ladder)
   return columns.reduce((sum, column) => sum + (hidden.has(column.key) ? 0 : column.width), 0)
 }
+
+export function visibleColumns(width: number, columns: readonly { width: number; key: string }[]) {
+  const visible = new Set<string>()
+  let used = 0
+  for (const column of columns) {
+    if (visible.size >= 2 && used + column.width > width) continue
+    visible.add(column.key)
+    used += column.width
+  }
+  return visible
+}

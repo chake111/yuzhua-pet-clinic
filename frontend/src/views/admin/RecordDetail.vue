@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { useSafeBack } from '@/composables/useSafeBack'
+const back = useSafeBack('/admin/records')
+import { useAdminStore } from '@/stores/admin'
+import { nextTick } from 'vue'
+const store = useAdminStore()
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import type { MedicalRecordVo } from '@/api/types'
 import { recordDetail } from '@/api/admin'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
@@ -9,7 +14,6 @@ import MedicalRecordSheet from '@/components/MedicalRecordSheet.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
 const route = useRoute()
-const router = useRouter()
 const row = ref<MedicalRecordVo | null>(null)
 const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({
@@ -20,6 +24,10 @@ async function load(): Promise<void> {
   const data = await loader.run(() => recordDetail(Number(route.params.id)))
   if (data === undefined) return
   row.value = data
+  if (data && route.query.print === '1') {
+    await nextTick()
+    window.print()
+  }
 }
 
 const print = (): void => window.print()
@@ -30,12 +38,13 @@ onMounted(() => { void load() })
 <template>
   <div class="page">
     <div class="bar">
-      <el-page-header title="返回" :content="row ? undefined : '电子病历'" @back="router.back()" />
+      <el-page-header title="返回" :content="row ? undefined : '电子病历'" @back="back()" />
       <h1 v-if="!row" class="sr-only">电子病历</h1>
       <div class="actions" v-if="row && phase !== 'failed'">
         <router-link :to="`/admin/appointment/${row.appointmentId}`" custom v-slot="{ href, navigate }">
           <el-button tag="a" :href="href" @click="navigate">关联预约单</el-button>
         </router-link>
+        <router-link v-if="store.isDoctor" :to="'/admin/workbench/' + row.appointmentId">前往工作台修订</router-link>
         <el-button type="primary" @click="print">打印病历</el-button>
       </div>
     </div>

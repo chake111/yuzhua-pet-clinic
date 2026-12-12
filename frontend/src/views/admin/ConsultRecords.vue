@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useTableColumns } from '@/composables/useTableColumns'
+const { container, visible, pin } = useTableColumns([['宠物', 90], ['操作', 220], ['状态', 90], ['宠物主人', 140], ['接诊医生', 90], ['处置', 104], ['最近消息', 150], ['症状', 180]])
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -33,6 +36,7 @@ const total = ref(0)
 const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<ConsultFilterState>({ pageNum: 1, pageSize: 20, status: null, moderateStatus: null })
+const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点击查询的表单草稿生效
 let applied: ConsultFilterState = { ...q }
 
@@ -45,6 +49,7 @@ const msgFailed = ref(false)
 const msgHasMore = ref(false)
 
 async function load(): Promise<void> {
+  filters.sync()
   const page = await loader.run(() =>
     consultPage({
       pageNum: q.pageNum,
@@ -56,6 +61,11 @@ async function load(): Promise<void> {
   if (!page) return
   rows.value = page.records
   total.value = page.total
+}
+
+function reset() {
+  filters.reset()
+  search()
 }
 
 function search(): void {
@@ -163,16 +173,17 @@ onMounted(() => { void load() })
 <template>
   <div class="page">
     <div class="pc-card filter">
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w140">
+      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w140">
         <el-option v-for="o in options(SESSION_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-model="q.moderateStatus" placeholder="全部处置" clearable class="w140">
+      <el-select @change="search" v-model="q.moderateStatus" placeholder="全部处置" clearable class="w140">
         <el-option v-for="o in options(MODERATE_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
+      <el-button @click="reset">重置</el-button>
       <el-button :loading="loader.loading.value" @click="search">查询</el-button>
     </div>
 
-    <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-consult-records-summary" :aria-busy="loader.loading.value">
+    <div ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-consult-records-summary" :aria-busy="loader.loading.value">
       <div id="admin-consult-records-summary" class="admin-list-summary">
         <b>问诊记录</b>
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
@@ -187,36 +198,36 @@ onMounted(() => { void load() })
             </div>
             <span v-else-if="phase === 'empty'">没有符合条件的会话</span>
           </template>
-        <el-table-column label="宠物主人" min-width="140">
+        <el-table-column v-if="visible.has('宠物主人')" label="宠物主人" min-width="140">
           <template #default="{ row }">
             <div>{{ row.userNickname || '—' }}</div>
             <div class="pc-muted">{{ row.userPhone || '' }}</div>
           </template>
         </el-table-column>
         <el-table-column label="宠物" min-width="90" prop="petName" />
-        <el-table-column label="接诊医生" min-width="90" prop="doctorName" />
-        <el-table-column label="症状" min-width="180">
+        <el-table-column v-if="visible.has('接诊医生')" label="接诊医生" min-width="90" prop="doctorName" />
+        <el-table-column v-if="visible.has('症状')" label="症状" min-width="180">
           <template #default="{ row }">
             <span class="pc-muted">{{ row.symptom || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column v-if="visible.has('状态')" label="状态" width="90">
           <template #default="{ row }">
             <StatusChip :tone="tagType(SESSION_STATUS, row.status)">{{ text(SESSION_STATUS, row.status) }}</StatusChip>
           </template>
         </el-table-column>
-        <el-table-column label="处置" width="104">
+        <el-table-column v-if="visible.has('处置')" label="处置" width="104">
           <template #default="{ row }">
-            <el-tooltip v-if="row.moderateStatus" :content="`${row.moderateReason || '—'}（admin_user #${row.moderateBy ?? '—'}）`" placement="top">
+            <el-tooltip v-if="row.moderateStatus" :content="`${row.moderateReason || '—'}（管理员已处置）`" placement="top">
               <StatusChip :tone="tagType(MODERATE_STATUS, row.moderateStatus)">{{ text(MODERATE_STATUS, row.moderateStatus) }}</StatusChip>
             </el-tooltip>
             <span v-else class="pc-muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="最近消息" width="150">
+        <el-table-column v-if="visible.has('最近消息')" label="最近消息" width="150">
           <template #default="{ row }">{{ toDateTime(row.lastMessageTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="220" :fixed="pin ? 'right' : false" >
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openRoom(row as ConsultSessionVo)">查看记录</el-button>
             <template v-if="store.isAdmin">
@@ -239,7 +250,7 @@ onMounted(() => { void load() })
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-drawer v-model="open" :title="`问诊记录   会话 #${sess?.id ?? ''}`" size="640px">
+    <el-drawer v-model="open" :title="`问诊记录   会话 #${sess?.id ?? ''}`" size="min(640px, 100vw)">
       <template v-if="sess">
         <el-descriptions :column="2" border size="small" class="blk">
           <el-descriptions-item label="患者">{{ sess.userNickname || '—' }}（{{ sess.userPhone || '—' }}）</el-descriptions-item>
@@ -262,6 +273,7 @@ onMounted(() => { void load() })
           </div>
           <template v-else>
             <EmptyState v-if="!msgs.length" description="还没有消息" size="compact" />
+            <el-button v-if="msgHasMore" :loading="msgLoading" @click="loadEarlier">加载更早消息</el-button>
             <div v-for="m in msgs" :key="m.id" class="msg" :class="[(m.senderRole || '').toLowerCase(), { hidden: m.hidden === 1 }]">
               <div class="meta">
                 <b>{{ m.senderRole === 'SYSTEM' ? '系统' : (m.senderName || roleName(m)) }}</b>
@@ -284,7 +296,6 @@ onMounted(() => { void load() })
                 <template v-else>{{ m.content }}</template>
               </div>
             </div>
-            <el-button v-if="msgHasMore" :loading="msgLoading" @click="loadEarlier">加载更早消息</el-button>
             <p class="pc-muted more">已加载 {{ msgs.length }} 条（共 {{ msgTotal }} 条）</p>
           </template>
         </div>

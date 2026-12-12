@@ -40,13 +40,16 @@ const loader = createViewLoader(true)
 const { loading } = loader
 const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const doctors = ref<DoctorOption[]>([])
+const keyword = ref('')
+const defaultToday = store.isDoctor && !['day', 'start', 'end', 'status', 'payStatus', 'keyword', 'doctorId']
+  .some(key => queryStr(route.query[key]).trim())
 const initDay = queryStr(route.query.day)
 const initStart = queryStr(route.query.start)
 const initEnd = queryStr(route.query.end)
 const range = ref<string[]>(
   initDay ? [initDay, initDay]
     : initStart && initEnd ? [initStart, initEnd]
-      : store.isDoctor ? [today(), today()] : []
+      : defaultToday ? [today(), today()] : []
 )
 const actingId = ref<number | null>(null)
 const shortcuts = [
@@ -65,6 +68,7 @@ const q = reactive<FilterState>({
 
 async function load(): Promise<void> {
   const page = await loader.run(() => appointmentPage({
+    keyword: keyword.value.trim() || undefined,
     pageNum: Math.max(1, numberParam(route.query.page, 1) ?? 1),
     pageSize: q.pageSize,
     status: (numberParam(route.query.status) ?? undefined) as Schema<'AppointmentStatus'> | undefined,
@@ -96,6 +100,7 @@ function search(): void {
   applyQuery(query)
 }
 function reset(): void {
+  keyword.value = ''
   Object.assign(q, { status: null, payStatus: null, doctorId: null })
   // 原因: 医生默认视图为今日接诊清单，重置时回到今天而非全量日期
   range.value = store.isDoctor ? [today(), today()] : []
@@ -169,7 +174,7 @@ async function run(row: AppointmentVo, action: (id: number) => Promise<void>): P
 const doAccept = (row: AppointmentVo): Promise<void> => run(row, async (id) => {
   await accept(id)
   ElMessage.success('已开始接诊')
-  void load()
+  await router.push({ path: '/admin/workbench/' + id, query: { returnTo: route.fullPath } })
 })
 
 async function doFinish(row: AppointmentVo): Promise<void> {
@@ -205,7 +210,7 @@ onMounted(() => {
     return
   }
   // 原因: 默认未带日期参数时补齐今日筛选并写入地址栏，便于刷新与分享保留条件
-  if (!route.query.day && !(route.query.start && route.query.end)) {
+  if (defaultToday) {
     void router.replace({
       path: '/admin/appointments',
       query: { ...route.query, start: today(), end: today() }
@@ -219,6 +224,7 @@ onMounted(() => {
 <template>
   <div class="page">
     <div class="pc-card filter">
+      <el-input v-model="keyword" clearable placeholder="订单号、宠物或主人" class="w150" @clear="search" @keyup.enter="search" />
       <el-select v-model="q.status" placeholder="全部状态" clearable class="w130">
         <el-option v-for="o in options(APPT_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
@@ -341,7 +347,7 @@ onMounted(() => {
             <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
             </router-link>
-            <el-button v-if="row.status === 0" link type="danger" size="small" @click="doCancel(row as AppointmentVo)">取消</el-button>
+            <el-button v-if="row.status === 0" link type="danger" size="small" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
           </template>
         </el-table-column>
       </el-table>

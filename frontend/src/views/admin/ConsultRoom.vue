@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAdminStore } from '@/stores/admin'
+import ClinicalContext from './components/ClinicalContext.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -24,8 +26,7 @@ const busy = ref(false)
 const finishOpen = ref(false)
 const summary = ref('')
 const detailsOpen = ref(false)
-// 原因: 接诊/结束动作后递增 key 强制面板重挂，从库中拉取最新系统消息
-const panelKey = ref(0)
+let revision = 0
 const phone = ref(window.innerWidth <= 700)
 const viewportHeight = ref<string | undefined>(undefined)
 const closed = computed(() => session.value?.status === 2)
@@ -37,16 +38,33 @@ function resizeLayout(): void {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeLayout)
   window.visualViewport?.removeEventListener('resize', resizeLayout)
+  window.visualViewport?.removeEventListener('scroll', resizeLayout)
 })
+
+async function revalidate() {
+  const version = ++revision
+  try {
+    const data = await consultDetail(id)
+    if (version !== revision) return
+    session.value = data
+    failed.value = false
+  } catch (error) {
+    if (version !== revision) return
+    if ([401, 403, 404].includes((error as {code: number}).code)) {
+      session.value = null
+      detailsOpen.value = false
+    }
+    failed.value = true
+    throw error
+  }
+}
 
 async function load(): Promise<void> {
   loading.value = true
-  failed.value = false
   try {
-    session.value = await consultDetail(id)
+    await revalidate()
   } catch {
-    session.value = null
-    failed.value = true
+    // 原因: revalidate 已设置错误态，保留可重试入口
   } finally {
     loading.value = false
   }
@@ -58,7 +76,6 @@ async function accept(): Promise<void> {
     await acceptConsult(id)
     ElMessage.success('已接诊，可以开始沟通了')
     await load()
-    panelKey.value += 1
   } finally {
     busy.value = false
   }
@@ -71,7 +88,6 @@ async function finish(): Promise<void> {
     ElMessage.success('本次问诊已结束')
     finishOpen.value = false
     await load()
-    panelKey.value += 1
   } finally {
     busy.value = false
   }
@@ -81,6 +97,7 @@ onMounted(() => {
   resizeLayout()
   window.addEventListener('resize', resizeLayout)
   window.visualViewport?.addEventListener('resize', resizeLayout)
+  window.visualViewport?.addEventListener('scroll', resizeLayout)
   void load()
 })
 </script>
@@ -111,9 +128,11 @@ onMounted(() => {
 
     <div class="workspace">
       <section class="panel" aria-label="问诊沟通" :aria-busy="!session && loading">
+        <ClinicalContext v-if="session?.status === 1 && (session.moderateStatus ?? 0) === 0 && session.petId"
+                         :key="id" :pet-id="session.petId" :session-id="id" />
         <LoadFailure v-if="!session && failed" @retry="load" />
         <ChatSkeleton v-else-if="!session && loading" shell kind="admin" />
-        <ConsultPanel v-else-if="session" :key="panelKey" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
+        <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="useAdminStore().user?.id" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
                       :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
         <EmptyState v-else description="找不到这个会话，或它不属于你">
           <router-link to="/admin/consult" custom v-slot="{ href, navigate }">

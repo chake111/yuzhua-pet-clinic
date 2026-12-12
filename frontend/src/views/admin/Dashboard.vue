@@ -32,7 +32,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DashboardVo, Schema } from '@/api/types'
-import { consultUnread, dashboard } from '@/api/admin'
+import { dashboard } from '@/api/admin'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, tagType, text } from '@/utils/dict'
@@ -181,7 +181,7 @@ async function loadUnread(): Promise<void> {
   unreadLoading.value = true
   unreadFailed.value = false
   try {
-    const count = await consultUnread()
+    const count = await store.refreshUnread()
     if (current === unreadRequestId) unreadCount.value = count
   } catch {
     if (current === unreadRequestId) {
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
           <h2>待关注事项</h2>
           <div class="pending-item">
             <span>待回复评价</span><b>{{ vo.reviewPendingReply }}</b>
-            <router-link to="/admin/reviews" custom v-slot="{ href, navigate }">
+            <router-link to="/admin/reviews?status=1&amp;replied=false" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" @click="navigate">查看评价</el-button>
             </router-link>
           </div>

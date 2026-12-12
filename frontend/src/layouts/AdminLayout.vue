@@ -9,7 +9,9 @@ import {
   Expand, Fold, Notebook, OfficeBuilding, Star, Tickets, User
 } from '@element-plus/icons-vue'
 import { ElMessageBox } from '@/utils/messageBox'
-import { consultUnread } from '@/api/admin'
+import { defineAsyncComponent } from 'vue'
+const ActiveConsultList = defineAsyncComponent(() => import('@/views/admin/components/ActiveConsultList.vue'))
+const CommandPalette = defineAsyncComponent(() => import('@/components/AdminCommandPalette.vue'))
 import { useAdminStore } from '@/stores/admin'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -24,8 +26,25 @@ interface MenuItem {
 const store = useAdminStore()
 const route = useRoute()
 const router = useRouter()
-const collapsed = ref(window.innerWidth < 900)
-const unread = ref(0)
+const viewport = ref(window.innerWidth)
+const mobile = computed(() => viewport.value < 768)
+const preference = ref<boolean>()
+const collapsed = computed(() => !mobile.value && (preference.value ?? viewport.value < 900))
+const drawer = ref(false)
+const palette = ref(false)
+const unread = computed(() => store.unread)
+function toggleNavigation() {
+  if (mobile.value) drawer.value = !drawer.value
+  else preference.value = !collapsed.value
+}
+function shortcuts(event: KeyboardEvent) {
+  if (event.key === 'Escape') drawer.value = false
+  if (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    palette.value = true
+  }
+}
+watch(() => route.fullPath, () => { drawer.value = false })
 let timer: ReturnType<typeof setInterval> | undefined
 
 const all: MenuItem[] = [
@@ -60,7 +79,7 @@ const detailCrumb = [
   { re: /^\/admin\/workbench\//, label: '接诊工作台', parent: '/admin/appointments' },
   { re: /^\/admin\/appointment\//, label: '预约详情', parent: '/admin/appointments' },
   { re: /^\/admin\/record\//, label: '病历详情', parent: '/admin/records' },
-  { re: /^\/admin\/consult\//, label: '问诊会话', parent: '/admin/consult' },
+  { re: /^\/admin\/consult\//, label: '会话详情', parent: '/admin/consult' },
   { re: /^\/admin\/profile$/, label: '账号设置', parent: '' }
 ]
 const detail = computed(() => detailCrumb.find((d) => d.re.test(route.path)))
@@ -69,15 +88,9 @@ const parentLabel = computed(() => menus.value.find((m) => m.to === active.value
 const crumb = computed(() => detail.value?.label || parentLabel.value || '工作台')
 const viewKey = computed(() => (Object.keys(route.params).length ? route.path : undefined))
 
-async function poll(): Promise<void> {
-  if (!store.isDoctor) {
-    unread.value = 0
-    return
-  }
-  try {
-    unread.value = (await consultUnread()) || 0
-  } catch {
-    // 原因: 轮询角标非关键路径，失败静默忽略以免频繁弹窗
+async function poll() {
+  try { await store.refreshUnread() } catch {
+    // 原因: 轮询失败保留上一次角标
   }
 }
 
@@ -96,6 +109,9 @@ function onVisibilityChange(): void {
   }
 }
 
+watch(() => route.path, (_, previous) => {
+  if (previous.startsWith('/admin/consult/')) void poll()
+})
 watch(() => store.role, () => {
   void poll()
   syncPoll()
@@ -121,9 +137,12 @@ async function logout(): Promise<void> {
 }
 
 function onResize(): void {
-  collapsed.value = window.innerWidth < 900
+  if (mobile.value && window.innerWidth >= 768) drawer.value = false
+  viewport.value = window.innerWidth
 }
 
+window.addEventListener('keydown', shortcuts)
+onBeforeUnmount(() => window.removeEventListener('keydown', shortcuts))
 window.addEventListener('resize', onResize)
 onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 </script>
@@ -131,7 +150,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 <template>
   <div class="shell admin-shell" :class="{ 'consult-shell': route.name === 'admin-consult-room' }">
     <a class="skip-link sr-only" href="#main-content">跳到主内容</a>
-    <aside class="side" :class="{ tight: collapsed }">
+    <CommandPalette v-if="palette" :menus="menus" @close="palette = false" />
+    <button v-if="mobile && drawer" class="scrim" aria-label="关闭导航" @click="drawer = false" />
+    <aside v-show="!mobile || drawer" class="side"  :class="{ tight: collapsed }">
       <div class="brand">
         <img class="brand-logo" :src="brandLogo" width="32" height="32" :alt="collapsed ? BRAND.name : ''" />
         <span v-if="!collapsed">{{ BRAND.name }}<small>院务工作台</small></span>
@@ -141,10 +162,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           <template v-for="group in groups" :key="group.label">
           <div v-if="!collapsed" class="nav-group">{{ group.label }}</div>
           <el-menu-item v-for="m in group.items" :key="m.to" :index="m.to">
-            <el-icon><component :is="m.icon" /></el-icon>
+            <el-icon><component :is="m.icon" /><i v-if="collapsed && m.badge && (unread || store.pending)" class="unread-dot" aria-label="有未读问诊" /></el-icon>
             <template #title>
               <span>{{ m.label }}</span>
-              <em v-if="m.badge && unread" class="dot">{{ unread > 99 ? '99+' : unread }}</em>
+              <em v-if="m.badge && store.pending" class="pending-count" :aria-label="store.pending + ' 场待接诊'">待 {{ store.pending }}</em>
+              <em v-if="m.badge && unread" :aria-label="unread + ' 场未读'"  class="dot">{{ unread > 99 ? '99+' : unread }}</em>
             </template>
           </el-menu-item>
           </template>
@@ -154,7 +176,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
     <div class="main">
       <header class="top">
-        <el-button text class="fold" :aria-label="collapsed ? '展开导航' : '收起导航'" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+        <el-button text class="fold" :aria-label="collapsed ? '展开导航' : '收起导航'" :aria-expanded="mobile ? drawer : !collapsed" @click="toggleNavigation">
           <el-icon :size="18"><Expand v-if="collapsed" /><Fold v-else /></el-icon>
         </el-button>
         <nav class="crumb" aria-label="面包屑">
@@ -168,7 +190,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           <button type="button" class="me">
             <el-avatar :size="28" :src="store.user?.avatar">{{ store.name.slice(0, 1) }}</el-avatar>
             <span>
-              <b>{{ store.name }}</b>
+              <b>{{ store.name }} {{ store.user?.departmentName }}</b>
               <i>
                 <StatusChip tone="plain">{{ store.isAdmin ? '管理员' : '医生' }}</StatusChip>
               </i>
@@ -186,7 +208,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
       <main id="main-content" class="body" tabindex="-1">
         <div v-if="!detail" class="admin-page-heading"><h1>{{ crumb }}</h1></div>
-        <router-view :key="viewKey" />
+        <ActiveConsultList v-if="route.name === 'admin-consult-room' && viewport >= 1024" />
+        <router-view :key="route.name === 'admin-schedule' && route.query.batch ? route.fullPath : viewKey" />
       </main>
     </div>
   </div>
@@ -339,4 +362,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   .consult-shell .top { padding-left: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+.unread-dot { position: absolute; inset: -3px -3px auto auto; width: 8px; height: 8px; border-radius: 50%; background: var(--color-action); }
+.pending-count { margin-left: 6px; font-size: 12px; font-style: normal; color: var(--color-muted); }
+@media (min-width: 1024px) {
+  .consult-shell .body { display: flex; padding: 0; }
+  .consult-shell .body > :last-child { flex: 1; min-width: 0; }
+}
+@media (max-width: 767px) {
+  .admin-shell .side { display: block; position: fixed; z-index: 1100; inset: 0 auto 0 0; width: min(260px, 80vw); }
+  .admin-shell .top .fold { display: inline-flex; }
+  .scrim { position: fixed; inset: 0; background: var(--color-overlay-soft); z-index: 1099; border: 0; }
+  .admin-shell .body { padding: 12px; }
+}
 </style>
