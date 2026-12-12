@@ -13,7 +13,20 @@ await context.addInitScript(() => {
   }
 })
 const page = await context.newPage()
-page.setDefaultTimeout(5_000)
+page.setDefaultTimeout(12_000)
+
+async function assertTokenColor(locator, property, token) {
+  const [actual, expected] = await locator.evaluate(async (element, [key, name]) => {
+    await Promise.all(element.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished))
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--color-' + name + ')'
+    element.append(probe)
+    const result = [getComputedStyle(element)[key], getComputedStyle(probe).color]
+    probe.remove()
+    return result
+  }, [property, token])
+  assert.equal(actual, expected, property + ' must match --color-' + token)
+}
 const doctor = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科' }
 const slots = [0, 3].map((remainNum, i) => ({
   id: i + 10, workDate: '2099-10-' + (21 + i), startTime: '09:00:00', endTime: '12:00:00', period: 1, status: 1, remainNum
@@ -23,13 +36,22 @@ const review = { id: 1, rating: 4, attitudeScore: 5, effectScore: 3, status: 1, 
   petName: '奶糖', orderNo: 'ORDER-2026', appointmentDate: '2026-10-12', content: '已收到' }
 let failPets = true
 let closed = false
+let listHasConsult = false
 let role = 'ADMIN'
 let emptyAppointments = false
+let completedVisits = false
 let saveFails = true
+let acceptCount = 0
+const accepted = Promise.withResolvers()
+const releaseAccept = Promise.withResolvers()
+let orderState = {}
+const reviewLookups = []
 const appointment = { id: 9, doctorId: 1, petName: '奶糖', userName: '宠主甲', orderNo: 'ORDER-2026',
   appointmentDate: '2099-10-22', startTime: '10:30', endTime: '11:00', status: 1, payStatus: 1, symptom: '很长的症状'.repeat(30) }
 const history = [{ id: 1, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈医生',
-  msgType: 'TEXT', content: '测试消息', createTime: '2026-12-11T10:00:00+08:00' }]
+  msgType: 'TEXT', content: '测试消息', createTime: '2026-12-11T10:00:00+08:00' },
+{ id: 2, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈医生',
+  msgType: 'SUGGEST', content: '建议到院', createTime: '2026-12-11T10:01:00+08:00' }]
 let messages = 0
 const firstChat = Promise.withResolvers()
 await page.routeWebSocket('**/ws/**', socket => {
@@ -50,6 +72,7 @@ await page.routeWebSocket('**/ws/**', socket => {
 })
 await page.route('**/api/**', async route => {
   const p = new URL(route.request().url()).pathname
+  if (page.url().includes('/admin/reviews') && /\/(appointment|pet)\/\d+$/.test(p)) reviewLookups.push(p)
   let data = null
   let code = 200
   if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
@@ -60,10 +83,28 @@ await page.route('**/api/**', async route => {
   else if (p.endsWith('/pet')) {
     if (failPets) code = 500
     else data = [{ id: 1, name: '奶糖', species: '猫' }, { id: 2, name: '芝麻', species: '犬' }]
-  } else if (p.includes('/reviews') || p.endsWith('/review/page')) data = { records: [review], total: 1 }
-  else if (p.endsWith('/sessions/1')) data = { id: 1, status: closed ? 2 : 1, petName: '奶糖', doctorName: doctor.name }
+  } else if (p.includes('/reviews') || p.endsWith('/review/page')) {
+    const records = p.includes('/client/') ? [review, { ...review, id: 2 }] : [review]
+    data = { records, total: records.length }
+  }
+  else if (p.endsWith('/sessions/1')) data = { id: 1, doctorId: 1, status: closed ? 2 : 1, petName: '奶糖', doctorName: doctor.name,
+    userNickname: '宠主甲', userPhone: '13800000000', summary: '按时复诊', symptom: '食欲下降' }
+  else if (p.endsWith('/sessions') && listHasConsult) data = { records: [{ id: 1, status: 1, doctorName: doctor.name, symptom: '食欲下降' }], total: 1 }
+  else if (p.endsWith('/doctor/page')) data = { records: [doctor], total: 1 }
+  else if (p.endsWith('/admin/doctor/1')) data = { ...doctor, createTime: '2026-05-21T09:00:00+08:00' }
+  else if (p.endsWith('/stats/dashboard')) data = { todayIncome: 60, todayOrders: 2, reviewPendingReply: 3, unpaidTimeoutRisk: 1 }
+  else if (p.endsWith('/client/appointment/9')) data = { ...appointment, ...orderState }
+  else if (p.endsWith('/appointment/8/accept')) {
+    acceptCount++
+    accepted.resolve()
+    await releaseAccept.promise
+  }
   else if (p.endsWith('/appointment/page')) {
     const records = emptyAppointments ? [] : [appointment, { ...appointment, id: 8, startTime: '09:00', status: 0 }]
+    if (completedVisits) {
+      records.push({ ...appointment, id: 10, status: 2, appointmentDate: '2099-10-23' },
+        { ...appointment, id: 11, status: 2, appointmentDate: '2099-10-23', recordId: 41 })
+    }
     data = { records, total: records.length }
   } else if (p.endsWith('/appointment/9') && p.includes('/record/')) {
     if (route.request().method() === 'POST') {
@@ -77,7 +118,7 @@ await page.route('**/api/**', async route => {
   return route.fulfill({ json: { code, data, msg: code === 200 ? '' : '测试的临时错误' } })
 })
 
-try {
+async function verifyHome() {
   await page.goto(address)
   const cards = page.locator('#home-departments a')
   await cards.first().waitFor()
@@ -87,6 +128,8 @@ try {
   assert.equal(await expand.getAttribute('aria-expanded'), 'true')
   assert.deepEqual(await cards.allTextContents().then(labels => labels.map(l => l.trim())), departments.map(d => d.name))
   assert.equal(await cards.locator('svg[aria-hidden="true"]').count(), 10)
+  assert.equal(await page.locator('#home-departments').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 3)
+  assert.equal(await page.locator('.hero h1').evaluate(el => getComputedStyle(el).fontSize), '23px')
   assert.equal(await cards.first().locator('.ico').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
   await page.emulateMedia({ forcedColors: 'active' })
   const shape = cards.first().locator('svg path').first()
@@ -98,8 +141,18 @@ try {
   assert.equal(await cards.count(), 6)
   assert.ok(await page.locator('.tab-indicator').evaluate(el => parseFloat(getComputedStyle(el).transitionDuration) < 0.001))
   assert.match(await page.locator('body').evaluate(el => getComputedStyle(el).fontFamily), /PingFang|YaHei|Hiragino/)
+  const navigation = page.getByRole('navigation', { name: '主导航' })
+  assert.deepEqual(await navigation.getByRole('link').allTextContents().then(names => names.map(n => n.trim())), ['首页','找医生','问诊','我的'])
+  assert.equal(await navigation.locator('.tab').first().evaluate(el => getComputedStyle(el).fontSize), '14px')
+  assert.equal(await navigation.locator('.tab').first().evaluate(el => getComputedStyle(el).minHeight), '64px')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  assert.equal(await navigation.locator('.tab-indicator').evaluate(el => getComputedStyle(el).transitionDuration), '0.28s')
+  assert.equal(await navigation.locator('.tab').first().evaluate(el => getComputedStyle(el).transitionDuration), '0.2s')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   console.log('PASS home: six/all/six labelled department links')
+}
 
+async function verifyDoctorList() {
   await page.goto(address + '/doctors')
   const filter = page.locator('.doctor-list .filter')
   await page.getByText('共 1 位医生').waitFor()
@@ -112,19 +165,34 @@ try {
   await page.getByText('评分', { exact: true }).first().click()
   await page.waitForURL(url => url.searchParams.get('sort') === 'rating')
   assert.ok(await page.getByRole('radio', { name: '评分' }).isChecked())
+  assert.equal(await filter.evaluate(el => getComputedStyle(el.firstElementChild).gridColumn), '1 / -1')
+  assert.ok(await filter.evaluate(el => el.nextElementSibling.classList.contains('result')))
   await page.setViewportSize({ width: 390, height: 844 })
   console.log('PASS doctor list: responsive grid and selected sort reach URL')
+}
 
+async function verifyDoctorDetail() {
   await page.goto(address + '/doctor/1')
   const dateButtons = page.locator('.date-strip button')
   await dateButtons.first().waitFor()
   assert.equal(await dateButtons.nth(1).getAttribute('aria-pressed'), 'true')
+  assert.match(await dateButtons.nth(1).innerText(), /余 3/)
+  assert.equal(await page.locator('.doctor-detail .who h1').evaluate(el => getComputedStyle(el).fontSize), '22px')
+  assert.ok(await page.locator('.slot.next').isEnabled())
   const book = page.getByRole('link', { name: '立即挂号' })
   assert.match(await book.getAttribute('href'), /scheduleId=11/)
   await dateButtons.first().click()
   assert.doesNotMatch(await book.getAttribute('href'), /scheduleId=/)
   await page.locator('.slot:disabled').first().waitFor()
   assert.ok((await page.locator('.cta-bar').innerText()).includes('到院问诊费'))
+  assert.ok((await page.locator('.profile').innerText()).includes(doctor.name))
+  assert.equal(await page.locator('.cta-bar').evaluate(el => getComputedStyle(el).position), 'fixed')
+  assert.equal(await page.locator('.slot:disabled .rm').first().innerText(), '约满')
+  const detailReview = page.locator('.revs .rev').first()
+  await detailReview.waitFor()
+  assert.equal(await detailReview.evaluate(el => getComputedStyle(el).borderBottomStyle), 'solid')
+  assert.match(await detailReview.innerText(), /服务态度\s*5\.0\s*·\s*诊疗效果\s*3\.0/)
+  await assertTokenColor(detailReview.locator('.rev-meta b').first(), 'color', 'ink')
   assert.ok(await page.locator('.date-strip').evaluate(el => getComputedStyle(el).scrollSnapType.startsWith('x')))
   const order = await page.getByRole('heading').allTextContents()
   assert.ok(order.indexOf('近期号源') >= 0 && order.indexOf('近期号源') < order.indexOf('医生简介'), order.join(' / '))
@@ -133,14 +201,35 @@ try {
     const bar = page.locator('.doctor-detail .cta-bar')
     assert.equal(await bar.evaluate(el => getComputedStyle(el).display), display)
     assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    assert.ok(await bar.evaluate(el => {
+      const nav = document.querySelector('nav.tabs').getBoundingClientRect()
+      const action = el.getBoundingClientRect()
+      return Math.abs(nav.left - action.left) <= 1 && Math.abs(nav.right - action.right) <= 1
+    }))
+    if (width === 320) {
+      assert.ok(await page.locator('.slot').first().evaluate(el => el.getBoundingClientRect().top < innerHeight))
+    } else {
+      assert.equal(await page.locator('.brand .txt').isVisible(), false)
+    }
   }
   await page.setViewportSize({ width: 390, height: 844 })
   console.log('PASS doctor: next available day, unavailable day, fee and booking link')
+}
 
+async function verifyBooking() {
   await page.goto(address + '/book/1')
   await page.locator('.block-fail').waitFor()
   assert.equal(await page.locator('.booking-page .who').isVisible(), true)
   assert.equal(await page.locator('.date-strip button').count(), 2)
+  assert.match(await page.locator('.date-strip button').first().innerText(), /无号/)
+  assert.match(await page.locator('.date-strip button').last().innerText(), /3 个号/)
+  assert.ok(await page.locator('.booking-page .slot:enabled').first().evaluate(el => el.getBoundingClientRect().bottom < innerHeight))
+  assert.ok(await page.locator('.page-head').evaluate(el => {
+    const back = el.querySelector('button').getBoundingClientRect()
+    const heading = el.querySelector('h1').getBoundingClientRect()
+    return heading.top < back.bottom && heading.bottom > back.top
+  }))
+  assert.ok(await page.locator('.booking-page .who-id b').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16))
   await page.getByRole('button', { name: '提交挂号' }).click()
   await page.locator('#booking-slot-error').waitFor()
   assert.ok(await page.locator('section.invalid').first().evaluate(el => el.contains(document.activeElement)))
@@ -153,6 +242,12 @@ try {
   await page.keyboard.press('ArrowDown')
   assert.equal(await pets.nth(1).isChecked(), true)
   assert.equal(await pets.nth(1).evaluate(el => el === document.activeElement), true)
+  await assertTokenColor(page.locator('.pets .pet.on'), 'backgroundColor', 'ink')
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.ok(await page.locator('.pets .pet').evaluateAll(items => items[1].getBoundingClientRect().top >= items[0].getBoundingClientRect().bottom))
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.date-strip button').nth(1).click()
   await page.locator('.slot:enabled').first().click()
   assert.ok((await page.locator('.selection').innerText()).includes('芝麻'))
@@ -161,8 +256,58 @@ try {
   await page.getByRole('button', { name: '提交挂号' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '提交挂号' }).isDisabled(), true)
   assert.ok((await page.locator('.selection').innerText()).includes('约满'))
+  doctor.status = 0
+  await page.reload()
+  await page.locator('.booking-page .notice').waitFor()
+  await assertTokenColor(page.locator('.booking-page .notice .dot'), 'backgroundColor', 'terminated')
+  assert.equal(await page.locator('.booking-page .slot:enabled').count(), 0)
+  doctor.status = 1
   console.log('PASS booking: independent pets retry and native keyboard choice')
+}
 
+async function verifyOrder() {
+  await page.goto(address + '/order/9')
+  const rail = page.getByRole('list', { name: '预约进度' })
+  await rail.waitFor()
+  assert.equal(await rail.getByRole('listitem').count(), 4)
+  assert.ok((await page.locator('.sym').innerText()).includes(appointment.symptom))
+  assert.match(await page.getByRole('link', { name: '医生主页' }).getAttribute('href'), /doctor\/1$/)
+  assert.deepEqual(await page.locator('h2.sec').allTextContents().then(names => names.map(name => name.trim()).slice(0, 3)), ['就诊信息', '病情描述', '费用'])
+  for (const [status, payStatus, outcome] of [[3, 2, '已取消'], [4, 1, '未到诊']]) {
+    orderState = { status, payStatus }
+    await page.reload()
+    await rail.waitFor()
+    assert.equal(await rail.locator('li').count(), 2)
+    assert.equal(await rail.locator('li').last().innerText(), outcome)
+    assert.equal(await rail.locator('.todo').count(), 0)
+  }
+  orderState = { status: 0, payStatus: 0, amount: 60, payDeadline: new Date(Date.now() + 600_000).toISOString() }
+  await page.reload()
+  const payment = page.getByRole('region', { name: '预约支付' })
+  await payment.waitFor()
+  assert.match(await payment.innerText(), /60/)
+  assert.equal(await payment.evaluate(el => getComputedStyle(el).position), 'fixed')
+  for (const name of ['取消预约', '立即支付']) assert.ok(await payment.getByRole('button', { name }).isEnabled())
+  console.log('PASS order: ordered journey, full symptom, named doctor link')
+}
+
+async function verifyConsultList() {
+  for (const populated of [false, true]) {
+    listHasConsult = populated
+    await page.goto(address + '/consult')
+    const create = page.getByRole('link', { name: '发起问诊' })
+    await create.waitFor()
+    assert.match(await create.getAttribute('href'), /doctors$/)
+    if (listHasConsult) {
+      const last = page.locator('a[href="/consult/1"] .last')
+      await last.waitFor()
+      assert.equal(await last.evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap')
+    }
+  }
+  console.log('PASS consult list: start and detail links survive empty and populated results')
+}
+
+async function verifyConsult() {
   await page.goto(address + '/consult/1')
   const draft = page.getByRole('textbox', { name: '问诊消息' })
   await draft.fill('输入法草稿')
@@ -175,6 +320,20 @@ try {
   const box = page.locator('.focus-room .box')
   assert.equal(await box.evaluate(el => getComputedStyle(el).minHeight), '0px')
   assert.equal(await box.evaluate(el => getComputedStyle(el).overflowY), 'auto')
+  assert.equal(await box.evaluate(el => getComputedStyle(el).scrollbarWidth), 'thin')
+  assert.equal(await box.locator('.msg').last().evaluate(el => getComputedStyle(el).marginBottom), '0px')
+  await assertTokenColor(box, 'backgroundColor', 'canvas')
+  assert.match(await page.getByRole('link', { name: '去预约挂号' }).getAttribute('href'), /book\/1$/)
+  assert.ok(await page.getByRole('button', { name: '图片', exact: true }).isVisible())
+  assert.equal(await page.getByRole('button', { name: '建议到院', exact: true }).count(), 0)
+  const displayedRows = () => draft.evaluate(el => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)))
+  assert.equal(await displayedRows(), 2)
+  await draft.fill('一\n二\n三\n四\n五\n六')
+  await page.waitForFunction(() => {
+    const input = document.querySelector('.reply-composer textarea')
+    return input.scrollHeight > input.clientHeight && Math.abs(input.clientHeight - 2 * parseFloat(getComputedStyle(input).minHeight)) <= 2
+  })
+  await draft.fill('输入法草稿')
   assert.equal(await message.locator('time').evaluate(el => getComputedStyle(el).opacity), '1')
   assert.ok(await message.evaluate(el => el.querySelector('.message-meta').nextElementSibling.classList.contains('bubble')))
   const send = page.getByRole('button', { name: '发送消息', exact: true })
@@ -191,7 +350,9 @@ try {
   await page.getByText('本次问诊已结束', { exact: false }).first().waitFor()
   assert.equal(await draft.count(), 0)
   console.log('PASS consult: composing Enter preserves draft, plain Enter sends, closed room has no composer')
+}
 
+async function verifyReviews() {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(address + '/admin/reviews')
   const dims = page.locator('.score')
@@ -199,7 +360,8 @@ try {
   for (const [i, label] of ['综合评分','服务态度','诊疗效果'].entries()) {
     const score = dims.nth(i)
     assert.ok((await score.innerText()).includes(label))
-    assert.match(await score.innerText(), /[345]/)
+    assert.equal(Number(await score.locator('dd b').innerText()), [4, 5, 3][i])
+    await assertTokenColor(score.locator('.bar i'), 'backgroundColor', 'ink')
     assert.equal(await score.locator('[aria-hidden="true"]').count(), 1)
   }
   assert.equal(await page.locator('.rev .chip').filter({ hasText: '显示中' }).count(), 0)
@@ -207,10 +369,98 @@ try {
   assert.ok((await page.locator('.rev .visit').innerText()).includes('2026-10-12'))
   assert.match(await page.locator('.rev .order').getAttribute('href'), /appointment\/9/)
   assert.ok((await page.locator('.rev .order').innerText()).includes(review.orderNo))
+  assert.deepEqual(reviewLookups, [])
+  const barWidths = await dims.locator('.bar').evaluateAll(bars => bars.map(bar => bar.clientWidth))
+  assert.equal(new Set(barWidths).size, 1)
+  assert.ok(barWidths[0] > 0)
+  const hide = page.locator('.rev').getByRole('button', { name: '隐藏' })
+  assert.doesNotMatch(await hide.getAttribute('class'), /warning|success|danger/)
+  review.status = 0
+  await page.reload()
+  await page.locator('.rev .chip').filter({ hasText: '已隐藏' }).waitFor()
+  assert.ok(await page.getByRole('button', { name: '恢复显示' }).isVisible())
   console.log('PASS reviews: three labelled dimensions and decorative bars')
+}
 
+async function verifyDepartmentChoices() {
+  await page.goto(address + '/admin/departments')
+  await page.getByRole('button', { name: '新增科室' }).click()
+  const choices = page.getByRole('dialog').locator('.pick button')
+  assert.deepEqual(await choices.evaluateAll(items => items.map(el => el.getAttribute('aria-label'))), departments.map(d => d.name))
+  await choices.nth(1).click()
+  assert.equal(await choices.nth(1).getAttribute('aria-pressed'), 'true')
+  console.log('PASS department editor: every illustration has a selectable Chinese name')
+}
+
+async function verifyDoctorTable() {
+  await page.goto(address + '/admin/doctors')
+  const table = page.locator('.el-table')
+  await table.getByRole('button', { name: '停诊' }).first().waitFor()
+  assert.ok(await table.getByRole('columnheader', { name: '状态' }).first().isVisible())
+  assert.ok(await table.getByRole('columnheader', { name: '操作' }).first().isVisible())
+  assert.equal(await table.getByRole('columnheader', { name: /建档|创建时间/ }).count(), 0)
+  assert.doesNotMatch(await table.getByRole('button', { name: '停诊' }).first().getAttribute('class'), /warning|success|danger/)
+  await table.getByRole('button', { name: '编辑' }).first().click()
+  const recorded = page.getByRole('dialog').getByText('2026-05-21', { exact: true })
+  await recorded.waitFor()
+  assert.equal(await recorded.evaluate(el => el.isContentEditable || el.matches('input, textarea')), false)
+  console.log('PASS doctor table: state and action columns, neutral availability control')
+}
+
+async function verifyDashboard() {
+  await page.goto(address + '/admin/dashboard')
+  await page.getByRole('heading', { name: '今日概览' }).waitFor()
+  const income = page.locator('.kpi .money')
+  await income.waitFor()
+  await assertTokenColor(income, 'color', 'ink')
+  assert.match(await income.innerText(), /60/)
+  assert.deepEqual(await page.locator('.pending-item b').allTextContents(), ['3', '1'])
+  assert.ok(await page.locator('.kpi b').evaluateAll(items => {
+    const sample = document.createElement('span')
+    sample.style.color = 'var(--color-warning)'
+    document.body.append(sample)
+    const warning = getComputedStyle(sample).color
+    sample.remove()
+    return items.every(el => getComputedStyle(el).color !== warning)
+  }))
+  console.log('PASS dashboard: administrator overview, income and pending counts')
+}
+
+async function verifyAdminAppointments() {
+  await page.goto(address + '/admin/appointments')
+  await page.getByRole('columnheader', { name: '医生' }).first().waitFor()
+  assert.equal(new URL(page.url()).searchParams.has('start'), false)
+  assert.equal(await page.locator('.filter .el-select').count(), 3)
+
+  console.log('PASS administrator appointments: cross-doctor search and unrestricted dates')
+}
+
+async function verifyConsultDrawer() {
   role = 'DOCTOR'
   await page.evaluate(() => sessionStorage.setItem('fixtureRole', 'DOCTOR'))
+  for (const [width, direction] of [[700, 'btt'], [900, 'rtl']]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(address + '/admin/consult/1')
+    await page.getByRole('button', { name: '资料与小结' }).click()
+    const drawer = page.getByRole('dialog', { name: '病情资料' })
+    await drawer.waitFor()
+    assert.ok((await drawer.getAttribute('class')).split(' ').includes(direction))
+    if (width > 700) assert.equal(await drawer.evaluate(el => getComputedStyle(el).width), '400px')
+    assert.deepEqual(await drawer.getByRole('heading', { level: 2 }).allTextContents().then(names => names.slice(-3)), ['问诊小结','症状描述','联系方式'])
+    assert.doesNotMatch(await drawer.innerText(), /13800000000/)
+    assert.match(await drawer.innerText(), /138\*+0000/)
+    assert.match(await page.getByRole('link', { name: '返回问诊列表' }).getAttribute('href'), /admin\/consult$/)
+  }
+  console.log('PASS doctor consult: responsive drawer, summary first, masked contact and return link')
+}
+
+async function verifyAppointments() {
+  closed = false
+  await page.reload()
+  await page.getByRole('button', { name: '建议到院', exact: true }).waitFor()
+  await assertTokenColor(page.locator('.msg.mine .bubble').first(), 'backgroundColor', 'primary-soft')
+  assert.match(await page.locator('.consult-page .identity').innerText(), /奶糖[\s\S]*宠主甲/)
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(address + '/admin/appointments')
   const rows = page.locator('.appt-row')
   await rows.first().waitFor()
@@ -226,15 +476,49 @@ try {
   const status = rows.last().locator('.chip').first()
   assert.ok((await status.innerText()).trim())
   assert.equal(await status.locator('.dot').getAttribute('aria-hidden'), 'true')
+  assert.equal(await rows.last().locator('.ops .el-button--primary').count(), 1)
+  assert.doesNotMatch(await rows.last().innerText(), /陈医生|内科/)
+  const accept = rows.first().getByRole('button', { name: '接诊', exact: true })
+  await accept.click()
+  await Promise.race([accepted.promise, page.waitForTimeout(5_000).then(() => { throw Error('accept request missing') })])
+  try {
+    await accept.dispatchEvent('click')
+    assert.ok(await accept.evaluate(el => el.disabled || el.classList.contains('is-loading')))
+    assert.ok(await rows.first().getByRole('button', { name: '取消', exact: true }).isDisabled())
+  } finally {
+    releaseAccept.resolve()
+  }
+  await page.waitForFunction(() => !document.querySelector('.appt-row .is-loading'))
+  assert.equal(acceptCount, 1)
+  completedVisits = true
+  await page.reload()
+  await rows.nth(3).waitFor()
+  assert.match(await page.getByRole('link', { name: '写病历', exact: true }).getAttribute('href'), /workbench\/10$/)
+  assert.match(await page.getByRole('link', { name: '查看病历', exact: true }).getAttribute('href'), /workbench\/11$/)
+  assert.equal(await rows.evaluateAll(items => new Set(items.map(item => item.parentElement)).size), 2)
+  completedVisits = false
+  const today = new URL(page.url()).searchParams.get('start')
+  assert.equal(new URL(page.url()).searchParams.get('end'), today)
+  assert.equal(today, new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()))
   emptyAppointments = true
   await page.reload()
   await page.getByRole('button', { name: '查看未来 7 天' }).click()
-  await page.waitForURL(url => url.searchParams.has('start') && url.searchParams.has('end'))
+  await page.waitForURL(url => url.searchParams.get('start') === today && url.searchParams.get('end') !== today)
+  assert.equal(Date.parse(new URL(page.url()).searchParams.get('end')) - Date.parse(today), 6 * 86_400_000)
+  await page.getByRole('button', { name: '重置' }).click()
+  await page.waitForURL(url => url.searchParams.get('start') === today && url.searchParams.get('end') === today)
   console.log('PASS appointments: dated doctor list, sorted actions, empty week navigation')
+}
 
+async function verifyWorkbench() {
   await page.goto(address + '/admin/workbench/9')
   const diagnosis = page.locator('section[aria-labelledby="diagnosis-title"] textarea')
+  await page.getByText('病历尚未填写', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '结束就诊', exact: true }).click()
+  await page.getByRole('dialog').getByText(/结束后仍可补写/).waitFor()
+  await page.getByRole('dialog').getByRole('button', { name: '继续编辑' }).click()
   await diagnosis.fill('回归检查')
+  await page.getByText('有未保存修改', { exact: true }).waitFor()
   await page.getByRole('button', { name: '结束就诊', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: '保存并结束' }).waitFor()
@@ -244,10 +528,33 @@ try {
   await page.getByRole('button', { name: '保存病历' }).click()
   assert.equal((await (await failure).json()).code, 500)
   assert.equal(await diagnosis.inputValue(), '回归检查')
+  await page.locator('a[href="/admin/appointments"]').first().click()
+  await page.getByRole('button', { name: '放弃修改并离开' }).waitFor()
+  await page.getByRole('button', { name: '继续编辑' }).click()
+  assert.equal(await diagnosis.inputValue(), '回归检查')
   saveFails = false
   await page.getByRole('button', { name: '保存病历' }).click()
   await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some(el => el.textContent.includes('保存病历') && el.disabled))
+  await page.getByText('病历已保存', { exact: true }).first().waitFor()
   console.log('PASS workbench: save/discard choice, failed save preserves diagnosis, successful retry')
+}
+
+try {
+  await verifyHome()
+  await verifyDoctorList()
+  await verifyDoctorDetail()
+  await verifyBooking()
+  await verifyOrder()
+  await verifyConsultList()
+  await verifyConsult()
+  await verifyReviews()
+  await verifyDepartmentChoices()
+  await verifyDoctorTable()
+  await verifyDashboard()
+  await verifyAdminAppointments()
+  await verifyConsultDrawer()
+  await verifyAppointments()
+  await verifyWorkbench()
 } finally {
   await browser.close()
 }

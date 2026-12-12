@@ -411,6 +411,46 @@ class WriteSemanticsTest {
     }
 
     @Test
+    void unservedAppointmentsRejectBothNewAndHistoricalRecordWrites() {
+        asDoctor(5L);
+        ApptService appt = new ApptService();
+        appt.appointment = acceptedAppointment();
+        for (AppointmentStatus status : List.of(
+                AppointmentStatus.PENDING, AppointmentStatus.MISSED, AppointmentStatus.CANCELLED)) {
+            appt.appointment.setStatus(status);
+            RecordSvc records = new RecordSvc(appt);
+            assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+            records.current = storedRecord();
+            assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+            assertNull(records.saved);
+            assertNull(records.updated);
+        }
+    }
+
+    @Test
+    void onlyAssignedDoctorMayWriteAfterVisitFinishes() {
+        ApptService appt = new ApptService();
+        appt.appointment = acceptedAppointment();
+        appt.appointment.setStatus(AppointmentStatus.FINISHED);
+        RecordSvc records = new RecordSvc(appt);
+        asAdmin();
+        assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+        asDoctor(6L);
+        assertThrows(BizException.class, () -> records.saveOrUpdateForAppointment(11L, recordForm()));
+        assertNull(records.saved);
+
+        asDoctor(5L);
+        records.saveOrUpdateForAppointment(11L, recordForm());
+        assertEquals(5L, records.saved.getDoctorId());
+        records.current = records.saved;
+        MedicalRecordForm revision = recordForm();
+        revision.setDiagnosis("复诊后修订");
+        records.saveOrUpdateForAppointment(11L, revision);
+        assertEquals("复诊后修订", records.saved.getDiagnosis());
+        assertEquals(7L, records.saved.getId());
+    }
+
+    @Test
     void medicalRecordCreateDerivesOwnershipFromAppointment() {
         asDoctor(5L);
         ApptService appt = new ApptService();
