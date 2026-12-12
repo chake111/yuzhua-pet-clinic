@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFormDraft } from '@/composables/useFormDraft'
+import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -44,6 +46,7 @@ const payOpen = ref(false)
 const paidOrder = ref<AppointmentVo | null>(null)
 // 原因: 同一次下单意图与网络失败后的原样重试共用同一个幂等键，防止服务端二次占号
 const idemKey = ref(newIdempotencyKey())
+const days = ref(route.query.scheduleId ? 30 : 7)
 const selectedDate = ref('')
 const errors = reactive<Record<ErrorField, string>>({ scheduleId: '', petId: '', symptom: '' })
 const petSection = ref<HTMLElement | null>(null)
@@ -54,12 +57,14 @@ const ctaHeight = ref(112)
 let ctaObserver: ResizeObserver | null = null
 
 const form = reactive<{ petId: number | null; scheduleId: number | null; symptom: string; images: string }>({
-  petId: null,
+  petId: Number(route.query.petId) || null,
   scheduleId: typeof route.query.scheduleId === 'string' && route.query.scheduleId ? Number(route.query.scheduleId) : null,
   symptom: '',
   images: ''
 })
 
+const uploadPending = ref(false)
+const draft = useFormDraft(form, 'book:' + doctorId, useUserStore().userId)
 const doctorStatus = computed(() => doctor.value ? (doctor.value.status ?? 0) : 1)
 const { groupedDays: grouped, nowTick, isBookable: bookable, isEnded } = useDoctorSchedules(slotList, { doctorStatus })
 
@@ -141,6 +146,11 @@ watch(nowTick, () => {
   }
 })
 
+function petSaved(id?: number) {
+  if (id) form.petId = id
+  void loadPets(true)
+}
+
 async function loadPets(keep = false): Promise<void> {
   petsFailed.value = false
   try {
@@ -155,7 +165,7 @@ async function loadPets(keep = false): Promise<void> {
 }
 
 async function reloadSlots(): Promise<void> {
-  slotList.value = (await doctorSchedules(doctorId, { days: 7 })) || []
+  slotList.value = (await doctorSchedules(doctorId, { days: days.value })) || []
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     form.scheduleId = null
     errors.scheduleId = '原选时段已不可预约，请重新选择'
@@ -179,6 +189,7 @@ function validateBeforeSubmit(): ErrorField | undefined {
 }
 
 async function submit(): Promise<void> {
+  if (uploadPending.value) return
   if (busy.value || loader.loading.value) return
   if (paidOrder.value) {
     await router.replace(`/order/${paidOrder.value.id}`)
@@ -196,6 +207,8 @@ async function submit(): Promise<void> {
       { doctorId, petId: form.petId, scheduleId: form.scheduleId, symptom: form.symptom.trim(), images: form.images },
       { headers: { 'Idempotency-Key': idemKey.value } }
     )
+    draft.saved()
+    draft.suspend()
     paidOrder.value = vo
     // 原因: 下单成功后即结束当前意图并换新键，避免后续新单复用旧键命中已完成预约
     idemKey.value = newIdempotencyKey()
@@ -240,6 +253,9 @@ async function load(): Promise<void> {
   })
   if (d === undefined) return
   doctor.value = d
+  draft.start()
+  if (!pickedPet.value) form.petId = null
+  if (picked.value?.workDate) selectedDate.value = picked.value.workDate
   if (d && d.status !== 1) form.scheduleId = null
 }
 
@@ -299,6 +315,10 @@ async function load(): Promise<void> {
     <!-- 原因: 排班时段会被其他用户抢占且多数入口已带号进来，置于首位优先确认 -->
     <section ref="scheduleSection" class="pc-card blk" :class="{ invalid: errors.scheduleId }" tabindex="-1">
       <h2 class="bh-t">就诊时段</h2>
+      <el-button-group aria-label="排班日期范围">
+        <el-button v-for="n in [7, 14, 30]" :key="n" size="small" :aria-pressed="days === n"
+                   :type="days === n ? 'primary' : 'default'" @click="days = n; reloadSlots()">{{ n }} 天</el-button>
+      </el-button-group>
       <div v-if="grouped.length" class="days">
         <div class="date-strip pc-date-strip" role="group" aria-label="选择就诊日期">
           <button v-for="g in grouped" :key="g.date" type="button" class="date-option pc-date-option"
@@ -350,7 +370,7 @@ async function load(): Promise<void> {
                 @focus="onSymptomFocus" />
       <p v-if="errors.symptom" id="booking-symptom-error" class="field-error" role="alert">{{ errors.symptom }}</p>
       <h2 class="bh-t extra">患处照片<span class="pc-muted required">选填</span></h2>
-      <ImageUpload v-model="form.images" :max="6" />
+      <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" />
     </section>
 
     <div ref="ctaBar" class="cta-bar pc-cta-bar">
@@ -361,10 +381,10 @@ async function load(): Promise<void> {
           <b>{{ money(amount) }}</b>
         </p>
       </div>
-      <el-button type="primary" size="large" class="go" :loading="busy" :disabled="doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>
+      <el-button type="primary" size="large" class="go" :loading="busy" :disabled="uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>
     </div>
 
-    <PetForm v-model="petOpen" @saved="loadPets(true)" />
+    <PetForm v-model="petOpen" @saved="petSaved" />
 
     <PaymentTicket v-model="payOpen" :order="paidOrder" @closed="leavePayment" />
     </template>

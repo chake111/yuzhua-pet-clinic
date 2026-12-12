@@ -130,6 +130,8 @@ onMounted(() => {
             <span class="pc-muted born">建档于 {{ toDate(p.createTime) }}</span>
             <div class="ops">
               <el-button class="delete" text type="danger" :aria-label="`删除：${p.name}`" @click="del(p)">删除</el-button>
+              <router-link :to="{ path: '/me/orders', query: { petId: p.id } }">预约记录</router-link>
+              <router-link :to="{ path: '/me/records', query: { petId: p.id } }">查看病历</router-link>
               <el-button plain :aria-label="`编辑档案：${p.name}`" @click="edit(p)">编辑档案</el-button>
             </div>
           </footer>

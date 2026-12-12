@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PaymentTicket from './components/PaymentTicket.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -7,25 +8,26 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import type { AppointmentVo, Schema } from '@/api/types'
-import { appointmentPage, cancelAppointment, payAppointment } from '@/api/user'
+import { appointmentPage, cancelAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/domain/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
-type OrderTabKey = 'all' | 'pending' | 'accepted' | 'finished' | 'closed'
+type OrderTabKey = 'all' | 'pending' | 'accepted' | 'finished' | 'missed' | 'closed'
 
 const router = useRouter()
 const route = useRoute()
 const rawTab = typeof route.query.tab === 'string' ? route.query.tab : ''
 const tab = ref<OrderTabKey>(
-  rawTab === 'pending' || rawTab === 'accepted' || rawTab === 'finished' || rawTab === 'closed'
+  rawTab === 'pending' || rawTab === 'accepted' || rawTab === 'finished' || rawTab === 'closed' || rawTab === 'missed'
     ? rawTab
     : 'all'
 )
 const list = ref<AppointmentVo[]>([])
 const total = ref(0)
+const petId = ref(Number(route.query.petId) || undefined)
 const pageNum = ref(Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1))
 const pageSize = 10
 const loader = createViewLoader(true)
@@ -37,7 +39,8 @@ const phase = computed(() =>
     hasData: list.value.length > 0
   })
 )
-const payingId = ref<number | null>(null)
+const payOpen = ref(false)
+const ticketOrder = ref<AppointmentVo | null>(null)
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
 let expiryRefresh = 0
@@ -46,7 +49,8 @@ const TAB_STATUSES: ReadonlyArray<{ key: Exclude<OrderTabKey, 'all'>; status: Sc
   { key: 'pending', status: 0 },
   { key: 'accepted', status: 1 },
   { key: 'finished', status: 2 },
-  { key: 'closed', status: 3 }
+  { key: 'closed', status: 3 },
+  { key: 'missed', status: 4 }
 ]
 const tabs = computed<ReadonlyArray<{ key: OrderTabKey; label: string; status: Schema<'AppointmentStatus'> | null }>>(() => [
   { key: 'all', label: '全部', status: null },
@@ -59,9 +63,9 @@ const canPay = (row: AppointmentVo, nowMs: number): boolean => canSubmitPayment(
 
 async function load(): Promise<void> {
   const page = await loader.run(async () => {
-    await router.replace({ query: { tab: tab.value === 'all' ? undefined : tab.value, page: pageNum.value > 1 ? pageNum.value : undefined } })
+    await router.replace({ query: { petId: petId.value, tab: tab.value === 'all' ? undefined : tab.value, page: pageNum.value > 1 ? pageNum.value : undefined } })
     const s = tabs.value.find((t) => t.key === tab.value)?.status
-    return appointmentPage({ pageNum: pageNum.value, pageSize, status: s ?? undefined })
+    return appointmentPage({ petId: petId.value, pageNum: pageNum.value, pageSize, status: s ?? undefined })
   })
   if (!page) return
   list.value = page.records
@@ -73,20 +77,10 @@ function changeTab(): void {
   void load()
 }
 
-async function pay(row: AppointmentVo): Promise<void> {
-  const orderId = row.id
-  if (!orderId || !canPay(row, now.value)) return
-  if (payingId.value !== null) return
-  payingId.value = orderId
-  try {
-    await payAppointment(orderId)
-    ElMessage.success('支付成功')
-    await load()
-  } catch {
-    // 原因: 请求层已提示失败原因，此处保留当前列表供重试
-  } finally {
-    payingId.value = null
-  }
+function pay(row: AppointmentVo) {
+  if (!canPay(row, now.value)) return
+  ticketOrder.value = row
+  payOpen.value = true
 }
 
 async function cancel(row: AppointmentVo): Promise<void> {
@@ -128,6 +122,8 @@ onBeforeUnmount(() => {
       <el-tab-pane v-for="t in tabs" :key="t.key" :label="t.label" :name="t.key" />
     </el-tabs>
 
+    <PaymentTicket v-model="payOpen" :order="ticketOrder" @closed="load" />
+    <el-tag v-if="petId" closable @close="petId = undefined; pageNum = 1; load()">已按宠物筛选</el-tag>
     <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
       <template v-if="phase === 'initial'">
         <div v-for="i in 3" :key="`os-${i}`" class="pc-card sk-card" aria-hidden="true">
@@ -174,7 +170,7 @@ onBeforeUnmount(() => {
               </router-link>
               <template v-if="needPay(o)">
                 <el-button size="small" @click="cancel(o)">取消</el-button>
-                <el-button size="small" type="primary" :loading="payingId === o.id" :disabled="!canPay(o, now) || (payingId !== null && payingId !== o.id)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
+                <el-button size="small" type="primary" :disabled="!canPay(o, now)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
               </template>
               <router-link v-if="o.recordId" :to="`/record/${o.recordId}`" custom v-slot="{ href, navigate }">
                 <el-button tag="a" :href="href" size="small" @click="navigate">病历</el-button>

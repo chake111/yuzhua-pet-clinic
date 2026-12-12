@@ -13,6 +13,7 @@ const router = useRouter()
 const route = useRoute()
 const rows = ref<MedicalRecordVo[]>([])
 const total = ref(0)
+const petId = ref(Number(route.query.petId) || undefined)
 const pageNum = ref(Math.max(1, (typeof route.query.page === 'string' ? parseInt(route.query.page, 10) : 1) || 1))
 const pageSize = 10
 const loader = createViewLoader(true)
@@ -22,8 +23,8 @@ const phase = computed(() => resolveViewPhase({
 
 async function load(): Promise<void> {
   const page = await loader.run(async () => {
-    await router.replace({ query: { page: pageNum.value > 1 ? pageNum.value : undefined } })
-    return recordPage({ pageNum: pageNum.value, pageSize })
+    await router.replace({ query: { petId: petId.value, page: pageNum.value > 1 ? pageNum.value : undefined } })
+    return recordPage({ petId: petId.value, pageNum: pageNum.value, pageSize })
   })
   if (page === undefined) return
   rows.value = page.records
@@ -38,6 +39,7 @@ onMounted(() => {
 <template>
   <div class="wrap">
     <h1 class="pc-title">病历处方</h1>
+    <el-tag v-if="petId" closable @close="petId = undefined; pageNum = 1; load()">已按宠物筛选</el-tag>
     <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <template v-else-if="phase === 'initial'">

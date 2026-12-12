@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { resolveSafeRedirect } from '@/utils/redirect'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/client'
 import { USER_GENDER, options } from '@/utils/dict'
@@ -16,6 +17,7 @@ interface RegisterFormState {
 
 const store = useUserStore()
 const router = useRouter()
+const route = useRoute()
 const el = ref<FormInstance | null>(null)
 const busy = ref(false)
 const form = ref<RegisterFormState>({ username: '', password: '', confirm: '', nickname: '', phone: '', gender: 1 })
@@ -62,7 +64,7 @@ async function submit(): Promise<void> {
       gender: form.value.gender
     })
     ElMessage.success('注册成功，已自动登录')
-    void router.replace('/me/pets')
+    void router.replace(resolveSafeRedirect(route.query.redirect, 'client', '/me/pets'))
   } catch {
     // 原因: 请求层已提示失败原因，此处保留表单内容供修改重试
   } finally {
@@ -99,7 +101,7 @@ async function submit(): Promise<void> {
         <el-button type="primary" native-type="submit" class="go" :loading="busy">注册并登录</el-button>
       </el-form>
       <div class="foot">
-        已有账号？<router-link to="/login" class="lnk">直接登录</router-link>
+        已有账号？<router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }"  class="lnk">直接登录</router-link>
         <router-link to="/" class="lnk">返回首页</router-link>
       </div>
     </div>

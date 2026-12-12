@@ -28,7 +28,7 @@ function onLoginSuccess(): void {
     :initial-username="initialUsername"
     :initial-password="initialPassword"
   >
-    <span>还没有账号？<router-link to="/register" class="lnk">注册一个</router-link></span>
+    <span>还没有账号？<router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }"  class="lnk">注册一个</router-link></span>
     <router-link to="/doctors" class="lnk">先浏览医生</router-link>
     <template #switch>
       <router-link to="/admin/login" class="lnk">医生与管理员登录 <span aria-hidden="true">→</span></router-link>

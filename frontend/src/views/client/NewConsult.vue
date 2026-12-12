@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useFormDraft } from '@/composables/useFormDraft'
+import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -22,16 +24,30 @@ const phase = computed(() => resolveViewPhase({
   loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: doctor.value !== null
 }))
 const busy = ref(false)
+const petsFailed = ref(false)
 const petOpen = ref(false)
 
-const form = reactive<{ petId: number | null; symptom: string; images: string }>({ petId: null, symptom: '', images: '' })
+const form = reactive<{ petId: number | null; symptom: string; images: string }>({ petId: Number(route.query.petId) || null, symptom: '', images: '' })
+
+const uploadPending = ref(false)
+const draft = useFormDraft(form, 'consult:' + doctorId, useUserStore().userId)
+function petSaved(id?: number) {
+  if (id) form.petId = id
+  void loadPets(true)
+}
 
 async function loadPets(keep = false): Promise<void> {
-  myPets.value = (await pets()) || []
-  form.petId = pickAfterLoad(myPets.value, form.petId, keep)
+  try {
+    myPets.value = (await pets()) || []
+    form.petId = pickAfterLoad(myPets.value, form.petId, keep)
+    petsFailed.value = false
+  } catch {
+    petsFailed.value = true
+  }
 }
 
 async function submit(): Promise<void> {
+  if (uploadPending.value || petsFailed.value || doctor.value?.status !== 1) return
   if (busy.value) return
   if (!form.petId) {
     ElMessage.warning('请选择问诊宠物')
@@ -49,6 +65,7 @@ async function submit(): Promise<void> {
       symptom: form.symptom.trim(),
       images: form.images
     })
+    draft.saved()
     ElMessage.success('已发起，等待医生接诊')
     void router.replace(`/consult/${s.id}`)
   } catch {
@@ -67,12 +84,12 @@ function onSymptomFocus(event: FocusEvent): void {
 }
 
 async function load(): Promise<void> {
-  const res = await loader.run(() => Promise.all([doctorDetail(doctorId), pets()]))
+  const res = await loader.run(() => Promise.all([doctorDetail(doctorId), loadPets(true)]))
   if (res === undefined) return
-  const [d, list] = res
+  const [d] = res
   doctor.value = d
-  myPets.value = list || []
-  form.petId = pickAfterLoad(myPets.value, form.petId, false)
+  draft.start()
+  if (!myPets.value.some(p => p.id === form.petId)) form.petId = null
   if (d && d.status !== 1) ElMessage.warning('该医生目前停诊，暂时无法发起图文问诊')
 }
 onMounted(() => {
@@ -119,7 +136,8 @@ onMounted(() => {
         </section>
 
         <section class="pc-card blk">
-          <PetPicker :model-value="form.petId ?? undefined" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @update:model-value="onPetChange" @add="petOpen = true" />
+          <LoadFailure v-if="petsFailed" @retry="loadPets(true)" />
+          <PetPicker v-else :model-value="form.petId ?? undefined" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @update:model-value="onPetChange" @add="petOpen = true" />
         </section>
 
         <section class="pc-card blk">
@@ -128,7 +146,7 @@ onMounted(() => {
                     placeholder="何时开始不适？有哪些症状？是否用过药？"
                     @focus="onSymptomFocus" />
           <h2 class="bh-t">患处照片<span class="pc-muted required">选填</span></h2>
-          <ImageUpload v-model="form.images" :max="6" />
+          <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" />
         </section>
 
         <div class="cta-bar pc-cta-bar">
@@ -136,10 +154,10 @@ onMounted(() => {
             <span class="pc-muted">图文问诊</span>
             <b>免费</b>
           </div>
-          <el-button type="primary" size="large" class="go" :loading="busy" @click="submit">发起问诊</el-button>
+          <el-button type="primary" size="large" class="go" :loading="busy" :disabled="uploadPending || petsFailed || doctor?.status !== 1" @click="submit">发起问诊</el-button>
         </div>
 
-        <PetForm v-model="petOpen" @saved="loadPets(true)" />
+        <PetForm v-model="petOpen" @saved="petSaved" />
       </template>
       <EmptyState v-else description="暂无医生信息" />
     </div>

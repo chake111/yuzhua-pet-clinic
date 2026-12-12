@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useSafeBack } from '@/composables/useSafeBack'
+const back = useSafeBack('/me/orders')
+import { useFormDraft } from '@/composables/useFormDraft'
+import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -42,6 +46,8 @@ const form = reactive<ReviewFormState>({
   isAnonymous: 0
 })
 
+const uploadPending = ref(false)
+const draft = useFormDraft(form, 'review:' + orderId, useUserStore().userId)
 const dims: ReadonlyArray<{ key: RatingKey; label: string }> = [
   { key: 'rating', label: '综合评分' },
   { key: 'attitudeScore', label: '服务态度' },
@@ -49,14 +55,16 @@ const dims: ReadonlyArray<{ key: RatingKey; label: string }> = [
 ]
 
 async function submit(): Promise<void> {
+  if (uploadPending.value) return
   if (busy.value) return
-  if (!form.content.trim() && form.rating < 5) {
+  if (!form.content.trim() && form.rating <= 3) {
     ElMessage.warning('打了低分，请补充说明问题所在')
     return
   }
   busy.value = true
   try {
     await submitReview({ ...form, content: form.content.trim() || undefined })
+    draft.saved()
     ElMessage.success('评价已提交')
     void router.replace(`/order/${orderId}`)
   } catch {
@@ -70,6 +78,7 @@ async function load(): Promise<void> {
   const data = await loader.run(() => appointmentDetail(orderId))
   if (data === undefined) return
   order.value = data
+  if (data?.status === 2 && !data.isReviewed) draft.start()
   if (order.value?.isReviewed === 1) {
     ElMessage.info('这次就诊已经评价过了')
     void router.replace(`/order/${orderId}`)
@@ -111,7 +120,7 @@ onMounted(() => {
           <span class="sk sk-btn sk-grow" />
         </div>
       </div>
-      <template v-else-if="order">
+      <template v-else-if="order?.status === 2 && !order.isReviewed">
         <section class="pc-card who">
           <el-avatar :size="44" :src="order.doctorAvatar" alt="">{{ order.doctorName?.[0] }}</el-avatar>
           <div class="w1">
@@ -132,10 +141,11 @@ onMounted(() => {
 
         <section class="pc-card blk">
           <p class="lb">就诊体验</p>
+          <small v-if="form.rating <= 3" role="status">三星及以下请填写评语</small>
           <el-input v-model="form.content" type="textarea" :rows="5" maxlength="500" show-word-limit
                     aria-label="就诊体验" placeholder="分享医生沟通、候诊和诊疗过程中的感受" />
           <p class="lb sub">上传图片</p>
-          <ImageUpload v-model="form.images" :max="6" />
+          <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" />
           <div class="anon">
             <el-switch v-model="form.isAnonymous" :active-value="1" :inactive-value="0" aria-label="匿名评价" />
             <span class="pc-muted">匿名评价</span>
@@ -143,8 +153,8 @@ onMounted(() => {
         </section>
 
         <div class="ops">
-          <el-button size="large" @click="router.back()">暂不评价</el-button>
-          <el-button size="large" type="primary" class="go" :loading="busy" @click="submit">提交评价</el-button>
+          <el-button size="large" @click="back()">暂不评价</el-button>
+          <el-button size="large" type="primary" class="go" :loading="busy" :disabled="uploadPending" @click="submit">提交评价</el-button>
         </div>
       </template>
       <EmptyState v-else description="暂无可评价的预约" />

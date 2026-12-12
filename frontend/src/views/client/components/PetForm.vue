@@ -30,7 +30,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  saved: []
+  saved: [id?: number]
 }>()
 
 const blank = (): PetFormState => ({
@@ -65,7 +65,7 @@ function buildPayload(): PetFormPayload {
     breed: form.breed,
     gender: form.gender,
     birthday: form.birthday || null,
-    ageMonth: form.ageMonth,
+    ageMonth: form.birthday ? undefined : form.ageMonth ?? null,
     weight: form.weight ?? null,
     color: form.color,
     isNeutered: form.isNeutered,
@@ -85,11 +85,12 @@ async function submit(): Promise<void> {
     const valid = await ref0.value?.validate().catch(() => false)
     if (!valid) return
     const payload = buildPayload()
+    let createdId: number | undefined
     const petId = props.pet?.id
     if (petId) await updatePet(petId, payload)
-    else await createPet(payload)
+    else createdId = (await createPet(payload)).id
     ElMessage.success(petId ? '档案已更新' : '宠物档案已建好')
-    emit('saved')
+    emit('saved', createdId)
     emit('update:modelValue', false)
   } catch {
     // 原因: 请求层已提示失败原因，保留表单输入供重试
@@ -132,6 +133,9 @@ async function submit(): Promise<void> {
                             placeholder="请选择出生日期" class="full" />
           </el-form-item>
         </el-col>
+        <el-col v-if="!form.birthday" :xs="24" :sm="12"><el-form-item label="月龄（生日未知时选填）">
+          <el-input-number v-model="form.ageMonth" :min="0" :max="600" :precision="0" class="full" controls-position="right" />
+        </el-form-item></el-col>
         <el-col :xs="24" :sm="12"><el-form-item label="体重(kg)"><el-input-number v-model="form.weight" :min="0" :max="200" :precision="2" :step="0.5" class="full" controls-position="right" /></el-form-item></el-col>
         <el-col :xs="24" :sm="12"><el-form-item label="毛色"><el-input v-model="form.color" maxlength="20" /></el-form-item></el-col>
         <el-col :xs="24" :sm="12">

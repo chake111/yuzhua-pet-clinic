@@ -4,6 +4,7 @@ import { BRAND } from '@/brand.ts'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EntryIcon from '@/components/EntryIcon.vue'
+import { toast } from '@/utils/toast'
 import { consultUnread } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 
@@ -17,6 +18,7 @@ interface NavTab {
 const store = useUserStore()
 const route = useRoute()
 const router = useRouter()
+const focused = computed(() => ['book', 'consultNew', 'review'].includes(String(route.name)))
 const isConsultRoom = computed(() => route.name === 'consultRoom')
 const viewKey = computed(() => (Object.keys(route.params).length ? route.path : undefined))
 const unread = ref(0)
@@ -75,9 +77,9 @@ watch(() => store.logged, (on) => {
 }, { immediate: true })
 
 // 原因: 进入问诊或个人中心路由时主动拉取未读数，确保底栏角标与服务端状态一致
-watch(() => route.path, (p) => {
+watch(() => route.path, (p, previous) => {
   hideMenu()
-  if (p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
+  if (previous.startsWith('/consult/') || p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
 })
 
 function onMenuToggle(event: Event): void {
@@ -105,12 +107,13 @@ onBeforeUnmount(() => {
 function logout(): void {
   hideMenu()
   store.logout()
+  toast.success('已退出登录')
   void router.push('/')
 }
 </script>
 
 <template>
-  <div class="shell client-shell" :class="{ 'chat-shell': isConsultRoom }">
+  <div class="shell client-shell" :class="{ 'chat-shell': isConsultRoom, 'focused-shell': focused }">
     <a class="skip-link sr-only" href="#main-content">跳到主内容</a>
     <header v-if="!isConsultRoom" class="top">
       <router-link to="/" class="brand" :aria-label="BRAND.fullName + '，返回首页'">
@@ -138,10 +141,11 @@ function logout(): void {
             <li><router-link to="/me/orders" @click="hideMenu">我的预约</router-link></li>
             <li><router-link to="/me/pets" @click="hideMenu">宠物档案</router-link></li>
             <li><router-link to="/me/profile" @click="hideMenu">账号设置</router-link></li>
+            <li><router-link to="/me/records" @click="hideMenu">我的病历</router-link></li>
             <li class="divided"><button type="button" @click="logout">退出登录</button></li>
           </ul>
         </div>
-        <router-link v-else to="/login" class="el-button el-button--primary el-button--small">
+        <router-link v-else :to="{ path: '/login', query: { redirect: route.fullPath } }"  class="el-button el-button--primary el-button--small">
           <span>登录</span>
         </router-link>
       </div>
@@ -151,7 +155,7 @@ function logout(): void {
       <router-view :key="viewKey" />
     </main>
 
-    <nav v-if="!isConsultRoom" class="tabs" aria-label="主导航" :style="{ '--active-tab': activeTab }">
+    <nav v-if="!isConsultRoom && !focused" class="tabs" aria-label="主导航" :style="{ '--active-tab': activeTab }">
       <span v-if="activeTab >= 0" class="tab-indicator" aria-hidden="true" />
       <router-link
         v-for="(t, index) in tabs"
@@ -304,6 +308,7 @@ function logout(): void {
   flex: 1;
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 8px);
 }
+.focused-shell .body { --tab-bar-height: 0px; padding-bottom: 8px; }
 .chat-shell .body { padding-bottom: 0; }
 
 /* 指示块在四个等宽入口之间移动，业务路由无需等待动画。

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useSafeBack } from '@/composables/useSafeBack'
+const back = useSafeBack('/notices')
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { View } from '@element-plus/icons-vue'
 import type { NoticeVo } from '@/api/types'
 import { noticeDetail } from '@/api/user'
@@ -13,7 +15,6 @@ import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import StatusChip from '@/components/StatusChip.vue'
 
 const route = useRoute()
-const router = useRouter()
 const row = ref<NoticeVo | null>(null)
 const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({
@@ -33,7 +34,7 @@ onMounted(() => {
 
 <template>
   <div class="pc-narrow">
-    <el-page-header class="back" content="公告详情" @back="router.back()" />
+    <el-page-header class="back" content="公告详情" @back="back()" />
     <h1 v-if="!row" class="sr-only">医院公告</h1>
     <div class="content" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />

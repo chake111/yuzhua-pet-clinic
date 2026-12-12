@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import EntryIcon from '@/components/EntryIcon.vue'
+import { PERIOD, text } from '@/utils/dict'
 import { money } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 import type { DoctorVo } from '@/api/types'
@@ -46,6 +47,8 @@ function open(): void {
         <div class="pc-muted dep">{{ doctor.departmentName }} <span class="experience">{{ doctor.workYears || 0 }} 年经验</span></div>
       </div>
       <div class="fee">
+        <span class="pc-muted" v-if="doctor.nextSlotDate">{{ doctor.nextSlotDate.slice(5) }} {{ text(PERIOD, doctor.nextSlotPeriod) }} · 余 {{ doctor.nextSlotRemain }} 号</span>
+        <span class="pc-muted" v-else-if="doctor.bookableRemain === 0">近 7 天约满</span>
         <b>{{ money(doctor.consultationFee) }}</b>
         <span class="pc-muted">到院问诊费</span>
       </div>
@@ -67,16 +70,16 @@ function open(): void {
             </span>
           </span>
         </span>
-        <b>{{ Number(doctor.rating).toFixed(1) }}</b>
+        <b>{{ Number(doctor.rating || 0).toFixed(1) }}</b>
         <span class="pc-muted">({{ doctor.reviewCount || 0 }} 条评价)</span>
       </span>
       <span class="pc-muted">已接诊 {{ doctor.appointmentCount || 0 }} 次</span>
     </footer>
     <div class="action">
-      <router-link :to="to || `/doctor/${doctor.id}`" class="el-button is-plain" @click.stop>
+      <span class="el-button is-plain" aria-hidden="true">
         <span>查看医生</span>
         <EntryIcon name="ArrowRight" />
-      </router-link>
+      </span>
     </div>
   </article>
 </template>

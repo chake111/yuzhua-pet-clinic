@@ -57,6 +57,14 @@ const phase = computed(() =>
 )
 const action = ref('')
 const busy = computed(() => !!action.value)
+let pollAt = Date.now() + 5000
+let pollCount = 0
+async function copyOrder(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+    ElMessage.success('订单号已复制')
+  } catch { ElMessage.warning('请长按订单号复制') }
+}
 let timer: ReturnType<typeof setInterval> | null = null
 let expiryRefresh = 0
 
@@ -288,6 +296,11 @@ onMounted(() => {
   void load()
   timer = setInterval(() => {
     now.value = Date.now()
+    if (document.hidden || loader.loading.value) return
+    if (order.value?.status === 0 && order.value.payStatus === 1 && now.value >= pollAt) {
+      pollAt = now.value + (++pollCount < 6 ? 5000 : 30000)
+      void load()
+    }
     if (needPay.value && !paymentAllowed.value && !loader.loading.value && now.value - expiryRefresh >= 60000) {
       expiryRefresh = now.value
       void load()
@@ -409,7 +422,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="row">
           <dt>预约单号</dt>
-          <dd class="mono">{{ order.orderNo }}</dd>
+          <dd class="mono">{{ order.orderNo }} <el-button link @click="copyOrder(order.orderNo || '')">复制</el-button></dd>
         </div>
       </dl>
 

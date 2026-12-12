@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasRealAllergy } from '@/domain/allergy'
 import EmptyState from '@/components/EmptyState.vue'
 import { Plus, Select } from '@element-plus/icons-vue'
 import { PET_GENDER, text } from '@/utils/dict'
@@ -52,6 +53,7 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
       <span class="pinfo">
         <span class="pn">{{ p.name }}</span>
         <span class="pd">{{ p.species }} {{ text(PET_GENDER, p.gender) }} {{ ageText(p) }}</span>
+        <strong v-if="hasRealAllergy(p.allergy)">过敏史 · {{ p.allergy }}</strong>
       </span>
       <span class="mark" :class="{ on: modelValue === p.id }" aria-hidden="true">
         <el-icon v-if="modelValue === p.id"><Select /></el-icon>

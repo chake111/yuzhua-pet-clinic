@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFormDraft } from '@/composables/useFormDraft'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { LoginVo, UserVo } from '@/api/types'
@@ -26,6 +27,7 @@ const form = reactive<ProfileFormState>({
   nickname: '', avatar: '', phone: '', email: '', gender: 0, city: '', address: ''
 })
 
+const draft = useFormDraft(form, 'profile', store.userId)
 const rules: FormRules<ProfileFormState> = {
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }, { max: 20, message: '昵称不超过 20 字', trigger: 'blur' }],
   phone: [{ pattern: /^$|^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }],
@@ -57,6 +59,7 @@ async function save(): Promise<void> {
     await updateProfile({ ...form, gender: Number(form.gender) })
     await store.refresh()
     fill(store.user)
+    draft.saved()
     ElMessage.success('资料已保存')
   } finally {
     saving.value = false
@@ -64,8 +67,10 @@ async function save(): Promise<void> {
 }
 
 onMounted(async () => {
+  fill(store.user)
+  draft.start()
   const me = await store.refresh().catch(() => store.user)
-  fill(me)
+  if (!draft.dirty()) { fill(me); draft.saved() }
 })
 </script>
 

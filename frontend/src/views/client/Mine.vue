@@ -23,7 +23,7 @@ const nav: MineNavItem[] = [
 
 onMounted(() => {
   // 原因: 首屏先渲染本地缓存资料避免阻塞，再静默刷新最新用户信息
-  void store.refresh().catch(() => {})
+  if (route.name !== 'my-profile') void store.refresh().catch(() => {})
 })
 const on = (to: string): boolean => route.path === to
 </script>
