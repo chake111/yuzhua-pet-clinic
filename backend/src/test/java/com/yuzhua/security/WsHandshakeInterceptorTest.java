@@ -3,6 +3,7 @@ package com.yuzhua.security;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -42,12 +43,15 @@ class WsHandshakeInterceptorTest {
         assertThat(interceptor.beforeHandshake(new ServletServerHttpRequest(servlet),
                 new ServletServerHttpResponse(new MockHttpServletResponse()), wsHandler, attributes)).isFalse();
         assertThat(attributes).isEmpty();
-        org.mockito.Mockito.when(db.queryForList(org.mockito.Mockito.contains("key_hash"),
-                org.mockito.Mockito.eq(Long.class), org.mockito.Mockito.eq("demo"))).thenReturn(java.util.List.of(9L));
+        org.mockito.Mockito.when(db.query(org.mockito.Mockito.contains("key_hash"),
+                org.mockito.Mockito.<RowMapper<WorkspaceRegistry.Visit>>any(), org.mockito.Mockito.eq("demo")))
+                .thenReturn(java.util.List.of(new WorkspaceRegistry.Visit(9L, false)));
         assertThat(interceptor.beforeHandshake(new ServletServerHttpRequest(servlet),
                 new ServletServerHttpResponse(new MockHttpServletResponse()), wsHandler, attributes)).isTrue();
         assertThat(attributes).containsOnlyKeys(WsHandshakeInterceptor.ATTR_WORKSPACE)
                 .containsEntry(WsHandshakeInterceptor.ATTR_WORKSPACE, 9L);
+        org.mockito.Mockito.verify(db, org.mockito.Mockito.never()).update(
+                org.mockito.Mockito.contains("last_active_at"), org.mockito.Mockito.eq(9L));
     }
 
     @Test

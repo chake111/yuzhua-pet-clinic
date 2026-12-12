@@ -97,7 +97,7 @@ services:
   backend:
     mem_limit: 560m
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx260m -XX:MaxDirectMemorySize=48m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:ActiveProcessorCount=2 -Duser.timezone=Asia/Shanghai"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx260m -XX:MaxDirectMemorySize=48m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=${YUZHUA_JIT_TIER:-1} -Duser.timezone=Asia/Shanghai"
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "10"
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
       YUZHUA_STORAGE_ENABLED: "true"
@@ -110,7 +110,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${SPRING_DATA_REDIS_PASSWORD:?set SPRING_DATA_REDIS_PASSWORD}
-      YUZHUA_BOOKING_PREDEDUCT: "false"
+      YUZHUA_BOOKING_PREDEDUCT: "${YUZHUA_BOOKING_PREDEDUCT:-false}"
       YUZHUA_RATE_LIMIT_ENABLED: "true"
       MOCK_GATEWAY_SECRET: ${MOCK_GATEWAY_SECRET:?set MOCK_GATEWAY_SECRET}
       MOCK_GATEWAY_URL: http://mock-pay-gateway:8090

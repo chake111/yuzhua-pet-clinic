@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const dir = process.argv[2] || 'docs/v5/evidence-c'
-const profiles = { off: 5, on: 5, degraded: 1 }
+const singleNode = process.argv[3] === '--single-node'
+const profiles = singleNode ? { off: 5, on: 5 } : { off: 5, on: 5, degraded: 1 }
 const scenarios = {
   '100/100': [100, 100], '100/20': [100, 20], '500/20': [500, 20], 'last-key': [100, 1],
-  'two-nodes': [100, 20], mixed: [50, 20]
+  ...(singleNode ? {} : { 'two-nodes': [100, 20] }), mixed: [50, 20]
 }
 const recorded = {}
 for (const [name, rounds] of Object.entries(profiles)) {
@@ -20,6 +21,7 @@ for (const [name, rounds] of Object.entries(profiles)) {
     for (const row of subset) {
       const success = scenario === 'last-key' ? attempts : capacity
       assert.equal(row.profile, name)
+      assert.equal(row.ports[0] === row.ports[1], singleNode)
       assert.equal(row.attempts, attempts)
       assert.equal(row.reads, scenario === 'mixed' ? 50 : 0)
       assert.deepEqual([row.success, row.full, row.other], [success, attempts - success, 0])
@@ -37,6 +39,6 @@ for (const scenario of Object.keys(scenarios)) {
   const after = recorded.on[scenario]
   const change = 100 * (after / before - 1)
   if (after * 100 > before * 110) pass = false
-  console.log([scenario, before, after, change.toFixed(1) + '%', recorded.degraded[scenario]].join('\t'))
+  console.log([scenario, before, after, change.toFixed(1) + '%', recorded.degraded?.[scenario] ?? '-'].join('\t'))
 }
 assert.ok(pass, '至少一组成功 P95 中位数退化超过 10%，保留关闭预扣')

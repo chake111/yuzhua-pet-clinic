@@ -6,12 +6,13 @@ const rounds = Number(process.env.ROUNDS ?? 5)
 assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 10)
 const profile = process.env.PROFILE ?? 'off'
 assert.ok(['on', 'off', 'degraded'].includes(profile))
+const singleNode = ports[0] === ports[1]
 const scenarios = [
   ['100/100', 100, 100],
   ['100/20', 100, 20],
   ['500/20', 500, 20],
   ['last-key', 100, 1],
-  ['two-nodes', 100, 20],
+  ...(singleNode ? [] : [['two-nodes', 100, 20]]),
   ['mixed', 50, 20]
 ]
 const token = await login()

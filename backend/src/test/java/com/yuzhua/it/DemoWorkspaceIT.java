@@ -86,6 +86,10 @@ class DemoWorkspaceIT extends MySqlITSupport {
         call(b, post("/demo/session").content("{\"role\":\"OWNER\",\"clinicId\":" + main + "}"), 404);
         call(b, auth(get("/client/pet"), owner), 401);
         assertThat(call(a, auth(get("/client/pet"), owner), 200).size()).isEqualTo(2);
+        jdbc.update("UPDATE demo_workspace SET last_active_at=NOW()-INTERVAL 1 MINUTE WHERE id=?", a.id());
+        call(a, auth(get("/client/pet"), owner), 200);
+        assertThat(queryInt("SELECT last_active_at>NOW()-INTERVAL 15 SECOND FROM demo_workspace WHERE id=?", a.id()))
+                .isEqualTo(1);
         Visit fresh = visit("/demo/reset", a.cookie());
         assertThat(fresh.id()).isNotEqualTo(a.id());
         call(a, auth(get("/client/pet"), owner), 401);

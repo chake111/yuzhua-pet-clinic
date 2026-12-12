@@ -5,6 +5,8 @@ const base = process.env.V5_LOCAL_URL
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
 const width = Number(process.env.V5_VISITORS_PER_ROUND || 2)
 assert.ok(Number.isInteger(width) && width > 0 && width <= 4)
+const rounds = Number(process.env.V5_MIXED_ROUNDS || 5)
+assert.ok(Number.isInteger(rounds) && rounds >= 5 && rounds <= 50)
 const all = []
 const cookieSet = new Set()
 const ids = new Set()
@@ -37,7 +39,7 @@ async function identify(result) {
   user.petId = pets.value[0].id
   all.push(user)
 }
-const p95 = values => values.sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1]
+const p95 = values => [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1]
 for (let round = 1; round <= 5; round++) {
   // Keep creation below the single-origin limit of ten per minute.
   if ((round - 1) * width && (round - 1) * width % (Math.floor(10 / width) * width) === 0) {
@@ -48,15 +50,17 @@ for (let round = 1; round <= 5; round++) {
   console.log(JSON.stringify({ mode: 'create', round, visitors: width, ms: results.map(t => t.ms) }))
 }
 assert.equal(new Set(all.map(v => v.petId)).size, all.length)
-for (let round = 1; round <= 5; round++) {
-  const times = await Promise.all(all.map(async visitor => {
+for (let round = 1; round <= rounds; round++) {
+  const samples = await Promise.all(all.map(async visitor => {
     const start = performance.now()
     const [home, pets, search] = await Promise.all([request('client/catalog/home', visitor),
       request('client/pet', visitor, null, true), request('client/catalog/doctors?hasSlots=true', visitor)])
     assert.ok(home.value)
     assert.equal(pets.value[0].id, visitor.petId)
     assert.ok(search.value.total > 0)
-    return Math.round(performance.now() - start)
+    return { elapsed: Math.round(performance.now() - start), home: home.ms, pets: pets.ms, doctors: search.ms }
   }))
-  console.log(JSON.stringify({ mode: 'mixed', visitors: all.length, round, p95: p95(times), ms: times }))
+  const ms = samples.map(s => s.elapsed)
+  const routes = Object.fromEntries(['home', 'pets', 'doctors'].map(k => [k, p95(samples.map(s => s[k]))]))
+  console.log(JSON.stringify({ mode: 'mixed', visitors: all.length, round, p95: p95(ms), ms, routes }))
 }

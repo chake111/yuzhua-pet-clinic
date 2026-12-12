@@ -47,6 +47,15 @@ public class WorkspaceRegistry {
                 user.getDoctorId(), user.getClinicId()).isEmpty();
     }
 
+    record Visit(long id, boolean refresh) {}
+
+    private boolean refreshActive(long id) {
+        int changed = db.update("UPDATE demo_workspace SET last_active_at=NOW() WHERE id=? AND "
+                + ACTIVE + " AND last_active_at<NOW()-INTERVAL 15 SECOND", id);
+        // 另一个节点可能刚完成续期，也可能已经关闭了该空间。
+        return changed > 0 || valid(id);
+    }
+
     public @Nullable Long resolve(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
@@ -54,13 +63,12 @@ public class WorkspaceRegistry {
         }
         for (Cookie cookie : cookies) {
             if (COOKIE.equals(cookie.getName())) {
-                var ids = db.queryForList("SELECT id FROM demo_workspace WHERE key_hash=UNHEX(SHA2(?,256)) AND "
-                        + ACTIVE, Long.class, cookie.getValue());
-                if (!ids.isEmpty()) {
-                    long id = ids.getFirst();
-                    db.update("UPDATE demo_workspace SET last_active_at=NOW() WHERE id=? AND " + ACTIVE
-                            + " AND last_active_at<NOW()-INTERVAL 15 SECOND", id);
-                    return id;
+                var visits = db.query("SELECT id,last_active_at<NOW()-INTERVAL 15 SECOND FROM demo_workspace "
+                                + "WHERE key_hash=UNHEX(SHA2(?,256)) AND " + ACTIVE,
+                        (rs, row) -> new Visit(rs.getLong(1), rs.getBoolean(2)), cookie.getValue());
+                if (!visits.isEmpty()) {
+                    Visit visit = visits.getFirst();
+                    return !visit.refresh() || refreshActive(visit.id()) ? visit.id() : null;
                 }
             }
         }

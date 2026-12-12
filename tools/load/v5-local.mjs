@@ -9,7 +9,9 @@ export const base = ports.map(port => 'http://127.0.0.1:' + port + '/api')
 
 export function sql(statement) {
   assert.ok(process.env.MYSQL_PWD, '请传入独立模拟数据库容器密码 MYSQL_PWD')
-  const result = spawnSync('docker', ['exec', '-i', '-e', 'MYSQL_PWD', 'yz-v5-c-db',
+  const database = process.env.V5_BENCH_DB ?? 'yz-v5-c-db'
+  assert.match(database, /^(?:yz-v5-c-db|yz-check-v5perf[0-9]+-db-1)$/)
+  const result = spawnSync('docker', ['exec', '-i', '-e', 'MYSQL_PWD', database,
     'mysql', '--default-character-set=utf8mb4', '-uroot', '-N', '-B', 'yuzhua'], {
     encoding: 'utf8', input: statement, timeout: 20000
   })
