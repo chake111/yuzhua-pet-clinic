@@ -6,7 +6,7 @@
 |---|---|
 | 哪些问题在原系统出现过 | [业务审查与复现](现有系统业务审查报告.md) · [24 个模块的追问](业务审查问题清单.md) · [交易](audit-b.md) · [医院运营与并发](audit-c.md) · [访客与附件](audit-d.md) |
 | 谁可以查看病历，停诊如何退款 | 本页的业务规则和权限表 |
-| 如何复核升级结果 | [验收记录](验收记录.md) · [抢号与双节点问诊](evidence-c/README.md) · [交易、报到与故障](payment-verification.md) · [文件与部署](files-verification.md) |
+| 如何复核升级结果 | [验收记录](验收记录.md) · [单实例复测与 UTC 回归](limits/README.md) · [抢号与双节点问诊](evidence-c/README.md) · [交易、报到与故障](payment-verification.md) · [文件与部署](files-verification.md) |
 | 如何发布和恢复 | [部署、备份与回退](部署备份与回退.md) |
 | 如何向面试官演示 | [简历 A 和 B](简历.md) · [面试与技术决策](面试与技术决策.md) |
 
