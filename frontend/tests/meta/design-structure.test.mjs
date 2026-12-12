@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { DEPT_ICONS, resolveDeptIcon } from '../../src/utils/deptIcons.ts'
 import { parse } from 'vue/compiler-sfc'
 import { parseRules } from '../../tools/style-guard/index.mjs'
 
@@ -42,4 +43,17 @@ test('弹窗正文滚动、底栏预留安全区，宠物名称和挂号错误�
   const booking = styles('src/views/client/Booking.vue')
   assert.ok(has(booking, '.blk', /scroll-margin-top:\s*[1-9]/))
   assert.ok(has(booking, '.blk', /scroll-margin-bottom:[^;]*--cta-bar-height/))
+})
+
+test('科室迁移中的键都命中具名插画，旧 emoji 和变体仍可解析', () => {
+  const migration = read('../sql/migrations/20261018_department_icon_keys.sql')
+  const seeded = [...migration.matchAll(/\bTHEN '([^']+)'/g)].map(match => match[1])
+  assert.equal(new Set(seeded).size, 10)
+  for (const key of seeded) {
+    const icon = resolveDeptIcon(key)
+    assert.equal(icon.key, key)
+    assert.match(icon.label, /\p{Script=Han}/u)
+  }
+  assert.equal(resolveDeptIcon('👁️').key, 'eye')
+  assert.equal(resolveDeptIcon('不存在').key, DEPT_ICONS[0].key)
 })

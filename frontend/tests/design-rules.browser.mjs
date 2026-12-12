@@ -53,6 +53,8 @@ await page.route('**/api/**', async route => {
   let data = null
   let code = 200
   if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
+  else if (p.endsWith('/departments')) data = departments
+  else if (p.endsWith('/doctors')) data = { records: [doctor], total: 1 }
   else if (p.endsWith('/doctors/1')) data = doctor
   else if (p.endsWith('/schedules')) data = slots
   else if (p.endsWith('/pet')) {
@@ -85,12 +87,33 @@ try {
   assert.equal(await expand.getAttribute('aria-expanded'), 'true')
   assert.deepEqual(await cards.allTextContents().then(labels => labels.map(l => l.trim())), departments.map(d => d.name))
   assert.equal(await cards.locator('svg[aria-hidden="true"]').count(), 10)
+  assert.equal(await cards.first().locator('.ico').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+  await page.emulateMedia({ forcedColors: 'active' })
+  const shape = cards.first().locator('svg path').first()
+  assert.equal(await shape.evaluate(el => getComputedStyle(el).fill), 'none')
+  assert.notEqual(await shape.evaluate(el => getComputedStyle(el).stroke), 'none')
+  await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
   assert.ok(await cards.first().locator('.nm').evaluate(el => getComputedStyle(el).color !== 'transparent'))
   await expand.click()
   assert.equal(await cards.count(), 6)
   assert.ok(await page.locator('.tab-indicator').evaluate(el => parseFloat(getComputedStyle(el).transitionDuration) < 0.001))
   assert.match(await page.locator('body').evaluate(el => getComputedStyle(el).fontFamily), /PingFang|YaHei|Hiragino/)
   console.log('PASS home: six/all/six labelled department links')
+
+  await page.goto(address + '/doctors')
+  const filter = page.locator('.doctor-list .filter')
+  await page.getByText('共 1 位医生').waitFor()
+  for (const [width, columns] of [[279, 1], [390, 2], [700, 2]]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.equal(await filter.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), columns)
+    assert.ok(await filter.evaluate(el => [...el.children].every(child => child.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1)))
+  }
+  assert.equal(await page.locator('.doctor-list .result').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2)
+  await page.getByText('评分', { exact: true }).first().click()
+  await page.waitForURL(url => url.searchParams.get('sort') === 'rating')
+  assert.ok(await page.getByRole('radio', { name: '评分' }).isChecked())
+  await page.setViewportSize({ width: 390, height: 844 })
+  console.log('PASS doctor list: responsive grid and selected sort reach URL')
 
   await page.goto(address + '/doctor/1')
   const dateButtons = page.locator('.date-strip button')
@@ -200,6 +223,9 @@ try {
   assert.ok(await rows.last().locator('.sym').evaluate(el => getComputedStyle(el).whiteSpace !== 'nowrap'
     && el.scrollHeight <= el.clientHeight + 1))
   assert.ok(await rows.last().getByRole('link', { name: '继续接诊' }).isVisible())
+  const status = rows.last().locator('.chip').first()
+  assert.ok((await status.innerText()).trim())
+  assert.equal(await status.locator('.dot').getAttribute('aria-hidden'), 'true')
   emptyAppointments = true
   await page.reload()
   await page.getByRole('button', { name: '查看未来 7 天' }).click()

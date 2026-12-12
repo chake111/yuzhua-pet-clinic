@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { DEPT_ICONS, resolveDeptIcon } from '../src/utils/deptIcons.ts'
+import { DEPT_ICONS } from '../src/utils/deptIcons.ts'
 
 const css = readFileSync(new URL('../src/styles/main.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-const migration = readFileSync(new URL('../../sql/migrations/20261018_department_icon_keys.sql', import.meta.url), 'utf8')
 
 function token(name) {
   const value = css.match(new RegExp('--color-' + name + ':\\s*(#[\\da-f]{6})\\s*;', 'i'))?.[1]
@@ -47,18 +46,6 @@ function checkPalette(icons) {
       && paints.some(p => xyz(p)[1] < xyz(icon.color)[1]), icon.key + ' 图形层次')
   }
 }
-
-test('科室迁移中的键都命中具名插画，旧 emoji 和变体仍可解析', () => {
-  const seeded = [...migration.matchAll(/\bTHEN '([^']+)'/g)].map(match => match[1])
-  assert.equal(new Set(seeded).size, 10)
-  for (const key of seeded) {
-    const icon = resolveDeptIcon(key)
-    assert.equal(icon.key, key)
-    assert.match(icon.label, /\p{Script=Han}/u)
-  }
-  assert.equal(resolveDeptIcon('👁️').key, 'eye')
-  assert.equal(resolveDeptIcon('不存在').key, DEPT_ICONS[0].key)
-})
 
 test('白底科室插画保留填色、高光、描边及可辨的色差', () => {
   checkPalette(DEPT_ICONS)
