@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSafeBack } from '@/composables/useSafeBack'
 const back = useSafeBack('/me/records')
+import { ElMessage } from 'element-plus'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -25,6 +26,13 @@ async function load(): Promise<void> {
 onMounted(() => {
   void load()
 })
+async function copyAdvice() {
+  if (!row.value?.advice) return
+  try {
+    await navigator.clipboard.writeText(row.value.advice)
+    ElMessage.success('已复制医嘱')
+  } catch { ElMessage.warning('请长按医嘱复制') }
+}
 function printRecord() { window.print() }
 </script>
 
@@ -66,6 +74,7 @@ function printRecord() { window.print() }
           </template>
         </MedicalRecordSheet>
         <div class="ops">
+          <el-button v-if="row.advice" @click="copyAdvice">复制医嘱</el-button>
           <el-button @click="printRecord">打印病历</el-button>
           <router-link v-if="row.doctorId" :to="{ path: '/book/' + row.doctorId, query: { petId: row.petId } }">预约复诊</router-link>
           <router-link to="/me/records" custom v-slot="{ href, navigate }">
@@ -92,4 +101,5 @@ function printRecord() { window.print() }
 .sk-section { padding-top: 16px; border-top: 1px solid var(--color-hairline-soft); gap: 8px; }
 .ops { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 .ops .el-button { flex: 1; margin: 0; min-width: 120px; }
+@media print { .ops, .back { display: none; } }
 </style>

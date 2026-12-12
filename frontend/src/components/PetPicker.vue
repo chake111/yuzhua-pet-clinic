@@ -23,7 +23,11 @@ defineEmits<{
 }>()
 
 function ageText(p: PetVo): string {
-  return (p.ageMonth == null || (!p.birthday && p.ageMonth === 0)) ? '月龄未填' : `${p.ageMonth} 个月`
+  if (p.ageMonth == null) return '月龄未填'
+  const years = Math.floor(p.ageMonth / 12)
+  const months = p.ageMonth % 12
+  if (!years) return months + ' 个月'
+  return years + ' 岁' + (months ? ' ' + months + ' 个月' : '')
 }
 </script>
 

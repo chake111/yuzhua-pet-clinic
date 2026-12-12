@@ -37,6 +37,9 @@ function toggleNavigation() {
   if (mobile.value) drawer.value = !drawer.value
   else preference.value = !collapsed.value
 }
+function closeOnSelect(event: MouseEvent) {
+  if (mobile.value && event.target instanceof Element && event.target.closest('a, .el-menu-item')) drawer.value = false
+}
 function shortcuts(event: KeyboardEvent) {
   if (event.key === 'Escape') drawer.value = false
   if (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) {
@@ -152,7 +155,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
     <a class="skip-link sr-only" href="#main-content">跳到主内容</a>
     <CommandPalette v-if="palette" :menus="menus" @close="palette = false" />
     <button v-if="mobile && drawer" class="scrim" aria-label="关闭导航" @click="drawer = false" />
-    <aside v-show="!mobile || drawer" class="side"  :class="{ tight: collapsed }">
+    <aside v-show="!mobile || drawer" class="side" @click="closeOnSelect"  :class="{ tight: collapsed }">
       <div class="brand">
         <img class="brand-logo" :src="brandLogo" width="32" height="32" :alt="collapsed ? BRAND.name : ''" />
         <span v-if="!collapsed">{{ BRAND.name }}<small>院务工作台</small></span>
@@ -174,9 +177,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
       </nav>
     </aside>
 
-    <div class="main">
+    <div class="main" :inert="mobile && drawer">
       <header class="top">
-        <el-button text class="fold" :aria-label="collapsed ? '展开导航' : '收起导航'" :aria-expanded="mobile ? drawer : !collapsed" @click="toggleNavigation">
+        <el-button text class="fold" :aria-label="mobile || collapsed ? '展开导航' : '收起导航'" :aria-expanded="mobile ? drawer : !collapsed" @click="toggleNavigation">
           <el-icon :size="18"><Expand v-if="collapsed" /><Fold v-else /></el-icon>
         </el-button>
         <nav class="crumb" aria-label="面包屑">
@@ -209,7 +212,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
       <main id="main-content" class="body" tabindex="-1">
         <div v-if="!detail" class="admin-page-heading"><h1>{{ crumb }}</h1></div>
         <ActiveConsultList v-if="route.name === 'admin-consult-room' && viewport >= 1024" />
-        <router-view :key="route.name === 'admin-schedule' && route.query.batch ? route.fullPath : viewKey" />
+        <router-view :key="viewKey" />
       </main>
     </div>
   </div>

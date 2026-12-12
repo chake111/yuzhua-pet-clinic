@@ -16,6 +16,7 @@ import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
 
+const store = useUserStore()
 const route = useRoute()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('client', id)
@@ -27,7 +28,7 @@ const presence = ref('')
 const viewportHeight = ref<number | null>(null)
 let revision = 0
 
-const closed = computed(() => session.value?.status === 2)
+const closed = computed(() => session.value?.status === 2 || Boolean(session.value?.moderateStatus))
 
 async function revalidate() {
   const version = ++revision
@@ -113,7 +114,7 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', resiz
     <div class="panel" :aria-busy="!session && loading">
       <LoadFailure v-if="!session && failed" @retry="load" />
       <ChatSkeleton v-else-if="!session && loading" shell kind="client" />
-      <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="useUserStore().userId" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
+      <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="store.userId" :session-id="id" kind="client" :closed="closed" :preview-owner="previewOwner"
                     :fetch-messages="consultMessages" :doctor-id="session.doctorId ?? undefined" peer-label="医生"
                     @status-changed="load" @presence-changed="onPresenceChanged" />
       <EmptyState v-else description="找不到这个问诊会话">

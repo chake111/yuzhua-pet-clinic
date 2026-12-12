@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useTableColumns } from '@/composables/useTableColumns'
-const { container, visible, pin } = useTableColumns([['患者', 160], ['操作', 150], ['宠物', 110], ['会话状态', 104], ['最近一条', 220], ['时间', 104], ['症状', 200]])
-import { useRouter } from 'vue-router'
+const { container, visible, pin } = useTableColumns([['患者', 160], ['操作', 150], ['宠物', 110], ['会话状态', 104], ['最近一条', 220], ['时间', 104], ['症状', 180]])
+import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { ConsultSessionVo, Schema } from '@/api/types'
@@ -19,10 +19,14 @@ const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, l
 const tab = ref(ALL)
 const busyId = ref<number | null>(null)
 const router = useRouter()
-const pageNum = ref(1)
+const route = useRoute()
+const pageNum = ref(Math.max(1, Number(route.query.page) || 1))
+if (['0', '1', '2'].includes(String(route.query.status))) tab.value = String(route.query.status)
 const total = ref(0)
 
 async function load(): Promise<void> {
+  const query = { status: tab.value === ALL ? undefined : tab.value, page: pageNum.value > 1 ? pageNum.value : undefined }
+  if (router.resolve({ path: route.path, query }).fullPath !== route.fullPath) void router.replace({ query })
   const page = await loader.run(() =>
     consultSessions({
       pageNum: pageNum.value,
@@ -72,7 +76,8 @@ onBeforeUnmount(() => clearInterval(timer))
     </div>
 
     <div ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-label="问诊会话列表" :aria-busy="loader.loading.value">
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有患者发起问诊' : ''">
           <template #empty>
@@ -95,7 +100,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <el-table-column v-if="visible.has('宠物')" label="宠物" min-width="110">
           <template #default="{ row }">{{ row.petName || '—' }}</template>
         </el-table-column>
-        <el-table-column v-if="visible.has('症状')" label="症状" min-width="200" show-overflow-tooltip>
+        <el-table-column v-if="visible.has('症状')" label="症状" min-width="180" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="row.symptom">{{ row.symptom }}</span>
             <span v-else class="pc-muted">未填写</span>

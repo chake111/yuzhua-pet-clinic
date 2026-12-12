@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { RequestBody } from '@/api/types'
 
@@ -22,7 +22,7 @@ const pwRules: FormRules = {
     { required: true, message: '请输入新密码', trigger: 'blur' },
     { min: 6, max: 20, message: '密码长度需为 6-20 位', trigger: 'blur' }
   ],
-  confirm: [{
+  confirm: [{ required: true, message: '请确认新密码', trigger: 'blur' }, {
     validator: (_r: unknown, v: unknown, cb: (err?: Error) => void) => {
       if (v === pw.newPassword) cb()
       else cb(new Error('两次输入的密码不一致'))
@@ -48,6 +48,9 @@ async function savePw(): Promise<void> {
     pwSaving.value = false
   }
 }
+watch(() => pw.newPassword, () => {
+  if (pw.confirm) void pwRef.value?.validateField('confirm').catch(() => {})
+})
 </script>
 
 <template>

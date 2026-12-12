@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoginScene from '@/components/LoginScene.vue'
 import { ref } from 'vue'
 import { resolveSafeRedirect } from '@/utils/redirect'
 import { useRoute, useRouter } from 'vue-router'
@@ -74,9 +75,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <main id="main-content" class="pc-narrow auth client-shell" tabindex="-1">
-    <div class="pc-card">
-      <h1>注册宠物主人账号</h1>
+  <LoginScene heading="注册宠物主人账号">
       <el-form ref="el" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="submit">
         <el-form-item label="账号" prop="username">
           <el-input v-model.trim="form.username" name="username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="字母开头，4-20 位" clearable @keydown.enter="guardComposing" />
@@ -104,21 +103,11 @@ async function submit(): Promise<void> {
         已有账号？<router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }"  class="lnk">直接登录</router-link>
         <router-link to="/" class="lnk">返回首页</router-link>
       </div>
-    </div>
-  </main>
+  </LoginScene>
 </template>
 
 <style scoped>
-.auth {
-  padding-top: 24px;
-}
 
-h1 {
-  margin: 0 0 16px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-ink);
-}
 
 .go {
   width: 100%;

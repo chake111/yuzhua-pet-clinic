@@ -12,6 +12,7 @@ import { appointmentPage, cancelAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
+import { deriveAppointmentViewState } from '@/domain/appointmentViewState'
 import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/domain/paymentDeadline'
 import StatusChip from '@/components/StatusChip.vue'
 
@@ -39,6 +40,8 @@ const phase = computed(() =>
     hasData: list.value.length > 0
   })
 )
+const cancelling = ref<number>()
+const expanded = ref<number>()
 const payOpen = ref(false)
 const ticketOrder = ref<AppointmentVo | null>(null)
 const now = ref(Date.now())
@@ -85,8 +88,11 @@ function pay(row: AppointmentVo) {
 
 async function cancel(row: AppointmentVo): Promise<void> {
   const orderId = row.id
-  if (!orderId) return
-  const result = await ElMessageBox.prompt('取消原因（选填）', '取消预约', {
+  if (!orderId || cancelling.value) return
+  cancelling.value = orderId
+  try {
+    const tip = row.payStatus === 1 ? '取消后号源会退回，已支付的费用将原路退回。' : '取消后号源会退回，预约作废。'
+    const result = await ElMessageBox.prompt(tip, '取消预约', {
     inputPlaceholder: '取消原因（选填）',
     inputValue: '',
     confirmButtonText: '确认取消',
@@ -95,8 +101,9 @@ async function cancel(row: AppointmentVo): Promise<void> {
   }).catch(() => null)
   if (!result) return
   await cancelAppointment(orderId, { reason: result.value || undefined })
-  ElMessage.success('订单已取消')
-  void load()
+    ElMessage.success('订单已取消')
+    await load()
+  } finally { cancelling.value = undefined }
 }
 
 onMounted(() => {
@@ -116,6 +123,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="wrap">
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <h1 class="pc-title">我的预约</h1>
     <el-tabs v-model="tab" class="tabs" stretch @tab-change="changeTab">
@@ -146,7 +154,7 @@ onBeforeUnmount(() => {
           <header>
             <router-link :to="`/order/${o.id}`" @click.stop><b>{{ o.doctorName }}</b></router-link>
             <span class="pc-muted">{{ o.departmentName }} {{ text(PERIOD, o.period) }}</span>
-            <StatusChip class="st" :tone="tagType(APPT_STATUS, o.status)">{{ text(APPT_STATUS, o.status) }}</StatusChip>
+            <StatusChip class="st" :tone="deriveAppointmentViewState(o, now).statusTone">{{ deriveAppointmentViewState(o, now).statusText }}</StatusChip>
           </header>
 
           <div class="grid">
@@ -156,7 +164,8 @@ onBeforeUnmount(() => {
             <div><i>排队号</i>{{ o.queueNo ? o.queueNo + ' 号' : '—' }}</div>
           </div>
 
-          <p class="sym">{{ o.symptom }}</p>
+          <p class="sym" :class="{ expanded: expanded === o.id }">{{ o.symptom }}</p>
+          <el-button v-if="(o.symptom?.length || 0) > 42" link @click.stop="expanded = expanded === o.id ? undefined : o.id">{{ expanded === o.id ? '收起' : '展开症状' }}</el-button>
 
           <footer @click.stop>
             <div class="money">
@@ -169,7 +178,7 @@ onBeforeUnmount(() => {
                 <el-button tag="a" :href="href" size="small" @click="navigate">详情</el-button>
               </router-link>
               <template v-if="needPay(o)">
-                <el-button size="small" @click="cancel(o)">取消</el-button>
+                <el-button size="small" :loading="cancelling === o.id" @click="cancel(o)">取消</el-button>
                 <el-button size="small" type="primary" :disabled="!canPay(o, now)" @click="pay(o)">{{ canPay(o, now) ? '支付' : '支付已超时' }}</el-button>
               </template>
               <router-link v-if="o.recordId" :to="`/record/${o.recordId}`" custom v-slot="{ href, navigate }">
@@ -238,4 +247,6 @@ header b { overflow-wrap: anywhere; }
 .sk-order-sym { height: 42px; border-radius: var(--radius-sm); }
 .sk-order-act { width: 88px; }
 
+.sym:not(.expanded) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sym.expanded { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; display: block; }
 </style>

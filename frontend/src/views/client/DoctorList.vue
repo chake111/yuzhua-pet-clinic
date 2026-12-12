@@ -89,6 +89,7 @@ onMounted(() => {
 
 <template>
   <div class="pc-narrow doctor-list">
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div class="list-heading">
       <h1 class="pc-title">找医生</h1>

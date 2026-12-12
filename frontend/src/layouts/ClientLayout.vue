@@ -107,9 +107,13 @@ onBeforeUnmount(() => {
 function logout(): void {
   hideMenu()
   store.logout()
-  toast.success('已退出登录')
+  toast.info('已退出登录')
   void router.push('/')
 }
+watch([unread, () => route.fullPath], () => {
+  const heading = document.title.replace(/^\(\d+\) /, '')
+  document.title = unread.value ? '(' + unread.value + ') ' + heading : heading
+}, { flush: 'post' })
 </script>
 
 <template>
@@ -145,7 +149,7 @@ function logout(): void {
             <li class="divided"><button type="button" @click="logout">退出登录</button></li>
           </ul>
         </div>
-        <router-link v-else :to="{ path: '/login', query: { redirect: route.fullPath } }"  class="el-button el-button--primary el-button--small">
+        <router-link v-else :to="{ path: '/login', query: { redirect: route.path === '/' ? undefined : route.fullPath } }"  class="el-button el-button--primary el-button--small">
           <span>登录</span>
         </router-link>
       </div>
@@ -246,6 +250,7 @@ function logout(): void {
 }
 
 .me {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -400,5 +405,9 @@ function logout(): void {
 }
 @media (prefers-reduced-motion: reduce) {
   .tab, .ico, .tab-indicator { transition: none; }
+}
+@media print {
+  .client-shell .top, .client-shell .tabs { display: none; }
+  .client-shell .body { padding: 0; }
 }
 </style>

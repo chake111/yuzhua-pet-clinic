@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 export type ImageViewerOwner = string | symbol | null
 
 export interface ImageViewerState {
+  errorHint: string
   suspended: boolean
   open: boolean
   urls: string[]
@@ -13,12 +14,14 @@ export interface ImageViewerState {
 }
 
 export interface OpenImageViewerOptions {
+  errorHint?: string
   captions?: readonly string[]
   title?: string
   owner?: ImageViewerOwner
 }
 
 const viewer = reactive<ImageViewerState>({
+  errorHint: '',
   suspended: false,
   open: false,
   urls: [],
@@ -38,13 +41,14 @@ const toList = (v: string | readonly string[] | null | undefined): string[] =>
 export function openImageViewer(
   urls: string | readonly string[] | null | undefined,
   index = 0,
-  { captions = [], title = '', owner = null }: OpenImageViewerOptions = {}
+  { captions = [], title = '', owner = null, errorHint = '' }: OpenImageViewerOptions = {}
 ): void {
   const list = toList(urls)
   if (!list.length) return
   triggerEl = typeof document !== 'undefined' && typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement
     ? document.activeElement
     : null
+  viewer.errorHint = errorHint
   viewer.suspended = false
   viewer.urls = list
   viewer.captions = captions.length === list.length ? captions.map((c) => c || '') : list.map(() => '')
@@ -59,6 +63,8 @@ export function closeImageViewer(): void {
   viewer.urls = []
   viewer.captions = []
   viewer.title = ''
+  viewer.errorHint = ''
+  viewer.suspended = false
   viewer.owner = null
   viewer.index = 0
   const el = triggerEl

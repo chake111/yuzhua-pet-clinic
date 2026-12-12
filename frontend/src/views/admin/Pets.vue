@@ -146,7 +146,8 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的宠物' : ''">
           <template #empty>
@@ -202,7 +203,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="open" :before-close="closeOpen" :title="`编辑   ${editing?.name || ''}`" width="640px" top="5vh">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" :title="`编辑   ${editing?.name || ''}`" width="min(640px, 96vw)" top="5vh">
       <el-form :model="form" label-width="86px">
         <el-row :gutter="12">
           <el-col :xs="24" :sm="12"><el-form-item label="昵称" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>

@@ -122,11 +122,13 @@ const preview = (index: number) => openImageViewer(urls.value, index, { title: p
       <el-icon :size="20"><Plus /></el-icon>
       <span>{{ urls.length }}/{{ max }}</span>
     </button>
+    <small class="upload-note pc-muted">JPG、PNG、WebP 或 GIF，单张最多 5 MB</small>
     <input ref="input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" :multiple="max > 1" hidden @change="change" />
   </div>
 </template>
 
 <style scoped>
+.upload-note { flex-basis: 100%; font-size: 12px; }
 .retry { position: absolute; left: 12px; bottom: 4px; background: var(--color-canvas); color: var(--color-ink); border-radius: var(--radius-sm); }
 .img-up { display: flex; flex-wrap: wrap; gap: 8px; }
 .thumb, .add { width: 84px; height: 84px; border-radius: var(--radius-sm); position: relative; }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasRealAllergy } from '@/domain/allergy'
 import { useAdminStore } from '@/stores/admin'
 import ClinicalContext from './components/ClinicalContext.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -16,6 +17,7 @@ import ConsultPanel from '@/components/ConsultPanel.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 
+const store = useAdminStore()
 const route = useRoute()
 const id = Number(route.params.id)
 const previewOwner = resolvePreviewOwner('admin', id)
@@ -26,10 +28,11 @@ const busy = ref(false)
 const finishOpen = ref(false)
 const summary = ref('')
 const detailsOpen = ref(false)
+const clinical = ref<InstanceType<typeof ClinicalContext>>()
 let revision = 0
 const phone = ref(window.innerWidth <= 700)
 const viewportHeight = ref<string | undefined>(undefined)
-const closed = computed(() => session.value?.status === 2)
+const closed = computed(() => session.value?.status === 2 || Boolean(session.value?.moderateStatus))
 
 function resizeLayout(): void {
   phone.value = window.innerWidth <= 700
@@ -59,6 +62,20 @@ async function revalidate() {
   }
 }
 
+function changed(payload: unknown) {
+  const event = payload as {status?: ConsultSessionVo['status']; moderateStatus?: ConsultSessionVo['moderateStatus']}
+  if (session.value) {
+    if (event.status != null) session.value.status = event.status
+    if (event.moderateStatus != null) session.value.moderateStatus = event.moderateStatus
+  }
+  if (event.moderateStatus || event.status === 2) {
+    detailsOpen.value = false
+    finishOpen.value = false
+  }
+  void load()
+  void store.refreshUnread().catch(() => {})
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -85,6 +102,7 @@ async function finish(): Promise<void> {
   busy.value = true
   try {
     await closeConsult(id, { summary: summary.value.trim() })
+    if (session.value) session.value.status = 2
     ElMessage.success('本次问诊已结束')
     finishOpen.value = false
     await load()
@@ -119,7 +137,7 @@ onMounted(() => {
       </div>
       <template v-if="session">
         <el-button text class="details-button" @click="detailsOpen = true"><el-icon><Document /></el-icon>{{ closed ? '资料与小结' : '病情资料' }}</el-button>
-        <el-button v-if="session.status === 0" type="primary" :loading="busy" @click="accept">
+        <el-button v-if="session.status === 0 && !closed" type="primary" :loading="busy" @click="accept">
           接诊
         </el-button>
         <el-button v-if="!closed" :disabled="busy" @click="finishOpen = true">结束问诊</el-button>
@@ -128,12 +146,12 @@ onMounted(() => {
 
     <div class="workspace">
       <section class="panel" aria-label="问诊沟通" :aria-busy="!session && loading">
-        <ClinicalContext v-if="session?.status === 1 && (session.moderateStatus ?? 0) === 0 && session.petId"
+        <ClinicalContext ref="clinical" v-if="session?.status === 1 && (session.moderateStatus ?? 0) === 0 && session.petId"
                          :key="id" :pet-id="session.petId" :session-id="id" />
         <LoadFailure v-if="!session && failed" @retry="load" />
         <ChatSkeleton v-else-if="!session && loading" shell kind="admin" />
-        <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="useAdminStore().user?.id" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
-                      :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="load" />
+        <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="store.user?.id" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
+                      :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="changed" />
         <EmptyState v-else description="找不到这个会话，或它不属于你">
           <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
             <el-button tag="a" :href="href" type="primary" @click="navigate">返回列表</el-button>
@@ -143,6 +161,13 @@ onMounted(() => {
       <el-drawer v-if="session" v-model="detailsOpen" title="病情资料" :direction="phone ? 'btt' : 'rtl'"
                  :size="phone ? 'auto' : '400px'" :style="phone ? { maxHeight: '80dvh', borderRadius: '16px 16px 0 0' } : {}">
         <div id="consult-details" class="details-body">
+          <section v-if="clinical?.pet" class="detail-section">
+            <h2>{{ clinical.pet.species }} · {{ clinical.pet.breed || '品种未填' }}</h2>
+            <p>{{ clinical.pet.ageMonth == null ? '月龄未填' : clinical.pet.ageMonth + ' 个月' }} · {{ clinical.pet.weight == null ? '体重未填' : clinical.pet.weight + ' kg' }}</p>
+            <p :class="{ allergy: hasRealAllergy(clinical.pet.allergy) }">过敏史 · {{ clinical.pet.allergy?.trim() || '未填写，请核实' }}</p>
+            <p>既往病史 · {{ clinical.pet.medicalHistory || '未填写' }}</p>
+            <el-button link @click="clinical.showHistory()">查看既往病历</el-button>
+          </section>
           <section v-if="session.summary" class="detail-section summary">
             <h2>问诊小结</h2>
             <p>{{ session.summary }}</p>
@@ -178,6 +203,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.detail-section .allergy { color: var(--color-danger); font-weight: 600; }
 .consult-page { display: flex; flex-direction: column; height: calc(var(--chat-viewport, 100dvh) - 104px); min-height: 0; gap: 14px; background: var(--color-canvas); }
 .head { display: flex; align-items: center; gap: 12px; flex-shrink: 0; flex-wrap: wrap; min-height: 44px; }
 .head .el-button { margin: 0; }

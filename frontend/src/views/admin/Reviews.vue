@@ -2,7 +2,8 @@
 import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
 import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import EmptyState from '@/components/EmptyState.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { readFilters } from '@/domain/adminFilters'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, ReviewVo, Schema } from '@/api/types'
@@ -34,7 +35,8 @@ const phase = computed(() => resolveViewPhase({
 }))
 const doctors = ref<DoctorOption[]>([])
 const unanswered = ref(route.query.replied === 'false')
-const q = reactive<ReviewFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
+const defaults: ReviewFilterState = { pageNum: 1, pageSize: 20, doctorId: null, status: null }
+const q = reactive({ ...defaults })
 const filters = useRouteQuerySync(q)
 // 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: ReviewFilterState = { ...q }
@@ -59,6 +61,17 @@ async function load(): Promise<void> {
   rows.value = page.records
   total.value = page.total
 }
+
+watch(() => route.query, query => {
+  if (route.path !== '/admin/reviews') return
+  const next = { ...defaults, ...readFilters(defaults, query) }
+  const pending = query.replied === 'false'
+  if (pending === unanswered.value && next.status === applied.status && next.doctorId === applied.doctorId && next.pageNum === q.pageNum) return
+  Object.assign(q, next)
+  unanswered.value = pending
+  applied = { ...q }
+  void load()
+})
 
 function search(): void {
   applied = { ...q }
@@ -153,7 +166,8 @@ const closeOpen = useDialogDirtyGuard(open, () => reply.value)
     </div>
 
     <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <template v-else-if="phase === 'initial'">
         <div v-for="i in 4" :key="i" class="pc-card sk-card sk-rev" aria-hidden="true">
           <div class="sk-row">
@@ -227,7 +241,7 @@ const closeOpen = useDialogDirtyGuard(open, () => reply.value)
     <el-pagination v-if="phase !== 'failed' && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                    :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
 
-    <el-dialog v-model="open" :before-close="closeOpen" title="回复评价" width="520px">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" title="回复评价" width="min(520px, 96vw)">
       <p v-if="editing" class="quote">{{ editing.content || '（用户未填写内容）' }}</p>
       <el-input v-model="reply" type="textarea" :rows="4" maxlength="300" show-word-limit
                 placeholder="请输入回复，将公开展示在医生主页" />

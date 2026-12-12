@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSafeBack } from '@/composables/useSafeBack'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -31,6 +32,10 @@ const phase = computed(() =>
     hasData: Boolean(doctor.value)
   })
 )
+const back = useSafeBack('/doctors')
+const reviewHeading = ref<HTMLElement>()
+const reviewLoading = ref(false)
+let reviewRequest = 0
 const reviewsFailed = ref(false)
 const slots = ref<ScheduleVo[]>([])
 const reviews = ref<ReviewVo[]>([])
@@ -106,13 +111,19 @@ function onCtaClick(
 }
 
 async function loadReviews(): Promise<void> {
+  const current = ++reviewRequest
+  reviewLoading.value = true
   reviewsFailed.value = false
   try {
     const page = await doctorReviews(id, { pageNum: reviewPage.value, pageSize: 5 })
+    if (current !== reviewRequest) return
+    reviewHeading.value?.scrollIntoView({ block: 'start' })
     reviews.value = page.records
     reviewTotal.value = page.total
   } catch {
-    reviewsFailed.value = true
+    if (current === reviewRequest) reviewsFailed.value = true
+  } finally {
+    if (current === reviewRequest) reviewLoading.value = false
   }
 }
 
@@ -146,6 +157,7 @@ async function load(): Promise<void> {
 
 <template>
   <div class="pc-narrow has-cta doctor-detail" :aria-busy="loader.loading.value">
+    <el-button link @click="back">← 返回</el-button>
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div v-else-if="phase === 'initial'" class="sk-detail" aria-hidden="true">
       <div class="pc-card sk-card sk-prof">
@@ -233,7 +245,7 @@ async function load(): Promise<void> {
                       @click="goBook(s)">
                 <span class="pd">{{ text(PERIOD, s.period) }}</span>
                 <span class="tm">{{ s.startTime?.slice(0, 5) }}–{{ s.endTime?.slice(0, 5) }}</span>
-                <span class="rm">{{ slotState(s) }}</span>
+                <span class="rm">{{ slotState(s) }}<span v-if="bookable(s)" aria-hidden="true"> ›</span></span>
               </button>
             </div>
           </Transition>
@@ -247,10 +259,10 @@ async function load(): Promise<void> {
       <p class="intro">{{ doctor.introduction || '这位医生还没有填写简介。' }}</p>
 
       <div class="sec">
-        <h2>就诊评价</h2>
+        <h2 ref="reviewHeading">就诊评价</h2>
         <span class="pc-muted">{{ Number(doctor.rating || 0).toFixed(1) }} · {{ reviewTotal }} 条</span>
       </div>
-      <div class="revs">
+      <div class="revs" :aria-busy="reviewLoading" :class="{ 'pc-refreshing': reviewLoading }">
         <article v-for="r in reviews" :key="r.id" class="rev">
           <div class="rev-h">
             <el-avatar :size="32" :src="r.userAvatar" alt="">{{ r.userNickname?.[0] }}</el-avatar>

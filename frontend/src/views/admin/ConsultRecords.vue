@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTableColumns } from '@/composables/useTableColumns'
-const { container, visible, pin } = useTableColumns([['宠物', 90], ['操作', 220], ['状态', 90], ['宠物主人', 140], ['接诊医生', 90], ['处置', 104], ['最近消息', 150], ['症状', 180]])
+const { container, visible, pin } = useTableColumns([['宠物', 90], ['操作', 220], ['状态', 90], ['宠物主人', 140], ['接诊医生', 90], ['处置', 104], ['最近消息', 150], ['症状', 160]])
 import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -189,7 +189,8 @@ onMounted(() => { void load() })
         <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的会话' : ''">
           <template #empty>
@@ -206,7 +207,7 @@ onMounted(() => { void load() })
         </el-table-column>
         <el-table-column label="宠物" min-width="90" prop="petName" />
         <el-table-column v-if="visible.has('接诊医生')" label="接诊医生" min-width="90" prop="doctorName" />
-        <el-table-column v-if="visible.has('症状')" label="症状" min-width="180">
+        <el-table-column v-if="visible.has('症状')" label="症状" min-width="160">
           <template #default="{ row }">
             <span class="pc-muted">{{ row.symptom || '—' }}</span>
           </template>

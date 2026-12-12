@@ -41,6 +41,7 @@ export function useFormDraft<T extends object>(form: T, subject: string, id?: nu
     timer = setTimeout(flush, 500)
   }, { deep: true })
   function leave() {
+    if (token !== getToken(kind)) return true
     flush()
     return !dirty() || window.confirm('有未提交的修改，确定离开？')
   }

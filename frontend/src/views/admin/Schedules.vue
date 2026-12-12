@@ -5,7 +5,7 @@ import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
 import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { useRoute } from 'vue-router'
 import { previewBatch } from '@/domain/batchPreview'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { DoctorVo, ScheduleVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
@@ -110,13 +110,38 @@ const blankBatch = (): BatchDraft => ({
 })
 const batch = reactive<BatchDraft>(blankBatch())
 
+function showBatch() {
+  if (batchOpen.value) return
+  Object.assign(batch, blankBatch(), { doctorId: q.doctorId || doctors.value[0]?.id || null })
+  batchOpen.value = true
+}
+watch(() => route.query.batch, flag => {
+  if (flag !== '1') return
+  showBatch()
+  filters.sync({ start: appliedRange[0], end: appliedRange[1] })
+})
+
 const periodRange = (v: number) => getPeriodRange(v)
 const periodError = (p: SchedulePeriodItem): string => getPeriodError(p, text(PERIOD, p.period))
 const periodTime = (v: number) => getPeriodDefaultTimes(v)
 
+async function allSlots(query: Parameters<typeof schedulePage>[0]) {
+  const params = { ...query, pageSize: 100 }
+  const first = await schedulePage({ ...params, pageNum: 1 })
+  const records = [...first.records]
+  for (let pageNum = 2; pageNum <= Math.ceil(first.total / params.pageSize); pageNum++) {
+    const next = await schedulePage({ ...params, pageNum })
+    if (next.total !== first.total) throw new Error('排班数据已变化，请刷新')
+    records.push(...next.records)
+  }
+  if (new Set(records.map(slot => slot.id)).size !== first.total) throw new Error('排班数据已变化，请刷新')
+  return { ...first, records }
+}
+
 async function load(): Promise<void> {
   filters.sync({ start: appliedRange[0], end: appliedRange[1] })
-  const page = await loader.run(() => schedulePage({
+  const request = matrix.value ? allSlots : schedulePage
+  const page = await loader.run(() => request({
     pageNum: q.pageNum,
     pageSize: q.pageSize,
     ascending: true,
@@ -129,6 +154,15 @@ async function load(): Promise<void> {
   selected.value = []
   rows.value = page.records
   total.value = page.total
+}
+
+function changeView() {
+  matrix.value = !matrix.value
+  rows.value = []
+  total.value = 0
+  selected.value = []
+  loader.reset()
+  search()
 }
 
 function reset() {
@@ -206,18 +240,16 @@ async function submit(): Promise<void> {
   }
 }
 
+const planned = computed(() => {
+  try {
+    const result = previewBatch(batch, [])
+    return '计划 ' + result.created + ' 个时段，共 ' + result.total + ' 个号。提交前将核查重复排班。'
+  } catch { return '请先选择日期范围，最多 90 天' }
+})
 async function preview() {
   const snapshot = JSON.stringify(batch)
-  const rows: ScheduleVo[] = []
-  let pageNum = 1
-  const query = { doctorId: batch.doctorId!, start: batch.startDate, end: batch.endDate, pageSize: 100 }
   previewBatch(batch, [])
-  while (true) {
-    const page = await schedulePage({ ...query, pageNum })
-    rows.push(...page.records)
-    if (rows.length >= page.total) break
-    if (!page.records.length || pageNum++ >= 3) throw new Error('预览数据已变化，请重试')
-  }
+  const { records: rows } = await allSlots({ doctorId: batch.doctorId!, start: batch.startDate, end: batch.endDate })
   const summary = previewBatch(batch, rows)
   const ok = await ElMessageBox.confirm(
     '预计新增 ' + summary.created + ' 个时段，共 ' + summary.total + ' 个号，跳过 ' + summary.skipped + ' 个重复时段。最终以提交结果为准。',
@@ -321,7 +353,7 @@ async function del(row: ScheduleVo): Promise<void> {
 }
 
 onMounted(() => {
-  if (openBatchInitially) batchOpen.value = true
+  if (openBatchInitially) showBatch()
   void doctorPage({ pageNum: 1, pageSize: 100 })
     .then((p) => { doctors.value = p.records.filter((d): d is DoctorOption => d.id != null) })
     .catch(() => {})
@@ -340,19 +372,20 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
       <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w120">
         <el-option v-for="o in options(WORK_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-date-picker v-model="range" :shortcuts="shortcuts" type="daterange" value-format="YYYY-MM-DD" clearable
+      <el-date-picker v-model="range" @change="search" :shortcuts="shortcuts" type="daterange" value-format="YYYY-MM-DD" clearable
                       start-placeholder="排班开始日期" end-placeholder="排班结束日期" class="w250" />
-      <el-button @click="matrix = !matrix; search()">{{ matrix ? '返回列表' : '周排班' }}</el-button>
+      <el-button @click="changeView">{{ matrix ? '返回列表' : '周排班' }}</el-button>
       <el-button v-if="!matrix" :disabled="!selected.length || busy" @click="stopSelected">批量停诊</el-button>
       <el-button @click="reset">重置</el-button>
       <el-button :loading="loading" @click="search">查询</el-button>
       <div class="sp" />
-      <el-button @click="batchOpen = true; Object.assign(batch, blankBatch(), { doctorId: q.doctorId || doctors[0]?.id || null })">
+      <el-button @click="showBatch">
         批量排班
       </el-button>
       <el-button type="primary" @click="openCreate">新建时段</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-schedules-summary" :aria-busy="loading">
@@ -413,11 +446,11 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-if="total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
+      <el-pagination v-if="!matrix && total > q.pageSize" v-model:current-page="q.pageNum" :page-size="q.pageSize"
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="editOpen" :before-close="closeEditOpen" :title="editing ? '调整排班' : '新建时段'" width="480px">
+    <el-dialog :close-on-click-modal="false" v-model="editOpen" :before-close="closeEditOpen" :title="editing ? '调整排班' : '新建时段'" width="min(480px, 96vw)">
       <el-form :model="form" label-width="86px">
         <h2 class="form-section">医生与就诊安排</h2>
         <el-form-item label="医生" required>
@@ -465,7 +498,7 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
       </template>
     </el-dialog>
 
-    <el-dialog v-model="batchOpen" :before-close="closeBatchOpen" title="批量排班" width="620px" top="6vh">
+    <el-dialog v-model="batchOpen" :close-on-click-modal="false" :before-close="closeBatchOpen" title="批量排班" width="min(620px, 96vw)" top="6vh">
       <el-form :model="batch" label-width="100px">
         <el-form-item label="医生" required>
           <el-select v-model="batch.doctorId" filterable class="full">
@@ -507,6 +540,7 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
         </el-form-item>
       </el-form>
       <template #footer>
+        <p class="pc-muted" role="status">{{ planned }}</p>
         <el-button @click="closeBatchOpen">取消</el-button>
         <el-button type="primary" :loading="busy" @click="submitBatch">生成排班</el-button>
       </template>

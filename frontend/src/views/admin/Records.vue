@@ -79,6 +79,7 @@ onMounted(() => {
       <el-button :loading="loading" @click="search">查询</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-records-summary" :aria-busy="loading">

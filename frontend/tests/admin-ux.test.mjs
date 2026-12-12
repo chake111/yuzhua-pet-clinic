@@ -5,7 +5,7 @@ import { previewBatch } from '../src/domain/batchPreview.ts'
 import { readFilters } from '../src/domain/adminFilters.ts'
 
 test('宽表按优先级保留列，450–1800 px 无溢出', () => {
-  const tables = [[120,88,110,112,170,100,170,112,150],[140,220,90,90,104,90,150,180],[130,170,90,110,240,110,80,70],[120,180,150,180,150,92,100,92],[160,150,110,104,220,104,200]]
+  const tables = [[120,88,110,112,170,100,170,112,150],[140,220,90,90,104,90,150,160],[130,170,90,110,240,110,80,70],[120,180,150,180,150,92,100,92],[160,150,110,104,220,104,180]]
   for (const widths of tables) {
     const cols = widths.map((width,i)=>({width,key:String(i)}))
     for (let w=450;w<=1800;w++) {

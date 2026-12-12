@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
+import { useRoute } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import type { ScheduleVo, Schema } from '@/api/types'
@@ -32,9 +34,17 @@ const groups = computed(() =>
 )
 const slotState = (row: ScheduleVo) => resolveScheduleSlotState(row, now.value, slotEnded)
 const weekday = (date: string): string => weekdayLabel(date, 'long')
+const filters = useRouteQuerySync(q)
+const initial = useRoute().query
+if (typeof initial.start === 'string' && typeof initial.end === 'string') q.days = [initial.start, initial.end]
+function resetFilters() {
+  filters.reset()
+  search()
+}
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load(): Promise<void> {
+  filters.sync({ start: q.days?.[0], end: q.days?.[1] })
   const page = await loader.run(() =>
     schedulePage({
       pageNum: q.pageNum,
@@ -70,6 +80,8 @@ onBeforeUnmount(() => {
         <el-date-picker v-model="q.days" type="daterange" value-format="YYYY-MM-DD"
                         start-placeholder="开始日期" end-placeholder="结束日期" aria-label="出诊日期范围" @change="search" />
       </div>
+      <el-button @click="resetFilters">重置</el-button>
+      <el-button :loading="loader.loading.value" @click="load">刷新</el-button>
       <el-button-group>
         <el-button v-for="n in [1, 7, 14]" :key="n" @click="q.days = [clinicToday(), addClinicDays(clinicToday(), n - 1)]; search()">{{ n === 1 ? '今天' : '未来 ' + n + ' 天' }}</el-button>
       </el-button-group>
@@ -112,6 +124,7 @@ onBeforeUnmount(() => {
             <ul class="slots">
               <li v-for="row in group.list" :key="row.id" class="slot-row">
                 <div class="slot-time">
+                  <router-link :to="{ path: '/admin/appointments', query: { day: row.workDate } }">当日预约</router-link>
                   <span class="period">{{ text(PERIOD, row.period) }}</span>
                   <strong>{{ row.startTime?.slice(0, 5) }} – {{ row.endTime?.slice(0, 5) }}</strong>
                 </div>

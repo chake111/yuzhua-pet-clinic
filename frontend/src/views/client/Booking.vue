@@ -47,6 +47,8 @@ const paidOrder = ref<AppointmentVo | null>(null)
 // 原因: 同一次下单意图与网络失败后的原样重试共用同一个幂等键，防止服务端二次占号
 const idemKey = ref(newIdempotencyKey())
 const days = ref(route.query.scheduleId ? 30 : 7)
+const slotsBusy = ref(false)
+let slotVersion = 0
 const selectedDate = ref('')
 const errors = reactive<Record<ErrorField, string>>({ scheduleId: '', petId: '', symptom: '' })
 const petSection = ref<HTMLElement | null>(null)
@@ -146,9 +148,11 @@ watch(nowTick, () => {
   }
 })
 
-function petSaved(id?: number) {
-  if (id) form.petId = id
-  void loadPets(true)
+function petSaved(pet?: PetVo) {
+  if (!pet) return void loadPets(true)
+  myPets.value = [pet, ...myPets.value.filter(row => row.id !== pet.id)]
+  form.petId = pet.id
+  petsFailed.value = false
 }
 
 async function loadPets(keep = false): Promise<void> {
@@ -165,7 +169,15 @@ async function loadPets(keep = false): Promise<void> {
 }
 
 async function reloadSlots(): Promise<void> {
-  slotList.value = (await doctorSchedules(doctorId, { days: days.value })) || []
+  const version = ++slotVersion
+  slotsBusy.value = true
+  try {
+    const slots = await doctorSchedules(doctorId, { days: days.value })
+    if (version !== slotVersion) return
+    slotList.value = slots || []
+  } finally {
+    if (version === slotVersion) slotsBusy.value = false
+  }
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     form.scheduleId = null
     errors.scheduleId = '原选时段已不可预约，请重新选择'
@@ -189,7 +201,7 @@ function validateBeforeSubmit(): ErrorField | undefined {
 }
 
 async function submit(): Promise<void> {
-  if (uploadPending.value) return
+  if (uploadPending.value || slotsBusy.value) return
   if (busy.value || loader.loading.value) return
   if (paidOrder.value) {
     await router.replace(`/order/${paidOrder.value.id}`)
@@ -213,8 +225,12 @@ async function submit(): Promise<void> {
     // 原因: 下单成功后即结束当前意图并换新键，避免后续新单复用旧键命中已完成预约
     idemKey.value = newIdempotencyKey()
     payOpen.value = true
-  } catch {
-    // 原因: 请求层已提示失败原因，此处保留表单输入与当前幂等键供重试
+  } catch (error) {
+    if (error instanceof Error && /停诊|号源|已满|约满|时段/.test(error.message)) {
+      await reloadSlots().catch(() => {})
+      errors.scheduleId = error.message
+      await focusError('scheduleId')
+    }
   } finally {
     busy.value = false
   }
@@ -255,6 +271,10 @@ async function load(): Promise<void> {
   doctor.value = d
   draft.start()
   if (!pickedPet.value) form.petId = null
+  if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
+    errors.scheduleId = '草稿中的时段已不可预约，请重新选择'
+    form.scheduleId = null
+  }
   if (picked.value?.workDate) selectedDate.value = picked.value.workDate
   if (d && d.status !== 1) form.scheduleId = null
 }
@@ -314,7 +334,7 @@ async function load(): Promise<void> {
 
     <!-- 原因: 排班时段会被其他用户抢占且多数入口已带号进来，置于首位优先确认 -->
     <section ref="scheduleSection" class="pc-card blk" :class="{ invalid: errors.scheduleId }" tabindex="-1">
-      <h2 class="bh-t">就诊时段</h2>
+      <h2 class="bh-t">就诊时段 <el-button link :loading="slotsBusy" @click="reloadSlots()">刷新号源</el-button></h2>
       <el-button-group aria-label="排班日期范围">
         <el-button v-for="n in [7, 14, 30]" :key="n" size="small" :aria-pressed="days === n"
                    :type="days === n ? 'primary' : 'default'" @click="days = n; reloadSlots()">{{ n }} 天</el-button>
@@ -381,10 +401,10 @@ async function load(): Promise<void> {
           <b>{{ money(amount) }}</b>
         </p>
       </div>
-      <el-button type="primary" size="large" class="go" :loading="busy" :disabled="uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>
+      <el-button type="primary" size="large" class="go" :loading="busy" :disabled="slotsBusy || uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>
     </div>
 
-    <PetForm v-model="petOpen" @saved="petSaved" />
+    <PetForm compact v-model="petOpen" @saved="petSaved" />
 
     <PaymentTicket v-model="payOpen" :order="paidOrder" @closed="leavePayment" />
     </template>

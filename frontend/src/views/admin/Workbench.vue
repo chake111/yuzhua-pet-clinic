@@ -8,7 +8,8 @@ import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import type { AppointmentVo, MedicalRecordForm, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
-import { accept, appointmentDetail, finish, recordOfAppointment, saveRecord } from '@/api/admin'
+import { clinicToday, addClinicDays, clinicDateToLocalDate } from '@/utils/clinicTime'
+import { accept, appointmentPage, appointmentDetail, finish, recordOfAppointment, saveRecord } from '@/api/admin'
 import { APPT_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
@@ -34,6 +35,8 @@ const FORM_KEYS: readonly (keyof WorkbenchFormState)[] = [
 ]
 
 const route = useRoute()
+const returnTo = computed(() => typeof route.query.returnTo === 'string' &&
+  /^\/admin\/(appointments|reviews)(\?|$)/.test(route.query.returnTo) ? route.query.returnTo : '/admin/appointments')
 const id = computed(() => Number(route.params.orderId))
 const order = ref<AppointmentVo | null>(null)
 const loader = createViewLoader(true)
@@ -63,6 +66,7 @@ const dirty = computed(() => snapshot() !== baseline.value)
 const saveState = computed(() => {
   if (action.value === 'save') return '正在保存…'
   if (action.value === 'finish') return '正在结束就诊…'
+  if (uploadPending.value) return '请完成图片上传或移除未上传的图片'
   if (dirty.value) return '有未保存修改'
   return saved.value ? '病历已保存' : '病历尚未填写'
 })
@@ -134,7 +138,7 @@ async function save(): Promise<void> {
 }
 
 async function doFinish(mode: 'save' | 'discard' | 'finish'): Promise<void> {
-  if (!order.value || busy.value || order.value.status !== 1) return
+  if (!order.value || busy.value || uploadPending.value || order.value.status !== 1) return
   action.value = 'finish'
   const discarded = snapshot()
   try {
@@ -160,19 +164,20 @@ async function doFinish(mode: 'save' | 'discard' | 'finish'): Promise<void> {
 }
 
 async function confirmLeave(): Promise<boolean> {
+  if (canRecord.value && !draft.active()) return true
   if (busy.value) {
     ElMessage.warning('正在处理，请稍候再离开')
     return false
   }
-  if (!dirty.value) return true
-  return ElMessageBox.confirm('病历有未保存的修改，离开后将丢失。确定离开？', '离开接诊工作台', {
+  if (!dirty.value && !uploadPending.value) return true
+  return ElMessageBox.confirm(uploadPending.value ? '还有图片未上传成功，确定放弃并离开？' : '病历有未保存的修改，离开后将丢失。确定离开？', '离开接诊工作台', {
     type: 'warning', confirmButtonText: '放弃修改并离开', cancelButtonText: '继续编辑',
     closeOnClickModal: false
   }).then(() => { draft.saved(); draft.suspend(); return true }).catch(() => false)
 }
 
 function beforeUnload(event: BeforeUnloadEvent): void {
-  if (!draft.active() || (!dirty.value && !busy.value)) return
+  if (!draft.active() || (!dirty.value && !busy.value && !uploadPending.value)) return
   event.preventDefault()
   event.returnValue = ''
 }
@@ -193,11 +198,62 @@ watch(id, () => {
 function onShortcut(event: KeyboardEvent) {
   if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's' || event.isComposing) return
   event.preventDefault()
+  if (uploadPending.value) return ElMessage.warning('请先完成图片上传或移除未上传的图片')
   if (canRecord.value && !busy.value && dirty.value && !finishOpen.value) void save()
+}
+const queueOpen = ref(false)
+const queue = ref<AppointmentVo[]>([])
+const queueBusy = ref(false)
+const queuePage = ref(1)
+const queueTotal = ref(0)
+const queueStatus = ref<0 | 1>(0)
+let queueRevision = 0
+async function loadQueue() {
+  const version = ++queueRevision
+  queueBusy.value = true
+  queueOpen.value = true
+  try {
+    const page = await appointmentPage({
+      start: clinicToday(), end: clinicToday(), status: queueStatus.value, payStatus: 1,
+      pageNum: queuePage.value, pageSize: 10
+    })
+    if (version !== queueRevision) return
+    queue.value = page.records
+    queueTotal.value = page.total
+  } catch {
+    if (version === queueRevision) queue.value = []
+  } finally {
+    if (version === queueRevision) queueBusy.value = false
+  }
+}
+
+const followups = [3, 7, 14, 30].map((n, i) => ({
+  text: ['3 天后', '1 周后', '2 周后', '30 天后'][i]!,
+  value: () => clinicDateToLocalDate(addClinicDays(clinicToday(), n))
+}))
+const pastDate = (date: Date) => date < clinicDateToLocalDate(clinicToday())
+
+function quoteSymptom() {
+  if (!order.value?.symptom) return
+  const next = [form.chiefComplaint.trim(), order.value.symptom].filter(Boolean).join('\n')
+  if (next.length > 500) return ElMessage.warning('引用后超过 500 字，请先精简主诉')
+  form.chiefComplaint = next
+}
+
+const advicePhrases = [
+  ['饮食记录', '请记录每日进食和饮水情况。'],
+  ['复诊', '请按预约日期复诊，并携带检查报告。'],
+  ['用药', '请按处方规定的时间和剂量用药。'],
+  ['随诊', '如症状加重或出现新的异常，请及时联系医院。']
+] as const
+function appendAdvice(phrase: string) {
+  const next = [form.advice.trim(), phrase].filter(Boolean).join('\n')
+  if (next.length > 500) return ElMessage.warning('医嘱最多 500 字，请先精简内容')
+  form.advice = next
 }
 function addTemplate() {
   if (form.physicalExam.trim()) return
-  form.physicalExam = '体温（℃）\n心率（次/分）\n呼吸（次/分）\n查体所见\n'
+  form.physicalExam = '精神状态\n体温（℃）\n心率（次/分）\n呼吸（次/分）\n查体所见\n'
 }
 
 onMounted(() => {
@@ -260,6 +316,7 @@ onBeforeUnmount(() => {
       <div class="patient-line">
         <b>{{ order.petName || '未命名宠物' }}</b>
         <span>{{ order.petSpecies }} · {{ order.petBreed || '品种未填' }}</span>
+        <el-button link @click="loadQueue">今日队列</el-button>
         <span class="owner">主人 {{ order.userNickname || '未命名用户' }} · {{ order.userPhone || '电话未填' }}</span>
       </div>
       <ClinicalContext v-if="order.status === 1 && order.petId" :key="id" :pet-id="order.petId" :appointment-id="id" />
@@ -274,18 +331,21 @@ onBeforeUnmount(() => {
         <el-collapse-transition>
           <div v-show="symptomsOpen" id="symptoms-content">
             <p class="sym">{{ order.symptom || '未填写病情描述' }}</p>
+          <el-button v-if="canRecord && order.symptom" link :disabled="busy || form.chiefComplaint.includes(order.symptom)" @click="quoteSymptom">引用至主诉</el-button>
             <ImageGallery v-if="imgs.length" class="pics" :urls="imgs" :size="76" label="病情描述附图" />
           </div>
         </el-collapse-transition>
       </section>
-      <fieldset class="record-fields" :disabled="uploadPending || busy || !canRecord">
-        <el-form :model="form" label-position="top" :disabled="uploadPending || busy || !canRecord">
+      <fieldset class="record-fields" :disabled="busy || !canRecord">
+        <el-form :model="form" label-position="top" :disabled="busy || !canRecord">
         <section class="record-section" aria-labelledby="exam-title">
           <h2 id="exam-title">问诊与检查</h2>
           <div class="field-pair">
           <el-form-item label="主诉"><el-input v-model="form.chiefComplaint" type="textarea" :rows="2" maxlength="500" /></el-form-item>
-          <el-button v-if="canRecord && !form.physicalExam" link @click="addTemplate">插入体检模板</el-button>
-          <el-form-item label="体格检查" ><el-input v-model="form.physicalExam" type="textarea" :rows="2" maxlength="500" /></el-form-item>
+          <div>
+            <el-form-item label="体格检查"><el-input v-model="form.physicalExam" type="textarea" :rows="2" maxlength="500" /></el-form-item>
+            <el-button v-if="canRecord && !form.physicalExam" link @click="addTemplate">插入体检模板</el-button>
+          </div>
           </div>
         </section>
         <section class="record-section" aria-labelledby="diagnosis-title">
@@ -301,11 +361,17 @@ onBeforeUnmount(() => {
         </section>
         <section class="record-section" aria-labelledby="advice-title">
           <h2 id="advice-title">医嘱</h2>
-          <el-form-item label="照护与复诊建议"><el-input v-model="form.advice" type="textarea" :rows="2" maxlength="500" placeholder="饮食、复诊、注意事项" /></el-form-item>
+          <div>
+            <el-form-item label="照护与复诊建议"><el-input v-model="form.advice" type="textarea" :rows="2" maxlength="500" placeholder="饮食、复诊、注意事项" /></el-form-item>
+            <div v-if="canRecord" class="advice-tools">
+              <el-button v-for="[label, phrase] in advicePhrases" :key="label" link :title="phrase"
+                         :disabled="form.advice.includes(phrase)" @click="appendAdvice(phrase)">{{ label }}</el-button>
+            </div>
+          </div>
         </section>
         <div class="record-extras">
           <el-form-item label="建议复诊日期">
-            <el-date-picker v-model="form.nextVisitDate" type="date" value-format="YYYY-MM-DD" placeholder="选填" class="full" />
+            <el-date-picker v-model="form.nextVisitDate" :disabled-date="pastDate" :shortcuts="followups" type="date" value-format="YYYY-MM-DD" placeholder="选填" class="full" />
           </el-form-item>
           <el-form-item label="检查影像">
             <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" kind="admin" />
@@ -320,18 +386,34 @@ onBeforeUnmount(() => {
         </router-link>
       </div>
       <footer class="record-toolbar">
+        <router-link :to="returnTo">返回列表</router-link>
         <span class="save-state" :class="{ unsaved: dirty, saved: saved && !dirty && !busy }" role="status">{{ canRecord ? saveState : '接诊后可填写病历' }}</span>
         <div class="rec-ops">
           <router-link v-if="recordId && !dirty" :to="'/admin/record/' + recordId + '?print=1'" target="_blank" rel="noopener">打印病历</router-link>
           <el-button v-if="canAccept"  type="primary" :loading="action === 'accept'" :disabled="uploadPending || busy" @click="doAccept">开始接诊</el-button>
           <el-button v-else-if="order.status === 0" disabled>预约未支付</el-button>
           <el-button v-if="order.status === 1" :disabled="uploadPending || busy" @click="finishOpen = true">结束就诊</el-button>
-          <el-button v-if="canRecord" type="primary" :loading="action === 'save'" :disabled="uploadPending || busy || (saved && !dirty)" @click="save">保存病历</el-button>
+          <el-button v-if="canRecord" title="Ctrl / Cmd + S 保存" aria-keyshortcuts="Control+s Meta+s" type="primary" :loading="action === 'save'" :disabled="uploadPending || busy || (saved && !dirty)" @click="save">保存病历</el-button>
         </div>
       </footer>
     </article>
 
-    <el-dialog v-model="finishOpen" title="结束本次就诊" width="540px" :show-close="!busy"
+    <el-drawer v-model="queueOpen" title="今日队列" size="min(400px, 100vw)" append-to-body>
+      <el-radio-group v-model="queueStatus" @change="queuePage = 1; loadQueue()">
+        <el-radio-button :value="0">待接诊</el-radio-button>
+        <el-radio-button :value="1">就诊中</el-radio-button>
+      </el-radio-group>
+      <div v-loading="queueBusy">
+        <router-link v-for="visit in queue" :key="visit.id" class="queue-row"
+                     :to="{ path: '/admin/workbench/' + visit.id, query: { returnTo } }" @click="queueOpen = false">
+          {{ visit.startTime?.slice(0, 5) }} · {{ visit.queueNo }} 号 · {{ visit.petName }}
+        </router-link>
+        <p v-if="!queue.length && !queueBusy">当前没有候诊记录</p>
+      </div>
+      <el-pagination v-if="queueTotal > 10" v-model:current-page="queuePage" :page-size="10" :total="queueTotal"
+                     layout="prev, pager, next" @current-change="loadQueue" />
+    </el-drawer>
+    <el-dialog v-model="finishOpen"  title="结束本次就诊" width="min(540px, 95vw)" :show-close="!busy"
                :close-on-click-modal="!busy" :close-on-press-escape="!busy">
       <p v-if="dirty" class="finish-tip">病历有未保存的修改。可以保存后结束，或放弃本次修改后结束。</p>
       <p v-else class="finish-tip">{{ saved ? '确认结束本次就诊？病历之后仍可修订。' : '病历尚未填写，结束后仍可补写。确认结束本次就诊？' }}</p>
@@ -347,6 +429,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.queue-row { display: block; padding: 14px 0; border-bottom: 1px solid var(--color-hairline); }
+.advice-tools { display: flex; flex-wrap: wrap; margin-top: 6px; }
+.record-toolbar { box-shadow: var(--shadow-bar); }
 .record-sheet { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 36px 0; background: var(--color-canvas); border: 1px solid var(--color-hairline); animation: sheet-in .24s var(--ease); }
 .sk-sheet { animation: none; pointer-events: none; }
 .sk-head-col { width: 240px; gap: 8px; }

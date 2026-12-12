@@ -39,6 +39,7 @@ function edit(p: PetVo): void {
   open.value = true
 }
 
+const deleting = ref<number>()
 async function del(p: PetVo): Promise<void> {
   const petId = p.id
   if (!petId) return
@@ -47,9 +48,15 @@ async function del(p: PetVo): Promise<void> {
     { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
   ).then(() => true).catch(() => false)
   if (!ok) return
-  await removePet(petId)
-  ElMessage.success('已删除')
-  void load()
+  if (deleting.value) return
+  deleting.value = petId
+  try {
+    await removePet(petId)
+    ElMessage.success('已删除')
+    await load()
+  } catch {
+    // 原因: 请求层提示错误，保留卡片以便重试
+  } finally { deleting.value = undefined }
 }
 
 function age(p: PetVo): string {
@@ -110,6 +117,9 @@ onMounted(() => {
           </header>
 
           <dl class="facts">
+            <div v-if="p.birthday"><dt>生日</dt><dd>{{ toDate(p.birthday) }}</dd></div>
+            <div v-if="p.color"><dt>毛色</dt><dd>{{ p.color }}</dd></div>
+            <div v-if="p.remark"><dt>备注</dt><dd>{{ p.remark }}</dd></div>
             <div><dt>年龄</dt><dd>{{ age(p) }}</dd></div>
             <div><dt>体重</dt><dd>{{ p.weight != null ? `${p.weight} kg` : '未填写' }}</dd></div>
             <div><dt>性别</dt><dd>{{ text(PET_GENDER, p.gender) }}<span v-if="p.isNeutered === 1"> · 已绝育</span></dd></div>
@@ -129,7 +139,7 @@ onMounted(() => {
           <footer class="footer">
             <span class="pc-muted born">建档于 {{ toDate(p.createTime) }}</span>
             <div class="ops">
-              <el-button class="delete" text type="danger" :aria-label="`删除：${p.name}`" @click="del(p)">删除</el-button>
+              <el-button class="delete" text type="danger" :aria-label="`删除：${p.name}`" :loading="deleting === p.id" @click="del(p)">删除</el-button>
               <router-link :to="{ path: '/me/orders', query: { petId: p.id } }">预约记录</router-link>
               <router-link :to="{ path: '/me/records', query: { petId: p.id } }">查看病历</router-link>
               <el-button plain :aria-label="`编辑档案：${p.name}`" @click="edit(p)">编辑档案</el-button>

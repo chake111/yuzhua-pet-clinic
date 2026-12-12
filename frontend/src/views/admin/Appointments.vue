@@ -96,8 +96,13 @@ function search(): void {
   if (q.status !== null) query.status = String(q.status)
   if (q.payStatus !== null) query.payStatus = String(q.payStatus)
   if (q.doctorId !== null) query.doctorId = String(q.doctorId)
-  if (range.value[0] && range.value[1]) Object.assign(query, { start: range.value[0], end: range.value[1] })
+  if (range.value?.[0] && range.value[1]) Object.assign(query, { start: range.value[0], end: range.value[1] })
   applyQuery(query)
+}
+function quickDate(offset: number, days = 1) {
+  const day = addClinicDays(today(), offset)
+  range.value = [day, addClinicDays(day, days - 1)]
+  search()
 }
 function reset(): void {
   keyword.value = ''
@@ -225,22 +230,31 @@ onMounted(() => {
   <div class="page">
     <div class="pc-card filter">
       <el-input v-model="keyword" clearable placeholder="订单号、宠物或主人" class="w150" @clear="search" @keyup.enter="search" />
-      <el-select v-model="q.status" placeholder="全部状态" clearable class="w130">
+      <el-segmented v-if="store.isDoctor && (q.status ?? 0) <= 2" :model-value="q.status ?? -1" aria-label="接诊状态"
+                    :options="[{label:'全部',value:-1},{label:'待接诊',value:0},{label:'就诊中',value:1},{label:'已完成',value:2}]"
+                    @change="q.status = $event === -1 ? null : $event; search()" />
+      <el-select v-else @change="search" v-model="q.status" placeholder="全部状态" clearable class="w130">
         <el-option v-for="o in options(APPT_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-model="q.payStatus" placeholder="全部支付" clearable class="w130">
+      <el-select @change="search" v-model="q.payStatus" placeholder="全部支付" clearable class="w130">
         <el-option v-for="o in options(PAY_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-select v-if="store.isAdmin" v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
+      <el-select v-if="store.isAdmin" @change="search" v-model="q.doctorId" placeholder="全部医生" clearable filterable class="w150">
         <el-option v-for="d in doctors" :key="d.id" :label="`${d.name}（${d.title}）`" :value="d.id" />
       </el-select>
-      <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" :shortcuts="shortcuts" start-placeholder="就诊开始日期"
+      <el-button-group v-if="store.isDoctor">
+        <el-button @click="quickDate(0)">今天</el-button>
+        <el-button @click="quickDate(1)">明天</el-button>
+        <el-button @click="quickDate(0, 7)">未来 7 天</el-button>
+      </el-button-group>
+      <el-date-picker @change="search" v-model="range"  type="daterange" value-format="YYYY-MM-DD" :shortcuts="shortcuts" start-placeholder="就诊开始日期"
                       end-placeholder="就诊结束日期" class="w240" />
       <div class="sp" />
       <el-button @click="reset">重置</el-button>
       <el-button type="primary" :loading="loading" @click="search">查询</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else-if="store.isDoctor" class="pc-card appt-card" :aria-busy="loading">

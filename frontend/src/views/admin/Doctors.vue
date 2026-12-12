@@ -261,6 +261,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
       <el-button type="primary" @click="openCreate">新增医生</el-button>
     </div>
 
+    <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="tableCard" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-doctors-summary" :aria-busy="loading">
@@ -330,7 +331,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
                      :total="total" layout="total, prev, pager, next" background small class="pager" @current-change="load" />
     </div>
 
-    <el-dialog v-model="open" :before-close="closeOpen" :title="editing ? `编辑   ${editing.name}` : '新增医生'" width="620px" top="5vh">
+    <el-dialog :close-on-click-modal="false" v-model="open" :before-close="closeOpen" :title="editing ? `编辑   ${editing.name}` : '新增医生'" width="min(620px, 96vw)" top="5vh">
       <el-form :model="form" label-width="86px">
         <el-row :gutter="12">
           <el-col :xs="24" :sm="12"><el-form-item label="姓名" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>

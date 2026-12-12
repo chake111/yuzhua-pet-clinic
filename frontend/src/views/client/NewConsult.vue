@@ -29,11 +29,16 @@ const petOpen = ref(false)
 
 const form = reactive<{ petId: number | null; symptom: string; images: string }>({ petId: Number(route.query.petId) || null, symptom: '', images: '' })
 
+const petSection = ref<HTMLElement>()
+const symptom = ref<{ focus: () => void }>()
+const invalid = ref('')
 const uploadPending = ref(false)
 const draft = useFormDraft(form, 'consult:' + doctorId, useUserStore().userId)
-function petSaved(id?: number) {
-  if (id) form.petId = id
-  void loadPets(true)
+function petSaved(pet?: PetVo) {
+  if (!pet) return void loadPets(true)
+  myPets.value = [pet, ...myPets.value.filter(row => row.id !== pet.id)]
+  form.petId = pet.id
+  petsFailed.value = false
 }
 
 async function loadPets(keep = false): Promise<void> {
@@ -50,11 +55,13 @@ async function submit(): Promise<void> {
   if (uploadPending.value || petsFailed.value || doctor.value?.status !== 1) return
   if (busy.value) return
   if (!form.petId) {
-    ElMessage.warning('请选择问诊宠物')
+    invalid.value = 'pet'
+    petSection.value?.focus()
     return
   }
   if (!form.symptom.trim()) {
-    ElMessage.warning('请描述症状')
+    invalid.value = 'symptom'
+    symptom.value?.focus()
     return
   }
   busy.value = true
@@ -76,6 +83,7 @@ async function submit(): Promise<void> {
 }
 
 function onPetChange(value: unknown): void {
+  invalid.value = ''
   form.petId = typeof value === 'number' ? value : null
 }
 
@@ -135,14 +143,17 @@ onMounted(() => {
           <StatusChip tone="success">免费</StatusChip>
         </section>
 
-        <section class="pc-card blk">
-          <LoadFailure v-if="petsFailed" @retry="loadPets(true)" />
+        <p v-if="doctor.status !== 1" class="field-error" role="alert">医生目前停诊，暂时无法发起问诊</p>
+        <section ref="petSection" class="pc-card blk" tabindex="-1">
+          <p v-if="invalid === 'pet' && !form.petId" class="field-error" role="alert">请选择问诊宠物</p>
+          <LoadFailure v-if="petsFailed"  @retry="loadPets(true)" />
           <PetPicker v-else :model-value="form.petId ?? undefined" :pets="myPets" radio-name="consult-pet" title="问诊宠物" @update:model-value="onPetChange" @add="petOpen = true" />
         </section>
 
         <section class="pc-card blk">
           <h2 class="bh-t">症状描述<span class="pc-muted required">必填</span></h2>
-          <el-input v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :rows="3" maxlength="500" show-word-limit
+          <p v-if="invalid === 'symptom' && !form.symptom.trim()" class="field-error" role="alert">请描述症状</p>
+          <el-input ref="symptom" v-model="form.symptom"  type="textarea" aria-label="症状描述" aria-required="true" :rows="3" maxlength="500" show-word-limit
                     placeholder="何时开始不适？有哪些症状？是否用过药？"
                     @focus="onSymptomFocus" />
           <h2 class="bh-t">患处照片<span class="pc-muted required">选填</span></h2>
@@ -157,7 +168,7 @@ onMounted(() => {
           <el-button type="primary" size="large" class="go" :loading="busy" :disabled="uploadPending || petsFailed || doctor?.status !== 1" @click="submit">发起问诊</el-button>
         </div>
 
-        <PetForm v-model="petOpen" @saved="petSaved" />
+        <PetForm compact v-model="petOpen" @saved="petSaved" />
       </template>
       <EmptyState v-else description="暂无医生信息" />
     </div>
@@ -165,6 +176,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.field-error { color: var(--color-danger); font-size: 14px; }
 .content { min-height: 420px; }
 .sk-doc-ava { width: 44px; height: 44px; }
 .sk-grow { flex: 1; gap: 6px; }

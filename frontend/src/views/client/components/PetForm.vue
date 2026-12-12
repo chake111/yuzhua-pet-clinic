@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { onBeforeRouteLeave } from 'vue-router'
+import { clinicToday } from '@/utils/clinicTime'
 import { reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { PetForm as PetFormPayload, PetVo } from '@/api/types'
@@ -25,12 +27,13 @@ interface PetFormState {
 }
 
 const props = defineProps<{
+  compact?: boolean
   modelValue?: boolean
   pet?: PetVo | null
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  saved: [id?: number]
+  saved: [pet?: PetVo]
 }>()
 
 const blank = (): PetFormState => ({
@@ -42,6 +45,20 @@ const blank = (): PetFormState => ({
 const form = reactive<PetFormState>(blank())
 const ref0 = ref<FormInstance | null>(null)
 const busy = ref(false)
+const uploading = ref(false)
+const expanded = ref(false)
+let original = ''
+function allowClose() {
+  if (!props.modelValue) return true
+  if (busy.value) return false
+  return (!uploading.value && original === JSON.stringify(buildPayload())) ||
+    window.confirm('宠物档案有未保存的修改，确定放弃？')
+}
+function cancel() { if (allowClose()) emit('update:modelValue', false) }
+function future(date: Date) {
+  return date.getTime() > new Date(clinicToday() + 'T23:59:59+08:00').getTime()
+}
+onBeforeRouteLeave(allowClose)
 
 const rules: FormRules<PetFormState> = {
   name: [
@@ -54,6 +71,8 @@ const rules: FormRules<PetFormState> = {
 watch(() => props.modelValue, (open) => {
   if (!open) return
   Object.assign(form, blank(), props.pet || {})
+  original = JSON.stringify(buildPayload())
+  expanded.value = !props.compact
   ref0.value?.clearValidate()
 })
 
@@ -79,18 +98,19 @@ function buildPayload(): PetFormPayload {
 }
 
 async function submit(): Promise<void> {
-  if (busy.value) return
+  if (busy.value || uploading.value) return
+  form.name = form.name.trim()
   busy.value = true
   try {
     const valid = await ref0.value?.validate().catch(() => false)
     if (!valid) return
     const payload = buildPayload()
-    let createdId: number | undefined
+    let created: PetVo | undefined
     const petId = props.pet?.id
     if (petId) await updatePet(petId, payload)
-    else createdId = (await createPet(payload)).id
+    else created = await createPet(payload)
     ElMessage.success(petId ? '档案已更新' : '宠物档案已建好')
-    emit('saved', createdId)
+    emit('saved', created)
     emit('update:modelValue', false)
   } catch {
     // 原因: 请求层已提示失败原因，保留表单输入供重试
@@ -102,13 +122,13 @@ async function submit(): Promise<void> {
 
 <template>
   <el-dialog :model-value="modelValue" :title="pet?.id ? '编辑宠物档案' : '添加宠物'"
-             width="min(520px, 92vw)" top="6vh" append-to-body
+             width="min(520px, 92vw)" top="6vh" append-to-body destroy-on-close :before-close="cancel" :close-on-click-modal="false"
              @update:model-value="emit('update:modelValue', $event)">
     <el-form ref="ref0" :model="form" :rules="rules" label-position="top">
       <el-row :gutter="12">
         <el-col :xs="24" :sm="12">
           <el-form-item label="头像">
-            <ImageUpload v-model="form.avatar" :max="1" label="宠物照片" />
+            <ImageUpload @pending="uploading = $event" v-model="form.avatar" :max="1" label="宠物照片" />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12"><el-form-item label="昵称" prop="name"><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>
@@ -127,9 +147,13 @@ async function submit(): Promise<void> {
             </el-radio-group>
           </el-form-item>
         </el-col>
+        <el-col v-if="compact" :span="24">
+          <el-button link :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起选填资料' : '补充生日、体重与健康资料' }}</el-button>
+        </el-col>
+        <template v-if="expanded">
         <el-col :xs="24" :sm="12">
           <el-form-item label="生日">
-            <el-date-picker v-model="form.birthday" type="date" value-format="YYYY-MM-DD"
+            <el-date-picker v-model="form.birthday" type="date" :disabled-date="future" value-format="YYYY-MM-DD"
                             placeholder="请选择出生日期" class="full" />
           </el-form-item>
         </el-col>
@@ -155,14 +179,15 @@ async function submit(): Promise<void> {
             <el-switch v-model="form.dewormFlag" :active-value="1" :inactive-value="0" active-text="已驱虫" aria-label="驱虫" />
           </el-form-item>
         </el-col>
+        </template>
       </el-row>
       <el-form-item label="过敏史"><el-input v-model="form.allergy" type="textarea" :rows="2" maxlength="200" show-word-limit /></el-form-item>
-      <el-form-item label="既往病史"><el-input v-model="form.medicalHistory" type="textarea" :rows="2" maxlength="500" show-word-limit /></el-form-item>
-      <el-form-item label="备注"><el-input v-model="form.remark" maxlength="200" /></el-form-item>
+      <el-form-item v-if="expanded" label="既往病史"><el-input v-model="form.medicalHistory" type="textarea" :rows="2" maxlength="500" show-word-limit /></el-form-item>
+      <el-form-item v-if="expanded" label="备注"><el-input v-model="form.remark" maxlength="200" /></el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="busy" @click="submit">保存</el-button>
+      <el-button @click="cancel">取消</el-button>
+      <el-button type="primary" :loading="busy" :disabled="uploading" @click="submit">保存</el-button>
     </template>
   </el-dialog>
 </template>

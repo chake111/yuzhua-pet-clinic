@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { clinicalHistory, clinicalPet } from '@/api/admin'
 import type { MedicalRecordVo, Schema } from '@/api/types'
 import { hasRealAllergy } from '@/domain/allergy'
+import { VACCINE, text } from '@/utils/dict'
 import { toDate } from '@/utils/format'
 
 const props = defineProps<{ petId: number; appointmentId?: number; sessionId?: number }>()
@@ -20,12 +21,13 @@ async function refresh() {
   busy.value = true
   failed.value = false
   try {
-    const detail = await clinicalPet(props.petId, query)
+    const [detail, history] = await Promise.all([
+      clinicalPet(props.petId, query),
+      open.value ? clinicalHistory(props.petId, { ...query, pageNum: page.value, pageSize: 5 }) : undefined
+    ])
     if (current !== revision) return
     pet.value = detail
-    if (!open.value) return
-    const history = await clinicalHistory(props.petId, { ...query, pageNum: page.value, pageSize: 5 })
-    if (current !== revision) return
+    if (!history || !open.value) return
     records.value = history.records
     total.value = history.total
   } catch {
@@ -36,10 +38,18 @@ async function refresh() {
     if (current === revision) busy.value = false
   }
 }
+function showHistory() {
+  page.value = 1
+  open.value = true
+  void refresh()
+}
+defineExpose({ pet, showHistory })
+
 function clear() {
   revision++
   pet.value = undefined
   records.value = []
+  total.value = 0
   open.value = false
   busy.value = false
 }
@@ -64,13 +74,14 @@ onBeforeUnmount(() => {
     <template v-if="pet">
       <strong :class="{ alert: hasRealAllergy(pet.allergy) }">过敏史 · {{ pet.allergy?.trim() || '未填写，请核实' }}</strong>
       <span>{{ pet.weight == null ? '体重未填' : pet.weight + ' kg' }} · {{ pet.ageMonth == null ? '月龄未填' : pet.ageMonth + ' 个月' }}</span>
-      <el-button link @click="page = 1; open = true; refresh()">查看既往病历</el-button>
+      <el-button link @click="showHistory">查看既往病历</el-button>
     </template>
     <el-button v-else-if="failed" link @click="refresh">档案暂不可用，重试</el-button>
     <span v-else role="status">正在核对宠物档案…</span>
-    <el-drawer v-model="open" title="既往病历" size="min(480px, 100vw)" append-to-body destroy-on-close>
-      <b>{{ pet?.name }}</b>
+    <el-drawer v-model="open" :title="busy ? '既往病历' : '既往病历（' + total + '）'" size="min(480px, 100vw)" append-to-body destroy-on-close>
+      <b>{{ pet?.name }} · {{ pet?.species }} · {{ pet?.breed || '品种未填' }}</b>
       <p>病史 · {{ pet?.medicalHistory || '未填写' }}</p>
+      <p>疫苗 · {{ text(VACCINE, pet?.vaccineStatus) }} · 驱虫 · {{ pet?.dewormFlag == null ? '未填写' : pet.dewormFlag ? '已驱虫' : '未驱虫' }}</p>
       <p>绝育 · {{ pet?.isNeutered == null ? '未填写' : pet.isNeutered ? '是' : '否' }}</p>
       <div v-loading="busy">
         <p v-if="!busy && !records.length">暂无既往病历</p>

@@ -67,6 +67,7 @@ async function copyOrder(value: string) {
 }
 let timer: ReturnType<typeof setInterval> | null = null
 let expiryRefresh = 0
+let expiryAttempts = 0
 
 const images = computed(() => (order.value?.images || '').split(',').filter(Boolean))
 const now = ref(Date.now())
@@ -195,7 +196,7 @@ const notice = computed<OrderNotice | null>(() => {
   if (!o || !view) return null
   if (view.needsPayment) return paymentNotice(o)
   if (view.canCancel) {
-    return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { kind: 'action', label: '改期或取消', onClick: () => { void cancel() } } }
+    return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { kind: 'action', label: '取消预约', onClick: () => { void cancel() } } }
   }
   if (view.stage === 'accepted') {
     return {
@@ -234,10 +235,10 @@ const ops = computed<OrderOp[]>(() => {
     if (view.canReview) {
       list.push({ label: '评价本次就诊', kind: 'primary', to: `/review/${o.id}` })
     } else {
-      list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}` })
+      list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}?petId=${o.petId}` })
     }
   } else if (view.closed) {
-    list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}` })
+    list.push({ label: '再次预约', kind: 'primary', to: `/book/${o.doctorId}?petId=${o.petId}` })
   }
   return list
 })
@@ -275,7 +276,7 @@ async function cancel(): Promise<void> {
     const tip = viewState.value.payment === 'paid' && order.value
       ? `取消后号源会退回，已支付的 ${money(order.value.amount)} 将原路退回。`
       : '取消后号源会退回，本次预约作废。'
-    const result = await ElMessageBox.prompt(tip, '取消这次预约？', {
+    const result = await ElMessageBox.prompt(tip + '如需改期，请取消后重新挂号。', '取消这次预约？', {
       inputPlaceholder: '取消原因（选填）',
       confirmButtonText: '确认取消',
       cancelButtonText: '再想想',
@@ -301,8 +302,9 @@ onMounted(() => {
       pollAt = now.value + (++pollCount < 6 ? 5000 : 30000)
       void load()
     }
-    if (needPay.value && !paymentAllowed.value && !loader.loading.value && now.value - expiryRefresh >= 60000) {
+    if (needPay.value && !paymentAllowed.value && !loader.loading.value && now.value - expiryRefresh >= (expiryAttempts < 6 ? 5000 : 30000)) {
       expiryRefresh = now.value
+      expiryAttempts++
       void load()
     }
   }, 1000)
@@ -482,6 +484,7 @@ onBeforeUnmount(() => {
           <span v-else class="cd over">缺少支付截止时间</span>
         </div>
         <div class="pay-actions">
+          <el-button v-if="overdue" link :loading="loader.loading.value" @click="load">刷新状态</el-button>
           <el-button link :disabled="busy" @click="cancel">取消预约</el-button>
           <el-button
             type="primary"
@@ -730,4 +733,5 @@ onBeforeUnmount(() => {
 .sk-order-notice { height: 64px; border-radius: var(--radius-sm); }
 .sk-order-sec { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--color-hairline); }
 .sk-order-fact { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
+.notice-link, .doc .go { min-height: 44px; }
 </style>

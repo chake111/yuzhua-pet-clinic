@@ -46,6 +46,8 @@ const form = reactive<ReviewFormState>({
   isAnonymous: 0
 })
 
+const invalid = ref(false)
+const comment = ref<{focus: () => void}>()
 const uploadPending = ref(false)
 const draft = useFormDraft(form, 'review:' + orderId, useUserStore().userId)
 const dims: ReadonlyArray<{ key: RatingKey; label: string }> = [
@@ -58,7 +60,8 @@ async function submit(): Promise<void> {
   if (uploadPending.value) return
   if (busy.value) return
   if (!form.content.trim() && form.rating <= 3) {
-    ElMessage.warning('打了低分，请补充说明问题所在')
+    invalid.value = true
+    comment.value?.focus()
     return
   }
   busy.value = true
@@ -141,15 +144,15 @@ onMounted(() => {
 
         <section class="pc-card blk">
           <p class="lb">就诊体验</p>
-          <small v-if="form.rating <= 3" role="status">三星及以下请填写评语</small>
-          <el-input v-model="form.content" type="textarea" :rows="5" maxlength="500" show-word-limit
+          <small v-if="form.rating <= 3" :role="invalid ? 'alert' : 'status'">三星及以下请填写评语</small>
+          <el-input ref="comment" v-model="form.content" @input="invalid = false" type="textarea" :rows="5" maxlength="500" show-word-limit
                     aria-label="就诊体验" placeholder="分享医生沟通、候诊和诊疗过程中的感受" />
           <p class="lb sub">上传图片</p>
           <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" />
-          <div class="anon">
+          <label class="anon">
             <el-switch v-model="form.isAnonymous" :active-value="1" :inactive-value="0" aria-label="匿名评价" />
             <span class="pc-muted">匿名评价</span>
-          </div>
+          </label>
         </section>
 
         <div class="ops">
@@ -157,7 +160,7 @@ onMounted(() => {
           <el-button size="large" type="primary" class="go" :loading="busy" :disabled="uploadPending" @click="submit">提交评价</el-button>
         </div>
       </template>
-      <EmptyState v-else description="暂无可评价的预约" />
+      <EmptyState v-else :description="order && order.status !== 2 ? '就诊完成后可以评价' : '暂无可评价的预约'" />
     </div>
   </div>
 </template>

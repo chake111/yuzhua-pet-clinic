@@ -31,6 +31,10 @@ async function load(): Promise<void> {
   total.value = page.total
 }
 
+function changePage() {
+  window.scrollTo({ top: 0 })
+  void load()
+}
 onMounted(() => {
   void loadWithSavedScroll(load)
 })
@@ -41,7 +45,8 @@ onMounted(() => {
     <h1 class="pc-title">病历处方</h1>
     <el-tag v-if="petId" closable @close="petId = undefined; pageNum = 1; load()">已按宠物筛选</el-tag>
     <div class="list" :class="{ 'pc-refreshing': phase === 'refreshing' }" :aria-busy="loader.loading.value">
-      <LoadFailure v-if="phase === 'failed'" @retry="load" />
+      <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
+    <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <template v-else-if="phase === 'initial'">
         <div v-for="i in 3" :key="i" class="pc-card sk-card sk-rec" aria-hidden="true">
           <div class="sk-row sk-between">
@@ -57,7 +62,7 @@ onMounted(() => {
         </div>
       </template>
       <template v-else>
-        <div class="pc-card row" v-for="r in rows" :key="r.id">
+        <div class="pc-card row" v-for="r in rows" :key="r.id" @click="router.push('/record/' + r.id)">
           <div class="top">
             <router-link :to="`/record/${r.id}`" class="rec-title"><b>{{ r.petName || '已删除的宠物' }}</b></router-link>
             <span class="pc-muted">{{ r.doctorName }} {{ r.departmentName }}</span>
@@ -82,7 +87,7 @@ onMounted(() => {
     </div>
 
     <el-pagination v-if="total > pageSize" v-model:current-page="pageNum" :page-size="pageSize" :total="total"
-                   layout="prev, pager, next" background small class="pager" @current-change="load" />
+                   layout="prev, pager, next" background small class="pager" @current-change="changePage" />
   </div>
 </template>
 

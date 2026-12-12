@@ -31,6 +31,14 @@ const usernameEl = ref<HTMLInputElement | null>(null)
 const passwordEl = ref<HTMLInputElement | null>(null)
 const showPwd = ref(false)
 const busy = ref(false)
+const failure = ref('')
+function accountEnter(event: KeyboardEvent) {
+  if (event.isComposing) return event.preventDefault()
+  if (form.value.username.trim() && !form.value.password) {
+    event.preventDefault()
+    passwordEl.value?.focus()
+  }
+}
 
 watch(() => props.initialUsername, (value) => {
   if (!edited.username) {
@@ -77,12 +85,13 @@ function guardComposing(event: KeyboardEvent): void {
 async function submit(): Promise<void> {
   if (busy.value) return
   if (!validate()) return
+  failure.value = ''
   busy.value = true
   try {
     const vo = await props.login(form.value)
     props.onSuccess(vo)
-  } catch {
-    // 原因: 请求层已统一提示失败原因，此处保留表单输入并由 finally 复位 loading
+  } catch (error) {
+    failure.value = error instanceof Error ? error.message : '登录失败，请重试'
   } finally {
     busy.value = false
   }
@@ -121,7 +130,7 @@ async function submit(): Promise<void> {
                 :aria-describedby="errors.username ? 'login-username-error' : undefined"
                 @blur="validateField('username')"
                 @input="edited.username = true; if (errors.username) validateField('username')"
-                @keydown.enter="guardComposing"
+                @keydown.enter="accountEnter"
               />
               <span v-if="form.username" class="el-input__suffix">
                 <span class="el-input__suffix-inner">
@@ -199,8 +208,9 @@ async function submit(): Promise<void> {
         :class="{ 'is-loading': busy, 'is-disabled': busy }"
         :disabled="busy"
       >
-        <span>登录</span>
+        <span>{{ busy ? '登录中…' : '登录' }}</span>
       </button>
+      <p v-if="failure" role="alert">{{ failure }}</p>
     </form>
     <div v-if="$slots.default" class="foot"><slot /></div>
     <template #switch><slot name="switch" /></template>
