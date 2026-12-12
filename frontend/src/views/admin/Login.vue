@@ -11,11 +11,12 @@ import LoginForm from '@/components/LoginForm.vue'
 const store = useAdminStore()
 const route = useRoute()
 const router = useRouter()
+const doctorEntry = computed(() => route.name === 'doctor-login')
 const preset = computed(() => resolveDemoPreset('admin', route.query.demo))
 
 function onLoginSuccess(vo: LoginVo): void {
   toast.success(`欢迎，${vo.name || vo.username || ''}`)
-  const fallback = vo.role === 'DOCTOR' ? '/admin/appointments' : '/admin/dashboard'
+  const fallback = vo.role === 'DOCTOR' || vo.clinicId != null ? '/admin/appointments' : '/admin/dashboard'
   const redirect = resolveSafeRedirect(route.query.redirect, 'admin', fallback)
   void router.replace(redirect)
 }
@@ -24,13 +25,16 @@ function onLoginSuccess(vo: LoginVo): void {
 <template>
   <LoginForm
     staff
-    :login="store.login"
+    :key="route.path"
+    :heading="doctorEntry ? '医生工作台登录' : '院务管理登录'"
+    :login="form => store.login(form, doctorEntry)"
     :on-success="onLoginSuccess"
     :initial-username="preset?.username || ''"
-    :initial-password="preset?.password || ''"
   >
     <template #switch>
-      <router-link to="/" class="lnk"><span aria-hidden="true">←</span> 回到用户端</router-link>
+      <router-link to="/" class="lnk">返回首页</router-link>
+      <router-link v-if="doctorEntry" to="/admin/login" class="lnk">院务管理登录</router-link>
+      <router-link v-else to="/doctor/login" class="lnk">医生工作台登录</router-link>
     </template>
   </LoginForm>
 </template>

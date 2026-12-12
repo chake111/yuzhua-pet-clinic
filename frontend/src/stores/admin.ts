@@ -21,8 +21,9 @@ export const useAdminStore = defineStore('admin', () => {
   const doctorId = computed(() => user.value?.doctorId)
   const name = computed(() => user.value?.name || user.value?.username || '')
 
-  async function login(form: RequestBody<'/admin/auth/login', 'post'>): Promise<LoginVo> {
+  async function login(form: RequestBody<'/admin/auth/login', 'post'>, doctorOnly = false): Promise<LoginVo> {
     const vo = await adminLogin(form)
+    if (doctorOnly && vo.role !== 'DOCTOR') throw new Error('请使用医生账号登录，院务人员请前往管理端。')
     apply(vo)
     return vo
   }

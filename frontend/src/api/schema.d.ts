@@ -1831,6 +1831,11 @@ export interface components {
             /** Format: date-time */
             payTime?: string;
             payType?: string;
+            /**
+             * @description 后台选择的测试收银台
+             * @enum {string}
+             */
+            paymentChannel?: "MOCK" | "ALIPAY" | "UNAVAILABLE";
             paymentEnabled: boolean;
             paymentState?: string;
             period?: components["schemas"]["SchedulePeriod"];

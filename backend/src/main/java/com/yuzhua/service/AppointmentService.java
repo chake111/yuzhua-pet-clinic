@@ -93,6 +93,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     private final BookingConditions conditions;
     private final ConsultReferralService referrals;
     private final ClinicalGrantService grants;
+    private final CheckoutChannel checkoutChannel;
     @Value("${yuzhua.payment.enabled:false}")
     private boolean paymentEnabled;
 
@@ -790,7 +791,8 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 u == null ? null : u.getPhone(),
                 a.getBookingCutoff(), a.getCheckinOpenAt(), a.getCheckinDeadline(), a.getCheckedInAt(),
                 a.getCheckedInAt() == null ? "NOT_CHECKED_IN" : "CHECKED_IN",
-                a.getRefundStatus(), a.getPaymentState(), paymentEnabled, a.getServiceItemId(), VisitTimes.now()
+                a.getRefundStatus(), a.getPaymentState(), paymentEnabled, a.getServiceItemId(), VisitTimes.now(),
+                checkoutChannel.forOrder(paymentEnabled)
         );
     }
 

@@ -103,6 +103,7 @@ class AppointmentServiceTest {
     private PlatformTransactionManager txManager;
 
     private AppointmentService service;
+    private AppointmentLedger ledger;
 
     @BeforeAll
     static void initTableInfo() {
@@ -115,13 +116,13 @@ class AppointmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        var ledger = org.mockito.Mockito.mock(AppointmentLedger.class);
+        ledger = org.mockito.Mockito.mock(AppointmentLedger.class);
         when(ledger.now()).thenAnswer(invocation -> LocalDateTime.now());
         service = new AppointmentService(petService, petMapper, doctorMapper, departmentMapper,
                 scheduleMapper, sysUserMapper, recordMapper, props, txManager,
                 new FileStorageService(props), event -> {}, ledger,
                 org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
-                org.mockito.Mockito.mock(ClinicalGrantService.class));
+                org.mockito.Mockito.mock(ClinicalGrantService.class), new CheckoutChannel(List.of(), "AUTO"));
         ReflectionTestUtils.setField(service, "baseMapper", appointmentMapper);
 
         // TransactionTemplate 只要求事务管理器返回一个状态对象，提交/回滚在 mock 上是空操作
@@ -240,17 +241,27 @@ class AppointmentServiceTest {
     }
 
     @Test
-    void createAcceptsTodayBeforeSlotEnds() {
+    void createRejectsAtBookingCutoffWhileClinicIsStillOpen() {
+        LocalDate day = LocalDate.of(2026, 12, 12);
+        when(ledger.now()).thenReturn(day.atTime(10, 0));
         when(doctorMapper.selectById(2L)).thenReturn(doctor(2L, 3L, 1, new BigDecimal("50")));
-        DoctorSchedule today = schedule(4L, 2L, LocalDate.now());
-        today.setStartTime(LocalTime.MIN);
-        today.setEndTime(LocalTime.MAX);
+        when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(schedule(4L, 2L, day));
+        BizException error = biz(() -> service.create(form(1L, 2L, 4L, "发热")));
+        assertThat(error.getMessage()).contains("已截止预约");
+    }
+
+    @Test
+    void createAcceptsOneSecondBeforeBookingCutoff() {
+        when(doctorMapper.selectById(2L)).thenReturn(doctor(2L, 3L, 1, new BigDecimal("50")));
+        LocalDate day = LocalDate.of(2026, 12, 12);
+        when(ledger.now()).thenReturn(day.atTime(9, 59, 59));
+        DoctorSchedule today = schedule(4L, 2L, day);
         when(scheduleMapper.selectByIdForUpdate(4L)).thenReturn(today);
         when(scheduleMapper.selectLastQueueNoForUpdate(4L)).thenReturn(5);
 
         AppointmentVo vo = service.create(form(1L, 2L, 4L, "发热"));
 
-        assertThat(vo.appointmentDate()).isEqualTo(LocalDate.now());
+        assertThat(vo.appointmentDate()).isEqualTo(day);
         assertThat(vo.queueNo()).isEqualTo(5);
         assertThat(vo.status()).isEqualTo(AppointmentStatus.PENDING);
         verify(scheduleMapper).tryOccupy(4L);

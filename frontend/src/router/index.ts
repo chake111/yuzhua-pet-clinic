@@ -51,7 +51,8 @@ const routes: RouteRecordRaw[] = [
     ]
   },
 
-  { path: '/admin/login', name: 'admin-login', component: () => import('@/views/admin/Login.vue'), meta: { title: '工作台登录' } },
+  { path: '/doctor/login', name: 'doctor-login', component: () => import('@/views/admin/Login.vue'), meta: { title: '医生工作台登录' } },
+  { path: '/admin/login', name: 'admin-login', component: () => import('@/views/admin/Login.vue'), meta: { title: '院务管理登录' } },
   {
     path: '/admin',
     component: () => import('@/layouts/AdminLayout.vue'),
@@ -113,8 +114,9 @@ router.beforeEach((_to, from) => {
 
 // 原因: Element Plus 弹窗挂载在 body 上且登录/注册不在布局内，需挂 body 级作用域类覆盖全局样式
 router.afterEach((to) => {
-  document.body.classList.toggle('client-mode', !to.path.startsWith('/admin'))
-  document.body.classList.toggle('admin-mode', to.path.startsWith('/admin'))
+  const staff = to.path.startsWith('/admin') || to.name === 'doctor-login'
+  document.body.classList.toggle('client-mode', !staff)
+  document.body.classList.toggle('admin-mode', staff)
 })
 
 router.afterEach((to, from, failure) => {

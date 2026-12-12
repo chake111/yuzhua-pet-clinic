@@ -38,7 +38,7 @@ defineProps<{
         <img class="mascot" :src="mascot" width="1020" height="510" alt="吉祥物团团，一只戴着珊瑚色项圈、垂耳和前爪搭在卡片边缘的小狗" fetchpriority="high" />
         <section class="login-card" aria-labelledby="login-heading">
           <div class="heading">
-            <span class="eyebrow">{{ staff ? '医生 · 管理员' : '宠物主人' }}</span>
+            <span class="eyebrow">{{ staff ? '医护与院务人员' : '宠物主人' }}</span>
             <h1 id="login-heading">{{ heading || (staff ? '开启今天的守护' : '欢迎回来') }}</h1>
             <p>{{ staff ? '登录医院工作台，照顾每一份信任。' : '陪伴它的每一天，都值得用心照顾。' }}</p>
           </div>
@@ -81,7 +81,7 @@ defineProps<{
 .eyebrow { color: var(--color-muted); font-size: 13px; letter-spacing: .12em; }
 h1 { margin: 8px 0 10px; font-size: 28px; line-height: 1.3; font-weight: 650; letter-spacing: -.03em; }
 .heading p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--color-muted); }
-.switch-entry { margin-top: 20px; text-align: center; font-size: 14px; }
+.switch-entry { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin-top: 20px; text-align: center; font-size: 14px; }
 .decor { pointer-events: none; }
 .spark { position: absolute; color: var(--login-accent); }
 .spark-one { left: 22px; top: -93px; font-size: 30px; transform: rotate(15deg); }

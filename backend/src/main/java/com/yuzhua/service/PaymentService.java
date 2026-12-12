@@ -22,6 +22,7 @@ public class PaymentService {
     private final AppointmentService appointments;
     private final AppointmentLedger ledger;
     private final List<PaymentGateway> gateways;
+    private final CheckoutChannel checkoutChannel;
     @Value("${yuzhua.payment.enabled:false}")
     private boolean enabled;
 
@@ -35,6 +36,9 @@ public class PaymentService {
 
     public PaymentVo create(PaymentForm form) {
         var gateway = gateway(form.channel());
+        if (!form.channel().equals(checkoutChannel.forOrder(enabled))) {
+            throw new BizException("收银台渠道已更新，请刷新预约后重试");
+        }
         var order = store.reserve(form);
         if (order.checkoutUrl() != null || !"PENDING".equals(order.status())) {
             return SandboxQr.render(order);

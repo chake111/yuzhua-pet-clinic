@@ -17,7 +17,7 @@ const demo = ref(false)
 const switching = ref(false)
 const ready = ref(!window.__YZ_SPACE__)
 const failed = ref(false)
-const choose = computed(() => demo.value && ['/admin/login', '/login', '/register'].includes(route.path))
+const choose = computed(() => demo.value && ['/admin/login', '/doctor/login', '/login', '/register'].includes(route.path))
 const DemoSwitcher = defineAsyncComponent(() => import('@/components/DemoSwitcher.vue'))
 const admin = useAdminStore()
 const client = useUserStore()
@@ -27,10 +27,12 @@ void window.__YZ_SPACE__?.then(space => {
     return
   }
   demo.value = space.enabled
-  if (space.enabled && localStorage.getItem('yz-space') !== String(space.id)) {
+  const key = space.enabled ? String(space.id) : null
+  if (localStorage.getItem('yz-space') !== key) {
     admin.logout()
     client.logout()
-    localStorage.setItem('yz-space', String(space.id))
+    if (key) localStorage.setItem('yz-space', key)
+    else localStorage.removeItem('yz-space')
   }
   ready.value = true
 })

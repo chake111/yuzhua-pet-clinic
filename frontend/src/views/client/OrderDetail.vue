@@ -4,15 +4,16 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import {
-  appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
+  appointmentDetail, appointmentRecord, cancelAppointment, doctorSchedules, payAppointment
 } from '@/api/user'
 import { CONSULT_TYPE, PERIOD, text } from '@/utils/dict'
+import { listClinics, type Clinic } from '@/composables/nearby'
 import { weekdayLabel } from '@/utils/clinicTime'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
@@ -46,6 +47,25 @@ interface OrderOp {
 const route = useRoute()
 const id = Number(route.params.id)
 const order = ref<AppointmentVo | null>(null)
+const visitClinic = ref<Clinic>()
+// 原因: 只按当前待诊单的排班定位院区，历史订单不套用医生今天的地址。轮询同一预约时复用结果。
+watch(() => order.value?.status === 0 ? order.value.scheduleId : undefined, async (scheduleId, _, onCleanup) => {
+  visitClinic.value = undefined
+  const visit = order.value
+  if (!scheduleId || !visit?.doctorId || !visit.appointmentDate) return
+  let cancelled = false
+  onCleanup(() => { cancelled = true })
+  try {
+    const [slots, clinics] = await Promise.all([
+      doctorSchedules(visit.doctorId, { from: visit.appointmentDate, days: 1 }),
+      listClinics()
+    ])
+    const clinicId = slots.find(s => s.id === scheduleId)?.clinicId
+    if (!cancelled && clinicId) visitClinic.value = clinics.find(c => c.id === clinicId)
+  } catch {
+    // 原因: 目录查询异常时保留付款和取消入口。
+  }
+})
 const record = ref<MedicalRecordVo | null>(null)
 const loader = createViewLoader(true)
 const phase = computed(() =>
@@ -182,7 +202,7 @@ function paymentNotice(o: AppointmentVo): OrderNotice {
   return {
     tone: 'warning',
     lead: `请在 ${toDateTime(o.payDeadline)} 前完成支付`,
-    body: '超时后系统会自动取消预约并退回号源。'
+    body: '测试支付不会扣除真实资金。超时后系统会自动取消预约并退回号源。'
   }
 }
 
@@ -414,6 +434,10 @@ onBeforeUnmount(() => {
 
       <h2 class="sec">就诊信息</h2>
       <dl class="facts">
+        <div v-if="visitClinic" class="row">
+          <dt>院区</dt>
+          <dd>{{ visitClinic.name }} · {{ visitClinic.address }}</dd>
+        </div>
         <div class="row">
           <dt>医生</dt>
           <dd class="doc">

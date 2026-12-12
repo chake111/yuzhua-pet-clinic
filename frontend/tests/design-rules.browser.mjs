@@ -566,6 +566,7 @@ async function verifyListPayments() {
     }
     await pay.first().click()
     assert.equal(await page.locator('.ticket-order b').innerText(),'TICKET-11')
+    await page.getByText(/测试支付，不会扣除真实资金/).waitFor()
     await close('.ticket-later')
     assert.deepEqual(paid,[])
     await pay.last().click()

@@ -124,7 +124,7 @@ jobs:
           python3 -B .github/scripts/v5-gate.test.py
           python3 -B tools/v5-schema-smoke.py
 
-      - name: 双节点演示、文件与支付回归
+      - name: 连锁医院运营、双节点访客隔离、文件与支付回归
         if: steps.e2e-filter.outputs.run_e2e == 'true'
         run: |
           set -euo pipefail
@@ -138,6 +138,10 @@ jobs:
           docker compose build mock-pay-gateway
           docker compose up -d --no-build --wait --wait-timeout 360
           test "$(docker compose ps -q backend | wc -l)" -eq 2
+          V5_LOCAL_URL=http://127.0.0.1:8088 node tools/v5-hospital-check.mjs
+          export YUZHUA_DEMO_ENABLED=true
+          echo "YUZHUA_DEMO_ENABLED=true" >> "$GITHUB_ENV"
+          docker compose up -d --no-build --wait --wait-timeout 360
           V5_LOCAL_URL=http://127.0.0.1:8088 V5_REQUIRE_STACK=true node tools/v5-demo-check.mjs
 
       - name: 双节点问诊双向送达

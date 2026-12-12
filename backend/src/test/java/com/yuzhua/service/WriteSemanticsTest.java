@@ -333,7 +333,7 @@ class WriteSemanticsTest {
                     new FileStorageService(new com.yuzhua.props.AppProperties()), event -> {},
                     org.mockito.Mockito.mock(AppointmentLedger.class),
                     org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
-                    org.mockito.Mockito.mock(ClinicalGrantService.class));
+                    org.mockito.Mockito.mock(ClinicalGrantService.class), new CheckoutChannel(java.util.List.of(), "AUTO"));
         }
 
         @Override

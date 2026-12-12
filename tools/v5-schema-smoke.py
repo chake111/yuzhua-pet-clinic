@@ -54,12 +54,21 @@ def test():
         for name in ("01_schema.sql", "02_data.sql"):
             sql(run("git", "show", f"{BASE}:sql/{name}"))
         verify(4)
+        activation = (ROOT / "deploy/v5/activate.sh").read_text(encoding="utf-8")
+        guard = activation.split("<<'SQL'\n", 1)[1].split("\nSQL\n", 1)[0].encode()
+        if int(sql(guard, "yuzhua")) == 0:
+            raise RuntimeError("missed active seed accounts before migration")
         for part in "abcd":
             sql((ROOT / f"sql/migrations/20261212_v5_{part}.sql").read_bytes(), "yuzhua")
             verify(5 if part == "d" else 0)
         for name in ("01_schema.sql", "02_data.sql"):
             sql((ROOT / "sql" / name).read_bytes())
         verify(5)
+        if int(sql(guard, "yuzhua")) == 0:
+            raise RuntimeError("missed fresh seed accounts")
+        sql(b"UPDATE admin_user SET status=0; UPDATE sys_user SET status=0;", "yuzhua")
+        if sql(guard, "yuzhua") != b"0":
+            raise RuntimeError("disabled seed accounts rejected")
     finally:
         run("docker", "stop", container)
 

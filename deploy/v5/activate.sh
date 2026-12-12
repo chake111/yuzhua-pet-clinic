@@ -12,6 +12,20 @@ python3 deploy/v5/gate.py check "$commit" "$proof"
 grep -qxF "$commit" "$state/v5-sealed"
 sha256sum --quiet --check "$state/v5-backup.sha256"
 test ! -f "$state/v5-migrating"
+# 封写期只读核对。初次升级在写入迁移标记前拦截，避免样本账号进入共享医院。
+if ! grep -Eq '^YUZHUA_DEMO_ENABLED=true[[:space:]]*$' .env; then
+    seeded=$("${compose[@]}" exec -T db sh -ec \
+        'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u "$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
+SET @seed = '1acc9b5c70c0ca22902f5e50c798d8ee2c152402f68b631867b2f1948c36804e';
+SELECT (SELECT COUNT(*) FROM admin_user WHERE deleted=0 AND status=1 AND SHA2(password,256)=@seed)
+     + (SELECT COUNT(*) FROM sys_user WHERE deleted=0 AND status=1 AND SHA2(password,256)=@seed);
+SQL
+    )
+    if [[ $seeded != 0 ]]; then
+        echo 'Rotate or disable accounts with the public seed password before enabling shared logins.' >&2
+        exit 1
+    fi
+fi
 "${compose[@]}" pull db redis rabbitmq seaweedfs
 if [[ ! -f "$state/v5-live" ]]; then
     # 每一步都在封写期内。DDL 部分提交后必须停在维护状态，防止重放同一条 ALTER。

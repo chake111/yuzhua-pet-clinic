@@ -7,6 +7,22 @@ SELECT issue, n FROM (
     LEFT JOIN clinic c ON c.id=a.clinic_id AND c.workspace_id=a.workspace_id
     WHERE p.id IS NULL OR d.id IS NULL OR c.id IS NULL
   UNION ALL
+  SELECT 'doctor_account_scope', COUNT(*) FROM admin_user u
+    LEFT JOIN doctor d ON d.id=u.doctor_id AND d.workspace_id=u.workspace_id AND d.clinic_id=u.clinic_id
+    WHERE u.role='DOCTOR' AND u.deleted=0 AND u.status=1 AND d.id IS NULL
+  UNION ALL
+  SELECT 'schedule_scope', COUNT(*) FROM doctor_schedule s
+    LEFT JOIN doctor d ON d.id=s.doctor_id AND d.workspace_id=s.workspace_id AND d.clinic_id=s.clinic_id
+    WHERE d.id IS NULL
+  UNION ALL
+  SELECT 'message_scope', COUNT(*) FROM consult_message m
+    LEFT JOIN consult_session s ON s.id=m.session_id AND s.workspace_id=m.workspace_id AND s.clinic_id=m.clinic_id
+    WHERE s.id IS NULL
+  UNION ALL
+  SELECT 'review_scope', COUNT(*) FROM doctor_review r
+    LEFT JOIN appointment a ON a.id=r.appointment_id AND a.workspace_id=r.workspace_id AND a.clinic_id=r.clinic_id
+    WHERE a.id IS NULL
+  UNION ALL
   SELECT 'visit_snapshots', COUNT(*) FROM appointment
     WHERE workspace_id=1 AND (pet_name_snapshot IS NULL OR address_snapshot IS NULL
     OR booking_cutoff IS NULL OR checkin_deadline IS NULL OR expires_at IS NULL)

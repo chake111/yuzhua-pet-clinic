@@ -27,7 +27,8 @@ const primary = ref<HTMLButtonElement | null>(null)
 let timer: ReturnType<typeof setInterval> | undefined
 
 const attempt = ref<Schema<'PaymentVo'> | null>(null)
-const channel = ref<'MOCK' | 'ALIPAY'>('MOCK')
+// 原因: 兼容未返回渠道字段的旧版预约响应。
+const channel = computed(() => current.value?.paymentChannel ?? 'MOCK')
 let sequence = 0
 let querying = false
 let pollAfter = 0
@@ -69,6 +70,7 @@ const price = computed<[string, string]>(() => {
 })
 const unavailable = computed(() => {
   if (success.value || busy.value || uncertain.value) return ''
+  if (current.value?.paymentEnabled && channel.value === 'UNAVAILABLE') return '收银台暂不可用，请稍后从我的预约继续付款。'
   if (!Number.isFinite(deadline.value)) return '未获取到支付截止时间，请查看预约确认状态。'
   if (!needPayment(current.value)) return '订单状态已变更，请查看预约。'
   return allowed.value ? '' : '支付时间已结束，请查看预约状态。'
@@ -78,7 +80,6 @@ watch(() => props.modelValue, (open) => {
   if (timer !== undefined) clearInterval(timer)
   sequence++
   attempt.value = null
-  channel.value = 'MOCK'
   if (!open) return
   current.value = props.order ?? null
   success.value = props.order?.payStatus === 1
@@ -103,7 +104,7 @@ async function focusPrimary(): Promise<void> {
   await nextTick()
   primary.value?.focus()
 }
-const canPay = () => !busy.value && !success.value && !uncertain.value && allowed.value && !attempt.value
+const canPay = () => !busy.value && !success.value && !uncertain.value && allowed.value && !unavailable.value && !attempt.value
 async function pay(): Promise<void> {
   now.value = Date.now() + skew
   const orderId = current.value?.id
@@ -112,7 +113,9 @@ async function pay(): Promise<void> {
   error.value = ''
   try {
     if (current.value?.paymentEnabled) {
-      attempt.value = await createPayment(orderId, channel.value)
+      const chosen = channel.value
+      if (chosen !== 'ALIPAY' && chosen !== 'MOCK') return
+      attempt.value = await createPayment(orderId, chosen)
       pollAfter = 0
       await refreshPayment()
       return
@@ -167,15 +170,14 @@ async function pay(): Promise<void> {
           <div v-if="!success" class="ticket-clock"><span>支付剩余时间</span><b :class="{ urgent: remaining <= 60 }">{{ Number.isFinite(deadline) ? countdown : '—' }}</b></div>
         </div>
 
-        <div v-if="current.paymentEnabled && !success && !unavailable && !uncertain" class="ticket-channel">
-          <template v-if="!attempt">
-            <label><input v-model="channel" type="radio" value="MOCK" :disabled="busy" /> 模拟支付</label>
-            <label><input v-model="channel" type="radio" value="ALIPAY" :disabled="busy" /> 支付宝沙箱</label>
-          </template>
+        <div v-if="!success && !unavailable && !uncertain" class="ticket-channel">
+          <p v-if="!attempt" role="status">
+            {{ channel === 'ALIPAY' ? '支付宝沙箱' : '模拟收银台' }} · 测试支付，不会扣除真实资金
+          </p>
           <template v-else>
             <a v-if="attempt.channel === 'MOCK' && attempt.checkoutUrl" :href="attempt.checkoutUrl" target="_blank" rel="noopener noreferrer">进入模拟收银台</a>
             <img v-else-if="attempt.checkoutUrl" :src="attempt.checkoutUrl" width="184" height="184" alt="使用支付宝沙箱扫码" />
-            <p role="status">完成支付后将自动核实结果，请勿重复付款。</p>
+            <p role="status">测试支付不扣真钱，付款后将自动确认。</p>
           </template>
         </div>
         <div class="ticket-feedback-slot">

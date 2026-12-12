@@ -80,7 +80,6 @@ jobs:
           file: ./deploy/web/Dockerfile
           push: true
           tags: ${{ env.WEB_IMAGE }}:${{ steps.meta.outputs.image_tag }}
-          build-args: VITE_DEMO_PASSWORD=${{ vars.DEMO_PASSWORD }}
           cache-from: type=gha,scope=yuzhua-web
           cache-to: type=gha,mode=max,scope=yuzhua-web
       - name: Build and push simulated payment gateway

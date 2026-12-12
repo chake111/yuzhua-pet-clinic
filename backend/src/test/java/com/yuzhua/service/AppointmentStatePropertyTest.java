@@ -554,7 +554,7 @@ class AppointmentStatePropertyTest {
                 super(ps, pm, dm, dpm, sm, sum, mrm, p, tm, new FileStorageService(p), event -> {},
                         testLedger(),
                     org.mockito.Mockito.mock(BookingConditions.class), org.mockito.Mockito.mock(ConsultReferralService.class),
-                    org.mockito.Mockito.mock(ClinicalGrantService.class));
+                    org.mockito.Mockito.mock(ClinicalGrantService.class), new CheckoutChannel(java.util.List.of(), "AUTO"));
             }
 
             @Override

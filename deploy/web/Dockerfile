@@ -3,8 +3,6 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-ARG VITE_DEMO_PASSWORD=""
-ENV VITE_DEMO_PASSWORD=$VITE_DEMO_PASSWORD
 COPY deploy/demo/index.html /src/deploy/demo/index.html
 COPY deploy/demo/agent-assets/ /src/deploy/demo/agent-assets/
 RUN npm run build

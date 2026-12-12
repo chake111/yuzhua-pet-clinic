@@ -75,9 +75,23 @@ class PaymentHttpTest {
         });
         server.start();
         gateway = new MockPayGateway("http://127.0.0.1:" + server.getAddress().getPort(), KEY);
-        payments = new PaymentService(store, appointments, ledger, List.of(gateway));
+        payments = new PaymentService(store, appointments, ledger, List.of(gateway),
+                new CheckoutChannel(List.of(gateway), "AUTO"));
         ReflectionTestUtils.setField(payments, "enabled", true);
         when(ledger.now()).thenReturn(END);
+    }
+
+    @Test
+    void rejectsStaleOrOverriddenChannelBeforeReservingFunds() {
+        var sandbox = mock(PaymentGateway.class);
+        when(sandbox.enabled()).thenReturn(true);
+        when(sandbox.channel()).thenReturn("ALIPAY");
+        List<PaymentGateway> both = List.of(gateway, sandbox);
+        var service = new PaymentService(store, appointments, ledger, both, new CheckoutChannel(both, "AUTO"));
+        ReflectionTestUtils.setField(service, "enabled", true);
+        var failure = assertThrows(BizException.class, () -> service.create(new PaymentForm(901L, "MOCK")));
+        assertEquals("收银台渠道已更新，请刷新预约后重试", failure.getMessage());
+        verify(store, never()).reserve(any());
     }
 
     @AfterEach

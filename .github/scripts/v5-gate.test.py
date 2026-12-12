@@ -73,7 +73,8 @@ class GateTest(unittest.TestCase):
             state = folder / ".release-snapshots"
             state.mkdir()
             docker = folder / "docker"
-            docker.write_text("#!/bin/sh\necho \"$@\" >> actions\n")
+            docker.write_text('#!/bin/sh\necho "$@" >> actions\ncase "$*" in *--skip-column-names*) echo "$SEEDED";; esac\n')
+            (folder / ".env").write_text("YUZHUA_DEMO_ENABLED=false\n")
             docker.chmod(0o700)
             gate_script = folder / "deploy/v5/gate.py"
             gate_script.parent.mkdir(parents=True)
@@ -94,11 +95,16 @@ class GateTest(unittest.TestCase):
             self.assertFalse((folder / "actions").exists())
             (state / "v5-backup.sha256").write_bytes(subprocess.check_output(
                 ["sha256sum", ".release-snapshots/v5-sealed"], cwd=folder))
+            env["SEEDED"] = "1"
+            self.assertNotEqual(execute().returncode, 0)
+            self.assertFalse((state / "v5-migrating").exists())
+            self.assertNotIn("stop backend", (folder / "actions").read_text())
+            env["SEEDED"] = "0"
             self.assertEqual(execute().returncode, 0)
             self.assertEqual((state / "v5-live").read_text().strip(), SHA)
-            self.assertEqual((folder / "actions").read_text().count("exec -T db"), 4)
+            self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)
             self.assertEqual(execute().returncode, 0)
-            self.assertEqual((folder / "actions").read_text().count("exec -T db"), 4)
+            self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)
 
 
 if __name__ == "__main__":

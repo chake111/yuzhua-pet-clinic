@@ -138,8 +138,9 @@ async function logout(): Promise<void> {
   await ElMessageBox.confirm('退出后需要重新登录，确定吗？', '退出登录', {
     type: 'warning', confirmButtonText: '退出登录', cancelButtonText: '取消'
   })
+  const entry = store.isDoctor ? '/doctor/login' : '/admin/login'
   store.logout()
-  void router.replace('/admin/login')
+  void router.replace(entry)
 }
 
 function onResize(): void {
