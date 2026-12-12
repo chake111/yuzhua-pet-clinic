@@ -38,20 +38,24 @@ const CAPTURE_MODES = ['viewport', 'table', 'full']
 const { values: flags } = parseArgs({ options: {
   only: { type: 'string' }, base: { type: 'string' }, brand: { type: 'boolean' },
   workers: { type: 'string', default: '1' }, 'dry-run': { type: 'boolean' }, verify: { type: 'boolean' },
-  report: { type: 'string' }, 'failed-from': { type: 'string' }
+  report: { type: 'string' }, 'failed-from': { type: 'string' }, 'capture-time': { type: 'string' }
 } })
 const { only, brand } = flags
 const concurrency = workers(flags.workers)
 const base = (flags.base || manifest.base || 'http://127.0.0.1:5197').replace(/\/+$/, '')
 const dryRun = flags['dry-run']
 const retry = flags['failed-from']
+const captureTime = flags['capture-time']
+if (captureTime !== undefined && (!flags.verify || !Number.isFinite(Date.parse(captureTime)))) {
+  throw Error('固定页面时间仅用于 --verify 对照，需提供有效时间')
+}
 if (retry && (brand || only)) throw Error('重跑时使用报告中的原清单')
 if (brand && flags.verify) throw Error('品牌更新与验证模式冲突')
 const reportFile = flags.report || retry || (flags.verify ? 'output/playwright/screenshots.json' : undefined)
 const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex')
 function snapshot() {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
-  const hash = createHash('sha256').update(git('rev-parse', 'HEAD')).update(base)
+  const hash = createHash('sha256').update(git('rev-parse', 'HEAD')).update(base).update(captureTime || '')
   const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z', '--',
     'frontend/src', 'frontend/index.html', 'tools/screenshots.mjs', 'tools/screenshots.prepare.sql', 'tools/screenshots.manifest.json')
   for (const file of files.split('\0').filter(Boolean).sort()) hash.update(file).update(digest(join(root, file)))
@@ -305,6 +309,7 @@ async function main() {
     let tableBox = null
 
     try {
+      if (captureTime) await page.clock.setFixedTime(new Date(captureTime))
       if (room(shot)) {
         await page.routeWebSocket(/\/api\/ws\/consult/, ws => {
           const server = ws.connectToServer()
@@ -427,7 +432,7 @@ async function main() {
     if (reportFile) {
       mkdirSync(reportFile + '.shots', { recursive: true })
       for (const { file } of results) copyFileSync(join(tempDir, file), join(reportFile + '.shots', file))
-      writeFileSync(reportFile, JSON.stringify({ snapshot: fingerprint, brand: Boolean(brand), selected, results, failures }, null, 2) + '\n')
+      writeFileSync(reportFile, JSON.stringify({ snapshot: fingerprint, captureTime, brand: Boolean(brand), selected, results, failures }, null, 2) + '\n')
     }
     if (!failures.length && !flags.verify) {
       if (brand) {

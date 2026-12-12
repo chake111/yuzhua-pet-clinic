@@ -16,6 +16,8 @@
 
 本地需要 JDK 25、Node.js 22.22.2 以上、可用的 Playwright 和支持 `!override` 的 Docker Compose。隔离栈使用随机项目名、独立数据卷与本机空闲端口。用 `npm run check:isolated -- --compare` 对照单进程与四进程采样，或用 `-- --only screenshots`、`skeleton`、`verify`、`flow` 选择一组。主流程启动前会核验端口、卷挂载及项目归属。
 
+截图对照时固定浏览器日期时间，核对两轮清单、尺寸和页面断言。输出目录中的 `screenshots-compare.json` 记录 PNG 哈希一致数及差异文件名，供逐图复核。采样保存在本地 output 目录。更新文档截图时默认串行。
+
 ### 切片开发与终验
 
 先确认接口契约并准备 mock 数据。后端和前端按约定边界推进，每个切片运行相关单测和工作区覆盖率，页面改动同步跑设计回归。功能收口后固定源码，依次执行 L2、浏览器回归和隔离验收。PIT 与 Stryker 分时运行。设置 `FRONTEND_MUTATION_RUNNER=command` 可使用全量业务测试执行器。用 `DIFF_BASE` 指定本地 L2 的比较基线。

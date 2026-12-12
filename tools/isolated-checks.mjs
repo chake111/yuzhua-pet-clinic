@@ -57,16 +57,25 @@ console.log('Isolated output', out)
 try {
   compose('up', '-d', '--build', '--wait', '--wait-timeout', '360', 'web')
   verifyStack(base, base + '/api', project)
+  const captureTime = new Date().toISOString()
   let reference
   for (const workers of values.compare ? ['1', '4'] : ['4']) {
     if (selected('screenshots')) {
       const report = join(out, 'screenshots-' + workers + '.json')
-      run('screenshots', '--base', base, '--workers', workers, '--verify', '--report', report)
-      const { results } = JSON.parse(readFileSync(report, 'utf8'))
-      const sizes = results.map(r => [r.file, r.size])
-      assert.equal(sizes.length, 32)
-      if (reference) assert.deepEqual(sizes, reference)
-      reference = sizes
+      run('screenshots', '--base', base, '--workers', workers, '--verify', '--report', report,
+        ...(values.compare ? ['--capture-time', captureTime] : []))
+      const sample = JSON.parse(readFileSync(report, 'utf8'))
+      const dimensions = report => report.results.map(r => [r.file, r.size])
+      assert.equal(sample.results.length, 32)
+      if (reference) {
+        assert.equal(sample.snapshot, reference.snapshot)
+        assert.deepEqual(dimensions(sample), dimensions(reference))
+        const changed = sample.results.filter((r, i) => r.sha256 !== reference.results[i].sha256).map(r => r.file)
+        const comparison = { captureTime, identical: sample.results.length - changed.length, changed }
+        writeFileSync(join(out, 'screenshots-compare.json'), JSON.stringify(comparison, null, 2) + '\n')
+        console.log('PNG SHA-256 对照', comparison)
+      }
+      reference = sample
     }
     if (selected('skeleton')) {
       const dir = join(out, 'skeleton-' + workers)
