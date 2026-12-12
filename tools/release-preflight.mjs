@@ -40,25 +40,44 @@ export function prState(pr, checks, accepted, base) {
   return pr.reviewDecision === 'APPROVED' && pr.mergeStateStatus === 'CLEAN' ? 'READY_TO_MERGE' : 'CHECKS_PASSED'
 }
 
+export async function readPR(read, pause = delay) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read()
+    } catch (error) {
+      const transient = /\b(?:EOF|ETIMEDOUT|ECONNRESET|EAI_AGAIN|connection reset|i\/o timeout|HTTP 50[234])\b/i
+      if (attempt >= 2 || !transient.test(error.stderr ?? '')) throw error
+      console.warn('GitHub 查询中断，正在重试 ' + (attempt + 1) + '/2')
+      await pause(1000 * (attempt + 1))
+    }
+  }
+}
+
 async function watch(opts) {
   if (!/^[1-9]\d*$/.test(opts.pr)) throw Error('Invalid PR number')
   const accepted = opts.sha || git('rev-parse', 'HEAD')
   const base = git('rev-parse', '--verify', opts.base + '^{commit}')
   const interval = Number(opts.interval)
   if (!shaPattern.test(accepted) || !Number.isInteger(interval) || interval < 1 || interval > 600) throw Error('Invalid SHA or interval')
-  const view = () => json('pr', 'view', opts.pr, '-R', repo, '--json', 'state,headRefOid,baseRefName,baseRefOid,isDraft,mergeStateStatus,reviewDecision')
-  for (const deadline = Date.now() + 60 * 60 * 1000; Date.now() < deadline; await delay(interval * 1000)) {
+  const view = () => readPR(() => json('pr', 'view', opts.pr, '-R', repo, '--json',
+    'state,headRefOid,baseRefName,baseRefOid,isDraft,mergeStateStatus,reviewDecision'))
+  const deadline = Date.now() + 60 * 60 * 1000
+  let next = Date.now()
+  while (next < deadline) {
+    await delay(Math.max(0, next - Date.now()))
+    next = Date.now() + interval * 1000
     const before = await view()
     if (prState(before, [], accepted, base) === 'CHANGED') throw Error('PR head or base changed')
     let raw
     try {
-      raw = await gh('pr', 'checks', opts.pr, '-R', repo, '--required', '--json', 'name,bucket,workflow')
+      raw = await readPR(() => gh('pr', 'checks', opts.pr, '-R', repo, '--required', '--json', 'name,bucket,workflow'))
     } catch (e) {
       if (/no (required )?checks reported/i.test(e.stderr ?? '')) continue
       if (![1, 8].includes(e.code) || !e.stdout?.trim()) throw e
       raw = e.stdout
     }
     const checks = JSON.parse(raw)
+    if (prState(before, checks, accepted, base) === 'PENDING') continue
     const current = await view()
     const status = prState(current, checks, accepted, base)
     if (status === 'PENDING') continue
