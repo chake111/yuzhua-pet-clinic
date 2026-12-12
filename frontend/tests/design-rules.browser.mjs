@@ -113,7 +113,7 @@ await page.route('**/api/**', async route => {
   else if (p.endsWith('/sessions') && listHasConsult) data = { records: [{ id: 1, status: 1, doctorName: doctor.name, symptom: '食欲下降' }], total: 1 }
   else if (p.endsWith('/doctor/page')) data = { records: [doctor], total: 1 }
   else if (p.endsWith('/admin/doctor/1')) data = { ...doctor, createTime: '2026-05-21T09:00:00+08:00' }
-  else if (p.endsWith('/stats/dashboard')) data = { todayIncome: 60, todayOrders: 2, reviewPendingReply: 3, unpaidTimeoutRisk: 1 }
+  else if (p.endsWith('/stats/dashboard')) data = { todayIncome: 60, todayOrders: 2, reviewPendingReply: 3, unpaidTimeoutRisk: 1, trend: [{ day: '2026-10-12', cnt: 2, income: 60 }] }
   else if (p.endsWith('/client/appointment/9')) data = { ...appointment, ...orderState }
   else if (p.endsWith('/appointment/8/accept')) {
     acceptCount++
@@ -764,8 +764,94 @@ async function verifyWorkbench() {
   console.log('PASS workbench: save/discard choice, failed save preserves diagnosis, successful retry')
 }
 
+async function verifyListSkeleton() {
+  const { readFileSync } = await import('node:fs')
+  const shots = JSON.parse(readFileSync(new URL('../../tools/screenshots.manifest.json', import.meta.url), 'utf8')).screenshots
+  const ready = shots.find(shot => shot.path === '/doctors').waitFor
+  const pattern = '**/api/**/doctors*'
+  const pause = Promise.withResolvers()
+  await page.route(pattern, async route => {
+    await pause.promise
+    await route.fallback()
+  })
+  try {
+    await page.goto(address + '/doctors')
+    await page.locator('.sk-doc-grid').waitFor()
+    for (const [width, count, columns] of [[390, 3, 1], [1440, 6, 2]]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert.equal(await page.locator('.sk-doc:visible').count(), count)
+      assert.equal(await page.locator('.sk-doc-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), columns)
+      assert.equal(await page.locator(ready).count(), 0)
+      assert.equal(await page.locator('.result').getAttribute('aria-busy'), 'true')
+      assert.doesNotMatch(await page.locator('.result-count').innerText(), /共\s*0/)
+    }
+  } finally {
+    pause.resolve()
+    await page.unroute(pattern)
+  }
+  await page.locator(ready).first().waitFor()
+  await page.waitForFunction(() => document.querySelectorAll('[aria-busy="true"]').length === 0)
+  assert.equal(await page.locator('.sk-doc-grid').count(), 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  console.log('PASS skeleton: real doctor data alone satisfies the screenshot selector at both widths')
+}
+
+async function verifyGuestForm() {
+  let writes = 0
+  const login = '**/api/client/auth/login'
+  await page.route(login, async route => {
+    if (route.request().method() === 'POST') writes++
+    await route.fallback()
+  })
+  try {
+    await page.evaluate(() => sessionStorage.setItem('guest', '1'))
+    await page.goto(address + '/login?demo=user')
+    const password = page.locator('input[name=password]')
+    await password.waitFor()
+    assert.equal(await password.getAttribute('type'), 'password')
+    assert.equal(await password.evaluate(el => getComputedStyle(el).fontSize), '16px')
+    assert.equal(await page.locator('input[autocomplete=username]').inputValue(), 'zhangsan')
+    await password.fill('example')
+    await page.locator('.el-input__password').click()
+    assert.equal(await password.getAttribute('type'), 'text')
+    await password.fill('')
+    await password.blur()
+    await page.locator('#login-password-error').waitFor()
+    assert.equal(writes, 0)
+  } finally {
+    await page.unroute(login)
+    await page.evaluate(() => sessionStorage.removeItem('guest'))
+  }
+  console.log('PASS guest form: prefill does not submit, mobile password can be revealed and validated')
+}
+
+async function verifyChartFailure() {
+  const chunks = '**/assets/charts-*.js'
+  let blocked = 0
+  await page.route(chunks, async route => {
+    blocked++
+    await route.abort()
+  })
+  try {
+    await page.evaluate(() => sessionStorage.setItem('yuzhua_preload_reload_at', String(Date.now())))
+    await page.goto(address + '/admin/dashboard')
+    const alert = page.locator('.cv-fallback[role=alert]').first()
+    await alert.waitFor()
+    assert.ok(blocked > 0)
+    assert.match(await alert.innerText(), /图表加载失败/)
+    assert.equal(await alert.getByRole('button', { name: '重试加载图表' }).isEnabled(), true)
+    assert.match(await page.locator('.kpi .money').innerText(), /60/)
+  } finally {
+    await page.unroute(chunks)
+    await page.evaluate(() => sessionStorage.removeItem('yuzhua_preload_reload_at'))
+  }
+  console.log('PASS chart failure: chunk failure keeps summary and exposes local retry')
+}
+
 try {
   await verifyHome()
+  await verifyListSkeleton()
+  await verifyGuestForm()
   await verifyGuestRedirect()
   await verifyDoctorList()
   await verifyDoctorDetail()
@@ -776,6 +862,7 @@ try {
   await verifyReviews()
   await verifyDepartmentChoices()
   await verifyDoctorTable()
+  await verifyChartFailure()
   await verifyDashboard()
   await verifyAdminAppointments()
   await verifyConsultDrawer()

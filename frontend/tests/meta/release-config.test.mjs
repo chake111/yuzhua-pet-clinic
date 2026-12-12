@@ -118,3 +118,33 @@ test('Deployment requires a manual main run and successful manifest resolution b
   assert.ok(positions[0] >= 0 && positions.every((pos, i) => !i || pos >= positions[i - 1]))
   assert.match(steps[positions.at(-1)].if, /always\(\) && \(failure\(\) \|\| cancelled\(\)\)/)
 })
+
+test('Schema uses a department icon key, a single staff role and no persisted palette', () => {
+  const ddl = read('sql/01_schema.sql')
+  const columns = table => ddl.split('CREATE TABLE `' + table + '` (')[1].split(') ENGINE')[0]
+  const department = columns('department')
+  assert.match(department, /`icon`\s+VARCHAR/i)
+  assert.doesNotMatch(department, /`\w*(?:color|colour|palette)\w*`/i)
+  const account = columns('admin_user')
+  assert.match(account, /`role`\s+VARCHAR\(\d+\)\s+NOT NULL/i)
+  assert.match(account, /`doctor_id`\s+BIGINT/i)
+})
+
+test('WebSocket access logs select only method, path without query and status', () => {
+  assert.match(nginx, /log_format\s+ws_safe\s+'\$request_method \$uri \$status';/)
+  const block = nginx.split('location /api/ws/ {')[1].split(/\n\s*}\s*\n/)[0]
+  assert.deepEqual(Array.from(block.matchAll(/access_log\s+[^;]+;/g), m => m[0]), [
+    'access_log /var/log/nginx/access.log ws_safe;'
+  ])
+})
+
+test('Smoke exhaustion fails the deploy job even when its rollback succeeds', () => {
+  const job = parse(read('.github/workflows/deploy.yml')).jobs.deploy
+  assert.ok(!job['continue-on-error'])
+  const smoke = job.steps.find(step => step.run?.includes('smoke_check()'))
+  assert.ok(!smoke['continue-on-error'])
+  assert.match(smoke.run.trim(), /ok=0\s+for [^]*if smoke_check; then\s+ok=1\s+break[^]*done\s+test "\$ok" -eq 1$/)
+  const rollback = job.steps.find(step => step.run?.includes('ssh-release.sh rollback'))
+  assert.match(rollback.if, /failure\(\)/)
+  assert.ok(job.steps.at(-1).if === 'always()')
+})

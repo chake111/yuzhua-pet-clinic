@@ -714,6 +714,43 @@ class AppointmentServiceTest {
         return schedule;
     }
 
+    @Test
+    void replayUnderScheduleLockPrecedesValidationOfChangedInputs() {
+        UserContext.set(client(7L));
+        String key = "concurrent-key-03";
+        when(appointmentMapper.selectByUserAndIdemKey(7L, key)).thenReturn(null, pendingAppointment(88L, 7L));
+
+        var replay = service.create(form(null, null, 4L, null), key);
+
+        assertThat(replay.id()).isEqualTo(88L);
+        var order = org.mockito.Mockito.inOrder(appointmentMapper, scheduleMapper, txManager);
+        order.verify(appointmentMapper).selectByUserAndIdemKey(7L, key);
+        order.verify(scheduleMapper).selectByIdForUpdate(4L);
+        order.verify(appointmentMapper).selectByUserAndIdemKey(7L, key);
+        order.verify(txManager).commit(any());
+        verify(petService, never()).requireOwned(any());
+        verify(scheduleMapper, never()).tryOccupy(any());
+    }
+
+    @Test
+    void failedValidationRechecksTheIdempotencyKeyOnlyAfterRollback() {
+        UserContext.set(client(7L));
+        String key = "concurrent-key-04";
+        when(appointmentMapper.selectByUserAndIdemKey(7L, key))
+                .thenReturn(null, null, pendingAppointment(89L, 7L));
+
+        var replay = service.create(form(null, 2L, 4L, "重试"), key);
+
+        assertThat(replay.id()).isEqualTo(89L);
+        var order = org.mockito.Mockito.inOrder(appointmentMapper, scheduleMapper, txManager);
+        order.verify(appointmentMapper).selectByUserAndIdemKey(7L, key);
+        order.verify(scheduleMapper).selectByIdForUpdate(4L);
+        order.verify(appointmentMapper).selectByUserAndIdemKey(7L, key);
+        order.verify(txManager).rollback(any());
+        order.verify(appointmentMapper).selectByUserAndIdemKey(7L, key);
+        verify(appointmentMapper, never()).insert(any(Appointment.class));
+    }
+
     private static Appointment pendingAppointment(long id, long userId) {
         Appointment appointment = new Appointment();
         appointment.setId(id);
