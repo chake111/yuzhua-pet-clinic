@@ -40,7 +40,8 @@ async function assertSeparated(controls) {
   }
 }
 
-const doctor = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科' }
+const doctor = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科',
+  rating: 4.5, specialty: '口腔护理', title: '主治医师' }
 const slots = [0, 3].map((remainNum, i) => ({
   id: i + 10, workDate: '2099-10-' + (21 + i), startTime: '09:00:00', endTime: '12:00:00', period: 1, status: 1, remainNum
 }))
@@ -60,7 +61,7 @@ const accepted = Promise.withResolvers()
 const releaseAccept = Promise.withResolvers()
 let orderState = {}
 const reviewLookups = []
-const appointment = { id: 9, doctorId: 1, petName: '奶糖', userName: '宠主甲', orderNo: 'ORDER-2026',
+const appointment = { id: 9, doctorId: 1, petName: '奶糖', userName: '宠主甲', orderNo: 'ORDER-2026', queueNo: 18,
   appointmentDate: '2099-10-22', startTime: '10:30', endTime: '11:00', status: 1, payStatus: 1, symptom: '很长的症状'.repeat(30) }
 const history = [{ id: 1, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈医生',
   msgType: 'TEXT', content: '测试消息', createTime: '2026-12-11T10:00:00+08:00' },
@@ -205,6 +206,19 @@ async function verifyDoctorDetail() {
   assert.equal(await dateButtons.nth(1).getAttribute('aria-pressed'), 'true')
   assert.match(await dateButtons.nth(1).innerText(), /余 3/)
   assert.equal(await page.locator('.doctor-detail .who h1').evaluate(el => getComputedStyle(el).fontSize), '22px')
+  const profile = page.locator('.doctor-detail .profile')
+  assert.equal(await profile.locator('.profile-main .ava').count(), 1)
+  for (const text of [doctor.title, doctor.departmentName, doctor.specialty, '4.5']) {
+    assert.ok((await profile.innerText()).includes(text))
+  }
+  for (const section of ['.intro', '.revs']) {
+    assert.ok(await page.locator('.doctor-detail ' + section).evaluate(el => !el.closest('.pc-card')))
+  }
+  assert.ok(await page.locator('.doctor-detail').evaluate(el => {
+    const style = getComputedStyle(el)
+    return style.paddingLeft === style.getPropertyValue('--page-margin').trim()
+      && style.paddingLeft === style.paddingRight
+  }))
   assert.ok(await page.locator('.slot.next').isEnabled())
   await assertTokenColor(page.locator('.slot.next'), 'borderTopColor', 'ink')
   const book = page.getByRole('link', { name: '立即挂号' })
@@ -216,6 +230,8 @@ async function verifyDoctorDetail() {
   assert.ok((await page.locator('.profile').innerText()).includes(doctor.name))
   assert.equal(await page.locator('.cta-bar').evaluate(el => getComputedStyle(el).position), 'fixed')
   assert.equal(await page.locator('.slot:disabled .rm').first().innerText(), '约满')
+  await assertTokenColor(page.locator('.slot:disabled').first(), 'backgroundColor', 'surface-soft')
+  assert.equal(await page.locator('.slot:disabled').first().evaluate(el => getComputedStyle(el).borderTopStyle), 'solid')
   const detailReview = page.locator('.revs .rev').first()
   await detailReview.waitFor()
   assert.equal(await detailReview.evaluate(el => getComputedStyle(el).borderBottomStyle), 'solid')
@@ -233,12 +249,17 @@ async function verifyDoctorDetail() {
     assert.ok(await bar.evaluate(el => {
       const nav = document.querySelector('nav.tabs').getBoundingClientRect()
       const action = el.getBoundingClientRect()
+      const card = document.querySelector('.doctor-detail .profile').getBoundingClientRect()
       return Math.abs(nav.left - action.left) <= 1 && Math.abs(nav.right - action.right) <= 1
+        && Math.abs(card.left - el.querySelector('.fee').getBoundingClientRect().left) <= 1
+        && Math.abs(card.right - el.querySelector('.go').getBoundingClientRect().right) <= 1
     }))
     if (width === 320) {
       assert.ok(await page.locator('.slot').first().evaluate(el => el.getBoundingClientRect().top < innerHeight))
     } else {
       assert.equal(await page.locator('.brand .txt').isVisible(), false)
+      assert.ok(await profile.evaluate(el =>
+        el.querySelector('.who').getBoundingClientRect().top >= el.querySelector('.ava').getBoundingClientRect().bottom))
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })
@@ -249,6 +270,7 @@ async function verifyBooking() {
   await page.goto(address + '/book/1')
   await page.locator('.block-fail').waitFor()
   assert.equal(await page.locator('.booking-page .who').isVisible(), true)
+  assert.equal(await page.locator('.booking-page .who').evaluate(el => el.closest('.pc-card') === null), true)
   assert.equal(await page.locator('.date-strip button').count(), 2)
   assert.match(await page.locator('.date-strip button').first().innerText(), /无号/)
   assert.equal(await page.locator('.date-strip button').first().evaluate(el => getComputedStyle(el).borderTopStyle), 'dashed')
@@ -274,6 +296,9 @@ async function verifyBooking() {
   await page.locator('.block-fail button').click()
   const pets = page.getByRole('radio')
   await pets.first().waitFor({ state: 'attached' })
+  assert.ok(await page.locator('.pets .pet').evaluateAll(items =>
+    items.every(el => getComputedStyle(el).borderTopStyle === 'none')
+      && getComputedStyle(items[1], '::before').height === '1px'))
   await pets.first().focus()
   await page.keyboard.press('ArrowDown')
   assert.equal(await pets.nth(1).isChecked(), true)
@@ -302,9 +327,18 @@ async function verifyBooking() {
 }
 
 async function verifyOrder() {
-  await page.goto(address + '/order/9')
+  await page.goto(address + '/me/orders')
+  const entry = page.locator('.order a[href="/order/9"]').filter({ hasText: '详情' })
+  await entry.focus()
+  assert.ok(await entry.evaluate(el => el.tabIndex >= 0 && document.activeElement === el))
+  await page.keyboard.press('Enter')
+  await page.waitForURL(url => url.pathname === '/order/9')
   const rail = page.getByRole('list', { name: '预约进度' })
   await rail.waitFor()
+  assert.match(await page.locator('.hero .yr').innerText(), /2099/)
+  assert.match(await page.locator('.hero .slot').innerText(), /10:30/)
+  assert.equal(await page.locator('.statusline .queue b').innerText(), '18')
+  assert.equal(await page.locator('.detail dd.mono').last().innerText(), appointment.orderNo)
   assert.equal(await rail.getByRole('listitem').count(), 4)
   assert.ok((await page.locator('.sym').innerText()).includes(appointment.symptom))
   assert.match(await page.getByRole('link', { name: '医生主页' }).getAttribute('href'), /doctor\/1$/)
