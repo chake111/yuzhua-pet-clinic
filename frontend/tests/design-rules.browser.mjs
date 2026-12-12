@@ -144,6 +144,87 @@ await page.route('**/api/**', async route => {
   return route.fulfill({ json: { code, data, msg: code === 200 ? '' : '测试的临时错误' } })
 })
 
+async function verifyLanding() {
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(address + '/demo/')
+    await page.locator('#top .stamp').waitFor()
+    const ui = await page.evaluate(() => {
+      const measure = selector => getComputedStyle(document.querySelector(selector))
+      return {
+        dog: [document.querySelector('.dog').naturalWidth, document.querySelector('.dog').naturalHeight],
+        bottom: document.querySelector('#top').getBoundingClientRect().bottom,
+        font: ['.intro', 'figcaption'].map(selector => [measure(selector).fontSize, measure(selector).lineHeight]),
+        stamp: document.querySelector('.stamp').getBoundingClientRect().height,
+        links: Array.from(document.querySelectorAll('.doors a, .text-go'), el => el.getBoundingClientRect().height),
+        mask: measure('.doctor-shot img').maskImage,
+        pageWidth: document.documentElement.scrollWidth,
+        scroll: Array.from(document.querySelectorAll('.doctor-shot .shot-media, .admin-shot .shot-media'), el => {
+          el.scrollLeft = 20
+          return el.scrollLeft
+        }),
+        scripts: document.querySelectorAll('script[src], link[rel="stylesheet"]').length,
+      }
+    })
+    assert.deepEqual(ui.dog, [680, 340])
+    assert.ok(ui.bottom > 0 && ui.bottom <= height, JSON.stringify(ui))
+    assert.deepEqual(ui.font, [['16px', '27.2px'], ['15px', '25.5px']])
+    assert.ok(ui.stamp >= 48 && ui.links.length >= 3 && ui.links.every(h => h >= 44))
+    assert.match(ui.mask, /86%.*94%/)
+    assert.equal(ui.pageWidth, width)
+    if (width === 390) assert.deepEqual(ui.scroll, [20, 20])
+    assert.equal(ui.scripts, 0)
+  }
+  console.log('PASS landing: viewport, type, links, assets and contained mobile scrolling')
+}
+
+async function verifyPreloadError() {
+  const key = 'yuzhua_preload_reload_at'
+  const fire = () => window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+  await page.goto(address)
+  await page.locator('#home-departments a').first().waitFor()
+  await page.evaluate(name => sessionStorage.removeItem(name), key)
+  await Promise.all([page.waitForEvent('load'), page.evaluate(fire)])
+  await page.locator('#home-departments a').first().waitFor()
+  const stamp = await page.evaluate(name => Number(sessionStorage.getItem(name)), key)
+  assert.ok(stamp > 0)
+  await page.clock.setFixedTime(new Date(stamp + 30_000))
+  assert.equal(await page.evaluate(fire), true)
+  await page.clock.setFixedTime(new Date(stamp + 30_001))
+  await Promise.all([page.waitForEvent('load'), page.evaluate(fire)])
+  await page.locator('#home-departments a').first().waitFor()
+  assert.equal(await page.evaluate(name => Number(sessionStorage.getItem(name)), key), stamp + 30_001)
+  await page.evaluate(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('storage denied') } }))
+  assert.equal(await page.evaluate(fire), true)
+  console.log('PASS preload: reload once per 30 seconds and tolerate blocked storage')
+}
+
+async function verifySymptomUploads() {
+  await page.goto(address + '/book/1')
+  const input = page.locator('.booking-page input[type=file]')
+  const requests = []
+  const upload = '**/api/common/upload'
+  const names = Array.from({ length: 7 }, (_, i) => 'symptom-' + i + '.png')
+  await page.route(upload, async route => {
+    const index = requests.length
+    const count = await page.locator('.img-up .thumb').count()
+    requests.push({ count, file: route.request().postDataBuffer().toString().match(/filename="([^"]+)"/)?.[1] })
+    await route.fulfill({ json: { code: 200, data: { url: '/uploads/' + names[index] } } })
+  })
+  try {
+    await input.setInputFiles(names.map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from('fixture') })))
+    await page.locator('.img-up .thumb').nth(5).waitFor()
+    assert.deepEqual(requests, names.slice(0, 6).map((file, count) => ({ file, count })))
+    assert.equal(await page.locator('.img-up .add').count(), 0)
+    await page.locator('.img-up .del').first().click()
+    await page.locator('.img-up .add').waitFor()
+    assert.equal(await page.locator('.img-up .thumb').count(), 5)
+  } finally {
+    await page.unroute(upload)
+  }
+  console.log('PASS uploads: seven selected, six sequential multipart posts, removing one frees a slot')
+}
+
 async function verifyHome() {
   await page.goto(address)
   const cards = page.locator('#home-departments a')
@@ -700,6 +781,9 @@ try {
   await verifyConsultDrawer()
   await verifyAppointments()
   await verifyWorkbench()
+  await verifySymptomUploads()
+  await verifyLanding()
+  await verifyPreloadError()
 } finally {
   await browser.close()
 }

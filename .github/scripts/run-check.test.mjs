@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+const root = new URL('../../', import.meta.url)
+const read = file => readFileSync(new URL(file, root), 'utf8')
+const scripts = JSON.parse(read('frontend/package.json')).scripts
+const staticChecks = ['api:check', 'typecheck', 'lint', 'style-guard', 'deadcode']
+const gates = [
+  'node --test .github/scripts/*.test.mjs',
+  'node .github/scripts/check-workflow-policy.mjs',
+  'node .github/scripts/check-repository-history.mjs',
+  'node .github/scripts/check-deploy-contract.mjs',
+  'node .github/scripts/check-deploy-image-sync.mjs --self-test',
+  'python3 .github/scripts/deploy-release.test.py',
+]
+const compose = 'docker compose config --quiet'
+
+function trace(level, platform, fail = '', base = '') {
+  const entry = JSON.parse(read('package.json')).scripts['check:' + level]
+  assert.equal(entry, 'node tools/run-check.mjs ' + level)
+  const child = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import cp from 'node:child_process'
+    import { syncBuiltinESMExports } from 'node:module'
+    import { basename } from 'node:path'
+    import { writeSync } from 'node:fs'
+    Object.defineProperty(process, 'platform', { value: process.argv[2] })
+    cp.execFileSync = () => '/git/mingw64/libexec/git-core'
+    cp.spawnSync = (file, args, options) => {
+      const cmd = file === process.execPath ? 'node' : file.replace(/\\.cmd$/, '')
+      if (cmd === 'mvn' && basename(options.cwd) !== 'backend') throw Error(options.cwd)
+      if (options.shell !== file.endsWith('.cmd')) throw Error(file)
+      writeSync(1, 'TRACE ' + [cmd, ...args].join(' ') + '\\n')
+      return { status: args.includes(process.env.FAIL_STEP) ? 13 : 0 }
+    }
+    syncBuiltinESMExports()
+    process.argv = ['node', 'tools/run-check.mjs', process.argv[1]]
+    await import('./tools/run-check.mjs')
+  `, level, platform], { cwd: root, env: { ...process.env, DIFF_BASE: base, FAIL_STEP: fail }, encoding: 'utf8' })
+  assert.equal(child.status, fail ? 13 : 0, child.stderr)
+  return child.stdout.split(/\r?\n/).filter(line => line.startsWith('TRACE '))
+    .map(line => line.slice(6).replace(/^wsl\.exe --exec /, ''))
+}
+
+test('L0 excludes repository meta tests and frontend verify includes them before building', () => {
+  assert.equal(scripts['test:fast'], 'node --test tests/*.test.mjs')
+  assert.equal(scripts.test, scripts['test:fast'] + ' tests/meta/*.test.mjs')
+  assert.equal(scripts['verify:static'], staticChecks.map(name => 'npm run ' + name).join(' && '))
+  assert.equal(scripts.verify, 'npm run verify:static && npm run test && npm run build && npm run bundle-budget')
+  for (const name of ['arch/ArchitectureRulesTest', 'arch/BrandSourceTest', 'contract/OpenApiContractTest', 'contract/EndpointAuthMatrixTest']) {
+    const source = read('backend/src/test/java/com/yuzhua/' + name + '.java')
+    const declaration = source.indexOf('class ' + name.split('/')[1])
+    assert.ok(declaration > 0 && /^@Tag\("meta"\)\s*$/m.test(source.slice(0, declaration)), name)
+  }
+})
+
+test('L1 runs Maven test, static checks, all frontend tests, policy and Compose validation', () => {
+  for (const os of ['linux', 'win32']) {
+    assert.deepEqual(trace('l1', os), ['mvn test', ...[...staticChecks, 'test'].map(step => 'npm --prefix frontend run ' + step), ...gates, compose])
+  }
+})
+
+test('L2 verifies both stacks, checks both coverage bases, enforces mutations and checks duplication', () => {
+  for (const [os, base] of [['linux', 'feature-base'], ['win32', '']]) {
+    const tail = base ? ' --base ' + base : ''
+    assert.deepEqual(trace('l2', os, '', base), [
+      'mvn --batch-mode --no-transfer-progress verify',
+      'npm --prefix frontend run verify',
+      'npm --prefix frontend run test:lcov-report',
+      'node tools/check-diff-coverage.mjs --lang java --jacoco backend/target/site/jacoco/jacoco.xml --min 80' + tail,
+      'node tools/check-diff-coverage.mjs --lang ts --lcov frontend/coverage/lcov.info --min 80' + tail,
+      ...['java', 'ts'].map(lang => 'node tools/run-incremental-mutation.mjs --lang ' + lang + ' --mode enforce'),
+      ...gates, 'npx --yes jscpd', compose,
+    ])
+  }
+  assert.equal(JSON.parse(read('.jscpd.json')).threshold, 3)
+})
+
+test('A failed gate propagates its exit code and stops subsequent checks', () => {
+  assert.deepEqual(trace('l2', 'linux', 'verify'), ['mvn --batch-mode --no-transfer-progress verify'])
+  assert.equal(trace('l1', 'win32', 'lint').at(-1), 'npm --prefix frontend run lint')
+})
