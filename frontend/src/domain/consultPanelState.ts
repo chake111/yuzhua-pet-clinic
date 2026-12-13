@@ -1,3 +1,4 @@
+import { newIdempotencyKey } from '../utils/idempotencyKey.ts'
 import type { ConsultMessageVo, ConsultWsServerFrame, Schema } from '../api/types.ts'
 import { reconcileHistory } from './reconcileHistory.ts'
 import type { ConsultConnState } from '../realtime/consultSocket.ts'
@@ -25,14 +26,15 @@ export interface ConsultSocketLike {
   connect(sessionId: number): void
   close(): void
   read(): boolean
-  chatConfirmed(content: string, msgType: Schema<'ConsultMsgType'>): Promise<unknown>
+  chatConfirmed(content: string, msgType: Schema<'ConsultMsgType'>, clientMessageId?: string, serviceItemId?: number): Promise<unknown>
 }
 
 export interface ConsultPanelDeps {
   revalidate?: () => Promise<void>
   canRead?: () => boolean
   onIncoming?: () => void
-  pending?: (content: string, type: Schema<'ConsultMsgType'>) => (error?: unknown) => void
+  serviceItemId?: () => number | undefined
+  pending?: (content: string, type: Schema<'ConsultMsgType'>, clientMessageId: string, serviceItemId?: number) => (error?: unknown) => void
   getProps: () => ConsultPanelPropsSnapshot
   emit: (event: 'statusChanged' | 'presenceChanged', payload: unknown) => void
   notify: { warning: (msg: string) => void; error: (msg: string) => void; success: (msg: string) => void }
@@ -326,12 +328,13 @@ function canSendConsultMessage(ctx: InternalCtx, readyMessage: string): boolean 
   return true
 }
 
-async function deliver(ctx: InternalCtx, content: string, type: Schema<'ConsultMsgType'>) {
+async function deliver(ctx: InternalCtx, content: string, type: Schema<'ConsultMsgType'>,
+                       clientMessageId = newIdempotencyKey(), serviceItemId?: number) {
   const socket = ctx.sock
   if (!socket) throw new Error('连接已断开')
-  const complete = ctx.deps.pending?.(content, type)
+  const complete = ctx.deps.pending?.(content, type, clientMessageId, serviceItemId)
   try {
-    const message = await socket.chatConfirmed(content, type) as ConsultMessageVo | undefined
+    const message = await socket.chatConfirmed(content, type, clientMessageId, serviceItemId) as ConsultMessageVo | undefined
     if (socket === ctx.sock && isMessageItem(message) && message.sessionId === ctx.deps.getProps().sessionId) {
       pushOrQueueMessage(ctx, message)
     }
@@ -378,7 +381,7 @@ async function sendSuggestMessage(ctx: InternalCtx): Promise<void> {
   if (ctx.suggesting.value || !ctx.sock) return
   ctx.suggesting.value = true
   try {
-    await deliver(ctx, ctx.suggestNote.value.trim(), 'SUGGEST')
+    await deliver(ctx, ctx.suggestNote.value.trim(), 'SUGGEST', undefined, ctx.deps.serviceItemId?.())
     ctx.suggestOpen.value = false
     ctx.suggestNote.value = ''
     ctx.deps.notify.success('已发送到院建议')
@@ -610,7 +613,8 @@ export function createConsultPanelController(deps: ConsultPanelDeps) {
     unmount,
     loadEarlier: () => loadEarlierMessages(ctx),
     openShot: (message: ConsultMessageVo) => openShotViewer(ctx, message),
-    retry: (content: string, type: Schema<'ConsultMsgType'>) => deliver(ctx, content, type),
+    retry: (content: string, type: Schema<'ConsultMsgType'>, clientMessageId?: string, serviceItemId?: number) =>
+      deliver(ctx, content, type, clientMessageId, serviceItemId),
     send: messaging.send,
     sendImageFile: messaging.sendImageFile,
     suggest: messaging.suggest
