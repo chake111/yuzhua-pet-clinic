@@ -53,7 +53,7 @@ async function paymentRegression() {
       ...(missingPayment ? ['--simulate-missing-request'] : [])])
     await run('design-rules', node, ['frontend/tests/design-rules.browser.mjs', address])
     await run('nearby', node, ['frontend/tests/nearby.browser.mjs', address])
-    await run('v5-payment', node, ['frontend/tests/v5-payment.browser.mjs', address])
+    await run('payment-channels', node, ['frontend/tests/payment.browser.mjs', address])
   })
 }
 

@@ -167,28 +167,54 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((self.deploy / ".env").read_text(), "YUZHUA_DB_PASSWORD=local-fixture\n")
         self.assertEqual((self.deploy / "operator-file").read_text(), "keep\n")
 
-    def mark_v5(self, stage, version):
+    def require_clinic_schema(self, stage, version):
         (self.state / "schema").write_text(str(version))
         path = stage[0] / "manifest.json"
         manifest = json.loads(path.read_text())
         manifest["requiredDatabaseVersion"] = 5
         path.write_text(json.dumps(manifest))
 
+    def test_infrastructure_flag_rejects_legacy_releases_and_takes_precedence_over_old_name(self):
+        env = self.deploy / ".env"
+        for attempt, flag in enumerate(("YUZHUA_INFRASTRUCTURE_ENABLED", "YUZHUA_V5_ENABLED"), 1):
+            env.write_text(f"{flag}=true\n")
+            self.phase("activate", self.stage(attempt, "b"), success=False)
+            self.assertFalse((self.deploy / ".release-snapshots/pending").exists())
+        env.write_text("YUZHUA_V5_ENABLED=true\nYUZHUA_INFRASTRUCTURE_ENABLED=false\n")
+        self.phase("activate", self.stage(3, "b"))
+        self.assertEqual((self.deploy / "deploy/settings").read_text(), "b")
+
+    def test_rollback_uses_only_the_overlay_declared_by_the_snapshot(self):
+        script = (SCRIPTS / "deploy-release.sh").read_text(encoding="utf8")
+        functions = script[script.index("infrastructure_file()"):script.index("smoke() {")]
+        manifest = self.deploy / ".deploy-manifest.json"
+        data = json.loads(manifest.read_text())
+        names = ["compose.infrastructure.yaml", "compose.v5.yaml"]
+        for name in names:
+            (self.deploy / name).write_text("services: {}")
+        for declared in ([names[0]], [names[1]], [], names):
+            manifest.write_text(json.dumps({**data, "paths": [*PATHS, *declared]}))
+            result = subprocess.run(["bash", "-ec", functions + "\ninfrastructure_file"],
+                                    cwd=self.deploy, capture_output=True, text=True)
+            self.assertEqual(result.returncode == 0, len(declared) == 1, result.stderr)
+            if len(declared) == 1:
+                self.assertEqual(result.stdout.strip(), declared[0])
+
     def test_reject_candidate_requiring_new_schema_when_migrations_disabled(self):
         for attempt, version in enumerate((0, 4), start=1):
             candidate = self.stage(attempt, "b")
-            self.mark_v5(candidate, version)
+            self.require_clinic_schema(candidate, version)
             self.phase("activate", candidate, success=False)
             self.assert_version("a")
             self.assertFalse((self.deploy / ".release-snapshots/pending").exists())
 
-    def test_initialized_v5_schema_accepts_new_release(self):
+    def test_initialized_clinic_schema_accepts_new_release(self):
         candidate = self.stage(1, "b")
-        self.mark_v5(candidate, 5)
+        self.require_clinic_schema(candidate, 5)
         self.phase("activate", candidate)
         self.assert_version("b")
 
-    def test_v5_partial_migration_keeps_maintenance_on_rollback(self):
+    def test_partial_migration_keeps_maintenance_on_rollback(self):
         candidate = self.stage(1, "b")
         self.phase("activate", candidate)
         (self.deploy / ".release-snapshots/v5-migrating").write_text(COMMIT)
