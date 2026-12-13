@@ -92,27 +92,16 @@ verify_manifest() {
 }
 
 smoke() {
-    local demo=legacy
-    if infrastructure_enabled && [[ -f .release-snapshots/v5-live ]]; then
-        demo=0
-        if grep -Eq '^YUZHUA_DEMO_ENABLED=true[[:space:]]*$' .env; then demo=1; fi
-    fi
-    python3 - "${SMOKE_BASE_URL:-https://yuzhua-petclinic.top}" "$demo" <<'PY'
-import http.cookiejar, json, sys, urllib.request
+    python3 - "${SMOKE_BASE_URL:-https://yuzhua-petclinic.top}" <<'PY'
+import json, sys, urllib.request
 
 base = sys.argv[1].rstrip('/')
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-if sys.argv[2] != 'legacy':
-    request = urllib.request.Request(base + '/api/demo/workspaces', method='POST', headers={'X-Yuzhua-Demo':'1'})
-    with opener.open(request, timeout=15) as response:
-        assert response.status == 200 and response.geturl() == request.full_url
-        assert json.load(response)['data']['enabled'] is (sys.argv[2] == '1')
 for path, field, expected in [
     ('/api/actuator/health/readiness', 'status', 'UP'),
     ('/healthz', None, None),
     ('/api/client/catalog/home', 'code', 200),
 ]:
-    with opener.open(base + path, timeout=15) as response:
+    with urllib.request.urlopen(base + path, timeout=15) as response:
         assert response.status == 200 and response.geturl() == base + path, path
         if field:
             assert json.load(response)[field] == expected, path

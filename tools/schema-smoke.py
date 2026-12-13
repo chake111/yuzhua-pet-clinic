@@ -21,7 +21,11 @@ def test():
         raise RuntimeError("incomplete clinic migrations")
     parts = [item.read_text(encoding="utf-8") for item in migrations]
     init = (ROOT / "sql/01_schema.sql").read_text(encoding="utf-8").split("-- Consolidated clinic migrations\n", 1)
-    if len(init) != 2 or init[1].strip() != "\n".join(parts).strip():
+    # Consolidated headings may differ. Compare the SQL in its original order.
+    def statements(source):
+        return "\n".join(line for line in source.splitlines() if not line.startswith("-- ")).strip()
+
+    if len(init) != 2 or statements(init[1]) != statements("\n".join(parts)):
         raise RuntimeError("fresh schema and incremental migrations have diverged")
     password = secrets.token_hex(20)
     container = run("docker", "run", "--rm", "--network", "none", "--detach",
@@ -43,6 +47,8 @@ def test():
         if version == 5:
             checks = (ROOT / "sql/checks/clinic-consistency.sql").read_bytes()
             failures = sql(checks, "yuzhua")
+            if sql(b"SELECT clinic_id FROM admin_user WHERE username='service01'", "yuzhua") != b"1":
+                raise RuntimeError("reception must belong to the original clinic")
             if failures:
                 raise RuntimeError(f"data consistency check failed: {failures!r}")
 
@@ -63,10 +69,17 @@ def test():
             raise RuntimeError("missed active seed accounts before migration")
         for migration in migrations:
             sql(migration.read_bytes(), "yuzhua")
+            if migration == migrations[-1]:
+                checks = (ROOT / "sql/checks/clinic-consistency.sql").read_bytes()
+                if b"reception_scope" not in sql(checks, "yuzhua"):
+                    raise RuntimeError("unscoped reception account passed the upgrade guard")
+                sql(activation.split("<<'SQL'\n")[2].split("\nSQL\n", 1)[0].encode(), "yuzhua")
             verify(5 if migration == migrations[-1] else 0)
         for name in ("01_schema.sql", "02_data.sql"):
             sql((ROOT / "sql" / name).read_bytes())
         verify(5)
+        if sql(b"SELECT address FROM clinic WHERE workspace_id=1 AND id=1 AND phone=''", "yuzhua") != "中心路 1 号".encode():
+            raise RuntimeError("fresh clinic address or phone is outdated")
         if int(sql(guard, "yuzhua")) == 0:
             raise RuntimeError("missed fresh seed accounts")
         sql(b"UPDATE admin_user SET status=0; UPDATE sys_user SET status=0;", "yuzhua")

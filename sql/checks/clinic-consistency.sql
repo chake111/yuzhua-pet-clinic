@@ -7,6 +7,9 @@ SELECT issue, n FROM (
     LEFT JOIN clinic c ON c.id=a.clinic_id AND c.workspace_id=a.workspace_id
     WHERE p.id IS NULL OR d.id IS NULL OR c.id IS NULL
   UNION ALL
+  SELECT 'reception_scope', COUNT(*) FROM admin_user
+    WHERE workspace_id=1 AND role='ADMIN' AND username='service01' AND clinic_id IS NULL AND deleted=0 AND status=1
+  UNION ALL
   SELECT 'doctor_account_scope', COUNT(*) FROM admin_user u
     LEFT JOIN doctor d ON d.id=u.doctor_id AND d.workspace_id=u.workspace_id AND d.clinic_id=u.clinic_id
     WHERE u.role='DOCTOR' AND u.deleted=0 AND u.status=1 AND d.id IS NULL
