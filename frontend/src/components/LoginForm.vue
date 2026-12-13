@@ -14,18 +14,17 @@ const props = withDefaults(defineProps<{
   onSuccess: (vo: LoginVo) => void
   staff?: boolean
   initialUsername?: string
-  initialPassword?: string
+  heading?: string
 }>(), {
   staff: false,
-  initialUsername: '',
-  initialPassword: ''
+  initialUsername: ''
 })
 
 const form = ref<LoginCredentials>({
   username: props.initialUsername || '',
-  password: props.initialPassword || ''
+  password: ''
 })
-const edited = { username: false, password: false }
+let usernameEdited = false
 const errors = reactive({ username: '', password: '' })
 const usernameEl = ref<HTMLInputElement | null>(null)
 const passwordEl = ref<HTMLInputElement | null>(null)
@@ -41,15 +40,9 @@ function accountEnter(event: KeyboardEvent) {
 }
 
 watch(() => props.initialUsername, (value) => {
-  if (!edited.username) {
+  if (!usernameEdited) {
     form.value.username = value || ''
     if (form.value.username) errors.username = ''
-  }
-})
-watch(() => props.initialPassword, (value) => {
-  if (!edited.password) {
-    form.value.password = value || ''
-    if (form.value.password && form.value.password.length >= 6) errors.password = ''
   }
 })
 
@@ -74,7 +67,7 @@ function validate(): boolean {
 }
 
 function clearUsername(): void {
-  edited.username = true
+  usernameEdited = true
   form.value.username = ''
 }
 
@@ -99,7 +92,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <LoginScene :staff="staff">
+  <LoginScene :staff="staff" :heading="heading">
     <!-- 原因: 使用原生表单控件配合 Element Plus 同名类名，避免将 el-form 依赖打入首屏入口包 -->
     <form class="el-form el-form--large el-form--label-top" novalidate @submit.prevent="submit">
       <div class="el-form-item el-form-item--large el-form-item--label-top is-required" :class="{ 'is-error': errors.username }">
@@ -129,7 +122,7 @@ async function submit(): Promise<void> {
                 :aria-invalid="errors.username ? 'true' : undefined"
                 :aria-describedby="errors.username ? 'login-username-error' : undefined"
                 @blur="validateField('username')"
-                @input="edited.username = true; if (errors.username) validateField('username')"
+                @input="usernameEdited = true; if (errors.username) validateField('username')"
                 @keydown.enter="accountEnter"
               />
               <span v-if="form.username" class="el-input__suffix">
@@ -179,7 +172,7 @@ async function submit(): Promise<void> {
                 :aria-invalid="errors.password ? 'true' : undefined"
                 :aria-describedby="errors.password ? 'login-password-error' : undefined"
                 @blur="validateField('password')"
-                @input="edited.password = true; if (errors.password) validateField('password')"
+                @input="errors.password && validateField('password')"
                 @keydown.enter="guardComposing"
               />
               <span v-if="form.password" class="el-input__suffix">

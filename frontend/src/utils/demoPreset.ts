@@ -1,6 +1,5 @@
 export interface DemoPreset {
   readonly username: string
-  readonly password: string
 }
 
 const DEMO_PRESETS: Record<string, Record<string, string>> = {
@@ -9,6 +8,7 @@ const DEMO_PRESETS: Record<string, Record<string, string>> = {
   },
   admin: {
     doctor: 'doctor01',
+    reception: 'service01',
     admin: 'admin'
   }
 }
@@ -16,8 +16,7 @@ const DEMO_PRESETS: Record<string, Record<string, string>> = {
 // 原因: 仅用于登录页表单预填而不触发自动登录
 export function resolveDemoPreset(
   side: unknown,
-  demoQuery: unknown,
-  demoPassword: unknown = import.meta.env?.VITE_DEMO_PASSWORD
+  demoQuery: unknown
 ): DemoPreset | null {
   if (typeof side !== 'string' || !Object.prototype.hasOwnProperty.call(DEMO_PRESETS, side)) {
     return null
@@ -37,10 +36,5 @@ export function resolveDemoPreset(
   if (!username) {
     return null
   }
-  // 原因: VITE_DEMO_PASSWORD 缺失、为空或非字符串时降级为空串，避免回退硬编码口令
-  const password = typeof demoPassword === 'string' && demoPassword.length > 0 ? demoPassword : ''
-  return {
-    username,
-    password
-  }
+  return { username }
 }

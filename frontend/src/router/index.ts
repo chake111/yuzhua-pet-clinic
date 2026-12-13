@@ -3,8 +3,6 @@ import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } f
 import { BRAND } from '@/brand.ts'
 import ClientLayout from '@/layouts/ClientLayout.vue'
 import Home from '@/views/client/Home.vue'
-import ClientLogin from '@/views/client/Login.vue'
-import AdminLogin from '@/views/admin/Login.vue'
 import { useAdminStore } from '@/stores/admin'
 import { useUserStore } from '@/stores/client'
 import { finishRouteProgress, handleRouteAfterEach, startRouteProgress } from '@/utils/routeProgress'
@@ -20,7 +18,7 @@ declare module 'vue-router' {
 }
 
 const routes: RouteRecordRaw[] = [
-  { path: '/login', name: 'login', component: ClientLogin, meta: { title: '用户登录' } },
+  { path: '/login', name: 'login', component: () => import('@/views/client/Login.vue'), meta: { title: '用户登录' } },
   { path: '/register', name: 'register', component: () => import('@/views/client/Register.vue'), meta: { title: '用户注册' } },
   {
     path: '/',
@@ -53,7 +51,8 @@ const routes: RouteRecordRaw[] = [
     ]
   },
 
-  { path: '/admin/login', name: 'admin-login', component: AdminLogin, meta: { title: '工作台登录' } },
+  { path: '/doctor/login', name: 'doctor-login', component: () => import('@/views/admin/Login.vue'), meta: { title: '医生工作台登录' } },
+  { path: '/admin/login', name: 'admin-login', component: () => import('@/views/admin/Login.vue'), meta: { title: '院务管理登录' } },
   {
     path: '/admin',
     component: () => import('@/layouts/AdminLayout.vue'),
@@ -95,6 +94,7 @@ router.beforeEach((to) => {
   if (to.meta.admin) {
     const store = useAdminStore()
     if (!store.logged) return { path: '/admin/login', query: { redirect: to.fullPath } }
+    if (store.isClinicAdmin && /^\/admin\/(record|consult)/.test(to.path)) return '/admin/appointments'
     const roles = to.meta.roles
     if (roles && (!store.role || !roles.includes(store.role))) {
       // 原因: 管理端角色不匹配或缺失时统一退回 /admin/dashboard（该页对受限角色开放，避免重定向环）
@@ -114,8 +114,9 @@ router.beforeEach((_to, from) => {
 
 // 原因: Element Plus 弹窗挂载在 body 上且登录/注册不在布局内，需挂 body 级作用域类覆盖全局样式
 router.afterEach((to) => {
-  document.body.classList.toggle('client-mode', !to.path.startsWith('/admin'))
-  document.body.classList.toggle('admin-mode', to.path.startsWith('/admin'))
+  const staff = to.path.startsWith('/admin') || to.name === 'doctor-login'
+  document.body.classList.toggle('client-mode', !staff)
+  document.body.classList.toggle('admin-mode', staff)
 })
 
 router.afterEach((to, from, failure) => {

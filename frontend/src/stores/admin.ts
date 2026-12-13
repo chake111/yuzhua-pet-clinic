@@ -16,12 +16,14 @@ export const useAdminStore = defineStore('admin', () => {
   const logged = computed(() => !!token.value)
   const role = computed(() => user.value?.role ?? '')
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
+  const isClinicAdmin = computed(() => isAdmin.value && user.value?.clinicId != null)
   const isDoctor = computed(() => user.value?.role === 'DOCTOR')
   const doctorId = computed(() => user.value?.doctorId)
   const name = computed(() => user.value?.name || user.value?.username || '')
 
-  async function login(form: RequestBody<'/admin/auth/login', 'post'>): Promise<LoginVo> {
+  async function login(form: RequestBody<'/admin/auth/login', 'post'>, doctorOnly = false): Promise<LoginVo> {
     const vo = await adminLogin(form)
+    if (doctorOnly && vo.role !== 'DOCTOR') throw new Error('请使用医生账号登录，院务人员请前往管理端。')
     apply(vo)
     return vo
   }
@@ -46,5 +48,5 @@ export const useAdminStore = defineStore('admin', () => {
     return loading
   }
 
-  return { unread, pending, refreshUnread, token, user, logged, role, isAdmin, isDoctor, doctorId, name, login, apply, refresh, logout }
+  return { unread, pending, refreshUnread, token, user, logged, role, isAdmin, isClinicAdmin, isDoctor, doctorId, name, login, apply, refresh, logout }
 })

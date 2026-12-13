@@ -34,6 +34,8 @@ function buildRouteResponse(url, method, scenario, round, state) {
   let data = null
   let code = 200
   let msg = ''
+  if (url.endsWith('/demo/workspaces')) return { code, msg, data: { enabled: false, id: 1 } }
+  if (url.endsWith('/catalog/clinics') || url.endsWith('/catalog/services')) return { code, msg, data: [] }
   if (url.endsWith('/appointment/99')) {
     if (scenario === 'unknown') { code = 500; msg = '暂不可用' }
     return { code, msg, data: state.order }
