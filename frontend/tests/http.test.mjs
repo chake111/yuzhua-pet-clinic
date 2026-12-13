@@ -3,7 +3,8 @@ import { after, beforeEach, test } from 'node:test'
 import { toast } from '../src/utils/toast.ts'
 import { del, get, patch, post, put, request, upload } from '../src/api/http.ts'
 import {
-  hideConsultMessage, moderateConsult, noticeStatus, reviewStatus, toggleDepartment, toggleDoctor, userStatus
+  hideConsultMessage, moderateConsult, noticeStatus, recheckRefund, recordFollowUp, refundEntries,
+  reviewStatus, toggleDepartment, toggleDoctor, userStatus, visitFollowUps
 } from '../src/api/admin.ts'
 import { chooseArea, clinicId, listClinics, listServices } from '../src/composables/nearby.ts'
 
@@ -79,6 +80,22 @@ test('路径参数进行 URI 编码并忽略 null/undefined 占位符', async ()
     await request('get', '/client/appointments/{id}', { path: { id } })
     assert.equal(fetchCalls.at(-1).url, '/api/client/appointments/{id}')
   }
+})
+
+test('停诊交接与按原退款号核账使用对应订单，保留历史筛选和联系结果', async () => {
+  const contact = { cancel: false, note: '已联系，等待改约' }
+  await visitFollowUps({ doctorId: 5, history: false })
+  await recordFollowUp(27, contact)
+  await refundEntries({ history: true, pageNum: 2 })
+  await recheckRefund(27, 'RP3908')
+  assert.deepEqual(fetchCalls.map(({ url, init }) => [init.method, url]), [
+    ['GET', '/api/admin/appointment/follow-ups?doctorId=5&history=false'],
+    ['POST', '/api/admin/appointment/27/follow-up'],
+    ['GET', '/api/admin/appointment/refunds?history=true&pageNum=2'],
+    ['POST', '/api/admin/appointment/27/refunds/RP3908/recheck']
+  ])
+  assert.deepEqual(JSON.parse(fetchCalls[1].init.body), contact)
+  assert.equal(fetchCalls[3].init.body, undefined)
 })
 
 test('院区刷新合并并发查询，已停用的手选院区不会沿用到服务筛选', async () => {
