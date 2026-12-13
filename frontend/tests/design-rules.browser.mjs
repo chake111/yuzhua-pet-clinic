@@ -354,16 +354,25 @@ async function verifyGuestRedirect() {
   console.log('PASS guest: login preserves booking query and new consult destination')
 }
 
+async function resizeDoctorPage(width) {
+  await page.setViewportSize({ width, height: 844 })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
+}
+
 async function verifyDoctorList() {
   await page.goto(address + '/doctors')
   const filter = page.locator('.doctor-list .filter')
   await page.getByText('共 12 位医生').waitFor()
   for (const [width, columns] of [[279, 1], [320, 1], [390, 1], [640, 2], [700, 2]]) {
-    await page.setViewportSize({ width, height: 844 })
+    await resizeDoctorPage(width)
     assert.equal(await filter.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), columns)
     assert.ok(await filter.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
-    const sort = await filter.getByRole('radiogroup').boundingBox()
-    const quick = await filter.getByRole('button', { name: '近7天有号' }).boundingBox()
+    const [sort, quick] = await filter.getByRole('radiogroup')
+      .or(filter.getByRole('button', { name: '近7天有号' }))
+      .evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()))
     assert.ok(quick.height >= 44 && sort.height >= 44)
     if (columns === 2) assert.ok(Math.abs(sort.y - quick.y) < 2)
     else assert.ok(quick.y >= sort.y + sort.height)
@@ -480,7 +489,7 @@ async function verifyDoctorDetail() {
   const order = await page.getByRole('heading').allTextContents()
   assert.ok(order.indexOf('近期号源') >= 0 && order.indexOf('近期号源') < order.indexOf('医生简介'), order.join(' / '))
   for (const [width, display] of [[320, 'flex'], [195, 'grid']]) {
-    await page.setViewportSize({ width, height: 844 })
+    await resizeDoctorPage(width)
     const bar = page.locator('.doctor-detail .cta-bar')
     await assertSeparated(bar.locator('.consult, .go'))
     assert.equal(await bar.evaluate(el => getComputedStyle(el).display), display)
