@@ -13,6 +13,8 @@ test('生产检查只公开汇总，拒绝镜像不符、迁移不全和意外�
 set -eu
 script=$(cat)
 bash -n <<< "$script"
+# 读取首页的命令必须与 bash -s 分离标准输入，后面的数据库事务仍由 bash 读取。
+grep -q 'exec -T web .* </dev/null$' <<< "$script"
 grep -q 'START TRANSACTION READ ONLY;' <<< "$script"
 printf '%s\\n' "$SAMPLE"
 `)
