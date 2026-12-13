@@ -46,7 +46,7 @@ async function assertSeparated(controls) {
 }
 
 const doctor = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科',
-  rating: 4.5, specialty: '口腔护理', title: '主治医师' }
+  rating: 4.5, reviewCount: 1, specialty: '口腔护理', title: '主治医师' }
 const slots = [0, 3].map((remainNum, i) => ({
   id: i + 10, workDate: '2099-10-' + (21 + i), startTime: '09:00:00', endTime: '12:00:00', period: 1, status: 1, remainNum
 }))
@@ -339,6 +339,22 @@ async function verifyDoctorList() {
   assert.ok(await page.getByRole('radio', { name: '评分' }).isChecked())
   await page.setViewportSize({ width: 390, height: 844 })
   console.log('PASS doctor list: responsive grid and selected sort reach URL')
+}
+
+async function verifyUnratedDoctor() {
+  const original = { rating: doctor.rating, reviewCount: doctor.reviewCount }
+  try {
+    Object.assign(doctor, { rating: 5, reviewCount: 0 })
+    for (const path of ['/doctors', '/doctor/1']) {
+      await page.goto(address + path)
+      await page.getByText('暂无评价', { exact: true }).first().waitFor()
+      assert.equal(await page.getByRole('img', { name: '评分 5.0' }).count(), 0)
+      assert.doesNotMatch(await page.locator('body').innerText(), /5\.0 分/)
+    }
+  } finally {
+    Object.assign(doctor, original)
+  }
+  console.log('PASS unrated doctor: zero reviews never display as a five-star rating')
 }
 
 async function verifyDoctorDetail() {
@@ -1125,6 +1141,7 @@ try {
   await verifyGuestForm()
   await verifyGuestRedirect()
   await verifyDoctorList()
+  await verifyUnratedDoctor()
   await verifyDoctorDetail()
   await verifyBooking()
   await verifyBookingIntent()
