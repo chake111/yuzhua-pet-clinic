@@ -3,6 +3,9 @@ import { launchBrowser } from '../lib/playwright-launch.mjs'
 import { base, sql } from './local-fixture.mjs'
 import { execFileSync } from 'node:child_process'
 
+const redis = process.env.BENCH_REDIS_CONTAINER
+assert.match(redis ?? '', /^yz-check-booking[0-9]+-redis-1$/, '请指定独立压测缓存 BENCH_REDIS_CONTAINER')
+assert.equal(redis, process.env.BENCH_DB_CONTAINER?.replace(/-db-1$/, '-redis-1'))
 const { browser } = await launchBrowser({ headless: true })
 async function demo() {
   const context = await browser.newContext()
@@ -69,7 +72,7 @@ try {
   await user.next('SESSION')
   await user.send({ type: 'CHAT', sessionId: room, requestId: 'echo', clientMessageId: 'demo-0001', content: '模拟重连' })
   await doctor.next('MSG')
-  execFileSync('docker', ['exec', 'yz-v5-c-cache', 'redis-cli', 'client', 'kill', 'type', 'pubsub'])
+  execFileSync('docker', ['exec', redis, 'redis-cli', 'client', 'kill', 'type', 'pubsub'])
   assert.equal((await doctor.next('CLOSED')).reason, 'resync')
   assert.equal((await user.next('CLOSED')).reason, 'resync')
   user = await socket(a.context, 0, a.owner.token, room)
