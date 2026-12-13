@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const dir = process.argv[2] || 'docs/test-evidence/20261212-booking-consult'
 const singleNode = process.argv[3] === '--single-node'
-const profiles = singleNode ? { off: 5, on: 5 } : { off: 5, on: 5, degraded: 1 }
+const profiles = { off: 5, on: 5 }
+if (!singleNode || existsSync(join(dir, 'booking-degraded.jsonl'))) profiles.degraded = 1
 const scenarios = {
   '100/100': [100, 100], '100/20': [100, 20], '500/20': [500, 20], 'last-key': [100, 1],
   ...(singleNode ? {} : { 'two-nodes': [100, 20] }), mixed: [50, 20]
@@ -28,9 +29,18 @@ for (const [name, rounds] of Object.entries(profiles)) {
       assert.equal(row.left, 0)
       for (const key of ['capacity', 'queue', 'issued', 'ids', 'serials', 'uniqueOrders']) assert.equal(row[key], capacity)
       assert.ok(row.p95 > 0 && row.p99 >= row.p95)
+      if ('allP95' in row) {
+        assert.ok(row.allP95 > 0)
+        assert.ok(row.full ? row.rejectedP95 > 0 : row.rejectedP95 === null)
+        for (const value of [row.lockWaits, row.lockWaitMs]) assert.ok(Number.isInteger(value) && value >= 0)
+      }
     }
-    const sorted = subset.map(r => r.p95).sort((a, b) => a - b)
-    recorded[name][scenario] = sorted[Math.floor(rounds / 2)]
+    const median = key => subset.map(r => r[key]).sort((a, b) => a - b)[Math.floor(rounds / 2)]
+    recorded[name][scenario] = median('p95')
+    if ('allP95' in subset[0]) {
+      console.log(name, scenario, 'allP95', median('allP95'), 'rejectedP95', median('rejectedP95'),
+        'lockWaits', median('lockWaits'), 'lockWaitMs', median('lockWaitMs'))
+    }
   }
 }
 let pass = true

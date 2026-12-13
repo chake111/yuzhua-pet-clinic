@@ -21,6 +21,7 @@ async function checkPetSwitch(path, text) {
   assert.equal(await page.locator('input[type=checkbox]').first().isChecked(), false)
   await symptoms.fill('另一只宠物的症状')
   await pick(3)
+  await page.getByRole('dialog', { name: '恢复草稿' }).getByRole('button', { name: '恢复', exact: true }).click()
   assert.equal(await symptoms.inputValue(), text)
   assert.equal(await page.locator('input[type=checkbox]').first().isChecked(), false)
 }
@@ -61,6 +62,7 @@ try {
   assert.deepEqual(keys, [expected, expected, expected])
   await page.getByText('继续付款').waitFor()
   await page.getByText('取消原单').click()
+  await page.getByRole('dialog', { name: '取消原单' }).getByRole('button', { name: '确定' }).click()
   await page.getByText('已找到上次预约').waitFor({ state: 'hidden' })
   console.log('真实写单后丢弃响应、切医生、刷新、同键恢复及取消原单通过。')
 } finally {
