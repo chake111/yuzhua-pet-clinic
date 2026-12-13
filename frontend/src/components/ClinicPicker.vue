@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { area, chooseArea, clinicId, clinics, listClinics, locate, mode, useExample } from '@/composables/nearby'
+import { area, chooseArea, clinicId, clinics, listClinics, locate, mode } from '@/composables/nearby'
 
 const failed = ref(false)
-const demo = ref(false)
-void window.__YZ_SPACE__?.then(space => { demo.value = !!space?.enabled })
 const open = computed(() => clinics.value.filter(c => c.status === 1))
 const areas = computed(() => [...new Set(open.value.map(c => c.area))])
 const options = computed(() => open.value.filter(c => !area.value || c.area === area.value))
@@ -15,8 +13,7 @@ const help = {
   denied: '定位权限已关闭，可手选或在浏览器网站设置中允许位置访问后重新定位',
   unavailable: '暂时无法定位，可手选或重试',
   current: '按当前位置推荐，直线距离仅供参考',
-  manual: '按您的选择查找，重新定位可恢复附近推荐',
-  example: '使用模拟位置，距离仅供演示'
+  manual: '按您的选择查找，重新定位可恢复附近推荐'
 }
 
 async function refresh() {
@@ -55,7 +52,6 @@ onMounted(() => {
         <option v-for="c in options" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>
       <button type="button" class="el-link" @click="locate(true)">重新定位</button>
-      <button v-if="demo && open[0]" type="button" class="el-link" @click="useExample(open[0])">模拟位置</button>
       <button v-if="failed" type="button" class="el-link" @click="refresh">重试加载院区</button>
     </div>
   </section>

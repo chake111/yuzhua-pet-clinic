@@ -75,8 +75,7 @@ public class AppointmentLedger {
                   JOIN doctor d ON s.workspace_id=d.workspace_id AND s.clinic_id=d.clinic_id AND d.id=s.doctor_id
                   JOIN clinic c ON s.workspace_id=c.workspace_id AND s.clinic_id=c.id
                   WHERE s.workspace_id=a.workspace_id AND s.id=a.schedule_id AND s.doctor_id=a.doctor_id AND s.clinic_id=a.clinic_id
-                    AND (s.workspace_id=1 OR EXISTS(SELECT 1 FROM demo_workspace w WHERE w.id=s.workspace_id
-                        AND w.state='ACTIVE' AND w.expires_at>NOW() AND w.last_active_at>NOW()-INTERVAL 2 HOUR))
+                    AND s.workspace_id=1
                     AND s.clinic_cancelled_at IS NULL AND d.status=1 AND d.deleted=0 AND c.status=1
                     AND (%s)
                     AND (a.service_item_id IS NULL OR EXISTS(
@@ -105,13 +104,6 @@ public class AppointmentLedger {
                 ) WHERE a.workspace_id=? AND a.id=? AND (a.settled_pay_no IS NULL OR EXISTS(
                     SELECT 1 FROM refund_order r WHERE r.workspace_id=a.workspace_id AND r.pay_no=a.settled_pay_no))
                 """, ClinicContext.workspaceId(), id);
-    }
-
-    public boolean hasOpenTransactions(long workspaceId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM payment_order WHERE workspace_id=? AND status='PENDING')
-                    OR EXISTS(SELECT 1 FROM refund_order WHERE workspace_id=? AND status<>'REFUNDED')
-                """, Boolean.class, workspaceId, workspaceId));
     }
 
     public LocalDateTime now() {

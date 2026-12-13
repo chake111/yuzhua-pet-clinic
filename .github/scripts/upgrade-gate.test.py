@@ -37,14 +37,14 @@ class GateTest(unittest.TestCase):
 
     def test_evidence_and_runtime_use_only_public_settings(self):
         env = {"JAVA_TOOL_OPTIONS": "-XX:TieredStopAtLevel=1", "YUZHUA_PAYMENT_CHANNEL": "AUTO",
-               "YUZHUA_DEMO_ENABLED": "false", "YUZHUA_BOOKING_PREDEDUCT": "false", "YUZHUA_PAYMENT_ENABLED": "true",
+               "YUZHUA_BOOKING_PREDEDUCT": "false", "YUZHUA_PAYMENT_ENABLED": "true",
                "YUZHUA_RATE_LIMIT_ENABLED": "true", "YUZHUA_REDIS_ENABLED": "true", "YUZHUA_MQ_ENABLED": "true",
                "YUZHUA_STORAGE_ENABLED": "true", "ALIPAY_PRIVATE_KEY": "private-key-value"}
         settings = gate.runtime_settings(env)
         self.assertNotIn("private-key-value", json.dumps(settings))
         self.assertEqual(settings, gate.runtime_settings({**env, "ALIPAY_PRIVATE_KEY": "changed"}))
         candidate = {"images": {"backend": SHA}, "runtime": settings}
-        for key, value in (("YUZHUA_DEMO_ENABLED", "true"), ("YUZHUA_BOOKING_PREDEDUCT", "true"),
+        for key, value in (("YUZHUA_BOOKING_PREDEDUCT", "true"),
                            ("YUZHUA_PAYMENT_CHANNEL", "MOCK"), ("JAVA_TOOL_OPTIONS", "-XX:TieredStopAtLevel=4")):
             changed = {**env, key: value}
             self.assertNotEqual(settings, gate.runtime_settings(changed))
@@ -91,11 +91,11 @@ class GateTest(unittest.TestCase):
             state.mkdir()
             docker = folder / "docker"
             docker.write_text('#!/bin/sh\necho "$@" >> actions\ncase "$*" in *--skip-column-names*) read -r first; case "$first" in SELECT*) echo "1:admin";; *) echo "$SEEDED";; esac;; esac\n')
-            (folder / ".env").write_text("YUZHUA_DEMO_ENABLED=false\n")
+            (folder / ".env").write_text("")
             docker.chmod(0o700)
             gate_script = folder / "deploy/upgrade/gate.py"
             gate_script.parent.mkdir(parents=True)
-            gate_script.write_text("print('false')")
+            gate_script.write_text("pass")
             migrations = folder / "sql/migrations"
             migrations.mkdir(parents=True)
             scripts = sorted((ROOT / "sql/migrations").glob("20261212_0[1-4]_add_*.sql"))

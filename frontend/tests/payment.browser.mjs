@@ -24,8 +24,7 @@ try {
     await page.route('**/api/**', async route => {
       const path = new URL(route.request().url()).pathname
       let data = null
-      if (path.endsWith('/demo/workspaces')) data = { enabled: false, id: 1 }
-      else if (path.endsWith('/appointment/page')) data = { total: 1, records: [order] }
+      if (path.endsWith('/appointment/page')) data = { total: 1, records: [order] }
       else if (path.endsWith('/payments')) {
         attempts.push(route.request().postDataJSON())
         const checkoutUrl = channel !== 'ALIPAY' ? '/pay-mock/checkout/example' :

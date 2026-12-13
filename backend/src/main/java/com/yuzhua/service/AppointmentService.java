@@ -35,7 +35,6 @@ import com.yuzhua.mapper.MedicalRecordMapper;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
-import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.AppointmentVo;
 import com.yuzhua.vo.PetDisplayVo;
@@ -325,15 +324,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         } else {
             ledger.action(a, "CLINIC_CONTACT", note.strip(), null);
         }
-    }
-
-    // Only the cleanup worker holding the CLOSING workspace row can terminate a demo in progress.
-    void terminateDemo(Appointment a) {
-        if (ClinicContext.workspaceId() <= 1 || (a.getStatus() != AppointmentStatus.PENDING
-                && a.getStatus() != AppointmentStatus.ACCEPTED)) {
-            throw new BizException("当前预约不能随演示空间关闭");
-        }
-        applyCancellation(a, "演示空间已关闭", CancelSource.SYSTEM, a.getStatus());
     }
 
     private void applyCancellation(Appointment a, @Nullable String reason, CancelSource by, AppointmentStatus expected) {

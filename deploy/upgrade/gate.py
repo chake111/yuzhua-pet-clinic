@@ -28,7 +28,7 @@ def output(*args):
 def runtime_settings(env):
     # Only publish allowlisted switches. AUTO also depends on sandbox credential readiness.
     settings = {}
-    for key in ("YUZHUA_DEMO_ENABLED", "YUZHUA_BOOKING_PREDEDUCT", "YUZHUA_PAYMENT_ENABLED",
+    for key in ("YUZHUA_BOOKING_PREDEDUCT", "YUZHUA_PAYMENT_ENABLED",
                 "YUZHUA_RATE_LIMIT_ENABLED", "YUZHUA_REDIS_ENABLED", "YUZHUA_MQ_ENABLED", "YUZHUA_STORAGE_ENABLED"):
         check(env.get(key) in ("true", "false"), f"invalid {key}")
         settings[key] = env[key]
@@ -137,5 +137,3 @@ if __name__ == "__main__":
         verify(json.loads(args.proof.read_text(encoding="utf-8")), candidate)
         if args.action == "running":
             sample(candidate)
-        else:
-            print(candidate["runtime"]["YUZHUA_DEMO_ENABLED"])

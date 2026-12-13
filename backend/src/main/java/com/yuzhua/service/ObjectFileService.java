@@ -5,7 +5,6 @@ import com.yuzhua.dto.FileUploadDto;
 import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
-import com.yuzhua.security.WorkspaceRegistry;
 import com.yuzhua.vo.PresignedUploadVo;
 import com.yuzhua.vo.UploadVo;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +34,7 @@ public class ObjectFileService implements FileBinder {
         if (!allowed(actor, req.purpose())) throw denied();
         String id = UUID.randomUUID().toString().replace("-", "");
         long workspace = ClinicContext.workspaceId();
-        if (workspace != actor.getWorkspaceId()) throw denied();
-        WorkspaceRegistry.requireActiveForWrite(db, workspace);
+        if (workspace != 1L || workspace != actor.getWorkspaceId()) throw denied();
         Long clinic = req.clinicId() == null ? actor.getClinicId() : req.clinicId();
         if (actor.getClinicId() != null && !actor.getClinicId().equals(clinic)) throw denied();
         if (clinic != null && db.queryForList("SELECT id FROM clinic WHERE workspace_id=? AND id=?",
@@ -52,7 +50,6 @@ public class ObjectFileService implements FileBinder {
 
     @Transactional
     public UploadVo confirm(FileUploadDto.Confirm req) {
-        WorkspaceRegistry.requireActiveForWrite(db, ClinicContext.workspaceId());
         StoredFile file = get(req.id(), true);
         if (!file.ownedBy(UserContext.require()) || file.expired()) throw denied();
         if (!"PENDING".equals(file.state())) {

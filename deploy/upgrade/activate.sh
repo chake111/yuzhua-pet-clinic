@@ -8,24 +8,21 @@ current=${2:?database version required}
 state=.release-snapshots
 compose=(docker compose --env-file .env --env-file .release.env -f compose.yaml -f compose.infrastructure.yaml)
 proof="$state/v5-$commit.json"
-demo=$(python3 deploy/upgrade/gate.py check "$commit" "$proof")
-[[ $demo == false || $demo == true ]]
+python3 deploy/upgrade/gate.py check "$commit" "$proof"
 grep -qxF "$commit" "$state/v5-sealed"
 sha256sum --quiet --check "$state/v5-backup.sha256"
 test ! -f "$state/v5-migrating"
 # 封写期只读核对。初次升级在写入迁移标记前拦截，避免样本账号进入共享医院。
-if [[ $demo == false ]]; then
-    seeded=$("${compose[@]}" exec -T db sh -ec \
-        'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u "$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
+seeded=$("${compose[@]}" exec -T db sh -ec \
+    'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u "$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
 SET @seed = '1acc9b5c70c0ca22902f5e50c798d8ee2c152402f68b631867b2f1948c36804e';
 SELECT (SELECT COUNT(*) FROM admin_user WHERE deleted=0 AND status=1 AND SHA2(password,256)=@seed)
-     + (SELECT COUNT(*) FROM sys_user WHERE deleted=0 AND status=1 AND SHA2(password,256)=@seed);
+ + (SELECT COUNT(*) FROM sys_user WHERE deleted=0 AND status=1 AND SHA2(password,256)=@seed);
 SQL
-    )
-    if [[ $seeded != 0 ]]; then
-        echo 'Rotate or disable accounts with the public seed password before enabling shared logins.' >&2
-        exit 1
-    fi
+)
+if [[ $seeded != 0 ]]; then
+    echo 'Rotate or disable accounts with the public seed password before enabling shared logins.' >&2
+    exit 1
 fi
 
 # 核对工作空间 1 的显式总部名单。旧库前台在 DDL 后归属总院。

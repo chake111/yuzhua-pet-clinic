@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   area, chooseArea, clinicId, clinicMap, clinicOrder, clinics, confirmClinicDistance,
-  distanceLabel, locate, mode, straightLineKm, useExample
+  distanceLabel, locate, mode, straightLineKm
 } from '../src/composables/nearby.ts'
 
 const point = { latitude: 31.1, longitude: 121.1 }
@@ -14,7 +14,7 @@ function geo(getCurrentPosition) {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
 }
 
-test('定位回调迟到时保持手选，模拟位置不触发当前地点距离提醒', async () => {
+test('定位回调迟到时保留手选院区和距离确认结果', async () => {
   let resolve
   geo(fn => { resolve = fn })
   locate()
@@ -26,9 +26,6 @@ test('定位回调迟到时保持手选，模拟位置不触发当前地点距�
   assert.equal(clinicId.value, 1)
   assert.deepEqual(clinicOrder.value, [1])
   assert.equal(distanceLabel(far), '')
-  assert.equal(await confirmClinicDistance(far.id, 2), true)
-  useExample(near)
-  assert.match(distanceLabel(far), /模拟/)
   assert.equal(await confirmClinicDistance(far.id, 2), true)
 })
 

@@ -9,7 +9,7 @@ const forged = '192.0.2.115'
 const headers = {
   forwarded: 'for=' + forged, 'x-forwarded-for': forged, 'x-real-ip': forged,
   'x-forwarded-host': 'other.example', 'x-forwarded-port': '4333', 'x-forwarded-proto': 'https',
-  cookie: 'yz-space=simulated'
+  cookie: 'proxy-test=simulated'
 }
 
 function metadata(req) {
@@ -17,7 +17,7 @@ function metadata(req) {
   return JSON.stringify({
     ip: h['x-forwarded-for'], real: h['x-real-ip'], scheme: h['x-forwarded-proto'],
     forwarded: h.forwarded, forwardedHost: h['x-forwarded-host'], forwardedPort: h['x-forwarded-port'],
-    host: h.host, origin: h.origin, cookieBound: h.cookie === 'yz-space=simulated'
+    host: h.host, origin: h.origin, cookieBound: h.cookie === 'proxy-test=simulated'
   })
 }
 
@@ -58,8 +58,8 @@ function upgrade(origin) {
 async function check(port, edge) {
   const host = local + ':' + port
   const origin = 'http://' + host
-  const response = await fetch(origin + '/api/demo/workspaces', {
-    method: 'POST', headers: { ...headers, origin }, signal: AbortSignal.timeout(12000)
+  const response = await fetch(origin + '/api/client/catalog/home', {
+    headers: { ...headers, origin }, signal: AbortSignal.timeout(12000)
   })
   assert.equal(response.status, 200)
   const rest = await response.json()
@@ -76,7 +76,7 @@ async function check(port, edge) {
     assert.equal(item.forwardedHost, edge ? local : undefined)
     assert.equal(item.forwardedPort, edge ? String(port) : undefined)
   }
-  console.log((edge ? '两层 Nginx' : 'Vite') + ' REST 与 WS 均保留同源地址和演示 Cookie，来源只取连接地址。')
+  console.log((edge ? '两层 Nginx' : 'Vite') + ' REST 与 WS 均保留同源地址和测试 Cookie，来源只取连接地址。')
 }
 
 if (process.argv[2] === 'echo') {

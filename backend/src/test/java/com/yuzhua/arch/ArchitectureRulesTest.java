@@ -286,11 +286,8 @@ class ArchitectureRulesTest {
                 "com.yuzhua.controller.client.AuthController.register",
                 "com.yuzhua.controller.client.AuthController.login",
                 "com.yuzhua.controller.admin.AdminAuthController.login",
-                "com.yuzhua.controller.common.DemoController.workspace",
-                "com.yuzhua.controller.common.DemoController.session",
-                "com.yuzhua.controller.common.DemoController.reset",
                 "com.yuzhua.controller.PaymentCallbackController.callback");
-        return new ArchCondition<>("limit public writes to account entry, isolated demo sessions and verified callbacks") {
+        return new ArchCondition<>("limit public writes to account entry and verified callbacks") {
             @Override
             public void check(JavaMethod method, ConditionEvents events) {
                 if (!method.isAnnotatedWith(PublicEndpoint.class)

@@ -12,7 +12,7 @@ export interface Clinic extends Point {
   status: number
   serviceItemIds: number[]
 }
-type LocationMode = 'initial' | 'pending' | 'denied' | 'unavailable' | 'manual' | 'current' | 'example'
+type LocationMode = 'initial' | 'pending' | 'denied' | 'unavailable' | 'manual' | 'current'
 
 export const clinics = shallowRef<Clinic[]>([])
 export const area = shallowRef('')
@@ -64,10 +64,6 @@ export function chooseArea(value: string, id?: number) {
   clinicId.value = id
 }
 
-export function useExample(clinic: Clinic) {
-  reset('example', { latitude: clinic.latitude, longitude: clinic.longitude })
-}
-
 export function locate(force = false) {
   if (!force && mode.value !== 'initial' &&
       (mode.value !== 'current' || Date.now() - lastFix < 600_000)) return
@@ -105,7 +101,7 @@ export function distanceLabel(clinic: Clinic): string {
   if (!point.value) return ''
   const km = straightLineKm(point.value, clinic)
   if (!Number.isFinite(km)) return ''
-  return (mode.value === 'example' ? '模拟距离 ' : '直线距离 ') +
+  return '直线距离 ' +
     (km < 1 ? Math.round(km * 1000) + ' 米' : km.toFixed(1) + ' 公里')
 }
 

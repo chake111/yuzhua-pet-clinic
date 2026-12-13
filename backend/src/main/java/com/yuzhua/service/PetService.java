@@ -13,13 +13,10 @@ import com.yuzhua.entity.Pet;
 import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
-import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
-import com.yuzhua.security.WorkspaceRegistry;
 import com.yuzhua.vo.PetVo;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +35,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
 
     private final SysUserMapper sysUserMapper;
     private final FileStorageService fileStorage;
-    private final JdbcTemplate db;
 
     public List<PetVo> listMine() {
         return list(Wrappers.<Pet>lambdaQuery()
@@ -53,7 +49,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     /** 事务内校验并创建当前登录用户的宠物档案，有生日时按生日推算月龄。 */
     @Transactional
     public PetVo create(PetForm form) {
-        WorkspaceRegistry.requireActiveForWrite(db, ClinicContext.workspaceId());
         validate(form);
         Pet pet = new Pet();
         pet.setUserId(UserContext.requireId());
@@ -95,7 +90,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
     }
 
     public Pet requireOwned(Long id) {
-        WorkspaceRegistry.requireActiveForWrite(db, ClinicContext.workspaceId());
         Pet pet = baseMapper.lockPet(id);
         if (pet == null || !Objects.equals(pet.getUserId(), UserContext.requireId())) {
             throw BizException.notFound("宠物档案");

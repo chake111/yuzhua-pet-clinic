@@ -48,7 +48,7 @@ try {
         return route.fulfill({ json: { code: 500, msg: '目录异常' } })
       }
       const data = {
-        workspaces: { enabled: false, id: 1 }, profile: owner, clinics: [clinic], unread: 0,
+        profile: owner, clinics: [clinic], unread: 0,
         3: { id: 3, name: '测试医生', status: 1, clinicId: 2, consultationFee: 100 },
         pet: [{ id: 7, userId: 1, name: '豆包', species: '猫' }],
         schedules: scenario === 'stopped' ? [] : [{ ...slot, consultationFee: price, conditionVersion: String(price) }],

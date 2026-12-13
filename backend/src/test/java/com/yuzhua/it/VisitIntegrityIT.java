@@ -5,7 +5,6 @@ import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.service.AppointmentService;
 import com.yuzhua.service.PetService;
-import com.yuzhua.service.WorkspaceCleanup;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -23,31 +22,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class VisitIntegrityIT extends MySqlITSupport {
     @Autowired private AppointmentService appointments;
     @Autowired private PetService pets;
-    @Autowired private WorkspaceCleanup cleanup;
-
-    @Test
-    void closingSpaceKeepsInProgressReceiptUntilItsOnlyRefundCompletes() throws Exception {
-        String token = loginToken(mockMvc, "ituser");
-        long order = createAppointment(mockMvc, token, FIRST_PET_ID, IT_DOCTOR_ID, IT_SCHEDULE_ID, "症状")
-                .path("data").path("id").asLong();
-        jdbc.update("INSERT INTO demo_workspace(id,state,expires_at) VALUES(7501,'CLOSING',NOW())");
-        jdbc.update("UPDATE appointment SET workspace_id=7501,status=1,pay_status=1,settled_pay_no='P7501' WHERE id=?", order);
-        jdbc.update("UPDATE doctor_schedule SET workspace_id=7501 WHERE id=?", IT_SCHEDULE_ID);
-        jdbc.update("""
-                INSERT INTO payment_order(pay_no,workspace_id,clinic_id,appointment_id,user_id,amount,channel,status,expires_at,paid_at)
-                SELECT 'P7501',workspace_id,clinic_id,id,user_id,30,'MOCK','PAID',NOW(),NOW() FROM appointment WHERE id=?
-                """, order);
-        cleanup.reconcile(7501L);
-        cleanup.reconcile(7501L);
-        assertThat(queryInt("SELECT status FROM appointment WHERE id=?", order)).isEqualTo(3);
-        assertThat(queryInt("SELECT COUNT(*) FROM refund_order WHERE pay_no='P7501' AND status='PENDING'")).isOne();
-        assertThat(queryInt("SELECT remain_num FROM doctor_schedule WHERE id=?", IT_SCHEDULE_ID)).isEqualTo(20);
-        jdbc.update("UPDATE refund_order SET status='REFUNDED' WHERE pay_no='P7501'");
-        cleanup.reconcile(7501L);
-        assertThat(queryInt("SELECT COUNT(*) FROM demo_workspace WHERE id=7501")).isZero();
-        assertThat(queryInt("SELECT COUNT(*) FROM payment_order WHERE workspace_id=7501")).isZero();
-        assertThat(queryInt("SELECT COUNT(*) FROM demo_workspace WHERE id=1")).isOne();
-    }
 
     @Test
     void paidVisitKeepsItsPetAndNameUntilCancelled() throws Exception {

@@ -93,7 +93,7 @@ async function verifyRecordRecovery() {
     const path = new URL(request.url()).pathname
     const id = Number(path.split('/').at(-1))
     const response = {
-      workspaces: { enabled: false, id: 1 }, profile: account, unread: 0,
+      profile: account, unread: 0,
       sessions: { records: [], total: 0 }, clinical: { allergy: '模拟数据' },
       page: { total: visits.length, records: visits }
     }
@@ -178,7 +178,6 @@ try {
     api.push([url.href, route.request().postData()])
     const suffix = url.pathname.split('/').at(-1)
     const response = {
-      workspaces: { enabled: false, id: 1 },
       profile: desk, page: { records: [], total: 0 },
       9: { id: 9, appointmentNo: 'IT-9', userPhone: '13900009001', clinicId: 1, status: 0,
         pet: { name: '测试宠物' }, symptom: '私有病情', images: '/api/uploads/private.gif' },
@@ -213,14 +212,6 @@ try {
   await page.getByText(/网站设置/).waitFor()
   const simulate = page.getByRole('button', { name: '模拟位置' })
   assert.equal(await simulate.count(), 0, '医院模式不展示模拟定位入口')
-
-  // 本次刷新进入访客模式，后续页面继续验证默认的医院模式。
-  await page.route('**/api/demo/workspaces', route => route.fulfill({
-    json: { code: 200, data: { enabled: true, id: 2 } }
-  }), { times: 1 })
-  await page.reload()
-  await simulate.click()
-  await page.getByText(/使用模拟位置/).waitFor()
 
   await page.goto(base + '/doctors?serviceMode=ONLINE')
   await page.getByRole('heading', { name: /全院医生/ }).waitFor()

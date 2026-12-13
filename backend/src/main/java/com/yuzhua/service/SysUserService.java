@@ -152,15 +152,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         return toVo(user);
     }
 
-    LoginVo demoSession(String username) {
-        SysUser row = baseMapper.selectForLogin(username);
-        if (row == null || row.getStatus() != EnableStatus.ENABLED
-                || com.yuzhua.security.ClinicContext.workspaceId() == 1) {
-            throw BizException.forbidden("体验身份不可用");
-        }
-        return issueToken(row);
-    }
-
     private LoginVo issueToken(SysUser u) {
         LoginUser lu = new LoginUser();
         lu.setWorkspaceId(com.yuzhua.security.ClinicContext.workspaceId());

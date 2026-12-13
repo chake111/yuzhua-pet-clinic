@@ -8,7 +8,7 @@
 
 [本地体验](#本地体验) · [多院区复验与源码定位](docs/test-evidence/20261213-clinic-operations/README.md)
 
-默认启用[连锁医院运营模式](docs/operations/连锁医院运营.md)。测试站点请使用虚构资料，收银台仅支持测试支付。
+[连锁医院运营指南](docs/operations/连锁医院运营.md)介绍各角色的权限与交接。测试站点请使用虚构资料，收银台仅支持测试支付。
 
 宠主端与后台共用 Vue 3 和 TypeScript 工程。Spring Boot 4.1 提供 REST 和 WebSocket 接口，前端类型由 OpenAPI 3.1 契约生成。MySQL 8 保存业务数据。
 
@@ -109,13 +109,12 @@ bash tools/load/run-steady.sh
 
 ## 本地体验
 
-三条路线均使用虚构资料。在仓库根目录将 `.env.example` 复制为 `.env`，保留已有配置。填入 MySQL 两个口令和至少 32 字节的 JWT 密钥。七服务另外填写存储访问密钥、Redis 和 RabbitMQ 口令、至少 32 字符的 `MOCK_GATEWAY_SECRET`。密钥分别随机生成，保存在本机。
+本地验收使用虚构资料。在仓库根目录将 `.env.example` 复制为 `.env`，保留已有配置。填入 MySQL 两个口令和至少 32 字节的 JWT 密钥。七服务另外填写存储访问密钥、Redis 和 RabbitMQ 口令、至少 32 字符的 `MOCK_GATEWAY_SECRET`。密钥分别随机生成，保存在本机。
 
 | 路线 | 使用场景 | 验收标志 |
 | --- | --- | --- |
 | 三服务 | 本地浏览及同步模拟付款 | 三个服务健康，付款后预约生效 |
 | 七服务医院 | 长期账号、跨设备挂号、渠道回执 | 城东医生和前台查到同一单，模拟退款成功 |
-| 七服务访客 | 两个独立浏览器上下文体验角色切换 | 每个访客有独立空间，重置后旧令牌失效 |
 
 下列命令在 Bash 中运行。每次选择一条路线，网站地址为 [127.0.0.1:8088](http://127.0.0.1:8088)。切换前用相同项目名和 Compose 文件执行 `down` 释放端口。每条路线使用独立的数据库卷和上传卷。首次启动会导入示例账号与排班。
 
@@ -126,16 +125,13 @@ YUZHUA_MYSQL_VOLUME=clinic_basic_db YUZHUA_UPLOADS_VOLUME=clinic_basic_files \
 
 # 七服务医院
 YUZHUA_MYSQL_VOLUME=clinic_hospital_db YUZHUA_UPLOADS_VOLUME=clinic_hospital_files \
-  YUZHUA_PAYMENT_CHANNEL=MOCK YUZHUA_DEMO_ENABLED=false \
+  YUZHUA_PAYMENT_CHANNEL=MOCK \
   docker compose -p clinic-hospital -f compose.yaml -f compose.infrastructure.yaml up -d --build --wait --wait-timeout 360
-
-# 七服务访客
-YUZHUA_MYSQL_VOLUME=clinic_demo_db YUZHUA_UPLOADS_VOLUME=clinic_demo_files \
-  YUZHUA_PAYMENT_CHANNEL=MOCK YUZHUA_DEMO_ENABLED=true \
-  docker compose -p clinic-demo -f compose.yaml -f compose.infrastructure.yaml up -d --build --wait --wait-timeout 360
 ```
 
-七服务自动验收需要 Node.js 和 Playwright Chromium。设置 `CLINIC_TEST_URL=http://127.0.0.1:8088` 并导出到环境。医院样本库执行 `node tools/hospital-check.mjs`。访客环境执行 `REQUIRE_FULL_STACK=true node tools/demo-check.mjs`，在报到和挂号窗口重叠时可加 `REQUIRE_VISIT=true` 强制验证当日完诊。两个脚本都会写入样本数据。
+打开[项目介绍页](http://127.0.0.1:8088/demo/)选择角色。入口预填样本账号，需要输入[本地密码](#本地开发演示账号)登录。多角色联调请分别使用独立的浏览器配置文件。
+
+七服务自动验收需要 Node.js 和 Playwright Chromium。仅在专用样本库执行 `CLINIC_TEST_URL=http://127.0.0.1:8088 node tools/hospital-check.mjs`。脚本会注册宠主、上传图片、模拟收退款，并取消一场空闲门诊。开诊后且仍可挂号时可设置 `REQUIRE_VISIT=true` 强制验证完诊与评价。
 
 存量系统升级及生产发布请按[多院区部署、备份与回退](docs/operations/部署备份与回退.md)核对卷名、总部名单、三个应用镜像和七服务验收证据。
 
