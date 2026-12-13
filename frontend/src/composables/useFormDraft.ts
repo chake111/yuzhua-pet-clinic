@@ -1,3 +1,4 @@
+import { confirmation } from '../utils/confirmation.ts'
 import { onBeforeUnmount, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { draftStore } from '../utils/drafts.ts'
@@ -9,28 +10,31 @@ export function useFormDraft<T extends object>(form: T, subject: string | (() =>
   const token = getToken(kind)
   let baseline = ''
   let active = false
+  let revision = 0
+  let preserveDraft = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const snapshot = () => JSON.stringify(form)
   const dirty = () => active && baseline !== snapshot()
   const flush = () => {
     clearTimeout(timer)
-    if (active && token === getToken(kind)) store.save(snapshot(), baseline)
+    if (!active || token !== getToken(kind) || (preserveDraft && !dirty())) return
+    store.save(snapshot(), baseline)
   }
-  function start() {
+  async function start() {
+    const current = ++revision
     baseline = snapshot()
     active = true
     const saved = store.read()
-    if (!saved || saved.data === baseline) return
-    const warning = saved.baseline !== baseline ? '当前资料与上次填写时不同，请仔细核对。' : ''
-    if (!window.confirm(warning + '检测到上次未保存的草稿，是否恢复？')) return store.remove()
-    try {
-      const values = JSON.parse(saved.data) as T
-      for (const key of Object.keys(form) as (keyof T)[]) {
-        if (Object.hasOwn(values, key)) form[key] = values[key]
-      }
-    } catch { store.remove() }
+    preserveDraft = !!saved && saved.data !== baseline
+    if (!saved || !preserveDraft) return
+    const restore = await askRestore(saved.baseline !== baseline)
+    if (current !== revision || !active || token !== getToken(kind) || dirty() || restore == null) return
+    preserveDraft = false
+    if (!restore || !applyDraft(form, saved.data)) store.remove()
   }
   const saved = (confirmed = snapshot()) => {
+    revision++
+    preserveDraft = false
     baseline = confirmed
     store.remove()
     if (dirty()) flush()
@@ -43,24 +47,44 @@ export function useFormDraft<T extends object>(form: T, subject: string | (() =>
   function leave() {
     if (token !== getToken(kind)) return true
     flush()
-    return !dirty() || window.confirm('有未提交的修改，确定离开？')
+    return !dirty() || confirmLeave(snapshot, () => revision)
   }
   if (kind === 'client') {
     onBeforeRouteLeave(leave)
     onBeforeRouteUpdate((to, from) => to.path === from.path || leave())
   }
-  const suspend = () => { active = false; clearTimeout(timer) }
-  if (typeof subject === 'function') {
-    watch(subject, next => {
-      flush()
-      store = draftStore(kind, id, next)
-      if (!active) return
-      Object.assign(form, JSON.parse(baseline) as T)
-      start()
-    }, { flush: 'sync' })
-  }
+  const suspend = () => { revision++; active = false; clearTimeout(timer) }
+  if (typeof subject === 'function') watch(subject, next => {
+    flush()
+    store = draftStore(kind, id, next)
+    if (!active) return
+    Object.assign(form, JSON.parse(baseline) as T)
+    void start()
+  }, { flush: 'sync' })
   registerDraftEvents(kind, flush, suspend, () => dirty() && token === getToken(kind))
-  return { start, saved, dirty, suspend, active: () => active && token === getToken(kind) }
+  return { start, saved, dirty, suspend, canRefresh: () => !preserveDraft && !dirty(), active: () => active && token === getToken(kind) }
+}
+
+function askRestore(changed: boolean) {
+  const warning = changed ? '当前资料与上次填写时不同，请仔细核对。' : ''
+  return confirmation.ask(warning + '检测到上次未保存的草稿，是否恢复？', '恢复草稿', '恢复', '放弃草稿')
+}
+
+function applyDraft<T extends object>(form: T, data: string) {
+  try {
+    const values = JSON.parse(data) as T
+    for (const key of Object.keys(form) as (keyof T)[]) {
+      if (Object.hasOwn(values, key)) form[key] = values[key]
+    }
+    return true
+  } catch { return false }
+}
+
+async function confirmLeave(snapshot: () => string, revision: () => number) {
+  const data = snapshot()
+  const current = revision()
+  const ok = await confirmation.ask('有未提交的修改，确定离开？', '离开页面')
+  return !!ok && revision() === current && data === snapshot()
 }
 
 function registerDraftEvents(kind: AuthKind, flush: () => void, suspend: () => void, dirty: () => boolean) {
@@ -77,6 +101,7 @@ function registerDraftEvents(kind: AuthKind, flush: () => void, suspend: () => v
   document.addEventListener('visibilitychange', flush)
   onBeforeUnmount(() => {
     flush()
+    suspend()
     window.removeEventListener('beforeunload', unload)
     window.removeEventListener('yuzhua:expired', expired)
     window.removeEventListener('yuzhua:identity', suspend)

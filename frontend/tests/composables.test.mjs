@@ -1,3 +1,4 @@
+import { confirmation } from '../src/utils/confirmation.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRenderer, nextTick, reactive, ref, shallowRef, effectScope } from 'vue'
@@ -58,7 +59,7 @@ test('草稿恢复、修改与保存、过期保护和退出守卫', async t => 
   t.after(()=>{delete globalThis.ResizeObserver})
   const open=ref(false)
   const filters=reactive({pageNum:1,keyword:''})
-  window.confirm=()=>true
+  const ask = t.mock.method(confirmation, 'ask', async () => true)
   const {router,matched,app}=setupPage(t,()=>{
     draft=useFormDraft(form,'order',5)
     close=useDialogDirtyGuard(open,()=>form)
@@ -67,7 +68,7 @@ test('草稿恢复、修改与保存、过期保护和退出守卫', async t => 
     sync=useRouteQuerySync(filters)
     table=useTableColumns([['a',120],['b',150],['c',210]])
   })
-  draft.start()
+  await draft.start()
   assert.equal(form.name,'芝麻')
   assert.equal(draft.dirty(),true)
   assert.equal(filters.pageNum,3)
@@ -90,13 +91,13 @@ test('草稿恢复、修改与保存、过期保护和退出守卫', async t => 
   form.name='团子'
   await nextTick()
   assert.equal(disconnected,1)
-  window.confirm=()=>false
-  close()
+  ask.mock.mockImplementation(async () => false)
+  await close()
   assert.equal(open.value,true)
-  for(const guard of matched.leaveGuards) assert.equal(guard(),false)
+  for(const guard of matched.leaveGuards) assert.equal(await guard(),false)
   assert.ok(store.read().data.includes('团子'))
-  window.confirm=()=>true
-  close()
+  ask.mock.mockImplementation(async () => true)
+  await close()
   assert.equal(open.value,false)
   const unload = new Event('beforeunload',{cancelable:true})
   Object.defineProperty(unload,'returnValue',{value:'',writable:true})
@@ -158,16 +159,17 @@ test('共享未读请求，待接诊和有未读消息的会话分别计数，�
   assert.match(requests[3],/pet\/11\?appointmentId=9/)
 })
 
-test('换宠物时立即保存原症状和图片，新宠物重置授权，切回时只恢复本宠物草稿', t => {
+test('换宠物时立即保存原症状和图片，新宠物重置授权，切回时只恢复本宠物草稿', async t => {
   globals(t)
   localStorage.yuzhua_client_token = 'pet-test'
-  window.confirm = () => true
+  const answer = Promise.withResolvers()
+  const ask = t.mock.method(confirmation, 'ask', () => answer.promise)
   const form = reactive({ petId: 11, symptom: '', images: '' })
   let details
   const { app } = setupPage(t, () => {
     details = usePetDraft(form, 'book:7', 13)
   })
-  details.draft.start()
+  await details.draft.start()
   form.symptom = '症状一'
   form.images = '附件一'
   details.shareHistory.value = true
@@ -176,9 +178,77 @@ test('换宠物时立即保存原症状和图片，新宠物重置授权，切�
   assert.deepEqual([form.symptom, form.images, details.shareHistory.value, details.shareSummary.value], ['', '', false, false])
   form.symptom = '症状二'
   form.petId = 11
+  assert.equal(ask.mock.callCount(), 1)
+  form.petId = 13
+  answer.resolve(true)
+  await nextTick()
+  assert.deepEqual([form.symptom, form.images], ['', ''])
+  form.petId = 11
+  await nextTick()
   assert.deepEqual([form.symptom, form.images], ['症状一', '附件一'])
   assert.equal(draftStore('client', 13, 'consult:7:pet:11').read(), null)
   assert.equal(draftStore('client', 14, 'book:7:pet:11').read(), null)
+  app.unmount()
+})
+
+test('后台表单等待确认时只询问一次，切换记录或重开同一记录后保留新表单', async t => {
+  globals(t)
+  const open = ref(false)
+  const row = ref(1)
+  const text = ref('原文')
+  let close
+  const { app } = setupPage(t, () => {
+    close = useDialogDirtyGuard(open, () => [row.value, text.value])
+  })
+  const answer = Promise.withResolvers()
+  const ask = t.mock.method(confirmation, 'ask', () => answer.promise)
+  open.value = true
+  text.value = '修改'
+  const first = close()
+  await close()
+  assert.equal(ask.mock.callCount(), 1)
+  row.value = 2
+  answer.resolve(true)
+  await first
+  assert.equal(open.value, true)
+
+  const again = Promise.withResolvers()
+  ask.mock.mockImplementation(() => again.promise)
+  const second = close()
+  open.value = false
+  open.value = true
+  again.resolve(true)
+  await second
+  assert.equal(open.value, true)
+  app.unmount()
+})
+
+test('关闭恢复提示保留草稿，主动放弃才删除，账号切换使迟到的回复失效', async t => {
+  globals(t)
+  localStorage.yuzhua_client_token = 'owner'
+  const store = draftStore('client', 5, 'profile')
+  const form = reactive({ name: '' })
+  const ask = t.mock.method(confirmation, 'ask', async () => undefined)
+  let draft
+  const { app } = setupPage(t, () => { draft = useFormDraft(form, 'profile', 5) })
+  store.save('{"name":"芝麻"}')
+  await draft.start()
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(draft.canRefresh(), false)
+  assert.equal(store.read().data, '{"name":"芝麻"}')
+  ask.mock.mockImplementation(async () => false)
+  await draft.start()
+  assert.equal(store.read(), null)
+  assert.equal(draft.canRefresh(), true)
+  draftStore('client', 5, 'profile').save('{"name":"芝麻"}')
+  const answer = Promise.withResolvers()
+  ask.mock.mockImplementation(() => answer.promise)
+  const restoring = draft.start()
+  localStorage.yuzhua_client_token = 'new-owner'
+  answer.resolve(true)
+  await restoring
+  assert.equal(form.name, '')
+  assert.equal(store.read().data, '{"name":"芝麻"}')
   app.unmount()
 })
 

@@ -1,172 +1,127 @@
 import assert from 'node:assert/strict'
-import { after, beforeEach, test } from 'node:test'
-import { toast } from '../src/utils/toast.ts'
+import { registerHooks } from 'node:module'
+import { test } from 'node:test'
+import { createToast, toast } from '../src/utils/toast.ts'
 
-const originalDocumentDesc = Object.getOwnPropertyDescriptor(globalThis, 'document')
-const originalSetTimeoutDesc = Object.getOwnPropertyDescriptor(globalThis, 'setTimeout')
-const originalClearTimeoutDesc = Object.getOwnPropertyDescriptor(globalThis, 'clearTimeout')
-
-function restoreGlobal(name, desc) {
-  if (desc) {
-    Object.defineProperty(globalThis, name, desc)
-  } else {
-    delete globalThis[name]
-  }
+function fixture(t) {
+  const messages = []
+  globalThis.document = { body: {} }
+  t.after(() => { delete globalThis.document })
+  const render = t.mock.fn(async item => {
+    const close = t.mock.fn()
+    messages.push({ item, close })
+    return { close }
+  })
+  return { messages, toast: createToast(render) }
 }
 
-function createMockDocument() {
-  const created = []
-  const bodyChildren = []
-
-  const makeEl = (tag) => {
-    const el = {
-      tagName: tag.toUpperCase(),
-      className: '',
-      children: [],
-      attrs: {},
-      style: {},
-      isConnected: true,
-      parentNode: null,
-      _text: '',
-      setAttribute(k, v) { this.attrs[k] = String(v) },
-      getAttribute(k) { return this.attrs[k] ?? null },
-      appendChild(child) {
-        child.parentNode = this
-        child.isConnected = true
-        this.children.push(child)
-        return child
-      },
-      remove() {
-        this.isConnected = false
-        if (this.parentNode && Array.isArray(this.parentNode.children)) {
-          const idx = this.parentNode.children.indexOf(this)
-          if (idx >= 0) this.parentNode.children.splice(idx, 1)
-        }
-        const bIdx = bodyChildren.indexOf(this)
-        if (bIdx >= 0) bodyChildren.splice(bIdx, 1)
-      },
-      set textContent(v) { this._text = v },
-      get textContent() { return this._text }
-    }
-    return el
-  }
-
-  const doc = {
-    body: {
-      children: bodyChildren,
-      appendChild(child) {
-        child.parentNode = doc.body
-        child.isConnected = true
-        bodyChildren.push(child)
-        return child
-      }
-    },
-    createElement(tag) {
-      const el = makeEl(tag)
-      created.push(el)
-      return el
-    },
-    created,
-    bodyChildren
-  }
-  return doc
-}
-
-let timerSeq = 0
-let scheduledTimers = []
-let clearedTimers = []
-
-beforeEach(() => {
-  timerSeq = 0
-  scheduledTimers = []
-  clearedTimers = []
-  globalThis.setTimeout = (fn, ms) => {
-    const id = ++timerSeq
-    scheduledTimers.push({ id, fn, ms })
-    return id
-  }
-  globalThis.clearTimeout = (id) => {
-    clearedTimers.push(id)
-  }
-})
-
-after(() => {
-  restoreGlobal('document', originalDocumentDesc)
-  restoreGlobal('setTimeout', originalSetTimeoutDesc)
-  restoreGlobal('clearTimeout', originalClearTimeoutDesc)
-})
-
-test('无 DOM 或空消息时安全返回 undefined', () => {
-  delete globalThis.document
+test('无 DOM 或空消息时安全返回 undefined', t => {
   assert.equal(toast('无 DOM 提示'), undefined)
-
-  globalThis.document = createMockDocument()
-  assert.equal(toast('   '), undefined)
-  assert.equal(toast({ message: '' }), undefined)
+  const view = fixture(t)
+  assert.equal(view.toast('    '), undefined)
+  assert.equal(view.toast({}), undefined)
+  assert.equal(view.messages.length, 0)
 })
 
-test('懒建 .pc-toast-host 容器并在 document 切换或脱树时重建', () => {
-  const doc1 = createMockDocument()
-  globalThis.document = doc1
-
-  const h1 = toast.info('第一条')
-  const h2 = toast.success('第二条')
-  assert.equal(doc1.bodyChildren.length, 1)
-  const host1 = doc1.bodyChildren[0]
-  assert.equal(host1.className, 'pc-toast-host')
-  assert.equal(host1.children.length, 2)
-
-  host1.isConnected = false
-  const h3 = toast.info('重连后')
-  assert.equal(doc1.bodyChildren.length, 2)
-  const host1b = doc1.bodyChildren[1]
-  assert.notEqual(host1b, host1)
-  assert.equal(host1b.children.length, 1)
-
-  const doc2 = createMockDocument()
-  globalThis.document = doc2
-  const h4 = toast.error('新文档')
-  assert.equal(doc2.bodyChildren.length, 1)
-  const host2 = doc2.bodyChildren[0]
-  assert.notEqual(host2, host1b)
-  assert.equal(host2.className, 'pc-toast-host')
-  assert.equal(host2.children.length, 1)
-
-  h1?.close()
-  h2?.close()
-  h3?.close()
-  h4?.close()
+test('同类型同文案合并，超出三条关闭最早的一条，保留提示语义', async t => {
+  const { messages, toast } = fixture(t)
+  const error = toast.error('提交失败')
+  toast.warning('注意库存')
+  const info = toast.info('已更新')
+  assert.equal(toast.info('已更新'), info)
+  assert.deepEqual(messages.map(m => m.item.role), ['alert', 'alert', 'status'])
+  toast.success('已更新')
+  await Promise.resolve()
+  assert.equal(messages[0].close.mock.callCount(), 1)
+  error.close()
+  assert.equal(messages[0].close.mock.callCount(), 1)
+  toast({ type: 'invalid', message: '默认类型', duration: 0 })
+  assert.equal(messages[4].item.type, 'info')
+  assert.equal(messages[1].close.mock.callCount(), 1)
+  for (const { item } of messages) item.close()
 })
 
-test('按消息类型设置 role="alert" 与 role="status" 且手动 close 清理定时器', () => {
-  const doc = createMockDocument()
-  globalThis.document = doc
+test('显示后计时，暂停、恢复和手动关闭不会重复移除', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { messages, toast } = fixture(t)
+  const error = toast.error('失败')
+  const info = toast.info('提示')
+  const permanent = toast({ message: '常驻', duration: 0 })
+  await Promise.resolve()
+  t.mock.timers.tick(2999)
+  assert.equal(messages[1].close.mock.callCount(), 0)
+  info.pause()
+  t.mock.timers.tick(1501)
+  assert.equal(messages[0].close.mock.callCount(), 1)
+  assert.equal(messages[1].close.mock.callCount(), 0)
+  info.resume()
+  t.mock.timers.tick(3000)
+  assert.equal(messages[1].close.mock.callCount(), 1)
+  assert.equal(messages[2].close.mock.callCount(), 0)
+  permanent.close()
+  error.close()
+  assert.equal(messages[0].close.mock.callCount(), 1)
+  assert.equal(messages[2].close.mock.callCount(), 1)
+})
 
-  const errHandle = toast.error('提交失败')
-  const warnHandle = toast.warning('注意库存')
-  const infoHandle = toast.info('已更新')
-  const host = doc.bodyChildren[0]
-  assert.equal(host.children[0].getAttribute('role'), 'alert')
-  assert.equal(host.children[1].getAttribute('role'), 'alert')
-  assert.equal(host.children[2].getAttribute('role'), 'status')
-  assert.equal(scheduledTimers[0].ms, 4500)
-  assert.equal(toast.info('已更新'), infoHandle)
-  assert.equal(host.children.length, 3)
-  const okHandle = toast.success('保存成功')
-  const fallbackHandle = toast({ message: '默认类型', type: 'invalid', duration: 0 })
+// Node 不加载样式和弹层。保留 Vue 的 VNode 以及生产代码的延迟导入。
+function stubDialogs(t) {
+  const modules = {
+    'element-plus': 'export const ElButton = {}, ElMessage = options => options',
+    './messageBox.ts': 'export const ElMessageBox = {}'
+  }
+  const moduleUrl = source => 'data:text/javascript,' + encodeURIComponent(source)
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (!context.parentURL?.includes('/src/utils/')) return next(name, context)
+      const source = name.endsWith('/style/css') ? '' : modules[name]
+      if (source === undefined) return next(name, context)
+      return { shortCircuit: true, url: moduleUrl(source) }
+    }
+  })
+  t.after(() => hooks.deregister())
+  return moduleUrl(modules['./messageBox.ts'])
+}
 
-  assert.equal(host.children.length, 3)
-  assert.equal(host.getAttribute('aria-live'), 'polite')
-  assert.equal(host.children[2].className, 'el-message el-message--info is-center')
-  assert.equal(host.children[1].getAttribute('role'), 'status')
-  assert.equal(scheduledTimers.length, 5)
-  errHandle?.close()
-  assert.ok(clearedTimers.includes(scheduledTimers[0].id))
-  scheduledTimers[4].fn()
-  assert.equal(host.children.length, 2)
+test('消息渲染避开断网条，支持键盘暂停和关闭', async t => {
+  stubDialogs(t)
+  const { showMessage } = await import('../src/utils/showMessage.ts')
+  const { toast } = fixture(t)
+  const entry = toast.warning('号源已变动')
+  globalThis.document.querySelector = selector => selector === '.pc-offline-bar' ? {} : null
+  const options = showMessage(entry)
+  assert.equal(options.offset, 48)
+  assert.equal(options.role, 'alert')
+  assert.equal(options.type, 'warning')
+  assert.equal(options.duration, 0)
+  assert.equal(options.onFocusin, entry.pause)
+  assert.equal(options.onFocusout, entry.resume)
+  assert.equal(options.onMouseenter, entry.pause)
+  assert.equal(options.onMouseleave, entry.resume)
+  const [message, button] = options.message().children
+  assert.equal(message, '号源已变动')
+  assert.equal(button.props['aria-label'], '关闭提示')
+  assert.equal(button.props.onClick, entry.close)
+  assert.equal(options.onClose, entry.close)
+  globalThis.document.querySelector = () => null
+  assert.equal(showMessage(entry).offset, 20)
+  button.props.onClick()
+})
 
-  warnHandle?.close()
-  infoHandle?.close()
-  okHandle?.close()
-  fallbackHandle?.close()
+test('确认、取消和关闭弹窗分别返回三种结果，异常继续上抛', async t => {
+  const dialog = stubDialogs(t)
+  const { confirmation } = await import('../src/utils/confirmation.ts')
+  const { ElMessageBox } = await import(dialog)
+  const ask = () => confirmation.ask('保存当前草稿？', '离开页面', '保存', '放弃')
+  ElMessageBox.confirm = t.mock.fn(async () => {})
+  assert.equal(await ask(), true)
+  assert.deepEqual(ElMessageBox.confirm.mock.calls[0].arguments, ['保存当前草稿？', '离开页面', {
+    confirmButtonText: '保存', cancelButtonText: '放弃', distinguishCancelAndClose: true, closeOnClickModal: false
+  }])
+  for (const [action, expected] of [['cancel', false], ['close', undefined]]) {
+    ElMessageBox.confirm = () => Promise.reject(action)
+    assert.equal(await ask(), expected)
+  }
+  ElMessageBox.confirm = () => Promise.reject(new Error('加载弹窗失败'))
+  await assert.rejects(ask, /加载弹窗失败/)
 })
