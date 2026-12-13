@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { AppointmentVo } from '@/api/types'
-import { appointmentDetail, payAppointment } from '@/api/user'
+import type { AppointmentVo, Schema } from '@/api/types'
+import { appointmentDetail, payAppointment, createPayment, paymentDetail } from '@/api/user'
 import { money, toDate } from '@/utils/format'
 import {
   canSubmitPayment, formatPayCountdown, needPayment, parsePayDeadlineMs, remainingPaySeconds
@@ -25,6 +25,41 @@ const uncertain = ref(false)
 const now = ref(Date.now())
 const primary = ref<HTMLButtonElement | null>(null)
 let timer: ReturnType<typeof setInterval> | undefined
+
+const attempt = ref<Schema<'PaymentVo'> | null>(null)
+// 原因: 兼容未返回渠道字段的旧版预约响应。
+const channel = computed(() => current.value?.paymentChannel ?? 'MOCK')
+let sequence = 0
+let querying = false
+let pollAfter = 0
+let skew = 0
+
+const shouldPoll = () => !success.value && !querying && !document.hidden && Date.now() >= pollAfter
+
+async function refreshPayment(): Promise<void> {
+  const number = attempt.value?.payNo
+  if (!number || !shouldPoll()) return
+  querying = true
+  pollAfter = Date.now() + 2500
+  const generation = sequence
+  try {
+    const detail = await paymentDetail(number)
+    if (generation !== sequence || attempt.value?.payNo !== number) return
+    success.value = detail.status === 'PAID' && !detail.refundStatus
+    if (detail.refundStatus || detail.status === 'CLOSED') {
+      attempt.value = null
+      uncertain.value = true
+      error.value = detail.refundStatus ? '付款已退回或正在退款，请查看预约详情。' : '支付已关闭，请查看预约详情。'
+    } else {
+      error.value = ''
+    }
+  } catch {
+    if (generation === sequence) error.value = '暂时未能核实付款结果，正在继续查询。'
+  } finally {
+    querying = false
+  }
+}
+
 const deadline = computed(() => parsePayDeadlineMs(current.value?.payDeadline))
 const allowed = computed(() => canSubmitPayment(current.value, now.value))
 const remaining = computed(() => remainingPaySeconds(current.value, now.value))
@@ -35,6 +70,7 @@ const price = computed<[string, string]>(() => {
 })
 const unavailable = computed(() => {
   if (success.value || busy.value || uncertain.value) return ''
+  if (current.value?.paymentEnabled && channel.value === 'UNAVAILABLE') return '收银台暂不可用，请稍后从我的预约继续付款。'
   if (!Number.isFinite(deadline.value)) return '未获取到支付截止时间，请查看预约确认状态。'
   if (!needPayment(current.value)) return '订单状态已变更，请查看预约。'
   return allowed.value ? '' : '支付时间已结束，请查看预约状态。'
@@ -42,13 +78,17 @@ const unavailable = computed(() => {
 
 watch(() => props.modelValue, (open) => {
   if (timer !== undefined) clearInterval(timer)
+  sequence++
+  attempt.value = null
   if (!open) return
   current.value = props.order ?? null
   success.value = props.order?.payStatus === 1
   error.value = ''
   uncertain.value = false
-  now.value = Date.now()
-  timer = setInterval(() => { now.value = Date.now() }, 1000)
+  const stamp = parsePayDeadlineMs(current.value?.serverTime)
+  skew = Number.isFinite(stamp) ? stamp - Date.now() : 0
+  now.value = Date.now() + skew
+  timer = setInterval(() => { now.value = Date.now() + skew; void refreshPayment() }, 1000)
 }, { immediate: true })
 onBeforeUnmount(() => {
   if (timer !== undefined) clearInterval(timer)
@@ -64,13 +104,22 @@ async function focusPrimary(): Promise<void> {
   await nextTick()
   primary.value?.focus()
 }
+const canPay = () => !busy.value && !success.value && !uncertain.value && allowed.value && !unavailable.value && !attempt.value
 async function pay(): Promise<void> {
-  now.value = Date.now()
+  now.value = Date.now() + skew
   const orderId = current.value?.id
-  if (busy.value || success.value || uncertain.value || !allowed.value || !orderId) return
+  if (!orderId || !canPay()) return
   busy.value = true
   error.value = ''
   try {
+    if (current.value?.paymentEnabled) {
+      const chosen = channel.value
+      if (chosen !== 'ALIPAY' && chosen !== 'MOCK') return
+      attempt.value = await createPayment(orderId, chosen)
+      pollAfter = 0
+      await refreshPayment()
+      return
+    }
     await payAppointment(orderId, { silent: true })
     success.value = true
   } catch (cause: unknown) {
@@ -90,7 +139,7 @@ async function pay(): Promise<void> {
     }
   } finally {
     busy.value = false
-    now.value = Date.now()
+    now.value = Date.now() + skew
     await focusPrimary()
   }
 }
@@ -120,6 +169,17 @@ async function pay(): Promise<void> {
           <div><span>{{ success ? '已支付' : '挂号费用' }}</span><div class="ticket-money"><i>¥</i>{{ price[0] }}<small>.{{ price[1] }}</small></div></div>
           <div v-if="!success" class="ticket-clock"><span>支付剩余时间</span><b :class="{ urgent: remaining <= 60 }">{{ Number.isFinite(deadline) ? countdown : '—' }}</b></div>
         </div>
+
+        <div v-if="!success && !unavailable && !uncertain" class="ticket-channel">
+          <p v-if="!attempt" role="status">
+            {{ channel === 'ALIPAY' ? '支付宝沙箱' : '模拟收银台' }} · 测试支付，不会扣除真实资金
+          </p>
+          <template v-else>
+            <a v-if="attempt.channel === 'MOCK' && attempt.checkoutUrl" :href="attempt.checkoutUrl" target="_blank" rel="noopener noreferrer">进入模拟收银台</a>
+            <img v-else-if="attempt.checkoutUrl" :src="attempt.checkoutUrl" width="184" height="184" alt="使用支付宝沙箱扫码" />
+            <p role="status">测试支付不扣真钱，付款后将自动确认。</p>
+          </template>
+        </div>
         <div class="ticket-feedback-slot">
         <Transition name="ticket-feedback" mode="out-in">
           <p v-if="success" key="success" class="ticket-feedback success" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>支付成功，请按预约时间到院</p>
@@ -128,8 +188,9 @@ async function pay(): Promise<void> {
         </Transition>
         </div>
         <button v-if="success || unavailable || uncertain" ref="primary" type="button" class="ticket-primary" @click="close">查看预约</button>
+        <button v-else-if="attempt" ref="primary" type="button" class="ticket-primary" @click="close">查看预约</button>
         <button v-else ref="primary" type="button" class="ticket-primary" :disabled="busy" @click="pay"><span v-if="busy" class="ticket-spinner" aria-hidden="true" />{{ busy ? '正在支付…' : `${error ? '重新支付' : '确认支付'} ${money(current.amount)}` }}</button>
-        <button v-if="!success && !unavailable && !uncertain" type="button" class="ticket-later" :disabled="busy" @click="close">稍后支付</button>
+        <button v-if="!attempt && !success && !unavailable && !uncertain" type="button" class="ticket-later" :disabled="busy" @click="close">稍后支付</button>
       </section>
     </template>
   </el-dialog>
@@ -163,6 +224,9 @@ async function pay(): Promise<void> {
 .ticket-later{display:block;min-height:44px;margin:5px auto 0;border:0;background:none;color:var(--color-body);padding:8px 18px;font-size:14px!important}
 .payment-ticket button:disabled{cursor:wait;opacity:.65}.payment-ticket button:focus-visible{outline:2px solid var(--color-ink);outline-offset:3px}
 .payment-ticket .ticket-primary:disabled{opacity:1;background:var(--color-action-active)}
+.ticket-channel{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;margin-bottom:12px}
+.ticket-channel p{flex-basis:100%;text-align:center;color:var(--color-muted)}
+.ticket-channel a{font-weight:600;color:var(--color-action);text-decoration:underline}
 .ticket-feedback-slot{min-height:24px;margin-bottom:16px}
 .ticket-feedback{font-size:14px;line-height:1.6;margin:0;color:var(--color-body);display:flex;gap:8px;align-items:center}.ticket-feedback.error{color:var(--color-danger-text)}.ticket-feedback.success{color:var(--color-success)}
 .ticket-feedback svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ticket-feedback svg path{stroke-dasharray:30;animation:ticket-check .3s ease-out}
