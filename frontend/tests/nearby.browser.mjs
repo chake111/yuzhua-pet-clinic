@@ -257,6 +257,7 @@ try {
   await picker.locator('.el-select__selected-item').getByText('北院', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await clinic.waitFor({ state: 'hidden' })
+  assert.ok(await picker.getByRole('button', { name: '北院' }).evaluate(el => el === document.activeElement))
   await page.getByRole('searchbox', { name: '搜索医生' }).fill('内科')
   await page.getByRole('button', { name: '搜索', exact: true }).click()
   await page.waitForURL('**/doctors*')
