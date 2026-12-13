@@ -1,5 +1,6 @@
 package com.yuzhua.security;
 
+import com.yuzhua.domain.enums.AdminRole;
 import com.yuzhua.domain.enums.TokenType;
 import com.yuzhua.domain.enums.UserRole;
 import com.yuzhua.props.AppProperties;
@@ -33,6 +34,7 @@ class AuthInterceptorTest {
     @AfterEach
     void clearContext() {
         UserContext.clear();
+        ClinicContext.clear();
     }
 
     @Test
@@ -111,6 +113,57 @@ class AuthInterceptorTest {
         assertRejected(request, handler, 401);
     }
 
+    @Test
+    void clinicAdminCannotReadConsultsOrWriteSharedRecords() throws Exception {
+        String clinicAdmin = token(UserRole.ADMIN, 8, 12L);
+        ClinicContext.set(8, null);
+        assertRejected(signed("GET", "/admin/appointment/1", clinicAdmin), handler("clinical"), 403);
+        for (String route : new String[]{"/admin/user/1", "/admin/pet/1", "/admin/department/1"}) {
+            assertRejected(signed("PUT", route, clinicAdmin), handler("admin"), 403);
+        }
+        assertRejected(signed("GET", "/admin/user/1", token(UserRole.DOCTOR, 8, 12L)), handler("admin"), 403);
+        assertRejected(signed("GET", "/admin/user/1", token(UserRole.ADMIN)), handler("admin"), 401);
+        assertRejected(signed("GET", "/client/test", clinicAdmin), handler("protectedHandler"), 403);
+        assertPermitted(signed("PUT", "/admin/user/1", token(UserRole.ADMIN, 8, null)), "admin", null);
+    }
+
+    @Test
+    void allowedClinicOperationsSetAndClearTheClinicEvenOnFailure() throws Exception {
+        String clinicAdmin = token(UserRole.ADMIN, 8, 12L);
+        for (String method : new String[]{"GET", "HEAD"}) {
+            ClinicContext.set(8, null);
+            assertPermitted(signed(method, "/admin/user/1", clinicAdmin), "admin", 12L);
+        }
+        ClinicContext.set(8, null);
+        assertPermitted(signed("POST", "/admin/appointment/1/check-in", clinicAdmin), "admin", 12L);
+    }
+
+    @Test
+    void publicFileWithAuthorizationHeaderMustAuthenticate() throws Exception {
+        String path = "/common/files/test";
+        assertPermitted(request("GET", path), "publicRead", null);
+        assertRejected(signed("GET", path, "invalid"), handler("publicRead"), 401);
+        assertPermitted(signed("GET", path, token(UserRole.USER)), "publicRead", null);
+        assertPermitted(signed("GET", "/client/test", "invalid"), "publicRead", null);
+    }
+
+    private void assertPermitted(MockHttpServletRequest request, String name, Long clinic) throws Exception {
+        HandlerMethod handler = handler(name);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        assertThat(interceptor.preHandle(request, response, handler)).isTrue();
+        assertThat(ClinicContext.clinicId()).isEqualTo(clinic);
+        interceptor.afterCompletion(request, response, handler, new IllegalStateException());
+        assertThat(ClinicContext.workspaceId()).isOne();
+        assertThat(ClinicContext.clinicId()).isNull();
+        assertThat(UserContext.get()).isNull();
+    }
+
+    private MockHttpServletRequest signed(String method, String path, String token) {
+        MockHttpServletRequest request = request(method, path);
+        authorize(request, token);
+        return request;
+    }
+
     private void assertRejected(MockHttpServletRequest request, HandlerMethod handler, int code) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         assertThat(interceptor.preHandle(request, response, handler)).isFalse();
@@ -126,6 +179,7 @@ class AuthInterceptorTest {
     private static MockHttpServletRequest request(String method, String path) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, "/api" + path);
         request.setContextPath("/api");
+        request.setServletPath(path);
         return request;
     }
 
@@ -134,7 +188,13 @@ class AuthInterceptorTest {
     }
 
     private String token(UserRole role) {
+        return token(role, 1, null);
+    }
+
+    private String token(UserRole role, long workspace, Long clinic) {
         LoginUser user = new LoginUser();
+        user.setWorkspaceId(workspace);
+        user.setClinicId(clinic);
         user.setId(1L);
         user.setTyp(role == UserRole.USER ? TokenType.CLIENT : TokenType.ADMIN);
         user.setRole(role);
@@ -145,6 +205,14 @@ class AuthInterceptorTest {
     }
 
     static class Stub {
+        @RequireRole(AdminRole.ADMIN)
+        public void admin() {
+        }
+
+        @RequireRole(value = AdminRole.ADMIN, allowClinicAdmin = false)
+        public void clinical() {
+        }
+
         @PublicEndpoint
         public void publicRead() {
         }

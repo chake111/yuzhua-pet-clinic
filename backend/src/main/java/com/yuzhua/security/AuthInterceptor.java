@@ -45,8 +45,9 @@ public class AuthInterceptor implements HandlerInterceptor {
             return true;
         }
         PublicEndpoint publicEndpoint = findPublicEndpoint(hm);
-        if (publicEndpoint != null) {
-            if ("GET".equals(method) || "HEAD".equals(method) || publicEndpoint.allowMutation()) {
+        boolean signedFile = signedFileRequest(request);
+        if (isPublic(publicEndpoint, signedFile)) {
+            if ("GET".equals(method) || "HEAD".equals(method) || allowsWrite(publicEndpoint)) {
                 return true;
             }
             reject(response, 403, "当前请求方式无权匿名访问");
@@ -77,6 +78,10 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        if (user.getWorkspaceId() != ClinicContext.workspaceId()) {
+            reject(response, 401, "体验空间已变化，请重新选择身份");
+            return false;
+        }
         if (!accountGuard.active(user)) {
             reject(response, 401, "账号状态或权限已变化，请重新登录");
             return false;
@@ -88,8 +93,32 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        if (restrictedWrite(user, path, method)) {
+            reject(response, 403, "请由总部管理共享档案及科室");
+            return false;
+        }
+        ClinicContext.set(user.getWorkspaceId(), user.getClinicId());
         UserContext.set(user);
         return true;
+    }
+
+    private static boolean isPublic(@Nullable PublicEndpoint endpoint, boolean signed) {
+        return endpoint != null && !signed;
+    }
+
+    private static boolean allowsWrite(@Nullable PublicEndpoint endpoint) {
+        return endpoint != null && endpoint.allowMutation();
+    }
+
+    private boolean signedFileRequest(HttpServletRequest request) {
+        return request.getServletPath().startsWith("/common/files/")
+                && request.getHeader(props.getJwt().getHeader()) != null;
+    }
+
+    private static boolean restrictedWrite(LoginUser user, String path, String method) {
+        return user.isClinicAdmin() && !"GET".equals(method) && !"HEAD".equals(method)
+                && (path.startsWith("/admin/user") || path.startsWith("/admin/pet")
+                || path.startsWith("/admin/department"));
     }
 
     private @Nullable String checkTokenScope(String path, LoginUser user) {
@@ -120,6 +149,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (ann == null) {
             return needAdmin ? "当前账号没有该操作权限" : null;
         }
+        if (user.isClinicAdmin() && !ann.allowClinicAdmin()) {
+            return "院区前台无权查看诊疗内容";
+        }
         return user.matchesAny(ann.value()) ? null : "当前账号没有该操作权限";
     }
 
@@ -128,6 +160,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                                 @Nullable Exception ex) {
         // 原因: 容器线程池会复用请求线程，preHandle 放行后无论正常返回或异常均须清理 ThreadLocal 身份
         UserContext.clear();
+        ClinicContext.clear();
     }
 
     private void reject(HttpServletResponse response, int code, String msg) throws Exception {
