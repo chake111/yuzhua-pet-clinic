@@ -1,4 +1,4 @@
-x-v5: &v5-default
+x-infrastructure: &infrastructure-default
   restart: unless-stopped
   security_opt:
     - no-new-privileges:true
@@ -22,7 +22,7 @@ services:
       - --performance-schema=OFF
 
   redis:
-    <<: *v5-default
+    <<: *infrastructure-default
     image: ${YUZHUA_REDIS_IMAGE:-redis:7.4-alpine}
     mem_limit: 96m
     environment:
@@ -37,7 +37,7 @@ services:
       retries: 10
 
   rabbitmq:
-    <<: *v5-default
+    <<: *infrastructure-default
     image: ${YUZHUA_MQ_IMAGE:-rabbitmq:4.1-alpine}
     mem_limit: 240m
     hostname: rabbitmq
@@ -55,7 +55,7 @@ services:
       start_period: 40s
 
   seaweedfs:
-    <<: *v5-default
+    <<: *infrastructure-default
     image: ${YUZHUA_STORAGE_IMAGE:-chrislusf/seaweedfs:4.57}
     mem_limit: 200m
     environment:
@@ -76,7 +76,7 @@ services:
       start_period: 45s
 
   mock-pay-gateway:
-    <<: *v5-default
+    <<: *infrastructure-default
     image: ${YUZHUA_MOCK_GATEWAY_IMAGE:-yuzhua-mock-gateway:local}
     build:
       context: ./mock-pay-gateway
