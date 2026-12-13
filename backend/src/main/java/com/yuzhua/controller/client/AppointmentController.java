@@ -9,6 +9,7 @@ import com.yuzhua.dto.AppointmentForm;
 import com.yuzhua.dto.CancelForm;
 import com.yuzhua.dto.PageQuery;
 import com.yuzhua.service.AppointmentService;
+import com.yuzhua.service.BookingCoordination;
 import com.yuzhua.service.MedicalRecordService;
 import com.yuzhua.vo.AppointmentVo;
 import com.yuzhua.vo.MedicalRecordVo;
@@ -35,6 +36,13 @@ public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final MedicalRecordService recordService;
+    private final BookingCoordination coordination;
+
+    @Operation(operationId = "clientAppointmentResolve", summary = "按原下单幂等键找回当前账号的预约")
+    @PostMapping("/resolve")
+    public OptionalResult<AppointmentVo> resolve(@RequestHeader("Idempotency-Key") String idemKey) {
+        return OptionalResult.of(coordination.resolve(idemKey));
+    }
 
     @Operation(operationId = "clientAppointmentCreate", summary = "下单预约（占用号源，30 分钟内需支付）",
             description = "可选请求头 Idempotency-Key（8–64 字符，仅限字母数字与 . _ : -）；"
@@ -42,7 +50,7 @@ public class AppointmentController {
     @PostMapping
     public Result<AppointmentVo> create(@Valid @RequestBody AppointmentForm req,
                                         @RequestHeader(value = "Idempotency-Key", required = false) @Nullable String idemKey) {
-        return Result.ok("预约成功，请在有效期内支付", appointmentService.create(req, idemKey));
+        return Result.ok("预约成功，请在有效期内支付", coordination.create(req, idemKey));
     }
 
     @Operation(operationId = "clientAppointmentPay", summary = "模拟支付")

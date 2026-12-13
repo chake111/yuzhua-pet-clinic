@@ -5,8 +5,11 @@ import com.yuzhua.config.RateLimitConfig;
 import com.yuzhua.consult.ws.SlotChanged;
 import com.yuzhua.coordination.RedisLink;
 import com.yuzhua.coordination.RedisPresence;
+import com.yuzhua.domain.enums.TokenType;
+import com.yuzhua.domain.enums.UserRole;
 import com.yuzhua.it.MySqlITSupport;
 import com.yuzhua.security.ClinicContext;
+import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -46,11 +49,14 @@ class RedisBookingIT extends MySqlITSupport {
     }
 
     @Autowired PlatformTransactionManager transactions;
+    @Autowired StatsService stats;
     @Autowired DepartmentCache cache;
     @Autowired RedisLink redis;
     @Autowired RedisPresence presence;
+    @Autowired BookingCoordination booking;
     @Autowired SlotLedger stock;
     @Autowired DepartmentService departments;
+    @Autowired AppointmentService appointments;
 
     @BeforeEach
     void prepare() {
@@ -86,6 +92,27 @@ class RedisBookingIT extends MySqlITSupport {
     }
 
     @Test
+    void resolvesReplaysAndInvalidatesOnCancellationWithoutDecrementingAgain() {
+        var form = appointmentForm(FIRST_PET_ID);
+        String key = "resolve-9001";
+        assertThat(booking.resolve(key)).isNull();
+        var created = booking.create(form, key);
+        assertThat(left()).isEqualTo("19");
+        var restored = Objects.requireNonNull(booking.resolve(key));
+        assertThat(restored.id()).isEqualTo(created.id());
+        assertThat(restored.orderNo()).isEqualTo(created.orderNo());
+        assertThat(restored.payDeadline()).isEqualTo(created.payDeadline());
+        assertThat(booking.create(form, key).id()).isEqualTo(created.id());
+        assertThat(left()).isEqualTo("19");
+        assertThatThrownBy(() -> booking.create(form, "different-9001")).isInstanceOf(BizException.class);
+        assertThat(left()).isEqualTo("19");
+        appointments.cancelByUser(created.id(), "模拟取消");
+        assertThat(left()).isNull();
+        assertThat(queryInt("SELECT remain_num FROM doctor_schedule WHERE id=?", IT_SCHEDULE_ID)).isEqualTo(20);
+        assertThatThrownBy(() -> booking.resolve(" ")).isInstanceOf(BizException.class);
+    }
+
+    @Test
     void remoteReplacementsAndWorkspaceIsolationUseDifferentGenerations() {
         String key = "ADMIN:120";
         assertThat(presence.update(1, key, "one", 2L, RedisPresence.Action.OPEN)).isEmpty();
@@ -98,6 +125,34 @@ class RedisBookingIT extends MySqlITSupport {
         assertThat(presence.update(1, key, "two", 2L, RedisPresence.Action.TOUCH)).isEqualTo("expired");
         assertThat(presence.onlineDoctors(1)).doesNotContain(2L);
         assertThat(departments.listEnabled()).isEqualTo(departments.listEnabled());
+    }
+
+    @Test
+    void expiredOrBusyStockAlwaysDefersToTheAppointmentTransaction() {
+        assertThat(stock.reserve(-1L)).isNull();
+        String key = "yz:stock:1:" + IT_SCHEDULE_ID;
+        redis.execute(cmd -> cmd.hset(key, "rev", "other-node"));
+        assertThat(stock.reserve(IT_SCHEDULE_ID)).isNull();
+        redis.execute(cmd -> cmd.hset(key, "left", "0"));
+        assertThat(stock.reserve(IT_SCHEDULE_ID)).isNull();
+        var order = booking.create(appointmentForm(FIRST_PET_ID), "stale-slot");
+        assertThat(order.id()).isNotNull();
+        assertThat(left()).isNull();
+        assertThat(queryInt("SELECT remain_num FROM doctor_schedule WHERE id=?", IT_SCHEDULE_ID)).isEqualTo(19);
+        assertThat(booking.create(appointmentForm(FIRST_PET_ID), "stale-slot").id()).isEqualTo(order.id());
+        assertThat(queryInt("SELECT remain_num FROM doctor_schedule WHERE id=?", IT_SCHEDULE_ID)).isEqualTo(19);
+    }
+
+    @Test
+    void competingTokenIsNotReleasedAndItsExistingOrderCanStillBeRecovered() {
+        var form = appointmentForm(FIRST_PET_ID);
+        var id = booking.create(form, "repeat-key").id();
+        String key = "yz:booking:1:9001:repeat-key";
+        redis.execute(cmd -> cmd.setex(key, 30, "other-node"));
+        assertThat(booking.create(form, "repeat-key").id()).isEqualTo(id);
+        String lock = redis.execute(cmd -> cmd.get(key));
+        assertThat(lock).isEqualTo("other-node");
+        assertThat(left()).isEqualTo("19");
     }
 
     @Test
@@ -121,6 +176,19 @@ class RedisBookingIT extends MySqlITSupport {
         cache.evict();
         String afterImmediate = redis.execute(cmd -> cmd.get(key));
         assertThat(afterImmediate).isNull();
+    }
+
+    @Test
+    void onlineStatisticsUseOnlyThisWorkspacesLeases() {
+        asDoctor();
+        String key = "ADMIN:9002";
+        presence.update(2, key, "remote", IT_DOCTOR_ID, RedisPresence.Action.OPEN);
+        assertThat(stats.dashboard(1).onlineDoctors()).isZero();
+        presence.update(1, key, "here", IT_DOCTOR_ID, RedisPresence.Action.OPEN);
+        assertThat(stats.dashboard(1).onlineDoctors()).isEqualTo(1);
+        presence.update(1, key, "here", IT_DOCTOR_ID, RedisPresence.Action.CLOSE);
+        presence.update(2, key, "remote", IT_DOCTOR_ID, RedisPresence.Action.CLOSE);
+        assertThat(stats.dashboard(1).onlineDoctors()).isZero();
     }
 
     @Test
@@ -159,5 +227,13 @@ class RedisBookingIT extends MySqlITSupport {
         } finally {
             separate.stop();
         }
+    }
+
+    private void asDoctor() {
+        LoginUser doctor = new LoginUser(9002L, "itdoc", "测试医生", null, TokenType.ADMIN,
+                UserRole.DOCTOR, IT_DOCTOR_ID, 1, null);
+        doctor.setClinicId(1L);
+        UserContext.set(doctor);
+        ClinicContext.set(1L, 1L);
     }
 }

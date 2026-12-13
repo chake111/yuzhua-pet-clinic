@@ -47,7 +47,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 接诊：待接诊 + 已支付才能开始（仅医生账号，R4） */
+        /** 接诊：报到后才能开始（仅医生账号，R4） */
         post: operations["adminAppointmentAccept"];
         delete?: never;
         options?: never;
@@ -66,6 +66,23 @@ export interface paths {
         put?: never;
         /** 代患者取消（号源退回） */
         post: operations["adminAppointmentCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/appointment/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 到院报到 */
+        post: operations["adminAppointmentCheckIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -794,6 +811,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/schedule/{id}/cancel-clinic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 整场停诊，关闭待诊预约并发起退款 */
+        post: operations["adminScheduleCancelClinic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/schedule/{id}/resume": {
         parameters: {
             query?: never;
@@ -819,7 +853,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 停诊：关号但保留已成交预约 */
+        /** 停止放号，保留已有预约 */
         put: operations["adminScheduleStop"];
         post?: never;
         delete?: never;
@@ -927,6 +961,23 @@ export interface paths {
         get: operations["clientAppointmentPage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/client/appointment/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原下单幂等键找回当前账号的预约 */
+        post: operations["clientAppointmentResolve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1604,10 +1655,19 @@ export interface components {
             amount?: number;
             /** Format: date */
             appointmentDate: string;
+            /** Format: date-time */
+            bookingCutoff?: string;
             cancelBy?: components["schemas"]["CancelSource"];
             cancelReason?: string;
             /** Format: date-time */
             cancelTime?: string;
+            /** Format: date-time */
+            checkedInAt?: string;
+            /** Format: date-time */
+            checkinDeadline?: string;
+            /** Format: date-time */
+            checkinOpenAt?: string;
+            checkinStatus: string;
             consultType?: components["schemas"]["ConsultType"];
             /** Format: date-time */
             createTime?: string;
@@ -1635,6 +1695,13 @@ export interface components {
             /** Format: date-time */
             payTime?: string;
             payType?: string;
+            /**
+             * @description 后台选择的测试收银台
+             * @enum {string}
+             */
+            paymentChannel?: "MOCK" | "ALIPAY" | "UNAVAILABLE";
+            paymentEnabled: boolean;
+            paymentState?: string;
             period?: components["schemas"]["SchedulePeriod"];
             petAvatar?: string;
             petBreed?: string;
@@ -1646,8 +1713,13 @@ export interface components {
             queueNo?: number;
             /** Format: int64 */
             recordId?: number;
+            refundStatus?: string;
             /** Format: int64 */
             scheduleId?: number;
+            /** Format: date-time */
+            serverTime: string;
+            /** Format: int64 */
+            serviceItemId?: number;
             /** Format: time-local */
             startTime?: string;
             status?: components["schemas"]["AppointmentStatus"];
@@ -1671,7 +1743,7 @@ export interface components {
             reason?: string;
         };
         /** @enum {string} */
-        CancelSource: "USER" | "DOCTOR" | "ADMIN" | "SYSTEM";
+        CancelSource: "USER" | "DOCTOR" | "ADMIN" | "CLINIC" | "SYSTEM";
         ChangePassword: {
             newPassword: string;
             oldPassword: string;
@@ -1700,6 +1772,11 @@ export interface components {
             serviceItemIds: number[];
             /** Format: int32 */
             status: number;
+        };
+        ClinicCancellationVo: {
+            closed: number[];
+            manual: number[];
+            refunded: number[];
         };
         ClinicalPetVo: {
             /** Format: int32 */
@@ -2163,6 +2240,12 @@ export interface components {
             /** Format: int32 */
             viewCount?: number;
         };
+        OptionalResultAppointmentVo: {
+            /** Format: int32 */
+            code: number;
+            data?: components["schemas"]["AppointmentVo"];
+            msg: string;
+        };
         OptionalResultMedicalRecordVo: {
             /** Format: int32 */
             code: number;
@@ -2453,6 +2536,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["AppointmentVo"];
+            msg: string;
+        };
+        ResultClinicCancellationVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["ClinicCancellationVo"];
             msg: string;
         };
         ResultClinicalPetVo: {
@@ -2994,6 +3083,28 @@ export interface operations {
                 "application/json": components["schemas"]["CancelForm"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyResult"];
+                };
+            };
+        };
+    };
+    adminAppointmentCheckIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -4227,6 +4338,32 @@ export interface operations {
             };
         };
     };
+    adminScheduleCancelClinic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultClinicCancellationVo"];
+                };
+            };
+        };
+    };
     adminScheduleResume: {
         parameters: {
             query?: never;
@@ -4413,6 +4550,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultPageResultAppointmentVo"];
+                };
+            };
+        };
+    };
+    clientAppointmentResolve: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalResultAppointmentVo"];
                 };
             };
         };

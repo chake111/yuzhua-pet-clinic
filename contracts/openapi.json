@@ -196,6 +196,10 @@
             "format" : "date",
             "type" : "string"
           },
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "cancelBy" : {
             "$ref" : "#/components/schemas/CancelSource"
           },
@@ -204,6 +208,21 @@
           },
           "cancelTime" : {
             "format" : "date-time",
+            "type" : "string"
+          },
+          "checkedInAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinStatus" : {
             "type" : "string"
           },
           "consultType" : {
@@ -269,6 +288,17 @@
           "payType" : {
             "type" : "string"
           },
+          "paymentChannel" : {
+            "description" : "后台选择的测试收银台",
+            "enum" : [ "MOCK", "ALIPAY", "UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "paymentEnabled" : {
+            "type" : "boolean"
+          },
+          "paymentState" : {
+            "type" : "string"
+          },
           "period" : {
             "$ref" : "#/components/schemas/SchedulePeriod"
           },
@@ -296,7 +326,18 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "refundStatus" : {
+            "type" : "string"
+          },
           "scheduleId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "serverTime" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "serviceItemId" : {
             "format" : "int64",
             "type" : "integer"
           },
@@ -321,7 +362,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "appointmentDate", "departmentId", "doctorId", "id", "orderNo", "petId", "userId" ],
+        "required" : [ "appointmentDate", "checkinStatus", "departmentId", "doctorId", "id", "orderNo", "paymentEnabled", "petId", "serverTime", "userId" ],
         "type" : "object"
       },
       "AuthFrame" : {
@@ -352,7 +393,7 @@
         "type" : "object"
       },
       "CancelSource" : {
-        "enum" : [ "USER", "DOCTOR", "ADMIN", "SYSTEM" ],
+        "enum" : [ "USER", "DOCTOR", "ADMIN", "CLINIC", "SYSTEM" ],
         "type" : "string"
       },
       "ChangePassword" : {
@@ -430,6 +471,33 @@
           }
         },
         "required" : [ "address", "area", "id", "latitude", "longitude", "name", "phone", "serviceItemIds", "status" ],
+        "type" : "object"
+      },
+      "ClinicCancellationVo" : {
+        "properties" : {
+          "closed" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "manual" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "refunded" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "closed", "manual", "refunded" ],
         "type" : "object"
       },
       "ClinicalPetVo" : {
@@ -1604,6 +1672,22 @@
         "required" : [ "id", "title" ],
         "type" : "object"
       },
+      "OptionalResultAppointmentVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AppointmentVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "msg" ],
+        "type" : "object"
+      },
       "OptionalResultMedicalRecordVo" : {
         "properties" : {
           "code" : {
@@ -2309,6 +2393,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AppointmentVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultClinicCancellationVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ClinicCancellationVo"
           },
           "msg" : {
             "type" : "string"
@@ -3612,7 +3712,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "接诊：待接诊 + 已支付才能开始（仅医生账号，R4）",
+        "summary" : "接诊：报到后才能开始（仅医生账号，R4）",
         "tags" : [ "管理后台-预约订单" ]
       }
     },
@@ -3650,6 +3750,34 @@
           }
         },
         "summary" : "代患者取消（号源退回）",
+        "tags" : [ "管理后台-预约订单" ]
+      }
+    },
+    "/admin/appointment/{id}/check-in" : {
+      "post" : {
+        "operationId" : "adminAppointmentCheckIn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmptyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "到院报到",
         "tags" : [ "管理后台-预约订单" ]
       }
     },
@@ -5555,6 +5683,44 @@
         "tags" : [ "管理后台-排班号源" ]
       }
     },
+    "/admin/schedule/{id}/cancel-clinic" : {
+      "post" : {
+        "operationId" : "adminScheduleCancelClinic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultClinicCancellationVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "整场停诊，关闭待诊预约并发起退款",
+        "tags" : [ "管理后台-排班号源" ]
+      }
+    },
     "/admin/schedule/{id}/resume" : {
       "put" : {
         "operationId" : "adminScheduleResume",
@@ -5607,7 +5773,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "停诊：关号但保留已成交预约",
+        "summary" : "停止放号，保留已有预约",
         "tags" : [ "管理后台-排班号源" ]
       }
     },
@@ -5841,6 +6007,33 @@
           }
         },
         "summary" : "我的预约分页",
+        "tags" : [ "用户端-预约问诊" ]
+      }
+    },
+    "/client/appointment/resolve" : {
+      "post" : {
+        "operationId" : "clientAppointmentResolve",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OptionalResultAppointmentVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "按原下单幂等键找回当前账号的预约",
         "tags" : [ "用户端-预约问诊" ]
       }
     },

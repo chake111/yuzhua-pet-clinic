@@ -54,7 +54,7 @@ class ClinicalInvariantsIT extends MySqlITSupport {
         String token = loginToken(mockMvc, "ituser");
         long id = createAppointment(mockMvc, token, FIRST_PET_ID, IT_DOCTOR_ID, IT_SCHEDULE_ID, "就诊")
                 .path("data").path("id").asLong();
-        jdbc.update("UPDATE appointment SET pay_status=1, appointment_date=? WHERE id=?", LocalDate.now(), id);
+        jdbc.update("UPDATE appointment SET pay_status=1, checkin_deadline=NULL, appointment_date=? WHERE id=?", LocalDate.now(), id);
         assertThat(appointments.markMissedOne(id)).isFalse();
         jdbc.update("UPDATE appointment SET appointment_date=? WHERE id=?", LocalDate.now().minusDays(1), id);
         assertThat(appointments.markMissedOne(id)).isTrue();

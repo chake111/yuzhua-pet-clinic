@@ -57,7 +57,7 @@ public class SlotLedger {
 
     @TransactionalEventListener(fallbackExecution = true)
     public void invalidate(SlotChanged event) {
-        if (enabled) {
+        if (enabled && !BookingCoordination.createdInRequest()) {
             redis.execute(cmd -> cmd.del(key(event.scheduleId())));
         }
     }

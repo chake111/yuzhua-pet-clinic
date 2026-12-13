@@ -73,7 +73,7 @@ export const NOTICE_STATUS = {
 } as const satisfies Record<Schema<'NoticeStatus'>, StatusMeta>
 
 export const ACCOUNT_STATUS = { 0: { text: '禁用', tag: 'danger' }, 1: { text: '正常', tag: 'success' } } as const satisfies Record<Schema<'EnableStatus'>, StatusMeta>
-export const CANCEL_BY = { USER: '用户取消', DOCTOR: '医生取消', ADMIN: '管理员取消', SYSTEM: '系统超时取消' } as const satisfies Record<Schema<'CancelSource'>, string>
+export const CANCEL_BY = { USER: '用户取消', DOCTOR: '医生取消', ADMIN: '管理员取消', CLINIC: '院方停诊', SYSTEM: '系统超时取消' } as const satisfies Record<Schema<'CancelSource'>, string>
 
 export const options = (map: DictMap): DictOption[] =>
   Object.entries(map).map(([k, v]) => ({ value: Number(k), label: typeof v === 'string' ? v : v.text }))
