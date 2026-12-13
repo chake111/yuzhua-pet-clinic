@@ -37,9 +37,18 @@ async function login(path, username, landing, password = '123456') {
 }
 try {
   const owner = await open('/register')
-  assert.deepEqual(await api(owner, 'demo/workspaces', {}), { enabled: false, id: 1 })
-  await api(owner, 'demo/session', { role: 'HQ_ADMIN' }, 403)
-  await api(owner, 'demo/reset', {}, 403)
+  // 退役期间旧服务仍会返回关闭状态。会话签发和重置始终应被拒绝。
+  for (const path of ['workspaces', 'session', 'reset']) {
+    const response = await owner.request.post(base + '/api/demo/' + path, {
+      data: path === 'session' ? { role: 'HQ_ADMIN' } : {}, headers: { 'X-Yuzhua-Demo': '1' }
+    })
+    const denied = [401, 403, 404, 405]
+    if (denied.includes(response.status())) continue
+    const result = await response.json()
+    if (path === 'workspaces' && result.code === 200) {
+      assert.deepEqual(result.data, { enabled: false, id: 1 })
+    } else assert.ok(denied.includes(result.code), path)
+  }
   assert.equal((await owner.context().cookies()).length, 0)
   await owner.locator('input[name=username]').waitFor()
   assert.equal(await owner.locator('[aria-label=演示空间]').count(), 0)
