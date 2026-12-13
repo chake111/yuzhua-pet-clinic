@@ -133,6 +133,9 @@ class EndpointAuthMatrixTest {
             GET /client/record/page CLIENT_ONLY
             GET /client/record/{id} CLIENT_ONLY
             POST /client/review CLIENT_ONLY
+            GET /common/files/{id}/access PUBLIC
+            POST /common/upload/confirm ANY_AUTHENTICATED
+            POST /common/upload/presign ANY_AUTHENTICATED
             POST /common/upload ANY_AUTHENTICATED
             """;
 
@@ -160,7 +163,7 @@ class EndpointAuthMatrixTest {
             }
         });
         List<String> expected = MATRIX.lines().toList();
-        assertThat(expected).hasSize(92);
+        assertThat(expected).hasSize(95);
         assertThat(registered).containsExactlyInAnyOrderElementsOf(expected.stream()
                 .map(row -> row.substring(0, row.lastIndexOf(' '))).toList());
 

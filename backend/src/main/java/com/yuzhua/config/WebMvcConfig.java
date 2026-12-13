@@ -29,6 +29,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer {
 
+    @Value("${yuzhua.storage.enabled:false}")
+    private boolean objectStorage;
+
     private static final long CORS_MAX_AGE_SECONDS = 3600L;
     private static final long IMMUTABLE_CACHE_DAYS = 365L;
 
@@ -83,6 +86,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addResourceHandler(pattern + "/seed/**")
                 .addResourceLocations(toDirectoryLocation(uploadRoot.resolve("seed")))
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic());
+        if (objectStorage) {
+            return;
+        }
         registry.addResourceHandler(pattern + "/**")
                 .addResourceLocations(toDirectoryLocation(uploadRoot))
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(IMMUTABLE_CACHE_DAYS)).cachePublic().immutable());

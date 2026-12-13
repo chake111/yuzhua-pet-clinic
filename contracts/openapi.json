@@ -428,6 +428,22 @@
         "required" : [ "id", "name", "species" ],
         "type" : "object"
       },
+      "Confirm" : {
+        "properties" : {
+          "etag" : {
+            "minLength" : 1,
+            "pattern" : "[a-zA-Z0-9-]{1,120}",
+            "type" : "string"
+          },
+          "id" : {
+            "minLength" : 1,
+            "pattern" : "[0-9a-f]{32}",
+            "type" : "string"
+          }
+        },
+        "required" : [ "etag", "id" ],
+        "type" : "object"
+      },
       "ConsultCloseForm" : {
         "properties" : {
           "summary" : {
@@ -1974,6 +1990,54 @@
         "required" : [ "doctorOnline", "sessionId", "type" ],
         "type" : "object"
       },
+      "Presign" : {
+        "properties" : {
+          "clinicId" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "contentType" : {
+            "minLength" : 1,
+            "pattern" : "image/(jpeg|png|webp|gif)",
+            "type" : "string"
+          },
+          "purpose" : {
+            "minLength" : 1,
+            "pattern" : "PET|PROFILE|BOOKING|CONSULT|MESSAGE|REVIEW|DOCTOR|NOTICE|RECORD",
+            "type" : "string"
+          },
+          "sha256" : {
+            "minLength" : 1,
+            "pattern" : "[0-9a-f]{64}",
+            "type" : "string"
+          },
+          "size" : {
+            "format" : "int32",
+            "maximum" : 5242880,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "contentType", "purpose", "sha256", "size" ],
+        "type" : "object"
+      },
+      "PresignedUploadVo" : {
+        "properties" : {
+          "expiresIn" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresIn", "id", "url" ],
+        "type" : "object"
+      },
       "ReadFrame" : {
         "properties" : {
           "sessionId" : {
@@ -2519,6 +2583,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/PetVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultPresignedUploadVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PresignedUploadVo"
           },
           "msg" : {
             "type" : "string"
@@ -6393,6 +6473,33 @@
         "tags" : [ "用户端-医生评价" ]
       }
     },
+    "/common/files/{id}/access" : {
+      "get" : {
+        "operationId" : "commonFileAccess",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultUploadVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "按当前业务权限获取短时图片链接",
+        "tags" : [ "file-controller" ]
+      }
+    },
     "/common/upload" : {
       "post" : {
         "operationId" : "commonUploadUpload",
@@ -6426,6 +6533,64 @@
         },
         "summary" : "上传单张图片，返回可访问 URL",
         "tags" : [ "公共-上传" ]
+      }
+    },
+    "/common/upload/confirm" : {
+      "post" : {
+        "operationId" : "commonFileConfirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultUploadVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "核验上传版本和图片内容",
+        "tags" : [ "file-controller" ]
+      }
+    },
+    "/common/upload/presign" : {
+      "post" : {
+        "operationId" : "commonFilePresign",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Presign"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPresignedUploadVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "申请临时图片上传签名",
+        "tags" : [ "file-controller" ]
       }
     }
   },
