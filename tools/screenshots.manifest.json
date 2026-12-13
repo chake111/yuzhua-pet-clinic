@@ -400,7 +400,7 @@
       "deviceScaleFactor": 2,
       "role": "admin",
       "guest": true,
-      "waitFor": "h1:has-text(\"开启今天的守护\")",
+      "waitFor": "h1:has-text(\"院务管理登录\")",
       "assertText": [
         "愈爪",
         "宠物医院预约与在线问诊平台",

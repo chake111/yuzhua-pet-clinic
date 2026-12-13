@@ -11,6 +11,9 @@ import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
+import { useAdminStore } from '@/stores/admin'
+
+const store = useAdminStore()
 
 interface UserFilterState {
   pageNum: number
@@ -96,7 +99,7 @@ onMounted(() => { void load() })
     <div class="pc-card filter">
       <el-input @clear="search" v-model="q.keyword" placeholder="昵称 / 手机号 / 账号" clearable class="w220"
                 :prefix-icon="Search" @keyup.enter="search" />
-      <el-select @change="search" v-model="q.status" placeholder="全部状态" clearable class="w120">
+      <el-select v-if="!store.isClinicAdmin" @change="search" v-model="q.status" placeholder="全部状态" clearable class="w120">
         <el-option v-for="o in options(ACCOUNT_STATUS)" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
       <el-button @click="reset">重置</el-button>
@@ -123,7 +126,7 @@ onMounted(() => { void load() })
         <el-table-column label="宠物主人" min-width="180">
           <template #default="{ row }">
             <div class="who">
-              <el-avatar :size="32" :src="row.avatar">{{ (row.nickname || row.username)?.[0] }}</el-avatar>
+              <el-avatar :size="32" :src="$imageUrl(row.avatar)">{{ (row.nickname || row.username)?.[0] }}</el-avatar>
               <div>
                 <b>{{ row.nickname || '未设置昵称' }}</b>
                 <div class="pc-muted">{{ row.username }}</div>
@@ -132,24 +135,24 @@ onMounted(() => { void load() })
           </template>
         </el-table-column>
         <el-table-column label="手机号" width="130" prop="phone" />
-        <el-table-column label="性别" width="70">
+        <el-table-column v-if="!store.isClinicAdmin" label="性别" width="70">
           <template #default="{ row }">{{ text(USER_GENDER, row.gender) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="86">
+        <el-table-column v-if="!store.isClinicAdmin" label="状态" width="86">
           <template #default="{ row }">
             <StatusChip :tone="tagType(ACCOUNT_STATUS, row.status)">{{ text(ACCOUNT_STATUS, row.status) }}</StatusChip>
           </template>
         </el-table-column>
-        <el-table-column label="注册时间" width="120">
+        <el-table-column v-if="!store.isClinicAdmin" label="注册时间" width="120">
           <template #default="{ row }">{{ toDate(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="最近登录" width="150">
+        <el-table-column v-if="!store.isClinicAdmin" label="最近登录" width="150">
           <template #default="{ row }">{{ toDateTime(row.lastLoginTime) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" :loading="busy" @click="openDetail(row as UserVo)">详情</el-button>
-            <el-button link :type="row.status === 1 ? 'danger' : 'success'" size="small" @click="toggle(row as UserVo)">
+            <el-button v-if="!store.isClinicAdmin" link :type="row.status === 1 ? 'danger' : 'success'" size="small" @click="toggle(row as UserVo)">
               {{ row.status === 1 ? '禁用' : '恢复' }}
             </el-button>
           </template>
@@ -166,11 +169,11 @@ onMounted(() => { void load() })
           <el-descriptions-item label="账号">{{ det.user.username }}</el-descriptions-item>
           <el-descriptions-item label="昵称">{{ det.user.nickname || '—' }}</el-descriptions-item>
           <el-descriptions-item label="手机号">{{ det.user.phone || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="邮箱">{{ det.user.email || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="状态">
+          <el-descriptions-item v-if="!store.isClinicAdmin" label="邮箱">{{ det.user.email || '—' }}</el-descriptions-item>
+          <el-descriptions-item v-if="!store.isClinicAdmin" label="状态">
             <StatusChip :tone="tagType(ACCOUNT_STATUS, det.user.status)">{{ text(ACCOUNT_STATUS, det.user.status) }}</StatusChip>
           </el-descriptions-item>
-          <el-descriptions-item label="注册时间">{{ toDateTime(det.user.createTime) }}</el-descriptions-item>
+          <el-descriptions-item v-if="!store.isClinicAdmin" label="注册时间">{{ toDateTime(det.user.createTime) }}</el-descriptions-item>
         </el-descriptions>
 
         <h2 class="blk">宠物档案（{{ det.pets.length }}）</h2>

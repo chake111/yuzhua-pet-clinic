@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTableColumns } from '@/composables/useTableColumns'
-const { container, visible, pin } = useTableColumns([['医生', 158], ['操作', 180], ['号源', 150], ['就诊日期', 180], ['时段', 150], ['状态', 92], ['科室', 100], ['问诊费', 92]])
+const { container, visible, pin } = useTableColumns([['医生', 158], ['操作', 220], ['号源', 150], ['就诊日期', 180], ['时段', 150], ['状态', 92], ['科室', 100], ['问诊费', 92]])
 import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
 import { useRouteQuerySync } from '@/composables/useRouteQuerySync'
 import { useRoute } from 'vue-router'
@@ -10,7 +10,7 @@ import { ElMessage } from 'element-plus'
 import type { DoctorVo, ScheduleVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import {
-  batchSchedule, createSchedule, doctorPage, removeSchedule, resumeSchedule,
+  batchSchedule, cancelClinic, createSchedule, doctorPage, removeSchedule, resumeSchedule,
   schedulePage, stopSchedule, updateSchedule
 } from '@/api/admin'
 import { PERIOD, WORK_STATUS, options, tagType, text } from '@/utils/dict'
@@ -52,6 +52,9 @@ interface ScheduleDraft {
   endTime: string
   totalNum: number
   status: Schema<'EnableStatus'>
+  bookingCutoff?: string
+  checkinOpenAt?: string
+  checkinDeadline?: string
 }
 
 interface BatchDraft {
@@ -180,7 +183,7 @@ function search(): void {
 
 function openCreate(): void {
   editing.value = null
-  Object.assign(form, blank(), { doctorId: q.doctorId || doctors.value[0]?.id || null })
+  Object.assign(form, blank(), { bookingCutoff: undefined, checkinOpenAt: undefined, checkinDeadline: undefined, doctorId: q.doctorId || doctors.value[0]?.id || null })
   editOpen.value = true
 }
 
@@ -193,6 +196,9 @@ function openEdit(row: ScheduleVo): void {
     period: row.period ?? 1,
     startTime: row.startTime ?? '08:30:00',
     endTime: row.endTime ?? '12:00:00',
+    bookingCutoff: row.bookingCutoff,
+    checkinOpenAt: row.checkinOpenAt,
+    checkinDeadline: row.checkinDeadline,
     totalNum: row.totalNum ?? 20
   })
   editOpen.value = true
@@ -229,9 +235,14 @@ async function submit(): Promise<void> {
   busy.value = true
   try {
     const base = buildScheduleUpdatePayload(form)
-    const payload = { ...base, doctorId: form.doctorId, period: form.period }
-    if (editing.value?.id != null) await updateSchedule(editing.value.id, payload)
-    else await createSchedule({ ...payload, status: form.status })
+    const payload = { ...base, doctorId: form.doctorId, period: form.period,
+      bookingCutoff: form.bookingCutoff || undefined, checkinOpenAt: form.checkinOpenAt || undefined,
+      checkinDeadline: form.checkinDeadline || undefined }
+    if (editing.value?.id != null) {
+      const old = editing.value
+      const same = old.doctorId === form.doctorId && old.workDate === form.workDate && samePeriodTime(form, old)
+      await updateSchedule(old.id, { ...payload, expectedTotalNum: same ? old.totalNum : undefined })
+    } else await createSchedule({ ...payload, status: form.status })
     ElMessage.success('已保存')
     editOpen.value = false
     void load()
@@ -274,7 +285,7 @@ async function adjust(row: ScheduleVo, totalNum: number) {
 async function stopSelected() {
   const ids = selected.value.filter(row => row.status === 1).map(row => row.id)
   if (!ids.length || busy.value) return
-  const ok = await ElMessageBox.confirm('确认停诊选中的 ' + ids.length + ' 个时段？', '批量停诊').then(() => true).catch(() => false)
+  const ok = await ElMessageBox.confirm('确认停止放号，保留已约订单？已选 ' + ids.length + ' 个时段？', '批量停止放号').then(() => true).catch(() => false)
   if (!ok) return
   busy.value = true
   const failed: number[] = []
@@ -282,8 +293,8 @@ async function stopSelected() {
     for (const id of ids) {
       try { await stopSchedule(id) } catch { failed.push(id) }
     }
-    if (failed.length) ElMessage.warning('停诊成功 ' + (ids.length - failed.length) + ' 个，失败时段 ' + failed.join('、'))
-    else ElMessage.success('已停诊 ' + ids.length + ' 个时段')
+    if (failed.length) ElMessage.warning('停止放号成功 ' + (ids.length - failed.length) + ' 个，失败时段 ' + failed.join('、'))
+    else ElMessage.success('已停止放号 ' + ids.length + ' 个时段')
   } finally {
     busy.value = false
     void load()
@@ -324,11 +335,34 @@ function addPeriod(): void {
   batch.periods.push({ period: next as Schema<'SchedulePeriod'>, startTime: s, endTime: e, totalNum: 20 })
 }
 
+
+async function stopVisits(row: ScheduleVo): Promise<void> {
+  if (busy.value || row.clinicCancelledAt) return
+  const result = await ElMessageBox.prompt(
+    (row.doctorName || '医生') + ' · ' + row.workDate + ' ' + text(PERIOD, row.period) +
+    '。本次停诊会关闭未支付预约，已付待诊单将原路退款。接诊中的预约需人工处理，停诊后无法恢复放号。',
+    '整场停诊并退款',
+    { inputPlaceholder: '请填写患者可见的停诊原因', inputPattern: /^(?=.{1,200}$).*\S.*$/, inputErrorMessage: '请填写 1 至 200 字的原因',
+      confirmButtonText: '确认停诊', cancelButtonText: '保持排班', type: 'warning' }
+  ).catch(() => null)
+  if (!result) return
+  busy.value = true
+  try {
+    const affected = await cancelClinic(row.id, result.value.trim())
+    const list = (ids?: number[]) => ids?.length ? ids.join('、') : '无'
+    await load()
+    await ElMessageBox.alert('未付关闭单号 ' + list(affected.closed) + '。发起退款单号 ' + list(affected.refunded)
+      + '。接诊中，需人工处理的单号 ' + list(affected.manual) + '。', '停诊处理结果')
+  } finally {
+    busy.value = false
+  }
+}
+
 async function toggleStop(row: ScheduleVo): Promise<void> {
   if (row.id == null) return
   if (row.status === 1) {
     await stopSchedule(row.id)
-    ElMessage.success('已停诊，已成交的预约不受影响')
+    ElMessage.success('已停止放号，已有预约继续履约')
   } else {
     await resumeSchedule(row.id)
     ElMessage.success('排班状态已更新')
@@ -375,7 +409,7 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
       <el-date-picker v-model="range" @change="search" :shortcuts="shortcuts" type="daterange" value-format="YYYY-MM-DD" clearable
                       start-placeholder="排班开始日期" end-placeholder="排班结束日期" class="w250" />
       <el-button @click="changeView">{{ matrix ? '返回列表' : '周排班' }}</el-button>
-      <el-button v-if="!matrix" :disabled="!selected.length || busy" @click="stopSelected">批量停诊</el-button>
+      <el-button v-if="!matrix" :disabled="!selected.length || busy" @click="stopSelected">批量停止放号</el-button>
       <el-button @click="reset">重置</el-button>
       <el-button :loading="loading" @click="search">查询</el-button>
       <div class="sp" />
@@ -397,7 +431,7 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
             <th>{{ rows.find(r => r.doctorId === doctor)?.doctorName }}</th>
             <td v-for="date in week" :key="date">
               <el-button v-for="slot in slotsFor(doctor, date)" :key="slot.id" link @click="openEdit(slot)">
-                {{ text(PERIOD, slot.period) }} {{ slot.status === 1 ? '余' + slot.remainNum : '停诊' }}
+                {{ text(PERIOD, slot.period) }} {{ slot.status === 1 ? '余' + slot.remainNum : slot.clinicCancelledAt ? '已停诊' : '暂停放号' }}
               </el-button>
             </td>
           </tr>
@@ -431,17 +465,18 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
         </el-table-column>
         <el-table-column v-if="visible.has('状态')" label="状态" width="92">
           <template #default="{ row }">
-            <StatusChip :tone="tagType(WORK_STATUS, row.status)">{{ text(WORK_STATUS, row.status) }}</StatusChip>
+            <StatusChip :tone="tagType(WORK_STATUS, row.status)">{{ row.clinicCancelledAt ? '已停诊' : row.status === 0 ? '暂停放号' : text(WORK_STATUS, row.status) }}</StatusChip>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" :fixed="pin ? 'right' : false" >
+        <el-table-column label="操作" width="220" :fixed="pin ? 'right' : false" >
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row as ScheduleVo)">调整</el-button>
+            <el-button v-if="!row.clinicCancelledAt" link type="primary" size="small" @click="openEdit(row as ScheduleVo)">调整</el-button>
             <el-button link size="small"
-                       :disabled="isScheduleSlotDisabled(row)"
+                       v-if="!row.clinicCancelledAt" :disabled="isScheduleSlotDisabled(row)"
                        :title="isScheduleSlotDisabled(row) ? '请先恢复医生出诊' : ''" @click="toggleStop(row as ScheduleVo)">
-              {{ row.status === 1 ? '停诊' : '恢复' }}
+              {{ row.status === 1 ? '停止放号' : '恢复放号' }}
             </el-button>
+            <el-button v-if="!row.clinicCancelledAt" link type="danger" size="small" :disabled="busy" @click="stopVisits(row as ScheduleVo)">整场停诊</el-button>
             <el-button link type="danger" size="small" :disabled="row.refNum > 0" :title="row.refNum > 0 ? '已有预约，请改为停诊' : ''" @click="del(row as ScheduleVo)" >删除</el-button>
           </template>
         </el-table-column>
@@ -480,6 +515,9 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
           </span>
         </el-form-item>
         <h2 class="form-section">号源设置</h2>
+        <el-form-item label="预约截止"><el-date-picker v-model="form.bookingCutoff" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" placeholder="默认门诊结束前 60 分钟" /></el-form-item>
+        <el-form-item label="报到开始"><el-date-picker v-model="form.checkinOpenAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" placeholder="默认门诊开始前 30 分钟" /></el-form-item>
+        <el-form-item label="报到截止"><el-date-picker v-model="form.checkinDeadline" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" placeholder="默认门诊结束前 20 分钟" /></el-form-item>
         <el-form-item label="号源总数" required>
           <el-input-number v-model="form.totalNum" :min="computeMinTotalNum(editing)" :max="200" />
         </el-form-item>

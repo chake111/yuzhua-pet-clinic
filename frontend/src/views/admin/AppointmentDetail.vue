@@ -5,7 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
-import { accept, appointmentDetail, cancel, finish, recordOfAppointment } from '@/api/admin'
+import ReferralSummary from '@/components/admin/ReferralSummary.vue'
+import { accept, checkIn, appointmentDetail, cancel, finish, recordOfAppointment } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CANCEL_BY, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
@@ -29,13 +30,14 @@ const returnTo = computed(() => typeof route.query.returnTo === 'string' && /^\/
 const backLabel = computed(() => returnTo.value.startsWith('/admin/reviews') ? '返回评价管理' : '返回预约列表')
 
 const images = computed(() => (row.value?.images || '').split(',').filter(Boolean))
-const canAccept = computed(() => store.isDoctor && row.value?.status === 0 && row.value?.payStatus === 1)
+const waiting = computed(() => row.value?.status === 0 && row.value?.payStatus === 1)
+const canAccept = computed(() => store.isDoctor && waiting.value && !!row.value?.checkedInAt)
 const canFinish = computed(() => store.isDoctor && row.value?.status === 1)
 
 async function load(): Promise<void> {
   const res = await loader.run(async () => {
     const detail = await appointmentDetail(id)
-    const rec = (await recordOfAppointment(id).catch(() => null)) || null
+    const rec = store.isClinicAdmin ? null : (await recordOfAppointment(id).catch(() => null)) || null
     return { detail, rec }
   })
   if (res === undefined) return
@@ -43,8 +45,11 @@ async function load(): Promise<void> {
   record.value = res.rec
 }
 
-async function act(kind: 'accept' | 'finish' | 'cancel'): Promise<void> {
-  if (kind === 'accept') {
+async function act(kind: 'checkIn' | 'accept' | 'finish' | 'cancel'): Promise<void> {
+  if (kind === 'checkIn') {
+    await checkIn(id)
+    ElMessage.success('已报到')
+  } else if (kind === 'accept') {
     await accept(id)
     ElMessage.success('已开始接诊')
     await router.push({ path: '/admin/workbench/' + id, query: { returnTo: returnTo.value } })
@@ -53,7 +58,7 @@ async function act(kind: 'accept' | 'finish' | 'cancel'): Promise<void> {
     await finish(id)
     ElMessage.success('本次就诊已完成')
   } else {
-    const res = await ElMessageBox.prompt('已支付的预约取消后将标记为已退款', '取消预约单', {
+    const res = await ElMessageBox.prompt('已支付的预约取消后将发起原路退款，可在订单详情查看进度。', '取消预约单', {
       inputPlaceholder: '取消原因（选填）', confirmButtonText: '确认取消', cancelButtonText: '再想想'
     }).catch(() => null)
     if (!res) return
@@ -123,6 +128,10 @@ onMounted(() => { void load() })
             <h2>预约记录</h2>
             <div class="pc-kv"><span>预约创建时间</span><b>{{ toDateTime(row.createTime) }}</b></div>
             <div v-if="row.payTime" class="pc-kv"><span>支付时间</span><b>{{ toDateTime(row.payTime) }}</b></div>
+            <div v-if="row.checkinOpenAt" class="pc-kv"><span>报到时段</span><b>{{ toDateTime(row.checkinOpenAt) }} 至 {{ toDateTime(row.checkinDeadline) }}</b></div>
+            <div v-if="row.checkedInAt" class="pc-kv"><span>已报到</span><b>{{ toDateTime(row.checkedInAt) }}</b></div>
+            <div v-if="row.refundStatus" class="pc-kv"><span>退款</span><b>{{ row.refundStatus === 'MANUAL' ? '需人工核实原渠道交易' : row.refundStatus === 'PENDING' ? '原路退款中' : '已处理' }}</b></div>
+            <ReferralSummary v-if="store.isDoctor && row.status === 1" :appointment-id="id" />
             <div v-if="row.acceptTime" class="pc-kv"><span>接诊时间</span><b>{{ toDateTime(row.acceptTime) }}</b></div>
             <div v-if="row.finishTime" class="pc-kv"><span>完成时间</span><b>{{ toDateTime(row.finishTime) }}</b></div>
             <div v-if="row.cancelTime" class="pc-kv"><span>取消</span><b>{{ text(CANCEL_BY, row.cancelBy) }}   {{ toDateTime(row.cancelTime) }}</b></div>
@@ -133,17 +142,17 @@ onMounted(() => { void load() })
             <h2>宠物与主人</h2>
             <div class="pc-kv"><span>主人</span><b>{{ row.userNickname || '—' }}</b></div>
             <div class="pc-kv"><span>联系电话</span><b>{{ row.userPhone || '—' }}</b></div>
-            <div class="pc-kv"><span>就诊宠物</span><b><el-avatar :size="28" shape="square" :src="row.petAvatar" class="pa">{{ row.petName?.[0] }}</el-avatar>{{ row.petName }}（{{ row.petSpecies }}   {{ row.petBreed || '品种未填' }}）</b></div>
+            <div class="pc-kv"><span>就诊宠物</span><b><el-avatar :size="28" shape="square" :src="$imageUrl(row.petAvatar)" class="pa">{{ row.petName?.[0] }}</el-avatar>{{ row.petName }}（{{ row.petSpecies }}   {{ row.petBreed || '品种未填' }}）</b></div>
           </section>
         </div>
 
-        <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <section v-if="!store.isClinicAdmin" class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <h2>病情描述</h2>
           <p class="sym">{{ row.symptom || '未填写病情描述' }}</p>
           <ImageGallery v-if="images.length" class="pics" :urls="images" :size="88" label="病情描述附图" />
         </section>
 
-        <section class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
+        <section v-if="!store.isClinicAdmin" class="pc-card" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <div class="rec-h">
             <h2>病历 / 处方</h2>
             <router-link v-if="store.isDoctor && row.status !== 3" :to="`/admin/workbench/${id}`" custom v-slot="{ href, navigate }">
@@ -166,6 +175,7 @@ onMounted(() => { void load() })
         <div v-if="row.status === 0 || canFinish" class="ops foot">
           <div class="sp" />
           <el-button v-if="row.status === 0" type="danger" plain @click="act('cancel')">取消预约单</el-button>
+          <el-button v-if="waiting && !row.checkedInAt" type="primary" @click="act('checkIn')">到院报到</el-button>
           <el-button v-if="canAccept" type="primary" @click="act('accept')">开始接诊</el-button>
           <el-button v-if="canFinish" @click="act('finish')">结束就诊</el-button>
         </div>
