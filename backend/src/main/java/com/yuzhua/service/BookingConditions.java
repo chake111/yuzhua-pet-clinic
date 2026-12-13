@@ -5,6 +5,7 @@ import com.yuzhua.dto.AppointmentForm;
 import com.yuzhua.entity.Appointment;
 import com.yuzhua.entity.Doctor;
 import com.yuzhua.entity.DoctorSchedule;
+import com.yuzhua.mapper.AdminUserMapper;
 import com.yuzhua.security.ClinicContext;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +17,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -55,11 +55,16 @@ public class BookingConditions {
         }
     }
 
-    @Nullable String display(DoctorSchedule slot, @Nullable Doctor doctor, Map<Long, Terms> byClinic) {
-        if (doctor == null || doctor.getClinicId() == null) {
-            return null;
+    boolean missingAccount(@Nullable Long doctor, boolean lock) {
+        return db.queryForList("SELECT u.id FROM doctor d JOIN admin_user u ON " + AdminUserMapper.ACTIVE_ACCOUNT
+                + " WHERE d.workspace_id=? AND d.id=? LIMIT 1" + (lock ? " FOR SHARE" : ""),
+                Long.class, ClinicContext.workspaceId(), doctor).isEmpty();
+    }
+
+    void requireAccount(@Nullable Long doctor) {
+        if (missingAccount(doctor, true)) {
+            throw new BizException("请先为医生绑定并启用本院接诊账号");
         }
-        return version(slot, doctor, byClinic.computeIfAbsent(doctor.getClinicId(), id -> load(id, false)));
     }
 
     void verify(AppointmentForm form, DoctorSchedule slot, Doctor doctor, Appointment order) {
@@ -69,6 +74,7 @@ public class BookingConditions {
                 + " AND deleted=0 FOR SHARE", Long.class, workspace, doctor.getDepartmentId()).isEmpty()) {
             throw new BizException("科室或院区已调整，请重新选择");
         }
+        requireAccount(doctor.getId());
         Terms terms = load(doctor.getClinicId(), true);
         String hash = version(slot, doctor, terms);
         if ((form.conditionVersion() != null || workspace != 1) && !hash.equals(form.conditionVersion())) {

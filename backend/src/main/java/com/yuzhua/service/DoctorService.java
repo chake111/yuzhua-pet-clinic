@@ -137,6 +137,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     private static void filterVisit(ClientDoctorQuery q, LambdaQueryWrapper<Doctor> qw, LocalDateTime now) {
+        qw.apply("id IN (SELECT d.id FROM doctor d WHERE " + AdminUserMapper.DOCTOR_ACCOUNT + ")");
         qw.apply("department_id IN (SELECT id FROM department WHERE deleted=0 AND status=1)");
         if ("ONLINE".equals(q.getServiceMode())) {
             return;
@@ -238,7 +239,8 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                 .in(DoctorSchedule::getDoctorId, BatchLookup.ids(doctors, Doctor::getId))
                 .eq(DoctorSchedule::getStatus, EnableStatus.ENABLED)
                 .gt(DoctorSchedule::getRemainNum, 0)
-                .between(DoctorSchedule::getWorkDate, now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY))
+                .between(q.getDate() == null, DoctorSchedule::getWorkDate,
+                        now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY))
                 .apply("COALESCE(booking_cutoff,TIMESTAMP(work_date,end_time)-INTERVAL 60 MINUTE)>{0}", now)
                 .eq(q.getDate() != null, DoctorSchedule::getWorkDate, q.getDate())
                 .eq(q.getPeriod() != null, DoctorSchedule::getPeriod, q.getPeriod())
@@ -265,7 +267,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
 
     /**
      * 在 READ_COMMITTED 下经 {@code requireDepartment}（持 {@code selectByIdForUpdate} 科室行锁）校验科室存在后创建医生，防止与删科并发形成悬空归属；
-     * 排序默认 {@code DEFAULT_SORT}，{@code status} 默认 {@code EnableStatus.ENABLED}。
+     * 新档案在分配接诊账号后由管理员启用。
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoctorVo create(DoctorForm form) {
@@ -292,7 +294,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         d.setReviewCount(0);
         d.setAppointmentCount(0);
         d.setOnlineStatus(0);
-        d.setStatus(form.status() == null ? EnableStatus.ENABLED : form.status());
+        d.setStatus(EnableStatus.DISABLED);
         d.setSort(form.sort() == null ? DEFAULT_SORT : form.sort());
         save(d);
         fileStorage.bind(d.getAvatar(), "DOCTOR", d.getId(), null);
@@ -335,8 +337,8 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     /**
-     * 停诊 / 恢复出诊。停诊只挡住将来的号，
-     * 已经约出去的单子和排班行保持原样，由前台电话联系改约。
+     * 医生停诊保留排班和预约。已报到或正在接诊的订单交给前台跟进，
+     * 恢复出诊后再次停诊需要重新登记联系结果。
      */
     @Transactional
     public void changeStatus(Long id, @Nullable EnableStatus status) {
@@ -346,10 +348,17 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
 
     private void applyStatus(Long id, @Nullable EnableStatus status) {
         requireStatus(status);
-        update(Wrappers.<Doctor>lambdaUpdate()
+        if (status == EnableStatus.ENABLED && adminUserMapper.countStaffedDoctor(id) == 0) {
+            throw new BizException("请先为医生绑定并启用本院接诊账号");
+        }
+        boolean changed = update(Wrappers.<Doctor>lambdaUpdate()
+                .ne(status == EnableStatus.DISABLED, Doctor::getStatus, EnableStatus.DISABLED)
                 .set(Doctor::getStatus, status)
                 .set(Doctor::getOnlineStatus, status == EnableStatus.ENABLED && socketRegistry.doctorConnected(id) ? 1 : 0)
                 .eq(Doctor::getId, id));
+        if (changed && status == EnableStatus.DISABLED) {
+            appointmentMapper.markDoctorHandover(com.yuzhua.security.ClinicContext.workspaceId(), id);
+        }
     }
 
     private static void requireStatus(@Nullable EnableStatus status) {

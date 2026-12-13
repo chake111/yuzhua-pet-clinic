@@ -35,7 +35,6 @@ import com.yuzhua.mapper.MedicalRecordMapper;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
-import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.AppointmentVo;
 import com.yuzhua.vo.PetDisplayVo;
@@ -48,6 +47,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -307,16 +307,29 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
             requireVisitNotOverdue(a);
         }
         AppointmentPolicy.assertCanCancel(a.getStatus());
+        if (ClinicCancellationService.needsHandover(a) && ledger.clinicUnableToServe(a)) {
+            throw new BizException("请由前台在停诊处理中完成交接后取消");
+        }
         applyCancellation(a, reason, by, AppointmentStatus.PENDING);
     }
 
-    // Only the cleanup worker holding the CLOSING workspace row can terminate a demo in progress.
-    void terminateDemo(Appointment a) {
-        if (ClinicContext.workspaceId() <= 1 || (a.getStatus() != AppointmentStatus.PENDING
-                && a.getStatus() != AppointmentStatus.ACCEPTED)) {
-            throw new BizException("当前预约不能随演示空间关闭");
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void followUp(Long id, String note, boolean cancel) {
+        if (!UserContext.require().isAdmin()) throw BizException.forbidden("仅院方管理员可处理停诊");
+        Appointment a = lockForUpdate(id);
+        var status = a.getStatus();
+        if ((status != AppointmentStatus.PENDING && status != AppointmentStatus.ACCEPTED)
+                || !ledger.clinicUnableToServe(a)) {
+            throw new BizException("该单已处理或已恢复接诊，请刷新");
         }
-        applyCancellation(a, "演示空间已关闭", CancelSource.SYSTEM, a.getStatus());
+        if (cancel) {
+            if (ClinicCancellationService.needsHandover(a) && !ledger.contactRecorded(a)) {
+                throw new BizException("请先登记本次停诊的联系结果和交接事项");
+            }
+            applyCancellation(a, note.strip(), CancelSource.CLINIC, status);
+        } else {
+            ledger.action(a, "CLINIC_CONTACT", note.strip(), null);
+        }
     }
 
     private void applyCancellation(Appointment a, @Nullable String reason, CancelSource by, AppointmentStatus expected) {
@@ -397,11 +410,20 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     public PageResult<AppointmentVo> pageMine(@Nullable AppointmentStatus status, PageQuery q, @Nullable Long petId) {
+        return pageMine(status, q, petId, false);
+    }
+
+    public PageResult<AppointmentVo> pageMine(@Nullable AppointmentStatus status, PageQuery q,
+                                             @Nullable Long petId, boolean clinicChanges) {
         LambdaQueryWrapper<Appointment> qw = Wrappers.<Appointment>lambdaQuery()
                 .eq(Appointment::getUserId, UserContext.requireId())
                 .eq(petId != null, Appointment::getPetId, petId)
                 .eq(status != null, Appointment::getStatus, status)
-                .orderByDesc(Appointment::getCreateTime);
+                .in(clinicChanges, Appointment::getCancelBy, CancelSource.CLINIC, CancelSource.ADMIN, CancelSource.DOCTOR)
+                .isNotNull(clinicChanges, Appointment::getCancelTime)
+                .orderByDesc(clinicChanges, Appointment::getCancelTime)
+                .orderByDesc(!clinicChanges, Appointment::getCreateTime)
+                .orderByDesc(Appointment::getId);
         return voPage(page(new Page<>(q.getPageNum(), q.getPageSize()), qw), false);
     }
 
@@ -727,7 +749,8 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                         recordIds.putIfAbsent(r.getAppointmentId(), r.getId());
                     }
                 });
-        return new VoLookup(pets, doctors, depts, users, recordIds);
+        var sites = BatchLookup.mapByIds(baseMapper::visitSites, orderIds, AppointmentMapper.VisitSite::appointmentId);
+        return new VoLookup(pets, doctors, depts, users, recordIds, sites);
     }
 
     private static @Nullable String nameAtBooking(Appointment order, @Nullable PetDisplayVo pet) {
@@ -749,8 +772,10 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Doctor d = lookup.doctors().get(a.getDoctorId());
         Department dept = lookup.depts().get(a.getDepartmentId());
         SysUser u = withPatient ? lookup.users().get(a.getUserId()) : null;
+        long id = Objects.requireNonNull(a.getId());
+        var site = lookup.sites().getOrDefault(id, new AppointmentMapper.VisitSite(id, null, null, null, null, false));
         return new AppointmentVo(
-                Objects.requireNonNull(a.getId()),
+                id,
                 Objects.requireNonNull(a.getOrderNo()),
                 Objects.requireNonNull(a.getUserId()),
                 Objects.requireNonNull(a.getPetId()),
@@ -792,7 +817,9 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 a.getBookingCutoff(), a.getCheckinOpenAt(), a.getCheckinDeadline(), a.getCheckedInAt(),
                 a.getCheckedInAt() == null ? "NOT_CHECKED_IN" : "CHECKED_IN",
                 a.getRefundStatus(), a.getPaymentState(), paymentEnabled, a.getServiceItemId(), VisitTimes.now(),
-                checkoutChannel.forOrder(paymentEnabled)
+                checkoutChannel.forOrder(paymentEnabled), a.getClinicId(), site.name(),
+                a.getAddressSnapshot(), site.address(), site.phone(),
+                site.serviceName(), site.handoverPending()
         );
     }
 
@@ -801,7 +828,8 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
             Map<Long, Doctor> doctors,
             Map<Long, Department> depts,
             Map<Long, SysUser> users,
-            Map<Long, Long> recordIds) {
+            Map<Long, Long> recordIds,
+            Map<Long, AppointmentMapper.VisitSite> sites) {
     }
 
     private static @Nullable String blankToNull(@Nullable String s) {

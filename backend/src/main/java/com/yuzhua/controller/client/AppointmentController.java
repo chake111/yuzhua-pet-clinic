@@ -53,7 +53,7 @@ public class AppointmentController {
         return Result.ok("预约成功，请在有效期内支付", coordination.create(req, idemKey));
     }
 
-    @Operation(operationId = "clientAppointmentPay", summary = "模拟支付")
+    @Operation(operationId = "clientAppointmentPay", summary = "确认预约付款（不扣款）")
     @PostMapping("/{id}/pay")
     public Result<AppointmentVo> pay(@PathVariable Long id) {
         return Result.ok("支付成功", appointmentService.pay(id));
@@ -70,8 +70,9 @@ public class AppointmentController {
     @GetMapping("/page")
     public Result<PageResult<AppointmentVo>> page(@RequestParam(required = false) @Nullable AppointmentStatus status,
                                                   @RequestParam(required = false) @Nullable Long petId,
+                                                  @RequestParam(defaultValue = "false") boolean clinicChanges,
                                                   PageQuery query) {
-        return Result.ok(appointmentService.pageMine(status, query, petId));
+        return Result.ok(appointmentService.pageMine(status, query, petId, clinicChanges));
     }
 
     @Operation(operationId = "clientAppointmentDetail", summary = "预约详情")

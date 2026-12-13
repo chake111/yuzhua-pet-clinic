@@ -3,6 +3,8 @@ package com.yuzhua.it;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.LocalDate;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -17,6 +19,7 @@ class ClinicUxIT extends MySqlITSupport {
         jdbc.update("UPDATE doctor SET rating=5.0,review_count=0 WHERE id=?", IT_DOCTOR_ID);
         jdbc.update("INSERT INTO doctor (id, name, department_id, consultation_fee, status, rating, review_count) "
                 + "VALUES (9002, '已评价医生', 9001, 10, 1, 2.0, 1)");
+        seedDoctorAccount(9002);
         mockMvc.perform(get("/client/catalog/doctors?sort=rating&pageSize=1"))
                 .andExpect(jsonPath("$.data.records[0].id").value(9002));
         jdbc.update("UPDATE doctor SET rating=5.0,review_count=0 WHERE id=9002");
@@ -29,6 +32,7 @@ class ClinicUxIT extends MySqlITSupport {
         jdbc.update("UPDATE doctor SET online_status = 1 WHERE id = ?", IT_DOCTOR_ID);
         jdbc.update("INSERT INTO doctor (id, name, department_id, consultation_fee, status) "
                 + "VALUES (9002, '其他医生', 9001, 10, 1)");
+        seedDoctorAccount(9002);
         mockMvc.perform(get("/client/catalog/doctors?onlineOnly=true&hasSlots=true&sort=fee_asc&pageSize=1"))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.records[0].id").value(IT_DOCTOR_ID))
@@ -38,6 +42,21 @@ class ClinicUxIT extends MySqlITSupport {
                 .andExpect(jsonPath("$.data.records[0].id").value(9002));
         jdbc.update("UPDATE doctor_schedule SET remain_num = 0 WHERE id = ?", IT_SCHEDULE_ID);
         mockMvc.perform(get("/client/catalog/doctors?hasSlots=true")).andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    void selectedDateBeyondThisWeekShowsTheMatchingSlotOnTheDoctorCard() throws Exception {
+        var later = LocalDate.now().plusDays(12);
+        jdbc.update("UPDATE doctor_schedule SET work_date=? WHERE id=?", later, IT_SCHEDULE_ID);
+        mockMvc.perform(get("/client/catalog/doctors?hasSlots=true"))
+                .andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get("/client/catalog/doctors?date={day}&period=3&hasSlots=true", later))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].nextSlotDate").value(later.toString()))
+                .andExpect(jsonPath("$.data.records[0].nextSlotRemain").value(20))
+                .andExpect(jsonPath("$.data.records[0].bookableRemain").value(20));
+        mockMvc.perform(get("/client/catalog/doctors?date={day}&period=1", later))
+                .andExpect(jsonPath("$.data.total").value(0));
     }
 
     @Test

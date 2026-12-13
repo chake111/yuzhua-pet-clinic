@@ -191,7 +191,7 @@ class StatusValidationTest {
                     mapper(MedicalRecordMapper.class, name -> 0L),
                     mapper(ConsultSessionMapper.class, name -> 0L),
                     mapper(DoctorReviewMapper.class, name -> 0L),
-                    mapper(AdminUserMapper.class, name -> 0L),
+                    mapper(AdminUserMapper.class, name -> "countStaffedDoctor".equals(name) ? 1L : 0L),
                     registry, new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
@@ -268,7 +268,7 @@ class StatusValidationTest {
     void doctorCreateDefaultsStatusAndOnlineFlag() {
         DocService s = new DocService(new ConsultSocketRegistry());
         s.create(doctor(null));
-        assertEquals(EnableStatus.ENABLED, s.saved.getStatus());
+        assertEquals(EnableStatus.DISABLED, s.saved.getStatus());
         assertEquals(0, s.saved.getOnlineStatus());
 
         s.saved = null;

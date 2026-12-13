@@ -137,6 +137,8 @@ public class OpenApiContractTest {
                     .as(vo + " must declare required fields")
                     .isGreaterThan(0);
         }
+        assertThat(schemas.path("AppointmentVo").path("required").toString()).doesNotContain("handoverPending");
+        assertThat(schemas.path("VisitFollowUpVo").path("required").toString()).doesNotContain("contactRecorded");
         List<String> optReq = new ArrayList<>();
         schemas.path("OptionalResultMedicalRecordVo").path("required").forEach(n -> optReq.add(n.asString()));
         assertThat(optReq).containsExactlyInAnyOrder("code", "msg");
