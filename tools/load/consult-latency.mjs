@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { launchBrowser } from '../lib/playwright-launch.mjs'
-import { base } from './v5-local.mjs'
+import { base } from './local-fixture.mjs'
 
 assert.notEqual(base[0], base[1])
 const { browser } = await launchBrowser({ headless: true })

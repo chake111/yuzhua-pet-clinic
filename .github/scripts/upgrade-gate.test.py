@@ -1,4 +1,4 @@
-"""Verify V5 evidence checks and first activation with an isolated fake compose process."""
+"""Verify upgrade evidence checks and first activation with an isolated fake compose process."""
 import importlib.util
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("gate", ROOT / "deploy/v5/gate.py")
+spec = importlib.util.spec_from_file_location("gate", ROOT / "deploy/upgrade/gate.py")
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 SHA = "a" * 40
@@ -76,15 +76,16 @@ class GateTest(unittest.TestCase):
             docker.write_text('#!/bin/sh\necho "$@" >> actions\ncase "$*" in *--skip-column-names*) echo "$SEEDED";; esac\n')
             (folder / ".env").write_text("YUZHUA_DEMO_ENABLED=false\n")
             docker.chmod(0o700)
-            gate_script = folder / "deploy/v5/gate.py"
+            gate_script = folder / "deploy/upgrade/gate.py"
             gate_script.parent.mkdir(parents=True)
             gate_script.write_text("")
             migrations = folder / "sql/migrations"
             migrations.mkdir(parents=True)
-            for part in "abcd":
-                (migrations / f"20261212_v5_{part}.sql").write_text("SELECT 1;")
+            scripts = sorted((ROOT / "sql/migrations").glob("20261212_0[1-4]_add_*.sql"))
+            for number, script in enumerate(scripts, 1):
+                (migrations / script.name).write_text(f"SELECT {number};")
             env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
-            cmd = ["bash", str(ROOT / "deploy/v5/activate.sh"), SHA, "4"]
+            cmd = ["bash", str(ROOT / "deploy/upgrade/activate.sh"), SHA, "4"]
 
             def execute():
                 return subprocess.run(cmd, cwd=folder, env=env, capture_output=True, timeout=10)
@@ -104,6 +105,15 @@ class GateTest(unittest.TestCase):
             self.assertEqual((state / "v5-live").read_text().strip(), SHA)
             self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)
             self.assertEqual(execute().returncode, 0)
+            applied = state / f"v5-{SHA}-applied.sha256"
+            legacy = applied.read_text()
+            for part, script in zip("abcd", scripts, strict=True):
+                legacy = legacy.replace(script.name, f"20261212_v5_{part}.sql")
+            applied.write_text(legacy)
+            self.assertEqual(execute().returncode, 0)
+            self.assertEqual(applied.read_text(), legacy)
+            (migrations / scripts[0].name).write_text("SELECT 0;")
+            self.assertNotEqual(execute().returncode, 0)
             self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)
 
 

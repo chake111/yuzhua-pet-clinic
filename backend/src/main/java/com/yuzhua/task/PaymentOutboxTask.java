@@ -28,7 +28,7 @@ public class PaymentOutboxTask {
     private static final int TIMEOUT_MS = 3000;
     private static final int LEASE_SECONDS = 5;
     private static final String LEASE = "payment.publish";
-    private static final String QUEUE = "clinic.payment.v5";
+    private static final String QUEUE = "clinic.payment";
     private static final String DEAD = QUEUE + ".dead";
     private final SchedulerLease leases;
     private final PaymentRecovery events;

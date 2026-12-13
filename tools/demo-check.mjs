@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { loadPlaywright } from './lib/playwright-launch.mjs'
 
-const base = process.env.V5_LOCAL_URL || 'http://127.0.0.1:15362'
+const base = process.env.CLINIC_TEST_URL || 'http://127.0.0.1:15362'
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
 const browser = await loadPlaywright().chromium.launch({ headless: true })
 try {
@@ -68,7 +68,7 @@ try {
       purpose: 'BOOKING', clinicId: main.id, contentType: 'image/png', size: sample.length,
       sha256: createHash('sha256').update(sample).digest('hex')
     }, left[0].token)
-    if (sign.code === 501 && !process.env.V5_REQUIRE_STACK) return undefined
+    if (sign.code === 501 && !process.env.REQUIRE_FULL_STACK) return undefined
     assert.equal(sign.code, 200, sign.msg)
     assert.match(sign.data.url, /^\/storage\/tmp\//)
     const upload = await fetch(base + sign.data.url, { method: 'PUT', body: sample, redirect: 'error' })
@@ -116,7 +116,7 @@ try {
   assert.equal((await call(a, 'client/clinical-grants/' + auths.data[0].id + '/revoke', {}, left[0].token)).code, 200)
   assert.equal((await call(a, 'client/clinical-grants', undefined, left[0].token)).data.length, 0)
   console.log('PASS clinic order, stale quote, booking, scoped pets, clinic statistics and grant revocation')
-  if (process.env.V5_REQUIRE_STACK) assert.equal(booking.data.paymentEnabled, true)
+  if (process.env.REQUIRE_FULL_STACK) assert.equal(booking.data.paymentEnabled, true)
   async function pay(appointmentId) {
     const attempt = () => call(a, 'client/payments', { appointmentId, channel: 'MOCK' }, left[0].token)
     const first = await attempt()
@@ -146,7 +146,7 @@ try {
       Date.parse(s.bookingCutoff) - Date.parse(s.serverTime) > 120000 &&
       s.serverTime.slice(11,16) >= s.startTime.slice(0,5))
     if (!today) {
-      if (process.env.V5_REQUIRE_VISIT) assert.fail('当前服务端时间无可接诊排班')
+      if (process.env.REQUIRE_VISIT) assert.fail('当前服务端时间无可接诊排班')
       console.log('SKIP 当日完诊，当前服务端时间无可接诊排班')
       return
     }

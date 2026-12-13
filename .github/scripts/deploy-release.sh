@@ -19,8 +19,18 @@ backend_repo=ghcr.io/chake111/yuzhua-backend
 web_repo=ghcr.io/chake111/yuzhua-web
 gateway_repo=ghcr.io/chake111/yuzhua-mock-gateway
 
-v5_enabled() {
-    grep -Eq '^YUZHUA_V5_ENABLED=true[[:space:]]*$' .env
+infrastructure_enabled() {
+    local key=YUZHUA_INFRASTRUCTURE_ENABLED
+    if ! grep -q "^$key=" .env; then key=YUZHUA_V5_ENABLED; fi
+    grep -Eq "^$key=true[[:space:]]*$" .env
+}
+
+# 旧版数据库 5 快照仍引用原来的 Compose 文件名。
+infrastructure_file() {
+    local root=${1:-.} overlay
+    overlay=$(manifest_paths "$root/.deploy-manifest.json" | grep -Ex 'compose[.](infrastructure|v5)[.]yaml') || return 1
+    [[ $overlay != *$'\n'* && -f "$root/$overlay" ]] || return 1
+    echo "$overlay"
 }
 
 database_version() {
@@ -44,16 +54,16 @@ require_database() {
     required=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("requiredDatabaseVersion", 4))' "$manifest")
     [[ $required == 4 || $required == 5 ]] || { echo 'Unsupported database version' >&2; return 1; }
     if [[ $required == 4 ]]; then
-        if v5_enabled || [[ -f .release-snapshots/v5-live ]]; then
-            echo 'A legacy candidate cannot replace the V5 stack' >&2
+        if infrastructure_enabled || [[ -f .release-snapshots/v5-live ]]; then
+            echo 'A legacy candidate cannot replace a multi-clinic deployment' >&2
             return 1
         fi
         return
     fi
     current_db=$(database_version)
     if [[ $current_db == 5 ]]; then return; fi
-    if [[ $current_db == 4 && ! -f .release-snapshots/v5-live ]] && v5_enabled; then return; fi
-    echo "Candidate needs database V5. Detected $current_db. Check the migration and maintenance state." >&2
+    if [[ $current_db == 4 && ! -f .release-snapshots/v5-live ]] && infrastructure_enabled; then return; fi
+    echo "Candidate needs database schema 5. Detected $current_db. Check the migration and maintenance state." >&2
     return 1
 }
 
@@ -83,7 +93,7 @@ verify_manifest() {
 
 smoke() {
     local demo=legacy
-    if v5_enabled && [[ -f .release-snapshots/v5-live ]]; then
+    if infrastructure_enabled && [[ -f .release-snapshots/v5-live ]]; then
         demo=0
         if grep -Eq '^YUZHUA_DEMO_ENABLED=true[[:space:]]*$' .env; then demo=1; fi
     fi
@@ -138,10 +148,14 @@ write_refs() {
 }
 
 compose_for() {
-    local refs=$1 override=$2
+    local refs=$1 override=$2 overlay
     shift 2
     local options=(--env-file .env --env-file "$refs" -f compose.yaml)
-    if v5_enabled && [[ -f compose.v5.yaml ]]; then options+=(-f compose.v5.yaml); fi
+    if [[ -f .release-snapshots/v5-live ]]; then
+        infrastructure_enabled || return 1
+        overlay=$(infrastructure_file) || return 1
+        options+=(-f "$overlay")
+    fi
     if [[ -n $override ]]; then options+=(-f "$override"); fi
     docker compose "${options[@]}" "$@"
 }
@@ -162,7 +176,7 @@ match_images() {
     web_id=$(docker image inspect --format '{{.Id}}' "$web_ref")
     actual_backend=$(running_id backend compose_for "$refs" "$override")
     actual_web=$(running_id web compose_for "$refs" "$override")
-    if v5_enabled && [[ -f compose.v5.yaml ]]; then
+    if [[ -f .release-snapshots/v5-live ]]; then
         valid_ref "$gateway_ref" "$gateway_repo"
         local expected_gateway actual_gateway
         expected_gateway=$(docker image inspect --format '{{.Id}}' "$gateway_ref")
@@ -254,12 +268,13 @@ rollback() {
     fi
     local candidate_manifest="$saved/candidate-manifest.json"
     if [[ -f .release-snapshots/v5-migrating ]]; then
-        echo 'V5 migration started. Keep maintenance and payment callbacks active. Restore verified snapshots only before any new writes.' >&2
+        echo 'Database migration started. Keep maintenance and payment callbacks active. Restore verified snapshots only before any new writes.' >&2
         return 1
     fi
     if [[ -f .release-snapshots/v5-live ]]; then
-        if [[ ! -f "$baseline/compose.v5.yaml" ]] || ! grep -qxF "$baseline" .release-snapshots/v5-compatible; then
-            echo 'V5 data may have changed. An explicitly validated compatible release is required for rollback.' >&2
+        if ! infrastructure_enabled || ! infrastructure_file "$baseline" >/dev/null \
+                || ! grep -qxF "$baseline" .release-snapshots/v5-compatible; then
+            echo 'The upgraded database may have changed. An explicitly validated compatible release is required for rollback.' >&2
             return 1
         fi
     fi
@@ -273,7 +288,7 @@ rollback() {
     load_refs "$baseline/refs"
     docker pull "$backend_ref" >&2
     docker pull "$web_ref" >&2
-    if v5_enabled && [[ -n $gateway_ref ]]; then docker pull "$gateway_ref" >&2; fi
+    if infrastructure_enabled && [[ -n $gateway_ref ]]; then docker pull "$gateway_ref" >&2; fi
     remove_managed "$saved/candidate-paths"
     remove_managed "$saved/restore-paths"
     copy_managed "$baseline" . "$saved/restore-paths"
@@ -304,11 +319,11 @@ activate)
     [[ $baseline =~ ^\.release-snapshots/(initial-)?[0-9]+-[0-9]+$ ]]
     verify_manifest "$baseline" "$baseline/.deploy-manifest.json"
     load_refs "$incoming/refs"
-    if v5_enabled; then
+    if infrastructure_enabled; then
         valid_ref "$gateway_ref" "$gateway_repo"
         docker pull "$gateway_ref" >&2
     elif [[ -f .release-snapshots/v5-live ]]; then
-        echo 'V5 is active. A legacy release cannot be started on the live database.' >&2
+        echo 'Database schema 5 is active. A legacy release cannot be started on the live database.' >&2
         exit 1
     fi
     docker pull "$backend_ref" >&2
@@ -325,13 +340,13 @@ activate)
     verify_manifest . .deploy-manifest.json
     cp "$incoming/refs" .release.env.next
     mv -Tf -- .release.env.next .release.env
-    if v5_enabled; then
-        bash deploy/v5/activate.sh "$IMAGE_TAG" "$current_db" >&2
+    if infrastructure_enabled; then
+        bash deploy/upgrade/activate.sh "$IMAGE_TAG" "$current_db" >&2
         [[ $(database_version) == 5 ]]
     fi
     compose_for .release.env '' up -d --no-build --wait --wait-timeout 360 >&2
-    if v5_enabled; then
-        python3 deploy/v5/gate.py running "$IMAGE_TAG" ".release-snapshots/v5-$IMAGE_TAG.json" >&2
+    if infrastructure_enabled; then
+        python3 deploy/upgrade/gate.py running "$IMAGE_TAG" ".release-snapshots/v5-$IMAGE_TAG.json" >&2
     fi
     match_images .release.env ''
     ;;

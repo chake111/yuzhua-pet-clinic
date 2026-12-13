@@ -11,7 +11,7 @@ try {
     page.on('pageerror', error => errors.push(error.message))
     page.setDefaultTimeout(12000)
     await page.addInitScript(() => {
-      localStorage.setItem('yuzhua_client_token', 'isolated-v5-payment-test')
+      localStorage.setItem('yuzhua_client_token', 'isolated-payment-test')
       localStorage.setItem('yuzhua_client_user', JSON.stringify({ id: 1, nickname: '付款回归' }))
     })
     const order = { id: 99, orderNo: 'B99', petId: 1, userId: 1, doctorId: 1, departmentId: 1,

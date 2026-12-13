@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { base, http, login, ok, sql, slot, version } from './v5-local.mjs'
+import { base, http, login, ok, sql, slot, version } from './local-fixture.mjs'
 
 const sockets = new Set()
 function connect(node, token, sessionId) {

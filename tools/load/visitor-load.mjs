@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const base = process.env.V5_LOCAL_URL
+const base = process.env.CLINIC_TEST_URL
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
-const width = Number(process.env.V5_VISITORS_PER_ROUND || 2)
+const width = Number(process.env.VISITORS_PER_ROUND || 2)
 assert.ok(Number.isInteger(width) && width > 0 && width <= 4)
-const rounds = Number(process.env.V5_MIXED_ROUNDS || 5)
+const rounds = Number(process.env.MIXED_LOAD_ROUNDS || 5)
 assert.ok(Number.isInteger(rounds) && rounds >= 5 && rounds <= 50)
 const all = []
 const cookieSet = new Set()

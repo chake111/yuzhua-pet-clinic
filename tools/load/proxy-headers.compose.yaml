@@ -2,9 +2,9 @@ services:
   backend:
     image: node:22-alpine
     environment:
-      V5_FIXTURE: proxy-only
+      PROXY_TEST_FIXTURE: proxy-only
     volumes:
-      - ./v5-proxy.mjs:/fixture.mjs:ro
+      - ./proxy-headers.mjs:/fixture.mjs:ro
     command: ["node", "/fixture.mjs", "echo"]
 
   web:
@@ -15,7 +15,7 @@ services:
     volumes:
       - ../../deploy/nginx/default.conf:/fixture/inner.conf:ro
       - ../../deploy/nginx/snippets:/etc/nginx/snippets:ro
-      - ../../deploy/v5/edge-locations.conf:/fixture/edge.conf:ro
+      - ../../deploy/upgrade/edge-locations.conf:/fixture/edge.conf:ro
     command:
       - sh
       - -ec

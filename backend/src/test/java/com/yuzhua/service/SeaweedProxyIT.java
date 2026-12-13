@@ -29,7 +29,7 @@ class SeaweedProxyIT {
 
     @Test
     void realSeaweedAndBothProxiesPreserveVersionsAndHideQueryParameters() throws Exception {
-        String outer = Files.readString(Path.of("../deploy/v5/edge-locations.conf"))
+        String outer = Files.readString(Path.of("../deploy/upgrade/edge-locations.conf"))
                 .replace("127.0.0.1:8088", "inside:8080");
         try (Network network = Network.newNetwork();
              GenericContainer<?> weed = new GenericContainer<>("chrislusf/seaweedfs:4.57")

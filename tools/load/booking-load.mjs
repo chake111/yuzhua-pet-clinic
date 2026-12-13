@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { http, login, ok, ports, slot, sql, version } from './v5-local.mjs'
+import { http, login, ok, ports, slot, sql, version } from './local-fixture.mjs'
 
 const rounds = Number(process.env.ROUNDS ?? 5)
 assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 10)

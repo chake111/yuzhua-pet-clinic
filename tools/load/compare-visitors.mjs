@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const dir = process.argv[2] || 'docs/v5/limits'
+const dir = process.argv[2] || 'docs/test-evidence/20261212-resource-limits'
 const profiles = JSON.parse(readFileSync(join(dir, 'cpu.json'), 'utf8'))
 assert.deepEqual(profiles.map(p => p.name), ['baseline', 'jit', 'sql', 'combined', 'candidate'])
 const quantile = (values, p) => [...values].sort((a, b) => a - b)[Math.ceil(p * values.length) - 1]

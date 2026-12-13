@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomInt } from 'node:crypto'
 import { loadPlaywright } from './lib/playwright-launch.mjs'
 
-const base = process.env.V5_LOCAL_URL
+const base = process.env.CLINIC_TEST_URL
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
 const browser = await loadPlaywright().chromium.launch({ headless: true })
 const errors = []

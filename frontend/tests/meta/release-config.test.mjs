@@ -44,7 +44,7 @@ test('Compose accepts both image overrides and retains local build defaults', ()
   assert.equal(backend.image, '${YUZHUA_BACKEND_IMAGE:-yuzhua-backend:local}')
   assert.equal(web.image, '${YUZHUA_WEB_IMAGE:-yuzhua-web:local}')
   assert.equal(web.build.args?.VITE_DEMO_PASSWORD, undefined)
-  const env = parse(read('compose.v5.yaml')).services.backend.environment
+  const env = parse(read('compose.infrastructure.yaml')).services.backend.environment
   assert.equal(env.YUZHUA_DEMO_ENABLED, '${YUZHUA_DEMO_ENABLED:-false}')
   assert.equal(env.YUZHUA_PAYMENT_CHANNEL, '${YUZHUA_PAYMENT_CHANNEL:-AUTO}')
 })
