@@ -1,0 +1,16 @@
+# Local capacity experiment. CPU ceilings sum to two cores.
+services:
+  db:
+    cpus: 0.55
+  backend:
+    cpus: 0.80
+  redis:
+    cpus: 0.10
+  rabbitmq:
+    cpus: 0.18
+  seaweedfs:
+    cpus: 0.17
+  mock-pay-gateway:
+    cpus: 0.10
+  web:
+    cpus: 0.10

@@ -21,7 +21,7 @@ export async function withPreview(port, run) {
   if (!Number.isInteger(target) || target < 1 || target > 65535) throw Error('Invalid preview port')
   const address = 'http://127.0.0.1:' + target
   const preview = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1',
-    '--port', String(target), '--strictPort'], { cwd: join(root, 'frontend'), stdio: ['ignore', 'pipe', 'pipe'] })
+    '--port', String(target), '--strictPort'], { cwd: join(root, 'frontend'), env: { ...process.env, BROWSER: 'none' }, stdio: ['ignore', 'pipe', 'pipe'] })
   let log = ''
   const stopped = new Promise(resolve => {
     preview.once('error', error => { log += error.message; resolve() })
