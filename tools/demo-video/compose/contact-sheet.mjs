@@ -109,7 +109,7 @@ export function planKeyframeSamples(renderPlan) {
       heroLocal = clampLocal(shot, saveEv ? saveEv.sceneSec + 0.45 : shot.durationSec * 0.68)
       actionLocal = clampLocal(shot, endEv ? endEv.sceneSec + 0.35 : shot.durationSec * 0.9)
     } else if (shot.shotId === 'S07') {
-      // hero 帧取今日概览 KPI（含模拟支付口径）+ 图表，副帧取下滚展示 4 图完整态
+      // hero 帧取今日概览 KPI（含营收统计说明）+ 图表，副帧取下滚展示 4 图完整态
       const scrollEv = findEv((e) => e.actionId === 's07-scroll-charts')
       heroLocal = clampLocal(shot, 1.15)
       actionLocal = clampLocal(shot, scrollEv ? scrollEv.sceneSec + 1.8 : shot.durationSec * 0.78)
