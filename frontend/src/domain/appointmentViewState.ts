@@ -30,9 +30,9 @@ export function deriveAppointmentViewState(appt: AppointmentVo, nowMs: number) {
     paymentExpired,
     isReviewed,
     closed: stage === 'cancelled' || stage === 'no-show',
-    statusText: needsPayment ? (paymentExpired ? '支付已超时' : '待支付') : text(APPT_STATUS, appt.status),
-    statusTone: needsPayment ? (paymentExpired ? 'danger' : 'warning') : tagType(APPT_STATUS, appt.status),
-    canCancel: stage === 'pending' && !paymentExpired,
+    statusText: appt.handoverPending ? '停诊待交接' : needsPayment ? (paymentExpired ? '支付已超时' : '待支付') : text(APPT_STATUS, appt.status),
+    statusTone: appt.handoverPending ? 'warning' : needsPayment ? (paymentExpired ? 'danger' : 'warning') : tagType(APPT_STATUS, appt.status),
+    canCancel: stage === 'pending' && !paymentExpired && !appt.handoverPending,
     canPay: canSubmitPayment(appt, nowMs),
     canReview: stage === 'completed' && !isReviewed,
     hasMedicalRecord: Boolean(appt.recordId)

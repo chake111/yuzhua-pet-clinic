@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { confirmation } from '@/utils/confirmation'
 import { usePetDraft } from '@/composables/usePetDraft'
 import { useBookingRecovery } from '@/composables/useBookingRecovery'
-import { clinics, confirmClinicDistance, distanceLabel, listClinics, listServices, locate, type ServiceItem } from '@/composables/nearby'
+import { clinics, confirmClinicDistance, distanceLabel, listClinics, listServices, locate, mode, type ServiceItem } from '@/composables/nearby'
 import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -14,7 +15,8 @@ import {
   doctorDetail, doctorSchedules, pets
 } from '@/api/user'
 import { PERIOD, text } from '@/utils/dict'
-import { dayLabel, money, toDate } from '@/utils/format'
+import { parseClinicTimestamp } from '@/utils/clinicTime'
+import { clinicAddress, dayLabel, money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { localNow, type DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
@@ -53,7 +55,19 @@ const { pending, order: recovered, checking, notice, lookup, send, retry, cancel
     paidOrder.value = vo
     payOpen.value = true
   })
-const clinic = computed(() => clinics.value.find(c => c.id === doctor.value?.clinicId))
+const catalogReady = ref(false)
+const clinic = computed(() => catalogReady.value
+  ? clinics.value.find(c => c.id === (picked.value?.clinicId ?? doctor.value?.clinicId) && c.status === 1)
+  : undefined)
+async function loadClinics() {
+  catalogReady.value = false
+  try {
+    await listClinics()
+    catalogReady.value = true
+  } catch {
+    errors.scheduleId = '院区地址加载失败，请重试或换近院'
+  }
+}
 const serviceItems = ref<ServiceItem[]>([])
 const serviceItemId = Number(route.query.serviceItemId) || undefined
 const serviceName = computed(() => serviceItems.value.find(item => item.id === serviceItemId)?.name)
@@ -87,7 +101,17 @@ const { groupedDays: grouped, nowTick, isBookable: bookable, isEnded } = useDoct
 const picked = computed(() => slotList.value.find((s) => s.id === form.scheduleId) || null)
 const pickedPet = computed(() => myPets.value.find((p) => p.id === form.petId) || null)
 const currentDay = computed(() => grouped.value.find((g) => g.date === selectedDate.value))
-const amount = computed(() => doctor.value?.consultationFee ?? 0)
+const amount = computed(() => picked.value ? picked.value.consultationFee : doctor.value?.consultationFee)
+const addressReady = computed(() => clinic.value?.address?.trim() &&
+  (!picked.value?.clinicAddress || picked.value.clinicAddress === clinic.value.address))
+const deadlineHint = computed(() => {
+  const deadline = picked.value?.checkinDeadline
+  if (!deadline) return ''
+  const now = parseClinicTimestamp(nowTick.value.date + 'T' + nowTick.value.hhmm + ':00')
+  const minutes = Math.ceil((parseClinicTimestamp(deadline) - now) / 60000)
+  const remaining = minutes > 0 && minutes < 1440 ? '，约剩 ' + minutes + ' 分钟' : ''
+  return '报到截止 ' + toDateTime(deadline) + remaining + '。'
+})
 
 const slotLabel = computed(() => picked.value
   ? `${toDate(picked.value.workDate).slice(5).replace('-', '/')} ${text(PERIOD, picked.value.period)} ${picked.value.startTime?.slice(0, 5) ?? ''}–${picked.value.endTime?.slice(0, 5) ?? ''}`
@@ -120,7 +144,10 @@ function selectSlot(slot: ScheduleVo): void {
 }
 
 watch(() => form.petId, (value) => { if (value) errors.petId = '' })
-watch(() => form.scheduleId, (value) => { if (value) errors.scheduleId = '' })
+watch(() => form.scheduleId, (value) => {
+  if (value) errors.scheduleId = ''
+  changed.value = ''
+})
 watch(() => form.symptom, (value) => { if (value.trim()) errors.symptom = '' })
 watch([selectedDate, scheduleSection], () => {
   void nextTick().then(() => {
@@ -178,15 +205,24 @@ async function loadPets(keep = false): Promise<void> {
 }
 
 async function reloadSlots(): Promise<void> {
+  const before = picked.value
+  const original = conditions()
   const version = ++slotVersion
   slotsBusy.value = true
   try {
-    const slots = await doctorSchedules(doctorId, { days: days.value })
+    const [slots] = await Promise.all([doctorSchedules(doctorId, { days: days.value }), loadClinics()])
     if (version !== slotVersion) return
     slotList.value = slots || []
+    if (before && picked.value?.id === before.id && picked.value?.conditionVersion !== before.conditionVersion) {
+      changed.value = '原挂号条件为 ' + original + '。当前为 ' + conditions() + '。请重新确认。'
+    }
   } finally {
     if (version === slotVersion) slotsBusy.value = false
   }
+  syncSelection()
+}
+
+function syncSelection() {
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     form.scheduleId = null
     errors.scheduleId = '原选时段已不可预约，请重新选择'
@@ -217,14 +253,14 @@ function isSlotError(error: unknown): error is Error {
 }
 
 function conditions() {
-  const where = clinic.value ? clinic.value.name + ' ' + clinic.value.address : '待核对院区'
+  const where = clinic.value ? clinic.value.name + ' ' + clinicAddress(clinic.value.address) : '待核对院区'
   return [where, doctor.value?.name, serviceName.value, picked.value?.workDate, slotLabel.value, money(amount.value),
     picked.value?.bookingCutoff ? '截止 ' + picked.value.bookingCutoff : undefined].filter(Boolean).join(' · ')
 }
 
 async function refreshConditions(message: string, previous: string) {
   try {
-    const [doc] = await Promise.all([doctorDetail(doctorId), reloadSlots(), listClinics()])
+    const [doc] = await Promise.all([doctorDetail(doctorId), reloadSlots()])
     doctor.value = doc
     changed.value = '原挂号条件为 ' + previous + '。当前为 ' + conditions() + '。请核对后重新提交。'
   } catch {
@@ -235,6 +271,22 @@ async function refreshConditions(message: string, previous: string) {
 }
 
 const submitBusy = computed(() => pending.value || uploadPending.value || slotsBusy.value || busy.value || loader.loading.value)
+
+async function confirmTerms(scheduleId: number) {
+  if (!addressReady.value || !picked.value?.conditionVersion || amount.value == null) {
+    errors.scheduleId = '请刷新号源，核对院区地址和费用后再提交'
+    void focusError('scheduleId')
+    return false
+  }
+  if (changed.value && !await confirmation.ask(changed.value + '确认按当前条件挂号？', '确认挂号条件')) return false
+  if (!draft.active() || scheduleId !== form.scheduleId) return false
+  return confirmClinicDistance(clinic.value?.id, scheduleId, deadlineHint.value)
+}
+
+function termsUnchanged(petId: number, scheduleId: number, version: ScheduleVo['conditionVersion'], previous: string) {
+  return petId === form.petId && scheduleId === form.scheduleId && version === picked.value?.conditionVersion &&
+    previous === conditions() && addressReady.value && !slotsBusy.value && !uploadPending.value
+}
 
 async function submit(): Promise<void> {
   if (submitBusy.value) return
@@ -253,8 +305,13 @@ async function submit(): Promise<void> {
   const version = picked.value?.conditionVersion
   busy.value = true
   try {
-    if (!await confirmClinicDistance(doctor.value?.clinicId, scheduleId)) return
-    if (form.petId !== petId || form.scheduleId !== scheduleId) return
+    if (!await confirmTerms(scheduleId) || !draft.active()) return
+    if (!termsUnchanged(petId, scheduleId, version, previous)) {
+      errors.scheduleId = '挂号信息已变化，请重新核对后提交'
+      return
+    }
+    const invalid = validateBeforeSubmit()
+    if (invalid) return await focusError(invalid)
     await send({ doctorId, petId, scheduleId, symptom: form.symptom.trim(), images: form.images,
       serviceItemId, conditionVersion: version, shareHistory: shareHistory.value, referralId: referralId.value,
       shareSummary: Boolean(referralId.value && shareSummary.value) }, previous)
@@ -288,7 +345,6 @@ function onSymptomFocus(event: FocusEvent): void {
 
 onMounted(() => {
   locate()
-  void listClinics().catch(() => undefined)
   if (serviceItemId) void listServices().then(items => { serviceItems.value = items }).catch(() => undefined)
   void lookup()
   void load()
@@ -305,7 +361,7 @@ async function load(): Promise<void> {
   })
   if (d === undefined) return
   doctor.value = d
-  draft.start()
+  await draft.start()
   if (!pickedPet.value) form.petId = null
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     errors.scheduleId = '草稿中的时段已不可预约，请重新选择'
@@ -320,9 +376,9 @@ async function load(): Promise<void> {
 <template>
   <div class="pc-narrow has-cta booking-page" :style="{ '--cta-bar-height': `${ctaHeight}px` }" :aria-busy="loader.loading.value">
     <header class="page-head">
-      <button class="back" type="button" aria-label="返回上一页" @click="goBack">
+      <el-button class="back pc-control" aria-label="返回上一页" @click="goBack">
         <el-icon><ArrowLeft /></el-icon>
-      </button>
+      </el-button>
       <h1 class="pc-title">确认挂号</h1>
     </header>
     <section v-if="pending" class="pc-card blk" role="status">
@@ -343,30 +399,30 @@ async function load(): Promise<void> {
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div v-else-if="phase === 'initial'" class="sk-booking" aria-hidden="true">
       <div class="sk-row">
-        <span class="sk sk-circle sk-doc-ava" />
+        <el-skeleton-item variant="circle" class="sk sk-circle sk-doc-ava" />
         <div class="sk-stack sk-grow">
-          <span class="sk sk-line sk-w-35" />
-          <span class="sk sk-line-sm sk-w-50" />
+          <el-skeleton-item class="sk sk-line sk-w-35" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-50" />
         </div>
       </div>
       <div class="pc-card sk-card blk">
-        <span class="sk sk-line sk-w-25" />
+        <el-skeleton-item class="sk sk-line sk-w-25" />
         <div class="sk-date-row">
-          <span v-for="i in 4" :key="i" class="sk sk-date-cell" />
+          <el-skeleton-item v-for="i in 4" :key="i" class="sk sk-date-cell" />
         </div>
         <div class="sk-slot-row">
-          <span v-for="i in 3" :key="i" class="sk sk-slot-cell" />
+          <el-skeleton-item v-for="i in 3" :key="i" class="sk sk-slot-cell" />
         </div>
       </div>
       <div class="pc-card sk-card blk">
-        <span class="sk sk-line sk-w-25" />
+        <el-skeleton-item class="sk sk-line sk-w-25" />
         <div class="sk-pet-row">
-          <span v-for="i in 2" :key="i" class="sk sk-pet-cell" />
+          <el-skeleton-item v-for="i in 2" :key="i" class="sk sk-pet-cell" />
         </div>
       </div>
       <div class="pc-card sk-card blk">
-        <span class="sk sk-line sk-w-25" />
-        <span class="sk sk-area" />
+        <el-skeleton-item class="sk sk-line sk-w-25" />
+        <el-skeleton-item class="sk sk-area" />
       </div>
     </div>
     <EmptyState v-else-if="phase === 'empty'" description="暂无医生信息" />
@@ -378,7 +434,11 @@ async function load(): Promise<void> {
         <b>{{ doctor.name }}</b>
         <span>{{ doctor.title }} · {{ doctor.departmentName }}</span>
         <span v-if="serviceName">服务项目 · {{ serviceName }}</span>
-        <span v-if="clinic">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</span>
+        <span v-if="clinic && addressReady">{{ clinic.name }} · {{ clinicAddress(clinic.address) }} {{ distanceLabel(clinic) }}</span>
+        <span v-else role="alert">待核对院区地址 <el-button link @click="reloadSlots()">重试</el-button></span>
+        <span v-if="mode === 'pending'">正在定位，可等待或在提交时手动确认院区</span>
+        <span v-if="deadlineHint">{{ deadlineHint }}</span>
+        <router-link :to="{ path: '/doctors', query: { petId: form.petId, serviceItemId, referralId } }">换近院</router-link>
       </div>
     </section>
     <p v-if="changed" role="alert">{{ changed }}</p>
@@ -395,7 +455,7 @@ async function load(): Promise<void> {
       </el-button-group>
       <div v-if="grouped.length" class="days">
         <div class="date-strip pc-date-strip" role="group" aria-label="选择就诊日期">
-          <button v-for="g in grouped" :key="g.date" type="button" class="date-option pc-date-option"
+          <el-button v-for="g in grouped" :key="g.date" class="date-option pc-date-option pc-control"
                   :class="{ on: selectedDate === g.date && doctor.status === 1, empty: !dayRemain(g) }"
                   :aria-pressed="selectedDate === g.date && doctor.status === 1"
                   :aria-label="`${dayLabel(g.date)} ${toDate(g.date)}，${dayRemain(g) ? `${dayRemain(g)} 个号` : '无号'}`"
@@ -403,11 +463,11 @@ async function load(): Promise<void> {
             <b>{{ dayLabel(g.date).split(' ').at(-1) }}</b>
             <span class="dt">{{ toDate(g.date).slice(5).replace('-', '/') }}</span>
             <span class="date-state">{{ dayRemain(g) ? `${dayRemain(g)} 个号` : '无号' }}</span>
-          </button>
+          </el-button>
         </div>
         <Transition name="day-switch" mode="out-in">
           <div v-if="currentDay" :key="selectedDate" class="row" role="group" :aria-label="`${toDate(selectedDate)} 就诊时段`" :aria-describedby="errors.scheduleId ? 'booking-slot-error' : undefined">
-            <button v-for="s in currentDay.list" :key="s.id" type="button" class="slot"
+            <el-button v-for="s in currentDay.list" :key="s.id" class="slot pc-control"
                     :class="{ off: !bookable(s), on: form.scheduleId === s.id }"
                     :aria-pressed="form.scheduleId === s.id" :disabled="!bookable(s)" @click="selectSlot(s)">
               <span class="pd">{{ text(PERIOD, s.period) }}</span>
@@ -415,7 +475,7 @@ async function load(): Promise<void> {
               <span class="rm">
                 {{ doctor.status !== 1 ? '医生停诊' : s.doctorAvailable === false || s.status !== 1 ? '已停诊' : isEnded(s) ? '已结束' : (s.remainNum ?? 0) > 0 ? `剩 ${s.remainNum ?? 0} 个号` : '约满' }}
               </span>
-            </button>
+            </el-button>
           </div>
         </Transition>
       </div>
@@ -459,7 +519,7 @@ async function load(): Promise<void> {
         <p class="selection" :class="{ picked: picked && pickedPet }" aria-live="polite">{{ nextHint }}</p>
         <p class="sum">
           <span class="pc-muted">到院问诊费</span>
-          <b>{{ money(amount) }}</b>
+          <b>{{ amount == null ? '待确认' : money(amount) }}</b>
         </p>
       </div>
       <el-button type="primary" size="large" class="go" :loading="busy" :disabled="!!pending || slotsBusy || uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>

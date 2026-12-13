@@ -1,7 +1,7 @@
 FROM node:22.23.2-alpine
 WORKDIR /srv
 RUN mkdir -p /data && chown node:node /data
-COPY --chown=node:node gateway.mjs .
+COPY --chown=node:node gateway.mjs checkout.mjs .
 USER node
 EXPOSE 8090
 HEALTHCHECK --interval=15s --timeout=5s --retries=8 \

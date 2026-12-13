@@ -1,4 +1,6 @@
-import { ref, shallowRef, type Ref } from 'vue'
+import { confirmation } from '../utils/confirmation.ts'
+import { getCurrentScope, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
+import { getToken } from '../utils/token.ts'
 import { cancelAppointment, createAppointment, resolveAppointment } from '../api/user.ts'
 import type { AppointmentVo } from '../api/types.ts'
 import { bookingIntent, type BookingInput, type BookingIntent } from '../domain/bookingIntent.ts'
@@ -23,7 +25,7 @@ export function useBookingRecovery(account: number | undefined, onCreated: (orde
       order.value = result ?? null
       notice.value = !result ? '尚未查到原单，可继续核对或按原内容重试。' : ''
       if (result && (result.status !== 0 || result.payStatus !== 0)) {
-        intent.clear(pending.value)
+        clear()
       }
     } catch {
       notice.value = '暂时无法核对，请稍后重试。'
@@ -56,34 +58,41 @@ function recoveryActions(state: {
   clear: () => void
   intent: ReturnType<typeof bookingIntent>
 }) {
-    const { pending, order, checking, notice, lookup, clear, intent } = state
-    async function retry() {
-      if (checking.value || !pending.value) return
-      await lookup()
-      if (order.value || !pending.value) return
-      const original = intent.retry(pending.value)
-      if (!original) {
-        notice.value = '原表单已过期，请核对我的预约后再另约。'
-        return
-      }
-      checking.value = true
-      try {
-        order.value = await createAppointment(original, { headers: { 'Idempotency-Key': pending.value.key } })
-      } catch {
-        notice.value = '原订单还未确认，请继续核对。'
-      } finally { checking.value = false }
+  const { pending, order, checking, notice, lookup, clear, intent } = state
+  async function retry() {
+    if (checking.value || !pending.value) return
+    await lookup()
+    if (order.value || !pending.value) return
+    const original = intent.retry(pending.value)
+    if (!original) {
+      notice.value = '原表单已过期，请核对我的预约后再另约。'
+      return
     }
-    async function cancel() {
-      if (!order.value || checking.value || !window.confirm('确定取消这笔未付款的原预约？')) return
-      checking.value = true
-      try {
-        await cancelAppointment(order.value.id)
-        clear()
-      } finally { checking.value = false }
-    }
-    function another() {
-      if (checking.value || !window.confirm('另约会新建订单。原预约如已成立仍然有效，确定继续？')) return
-      clear()
-    }
-    return { retry, cancel, another }
+    checking.value = true
+    try {
+      order.value = await createAppointment(original, { headers: { 'Idempotency-Key': pending.value.key } })
+    } catch {
+      notice.value = '原订单还未确认，请继续核对。'
+    } finally { checking.value = false }
+  }
+  let disposed = false
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true })
+
+  async function confirmAction(action: 'cancel' | 'another') {
+    const original = pending.value
+    const target = order.value
+    const account = getToken('client')
+    if (!original || checking.value || disposed || (action === 'cancel' && !target)) return
+    checking.value = true
+    try {
+      const accepted = action === 'cancel'
+        ? await confirmation.ask('确定取消这笔未付款的原预约？', '取消原单')
+        : await confirmation.ask('另约会新建订单。原预约如已成立仍然有效，确定继续？', '另约一次')
+      if (!accepted || disposed || getToken('client') !== account || pending.value !== original || order.value !== target) return
+      if (action === 'cancel' && target) await cancelAppointment(target.id)
+      if (pending.value === original) clear()
+    } finally { checking.value = false }
+  }
+
+  return { retry, cancel: () => confirmAction('cancel'), another: () => confirmAction('another') }
 }
