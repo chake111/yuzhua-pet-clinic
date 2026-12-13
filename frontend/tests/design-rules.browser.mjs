@@ -102,7 +102,10 @@ await page.route('**/api/**', async route => {
   if (page.url().includes('/admin/reviews') && /\/(appointment|pet)\/\d+$/.test(p)) reviewLookups.push(p)
   let data = null
   let code = 200
-  if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
+  if (p.endsWith('/demo/workspaces')) data = { enabled: false, id: 1 }
+  else if (p.endsWith('/catalog/clinics') || p.endsWith('/catalog/services')) data = []
+  else if (p.endsWith('/common/upload/presign')) code = 501
+  else if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
   else if (p.endsWith('/client/auth/login')) data = { id: 1, token: 'design-test', name: '测试' }
   else if (p.endsWith('/departments')) data = departments
   else if (p.endsWith('/doctors')) data = { records: [doctor], total: 12 }
