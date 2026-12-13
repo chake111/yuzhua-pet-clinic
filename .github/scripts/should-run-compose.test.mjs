@@ -7,7 +7,10 @@ test('Compose classification includes Dockerfiles, seed images, and backend runt
     'backend/Dockerfile', 'backend/uploads/seed/doctor-01.jpg', 'backend/src/main/resources/application.yml',
     'backend/src/main/java/com/yuzhua/security/AuthInterceptor.java', '.github/workflows/docker.yml',
     '.github/actions/setup-playwright/action.yml', 'tools/main_flow_browser.mjs', 'docker-bake.hcl',
-    'tools/lib/isolated-stack.mjs'
+    '.github/scripts/deploy-release.sh', '.github/scripts/deploy-release.test.py', '.github/scripts/upgrade-gate.test.py',
+    'compose.infrastructure.yaml', 'compose.ha.yaml', 'compose.budget.yaml', 'mock-pay-gateway/Dockerfile',
+    'tools/load/local-fixture.mjs', 'tools/load/consult-latency.mjs', 'tools/load/relay.conf.template',
+    'tools/demo-check.mjs', 'tools/hospital-check.mjs', 'tools/schema-smoke.py', 'tools/lib/isolated-stack.mjs'
   ]) {
     assert.equal(shouldRunCompose('pull_request', () => [file]), true, file)
   }
