@@ -5,6 +5,15 @@ import { deriveAppointmentViewState } from '../src/domain/appointmentViewState.t
 const now = Date.parse('2026-12-10T10:00:00+08:00')
 const appointment = { appointmentDate: '2026-12-10', status: 0, payStatus: 0 }
 
+test('已到院停诊时展示交接状态并关闭常规取消入口', () => {
+  for (const status of [0, 1]) {
+    const state = deriveAppointmentViewState({ ...appointment, status, payStatus: 1, handoverPending: true }, now)
+    assert.equal(state.statusText, '停诊待交接')
+    assert.equal(state.canCancel, false)
+    assert.equal(state.canPay, false)
+  }
+})
+
 test('待支付精确到截止毫秒，缺失截止仍可取消', () => {
   const waiting = { ...appointment, payDeadline: '2026-12-10T10:00:00+08:00' }
   const before = deriveAppointmentViewState(waiting, now - 1)
