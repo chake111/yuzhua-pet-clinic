@@ -15,6 +15,9 @@ import { formatPetHealthSummary, hasRealAllergy } from '@/domain/allergy'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import LoadFailure from '@/components/LoadFailure.vue'
 import StatusChip from '@/components/StatusChip.vue'
+import { useAdminStore } from '@/stores/admin'
+
+const store = useAdminStore()
 
 interface PetFilterState {
   pageNum: number
@@ -159,7 +162,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         <el-table-column label="宠物" min-width="150">
           <template #default="{ row }">
             <div class="who">
-              <el-avatar :size="32" :src="row.avatar">{{ row.name?.[0] }}</el-avatar>
+              <el-avatar :size="32" :src="$imageUrl(row.avatar)">{{ row.name?.[0] }}</el-avatar>
               <div>
                 <b>{{ row.name }}</b>
                 <div class="pc-muted">{{ row.species }}<span v-if="row.breed">   {{ row.breed }}</span></div>
@@ -172,7 +175,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
             {{ text(PET_GENDER, row.gender) }}<span class="pc-muted">   {{ row.ageMonth ?? '—' }} 月</span>
           </template>
         </el-table-column>
-        <el-table-column label="免疫" width="96">
+        <el-table-column v-if="!store.isClinicAdmin" label="免疫" width="96">
           <template #default="{ row }">
             <StatusChip :tone="tagType(VACCINE, row.vaccineStatus)">{{ text(VACCINE, row.vaccineStatus) }}</StatusChip>
           </template>
@@ -183,15 +186,15 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
             <div class="pc-muted">{{ row.userPhone || '' }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="健康摘要" min-width="180">
+        <el-table-column v-if="!store.isClinicAdmin" label="健康摘要" min-width="180">
           <template #default="{ row }">
             <span :class="hasRealAllergy(row.allergy) ? 'allergy-alert' : 'pc-muted'">{{ formatPetHealthSummary(row.allergy, row.medicalHistory) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="录入" width="110">
+        <el-table-column v-if="!store.isClinicAdmin" label="录入" width="110">
           <template #default="{ row }">{{ toDate(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column v-if="!store.isClinicAdmin" label="操作" width="130" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row as PetVo)">编辑</el-button>
             <el-button link type="danger" size="small" @click="del(row as PetVo)">删除</el-button>
@@ -257,7 +260,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
               <el-switch v-model="form.isNeutered" :active-value="1" :inactive-value="0" />
             </el-form-item>
           </el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="头像"><ImageUpload v-model="form.avatar" :max="1" kind="admin" @pending="avatarBusy = $event" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="头像"><ImageUpload purpose="PET" v-model="form.avatar" :max="1" kind="admin" @pending="avatarBusy = $event" /></el-form-item></el-col>
         </el-row>
         <el-form-item label="过敏史"><el-input v-model="form.allergy" maxlength="200" /></el-form-item>
         <el-form-item label="既往病史"><el-input v-model="form.medicalHistory" type="textarea" :rows="2" maxlength="500" /></el-form-item>

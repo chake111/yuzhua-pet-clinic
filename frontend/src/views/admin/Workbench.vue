@@ -9,7 +9,8 @@ import { ArrowDown } from '@element-plus/icons-vue'
 import type { AppointmentVo, MedicalRecordForm, MedicalRecordVo } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import { clinicToday, addClinicDays, clinicDateToLocalDate } from '@/utils/clinicTime'
-import { accept, appointmentPage, appointmentDetail, finish, recordOfAppointment, saveRecord } from '@/api/admin'
+import ReferralSummary from '@/components/admin/ReferralSummary.vue'
+import { accept, checkIn, appointmentPage, appointmentDetail, finish, recordOfAppointment, saveRecord } from '@/api/admin'
 import { APPT_STATUS, PERIOD, tagType, text } from '@/utils/dict'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
@@ -74,7 +75,8 @@ const saveState = computed(() => {
 const imgs = computed(() => (order.value?.images || '').split(',').filter(Boolean))
 // 原因: 后端白名单仅允许已接诊(1)与已完成(2)写病历，按钮显隐与该状态对齐
 const canRecord = computed(() => order.value?.status === 1 || order.value?.status === 2)
-const canAccept = computed(() => order.value?.status === 0 && order.value?.payStatus === 1)
+const waiting = computed(() => order.value?.status === 0 && order.value?.payStatus === 1)
+const canAccept = computed(() => waiting.value && !!order.value?.checkedInAt)
 
 async function load(): Promise<void> {
   const current = ++loadRequest
@@ -89,6 +91,16 @@ async function load(): Promise<void> {
   saved.value = Boolean(record)
   baseline.value = snapshot()
   if (canRecord.value) draft.start()
+}
+
+async function doCheckIn(): Promise<void> {
+  if (busy.value || !waiting.value) return
+  action.value = 'accept'
+  try {
+    await checkIn(id.value)
+    await load()
+    ElMessage.success('已报到')
+  } finally { action.value = '' }
 }
 
 async function doAccept(): Promise<void> {
@@ -330,6 +342,7 @@ onBeforeUnmount(() => {
         </div>
         <el-collapse-transition>
           <div v-show="symptomsOpen" id="symptoms-content">
+            <ReferralSummary v-if="order.status === 1" :appointment-id="id" />
             <p class="sym">{{ order.symptom || '未填写病情描述' }}</p>
           <el-button v-if="canRecord && order.symptom" link :disabled="busy || form.chiefComplaint.includes(order.symptom)" @click="quoteSymptom">引用至主诉</el-button>
             <ImageGallery v-if="imgs.length" class="pics" :urls="imgs" :size="76" label="病情描述附图" />
@@ -374,7 +387,7 @@ onBeforeUnmount(() => {
             <el-date-picker v-model="form.nextVisitDate" :disabled-date="pastDate" :shortcuts="followups" type="date" value-format="YYYY-MM-DD" placeholder="选填" class="full" />
           </el-form-item>
           <el-form-item label="检查影像">
-            <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" kind="admin" />
+            <ImageUpload purpose="RECORD" @pending="uploadPending = $event" v-model="form.images" :max="6" kind="admin" />
           </el-form-item>
         </div>
         </el-form>
@@ -390,6 +403,7 @@ onBeforeUnmount(() => {
         <span class="save-state" :class="{ unsaved: dirty, saved: saved && !dirty && !busy }" role="status">{{ canRecord ? saveState : '接诊后可填写病历' }}</span>
         <div class="rec-ops">
           <router-link v-if="recordId && !dirty" :to="'/admin/record/' + recordId + '?print=1'" target="_blank" rel="noopener">打印病历</router-link>
+          <el-button v-if="waiting && !order.checkedInAt" type="primary" :loading="busy" @click="doCheckIn">到院报到</el-button>
           <el-button v-if="canAccept"  type="primary" :loading="action === 'accept'" :disabled="uploadPending || busy" @click="doAccept">开始接诊</el-button>
           <el-button v-else-if="order.status === 0" disabled>预约未支付</el-button>
           <el-button v-if="order.status === 1" :disabled="uploadPending || busy" @click="finishOpen = true">结束就诊</el-button>

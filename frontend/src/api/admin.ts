@@ -10,6 +10,8 @@ export const dashboard = (days?: number) => get('/admin/stats/dashboard', days !
 export const appointmentPage = (params?: QueryParams<'/admin/appointment/page', 'get'>) =>
   get('/admin/appointment/page', params)
 export const appointmentDetail = (id: number) => get('/admin/appointment/{id}', undefined, { path: { id } })
+export const checkIn = (id: number) => post('/admin/appointment/{id}/check-in', undefined, { path: { id } })
+export const cancelClinic = (id: number, reason: string) => post('/admin/schedule/{id}/cancel-clinic', { reason }, { path: { id } })
 export const accept = (id: number) => post('/admin/appointment/{id}/accept', undefined, { path: { id } })
 export const finish = (id: number) => post('/admin/appointment/{id}/finish', undefined, { path: { id } })
 export const cancel = (id: number, d?: RequestBody<'/admin/appointment/{id}/cancel', 'post'>) =>

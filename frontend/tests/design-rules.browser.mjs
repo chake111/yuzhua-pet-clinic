@@ -143,7 +143,7 @@ await page.route('**/api/**', async route => {
     await releaseAccept.promise
   }
   else if (p.endsWith('/appointment/page')) {
-    const records = emptyAppointments ? [] : [appointment, { ...appointment, id: 8, startTime: '09:00', status: 0 }]
+    const records = emptyAppointments ? [] : [appointment, { ...appointment, id: 8, startTime: '09:00', status: 0, checkedInAt: '2099-10-22T08:42:00' }]
     if (completedVisits) {
       records.push({ ...appointment, id: 10, status: 2, appointmentDate: '2099-10-23' },
         { ...appointment, id: 11, status: 2, appointmentDate: '2099-10-23', recordId: 41 },

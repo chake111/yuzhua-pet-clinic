@@ -9,10 +9,10 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <span class="chip" :class="[`t-${tone}`, `s-${size}`]">
+  <el-tag class="chip" :class="[`t-${tone}`, `s-${size}`]">
     <i v-if="tone !== 'plain'" class="dot" aria-hidden="true" />
     <slot />
-  </span>
+  </el-tag>
 </template>
 
 <style scoped>
@@ -32,6 +32,8 @@ withDefaults(defineProps<{
   line-height: 1.35;
   white-space: nowrap;
 }
+
+.chip :deep(.el-tag__content) { display: contents; }
 
 .s-lg {
   height: 28px;

@@ -8,7 +8,7 @@ defineEmits<{ retry: [] }>()
 <template>
   <section class="load-failure pc-card" role="alert">
     <p>{{ online ? message || '暂时无法加载，请稍后重试' : '网络已断开，请检查网络连接' }}</p>
-    <button type="button" :disabled="retrying" class="el-button" @click="$emit('retry')"><span>{{ retrying ? '正在重试…' : '重新加载' }}</span></button>
+    <el-button :disabled="retrying" @click="$emit('retry')">{{ retrying ? '正在重试…' : '重新加载' }}</el-button>
   </section>
 </template>
 

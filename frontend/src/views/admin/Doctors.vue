@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAdminStore } from '@/stores/admin'
+import { catalogClinics } from '@/api/demo'
 import ImageUpload from '@/components/ImageUpload.vue'
 const avatarBusy = ref(false)
 import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
@@ -27,7 +29,10 @@ interface DoctorFilterState {
   sort: string
 }
 
+const admin = useAdminStore()
+const branches = ref<Schema<'Clinic'>[]>([])
 interface DoctorDraft {
+  clinicId?: number
   name: string
   gender: number
   phone: string
@@ -96,7 +101,8 @@ function search(): void {
 
 function openCreate(): void {
   editing.value = null
-  form.value = { ...blank(), departmentId: depts.value[0]?.id }
+  form.value = { ...blank(), departmentId: depts.value[0]?.id,
+    clinicId: admin.user?.clinicId ?? (branches.value.length === 1 ? branches.value[0]?.id : undefined) }
   specialtyTags.value = []
   open.value = true
 }
@@ -151,7 +157,12 @@ async function submit(): Promise<void> {
     ElMessage.warning('请选择所属科室')
     return
   }
+  if (!editing.value && !form.value.clinicId) {
+    ElMessage.warning('请选择所属院区')
+    return
+  }
   const payload: Schema<'DoctorForm'> = {
+    clinicId: form.value.clinicId,
     name: form.value.name.trim(),
     gender: form.value.gender,
     phone: form.value.phone,
@@ -230,6 +241,9 @@ onMounted(() => {
     if (entry) cardWidth.value = entry.contentRect.width
   })
   bindTableObserver(tableCard.value)
+  void catalogClinics().then(rows => {
+    branches.value = (rows ?? []).filter(branch => branch.status === 1)
+  }).catch(() => ElMessage.warning('院区加载失败，请刷新重试'))
   void departmentList()
     .then((r) => { depts.value = (r || []).filter((d): d is DepartmentOption => d.id != null) })
     .catch(() => {})
@@ -274,7 +288,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         <el-table-column label="医生" min-width="160">
           <template #default="{ row }">
             <div class="who">
-              <el-avatar :size="32" :src="row.avatar">{{ row.name?.[0] }}</el-avatar>
+              <el-avatar :size="32" :src="$imageUrl(row.avatar)">{{ row.name?.[0] }}</el-avatar>
               <div>
                 <b>{{ row.name }}</b>
                 <div class="pc-muted">{{ row.title }}</div>
@@ -299,8 +313,11 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         </el-table-column>
         <el-table-column v-if="!hidden.has('rating')" label="评分" width="92">
           <template #default="{ row }">
-            <span class="sc">{{ Number(row.rating).toFixed(1) }}</span>
-            <span class="pc-muted">({{ row.reviewCount || 0 }})</span>
+            <template v-if="row.reviewCount">
+              <span class="sc">{{ Number(row.rating).toFixed(1) }}</span>
+              <span class="pc-muted">({{ row.reviewCount }})</span>
+            </template>
+            <span v-else class="pc-muted">暂无评价</span>
           </template>
         </el-table-column>
         <el-table-column v-if="!hidden.has('appointments')" label="接诊" width="72" prop="appointmentCount" />
@@ -336,6 +353,11 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         <el-row :gutter="12">
           <el-col :xs="24" :sm="12"><el-form-item label="姓名" required><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12">
+            <el-form-item v-if="!editing && !admin.user?.clinicId" label="所属院区" required>
+              <el-select v-model="form.clinicId" placeholder="选择医生出诊院区" class="full">
+                <el-option v-for="item in branches" :key="item.id" :value="item.id" :label="item.name" />
+              </el-select>
+            </el-form-item>
             <el-form-item label="所属科室" required>
               <el-select v-model="form.departmentId" class="full">
                 <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
@@ -364,7 +386,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
           <el-select v-model="specialtyTags" multiple filterable allow-create default-first-option
                      placeholder="输入后回车添加，如 猫内科 / 皮肤病" class="full" />
         </el-form-item>
-        <el-form-item label="头像"><ImageUpload v-model="form.avatar" :max="1" kind="admin" @pending="avatarBusy = $event" /></el-form-item>
+        <el-form-item label="头像"><ImageUpload purpose="DOCTOR" v-model="form.avatar" :max="1" kind="admin" @pending="avatarBusy = $event" /></el-form-item>
         <el-form-item label="简介"><el-input v-model="form.introduction" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item>
         <el-form-item v-if="editing && form.createTime" label="录入时间">
           <span class="pc-muted">{{ toDate(form.createTime) }}</span>

@@ -5,7 +5,7 @@ import { type LocationQueryRaw, type LocationQueryValue, useRoute, useRouter } f
 import { ElMessage } from 'element-plus'
 import type { AppointmentVo, DoctorVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
-import { accept, appointmentPage, cancel, doctorPage, finish } from '@/api/admin'
+import { accept, checkIn, appointmentPage, cancel, doctorPage, finish } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, options, tagType, text } from '@/utils/dict'
 import { addClinicDays, clinicDateToLocalDate, clinicToday, weekdayLabel } from '@/utils/clinicTime'
@@ -152,7 +152,9 @@ const dayTag = (date: string): string => {
   const label = dayLabel(date)
   return label === '今天' || label === '明天' ? label : ''
 }
-const canAccept = (row: AppointmentVo): boolean => row.status === 0 && row.payStatus === 1
+const waiting = (row: AppointmentVo): boolean => row.status === 0 && row.payStatus === 1
+const canAccept = (row: AppointmentVo): boolean => waiting(row) && !!row.checkedInAt
+const canCheckIn = (row: AppointmentVo): boolean => waiting(row) && !row.checkedInAt
 const isTodayOnly = (): boolean => route.query.day === today()
   || (route.query.start === today() && route.query.end === today())
 const emptyText = computed(() => store.isDoctor && isTodayOnly()
@@ -176,6 +178,12 @@ async function run(row: AppointmentVo, action: (id: number) => Promise<void>): P
   }
 }
 
+const doCheckIn = (row: AppointmentVo): Promise<void> => run(row, async (id) => {
+  await checkIn(id)
+  ElMessage.success('已报到')
+  await load()
+})
+
 const doAccept = (row: AppointmentVo): Promise<void> => run(row, async (id) => {
   await accept(id)
   ElMessage.success('已开始接诊')
@@ -195,7 +203,7 @@ async function doFinish(row: AppointmentVo): Promise<void> {
 }
 
 async function doCancel(row: AppointmentVo): Promise<void> {
-  const res = await ElMessageBox.prompt('已支付的预约取消后将标记为已退款', '取消预约单', {
+  const res = await ElMessageBox.prompt('已支付的预约取消后将发起原路退款，可在订单详情查看进度。', '取消预约单', {
     inputPlaceholder: '取消原因（选填）', confirmButtonText: '确认取消', cancelButtonText: '再想想'
   }).catch(() => null)
   if (!res) return
@@ -299,6 +307,7 @@ onMounted(() => {
               <p v-if="row.symptom" class="sym">{{ row.symptom }}</p>
             </div>
             <div class="ops">
+              <el-button v-if="canCheckIn(row)" type="primary" class="act" :loading="actingId === row.id" @click="doCheckIn(row)">到院报到</el-button>
               <el-button v-if="canAccept(row)" type="primary" class="act" :loading="actingId === row.id" @click="doAccept(row)">接诊</el-button>
               <template v-else-if="row.status === 1">
                 <router-link :to="`/admin/workbench/${row.id}`" custom v-slot="{ href, navigate }">
@@ -314,7 +323,8 @@ onMounted(() => {
               <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
                 <el-button tag="a" :href="href" link @click="navigate">详情</el-button>
               </router-link>
-              <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
+              <el-button v-if="canCheckIn(row)" link type="primary" size="small" :disabled="actingId === row.id" @click="doCheckIn(row)">报到</el-button>
+            <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
             </div>
           </article>
         </section>
@@ -351,12 +361,12 @@ onMounted(() => {
           </template>
         </el-table-column>
         <el-table-column label="状态 / 支付" min-width="112">
-          <template #default="{ row }"><div class="cell-stack"><StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip><StatusChip :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip></div></template>
+          <template #default="{ row }"><div class="cell-stack"><StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip><StatusChip :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip><small v-if="row.checkedInAt">已报到</small><small v-if="row.refundStatus === 'MANUAL'">退款需人工核实</small><small v-else-if="row.refundStatus === 'PENDING'">退款中</small></div></template>
         </el-table-column>
         <el-table-column label="金额" width="96" align="right">
           <template #default="{ row }">{{ money(row.amount) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column label="操作" width="176" fixed="right">
           <template #default="{ row }">
             <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
