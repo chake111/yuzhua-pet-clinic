@@ -154,6 +154,54 @@ class ObjectFileIT extends MySqlITSupport {
     }
 
     @Test
+    void recordImagesRespectReceivingClinicActiveGrantExpiryAndRevocation() throws Exception {
+        doctor(IT_DOCTOR_ID, 1);
+        String id = presign("RECORD");
+        String url = confirm(id);
+        tx.executeWithoutResult(s -> {
+            jdbc.update("""
+                    INSERT INTO medical_record(id,record_no,appointment_id,user_id,pet_id,doctor_id,
+                        department_id,visit_date,diagnosis,images,clinic_id)
+                    VALUES (201,'TEST',211,?,?,?,9001,CURDATE(),'test',?,1)
+                    """, IT_USER_ID, FIRST_PET_ID, IT_DOCTOR_ID, url);
+            storage.bind(url, "RECORD", 201L, 1L);
+        });
+        assertThat(files.access(id).url()).contains("protected");
+        var reception = new LoginUser(IT_USER_ID, "desk", null, null, TokenType.ADMIN, UserRole.ADMIN, null, 1, null);
+        reception.setClinicId(1L);
+        UserContext.set(reception);
+        assertThatThrownBy(() -> files.access(id)).isInstanceOf(BizException.class);
+        reception.setClinicId(null);
+        ClinicContext.clear();
+        assertThat(files.access(id).url()).contains("protected");
+        UserContext.set(clientUser());
+        assertThat(files.access(id).url()).contains("protected");
+
+        doctor(9100, 1);
+        assertThatThrownBy(() -> files.access(id)).isInstanceOf(BizException.class);
+        jdbc.update("""
+                INSERT INTO consult_session(id,user_id,pet_id,doctor_id,clinic_id,status,start_time)
+                VALUES (202,?,?,9100,1,1,NOW())
+                """, IT_USER_ID, FIRST_PET_ID);
+        assertThat(files.access(id).url()).contains("protected");
+        doctor(9100, 2);
+        jdbc.update("UPDATE consult_session SET clinic_id=2 WHERE id=202");
+        assertThatThrownBy(() -> files.access(id)).isInstanceOf(BizException.class);
+        jdbc.update("""
+                INSERT INTO clinical_access_grant(workspace_id,clinic_id,user_id,pet_id,doctor_id,consult_session_id)
+                VALUES (1,2,?,?,9100,202)
+                """, IT_USER_ID, FIRST_PET_ID);
+        assertThat(files.access(id).url()).contains("protected");
+        jdbc.update("UPDATE consult_session SET start_time=NOW()-INTERVAL 24 HOUR WHERE id=202");
+        assertThatThrownBy(() -> files.access(id)).isInstanceOf(BizException.class);
+        jdbc.update("UPDATE consult_session SET start_time=NOW() WHERE id=202");
+        jdbc.update("UPDATE clinical_access_grant SET revoked_at=NOW() WHERE consult_session_id=202");
+        assertThatThrownBy(() -> files.access(id)).isInstanceOf(BizException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM clinical_access_log WHERE doctor_id=9100 AND pet_id=?",
+                Integer.class, FIRST_PET_ID)).isEqualTo(1);
+    }
+
+    @Test
     void reviewVisibilityAndAnonymityControlPublicImageAndProfileAccess() throws Exception {
         String avatar = presign("PROFILE");
         String profileUrl = confirm(avatar);
