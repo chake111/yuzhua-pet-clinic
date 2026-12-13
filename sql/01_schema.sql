@@ -1,5 +1,5 @@
 -- =====================================================================
---  愈爪|宠物医院预约与在线问诊平台 (V5 新库与本地测试专用，执行时重建数据库)  yuzhua
+--  愈爪|宠物医院预约与在线问诊平台 (新库与本地测试专用，执行时重建数据库)  yuzhua
 --  01 建表脚本   MySQL 8.0 / InnoDB / utf8mb4
 --  执行: mysql -u root -p < 01_schema.sql
 --
@@ -382,7 +382,7 @@ CREATE TABLE `scheduler_lease` (
   PRIMARY KEY (`name`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务多实例租约';
 
--- V5 generated migrations
+-- Consolidated clinic migrations
 -- Existing rows belong to the original site. Run once, before V5 B/C/D, with writes paused.
 CREATE TABLE demo_workspace (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
