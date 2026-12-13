@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAdminStore } from '@/stores/admin'
-import { catalogClinics } from '@/api/demo'
+import { catalogClinics } from '@/api/catalog'
 import ImageUpload from '@/components/ImageUpload.vue'
 const avatarBusy = ref(false)
 import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'
@@ -11,10 +11,10 @@ import { Search } from '@element-plus/icons-vue'
 import type { DepartmentVo, DoctorVo, Schema } from '@/api/types'
 import { ElMessageBox } from '@/utils/messageBox'
 import {
-  createDoctor, departmentList, doctorDetail, doctorPage, refreshDoctorStats, removeDoctor, toggleDoctor, updateDoctor
+  visitFollowUps, schedulePage, createDoctor, departmentList, doctorDetail, doctorPage, refreshDoctorStats, removeDoctor, toggleDoctor, updateDoctor
 } from '@/api/admin'
 import { ONLINE, WORK_STATUS, options, tagType, text } from '@/utils/dict'
-import { money, toDate } from '@/utils/format'
+import { money, toDate, today } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { hiddenColumns } from '@/utils/tableDensity'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -43,14 +43,13 @@ interface DoctorDraft {
   introduction: string
   workYears: number
   consultationFee: number
-  status: Schema<'EnableStatus'>
   sort: number
   createTime?: string
 }
 
 const blank = (): DoctorDraft => ({
   name: '', gender: 1, phone: '', avatar: '', title: '主治医师', departmentId: undefined,
-  specialty: '', introduction: '', workYears: 3, consultationFee: 30, status: 1, sort: 99
+  specialty: '', introduction: '', workYears: 3, consultationFee: 30, sort: 99
 })
 
 type DepartmentOption = DepartmentVo & { id: number }
@@ -122,7 +121,6 @@ function toDoctorDraft(detail: Schema<'AdminDoctorDetailVo'>): DoctorDraft {
     introduction: detail.introduction ?? defaults.introduction,
     workYears: detail.workYears ?? defaults.workYears,
     consultationFee: detail.consultationFee ?? defaults.consultationFee,
-    status: detail.status ?? defaults.status,
     sort: detail.sort ?? defaults.sort,
     createTime: detail.createTime
   }
@@ -173,14 +171,13 @@ async function submit(): Promise<void> {
     introduction: form.value.introduction,
     workYears: form.value.workYears,
     consultationFee: form.value.consultationFee,
-    status: form.value.status,
     sort: form.value.sort
   }
   busy.value = true
   try {
     if (editing.value?.id != null) await updateDoctor(editing.value.id, payload)
     else await createDoctor(payload)
-    ElMessage.success('已保存')
+    ElMessage.success(editing.value ? '已保存' : '档案已保存，请分配本院接诊账号后再出诊')
     open.value = false
     void load()
   } finally {
@@ -191,8 +188,26 @@ async function submit(): Promise<void> {
 async function toggle(row: DoctorVo): Promise<void> {
   if (row.id == null) return
   const next: Schema<'EnableStatus'> = row.status === 1 ? 0 : 1
+  if (next === 0) {
+    const [visits, slots] = await Promise.all([
+      visitFollowUps({ doctorId: row.id, pageSize: 100 }),
+      schedulePage({ doctorId: row.id, start: today(), ascending: true, status: 1, pageSize: 100 })
+    ])
+    const message = [
+      '停诊会暂停医生登录和接诊。请先安排交接，停诊后从预约订单的「停诊处理」联系宠主或取消退款。',
+      '今日起开放排班 ' + slots.total + ' 场',
+      ...slots.records.map(s => '#' + s.id + ' ' + s.workDate + ' ' + s.startTime + '–' + s.endTime),
+      '待诊和接诊中 ' + visits.total + ' 单',
+      ...visits.records.map(v => v.orderNo + ' · ' + v.visitDate + ' · ' + (v.status === 1 ? '接诊中' : v.checkedIn ? '已报到' : '未报到'))
+    ]
+    if (slots.total > 100 || visits.total > 100) message.push('各列前 100 条，请在排班和订单页筛选该医生查看全部。')
+    const ok = await ElMessageBox.confirm(message.join('\n'), '确认停诊 · ' + row.name, {
+      type: 'warning', confirmButtonText: '确认停诊', cancelButtonText: '返回交接', customClass: 'doctor-stop-preview'
+    }).then(() => true).catch(() => false)
+    if (!ok) return
+  }
   await toggleDoctor(row.id, next)
-  ElMessage.success(next === 1 ? '已恢复出诊' : '已停诊，用户端不再展示')
+  ElMessage.success(next === 1 ? '已恢复出诊' : '已停诊，请到预约订单查看停诊处理')
   void load()
 }
 
@@ -374,13 +389,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
           </el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="联系电话"><el-input v-model="form.phone" maxlength="11" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="排序"><el-input-number v-model="form.sort" :min="0" :max="999" class="full" controls-position="right" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12">
-            <el-form-item label="状态">
-              <el-radio-group v-model="form.status">
-                <el-radio v-for="o in options(WORK_STATUS)" :key="o.value" :value="o.value">{{ o.label }}</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
+          <el-col v-if="!editing" :span="24">新档案默认停诊，分配本院接诊账号后可在列表中启用。</el-col>
         </el-row>
         <el-form-item label="擅长领域">
           <el-select v-model="specialtyTags" multiple filterable allow-create default-first-option
@@ -412,4 +421,12 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
 .sc { color: var(--color-warning); font-weight: 600; }
 .full { width: 100%; }
 :deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
+</style>
+
+<style>
+.doctor-stop-preview .el-message-box__message {
+  white-space: pre-line;
+  max-height: 55vh;
+  overflow-y: auto;
+}
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePetDraft } from '@/composables/usePetDraft'
 import { useBookingRecovery } from '@/composables/useBookingRecovery'
-import { clinics, confirmClinicDistance, distanceLabel, listClinics, listServices, locate, type ServiceItem } from '@/composables/nearby'
+import { clinics, confirmClinicDistance, distanceLabel, listClinics, listServices, locate, mode, type ServiceItem } from '@/composables/nearby'
 import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -14,7 +14,8 @@ import {
   doctorDetail, doctorSchedules, pets
 } from '@/api/user'
 import { PERIOD, text } from '@/utils/dict'
-import { dayLabel, money, toDate } from '@/utils/format'
+import { parseClinicTimestamp } from '@/utils/clinicTime'
+import { dayLabel, money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { localNow, type DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
@@ -53,7 +54,19 @@ const { pending, order: recovered, checking, notice, lookup, send, retry, cancel
     paidOrder.value = vo
     payOpen.value = true
   })
-const clinic = computed(() => clinics.value.find(c => c.id === doctor.value?.clinicId))
+const catalogReady = ref(false)
+const clinic = computed(() => catalogReady.value
+  ? clinics.value.find(c => c.id === (picked.value?.clinicId ?? doctor.value?.clinicId) && c.status === 1)
+  : undefined)
+async function loadClinics() {
+  catalogReady.value = false
+  try {
+    await listClinics()
+    catalogReady.value = true
+  } catch {
+    errors.scheduleId = '院区地址加载失败，请重试或换近院'
+  }
+}
 const serviceItems = ref<ServiceItem[]>([])
 const serviceItemId = Number(route.query.serviceItemId) || undefined
 const serviceName = computed(() => serviceItems.value.find(item => item.id === serviceItemId)?.name)
@@ -87,7 +100,17 @@ const { groupedDays: grouped, nowTick, isBookable: bookable, isEnded } = useDoct
 const picked = computed(() => slotList.value.find((s) => s.id === form.scheduleId) || null)
 const pickedPet = computed(() => myPets.value.find((p) => p.id === form.petId) || null)
 const currentDay = computed(() => grouped.value.find((g) => g.date === selectedDate.value))
-const amount = computed(() => doctor.value?.consultationFee ?? 0)
+const amount = computed(() => picked.value ? picked.value.consultationFee : doctor.value?.consultationFee)
+const addressReady = computed(() => clinic.value?.address?.trim() &&
+  (!picked.value?.clinicAddress || picked.value.clinicAddress === clinic.value.address))
+const deadlineHint = computed(() => {
+  const deadline = picked.value?.checkinDeadline
+  if (!deadline) return ''
+  const now = parseClinicTimestamp(nowTick.value.date + 'T' + nowTick.value.hhmm + ':00')
+  const minutes = Math.ceil((parseClinicTimestamp(deadline) - now) / 60000)
+  const remaining = minutes > 0 && minutes < 1440 ? '，约剩 ' + minutes + ' 分钟' : ''
+  return '报到截止 ' + toDateTime(deadline) + remaining + '。'
+})
 
 const slotLabel = computed(() => picked.value
   ? `${toDate(picked.value.workDate).slice(5).replace('-', '/')} ${text(PERIOD, picked.value.period)} ${picked.value.startTime?.slice(0, 5) ?? ''}–${picked.value.endTime?.slice(0, 5) ?? ''}`
@@ -120,7 +143,10 @@ function selectSlot(slot: ScheduleVo): void {
 }
 
 watch(() => form.petId, (value) => { if (value) errors.petId = '' })
-watch(() => form.scheduleId, (value) => { if (value) errors.scheduleId = '' })
+watch(() => form.scheduleId, (value) => {
+  if (value) errors.scheduleId = ''
+  changed.value = ''
+})
 watch(() => form.symptom, (value) => { if (value.trim()) errors.symptom = '' })
 watch([selectedDate, scheduleSection], () => {
   void nextTick().then(() => {
@@ -178,15 +204,24 @@ async function loadPets(keep = false): Promise<void> {
 }
 
 async function reloadSlots(): Promise<void> {
+  const before = picked.value
+  const original = conditions()
   const version = ++slotVersion
   slotsBusy.value = true
   try {
-    const slots = await doctorSchedules(doctorId, { days: days.value })
+    const [slots] = await Promise.all([doctorSchedules(doctorId, { days: days.value }), loadClinics()])
     if (version !== slotVersion) return
     slotList.value = slots || []
+    if (before && picked.value?.id === before.id && picked.value?.conditionVersion !== before.conditionVersion) {
+      changed.value = '原挂号条件为 ' + original + '。当前为 ' + conditions() + '。请重新确认。'
+    }
   } finally {
     if (version === slotVersion) slotsBusy.value = false
   }
+  syncSelection()
+}
+
+function syncSelection() {
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     form.scheduleId = null
     errors.scheduleId = '原选时段已不可预约，请重新选择'
@@ -224,7 +259,7 @@ function conditions() {
 
 async function refreshConditions(message: string, previous: string) {
   try {
-    const [doc] = await Promise.all([doctorDetail(doctorId), reloadSlots(), listClinics()])
+    const [doc] = await Promise.all([doctorDetail(doctorId), reloadSlots()])
     doctor.value = doc
     changed.value = '原挂号条件为 ' + previous + '。当前为 ' + conditions() + '。请核对后重新提交。'
   } catch {
@@ -235,6 +270,16 @@ async function refreshConditions(message: string, previous: string) {
 }
 
 const submitBusy = computed(() => pending.value || uploadPending.value || slotsBusy.value || busy.value || loader.loading.value)
+
+function confirmTerms(scheduleId: number) {
+  if (!addressReady.value || !picked.value?.conditionVersion || amount.value == null) {
+    errors.scheduleId = '请刷新号源，核对院区地址和费用后再提交'
+    void focusError('scheduleId')
+    return false
+  }
+  if (changed.value && !window.confirm(changed.value + '确认按当前条件挂号？')) return false
+  return confirmClinicDistance(clinic.value?.id, scheduleId, deadlineHint.value)
+}
 
 async function submit(): Promise<void> {
   if (submitBusy.value) return
@@ -253,8 +298,7 @@ async function submit(): Promise<void> {
   const version = picked.value?.conditionVersion
   busy.value = true
   try {
-    if (!await confirmClinicDistance(doctor.value?.clinicId, scheduleId)) return
-    if (form.petId !== petId || form.scheduleId !== scheduleId) return
+    if (!confirmTerms(scheduleId)) return
     await send({ doctorId, petId, scheduleId, symptom: form.symptom.trim(), images: form.images,
       serviceItemId, conditionVersion: version, shareHistory: shareHistory.value, referralId: referralId.value,
       shareSummary: Boolean(referralId.value && shareSummary.value) }, previous)
@@ -288,7 +332,6 @@ function onSymptomFocus(event: FocusEvent): void {
 
 onMounted(() => {
   locate()
-  void listClinics().catch(() => undefined)
   if (serviceItemId) void listServices().then(items => { serviceItems.value = items }).catch(() => undefined)
   void lookup()
   void load()
@@ -378,7 +421,11 @@ async function load(): Promise<void> {
         <b>{{ doctor.name }}</b>
         <span>{{ doctor.title }} · {{ doctor.departmentName }}</span>
         <span v-if="serviceName">服务项目 · {{ serviceName }}</span>
-        <span v-if="clinic">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</span>
+        <span v-if="clinic && addressReady">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</span>
+        <span v-else role="alert">待核对院区地址 <el-button link @click="reloadSlots()">重试</el-button></span>
+        <span v-if="mode === 'pending'">正在定位，可等待或在提交时手动确认院区</span>
+        <span v-if="deadlineHint">{{ deadlineHint }}</span>
+        <router-link :to="{ path: '/doctors', query: { petId: form.petId, serviceItemId, referralId } }">换近院</router-link>
       </div>
     </section>
     <p v-if="changed" role="alert">{{ changed }}</p>
@@ -459,7 +506,7 @@ async function load(): Promise<void> {
         <p class="selection" :class="{ picked: picked && pickedPet }" aria-live="polite">{{ nextHint }}</p>
         <p class="sum">
           <span class="pc-muted">到院问诊费</span>
-          <b>{{ money(amount) }}</b>
+          <b>{{ amount == null ? '待确认' : money(amount) }}</b>
         </p>
       </div>
       <el-button type="primary" size="large" class="go" :loading="busy" :disabled="!!pending || slotsBusy || uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>

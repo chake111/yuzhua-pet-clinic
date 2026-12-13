@@ -28,6 +28,7 @@ function loadEcharts(): Promise<EChartsModule> {
 </script>
 
 <script setup lang="ts">
+import ClinicOperations from './ClinicOperations.vue'
 import ClinicServices from '@/components/ClinicServices.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
@@ -296,6 +297,7 @@ onBeforeUnmount(() => {
           <span>院方取消 {{ vo.settlement.clinicCancelled }}</span>
           <span>超时 {{ vo.settlement.timedOut }}</span>
         </section>
+        <ClinicOperations v-if="store.isAdmin" />
         <section v-if="store.isDoctor" class="pc-card queue">
           <h2>今日候诊</h2>
           <router-link to="/admin/consult">问诊待接诊 {{ store.pending }} · 有未读消息 {{ store.unread }}</router-link>

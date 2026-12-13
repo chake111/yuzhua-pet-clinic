@@ -18,6 +18,20 @@ import java.util.List;
 
 public interface AppointmentMapper extends BaseMapper<Appointment> {
 
+    record VisitSite(Long appointmentId, @Nullable String name, @Nullable String address, @Nullable String phone,
+                     @Nullable String serviceName) {}
+
+    @Select("""
+            <script>
+            SELECT a.id AS appointmentId,c.name,c.address,c.phone,i.name AS serviceName
+            FROM appointment a JOIN clinic c ON c.id=a.clinic_id AND c.workspace_id=a.workspace_id
+            LEFT JOIN service_item i ON i.id=a.service_item_id AND i.workspace_id=a.workspace_id
+            WHERE a.id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<VisitSite> visitSites(@Param("ids") Collection<Long> ids);
+
     /** 锁定单张预约行供状态更新前重判归属与当前状态，避免快照读并发退号。 */
     @Select("SELECT * FROM appointment WHERE id = #{id} AND deleted = 0 FOR UPDATE")
     @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)

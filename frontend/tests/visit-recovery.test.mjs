@@ -3,7 +3,8 @@ import { beforeEach, test } from 'node:test'
 import { useBookingRecovery } from '../src/composables/useBookingRecovery.ts'
 import { referralSummary, revokeReferral } from '../src/composables/referrals.ts'
 import { clinicalGrants, createPayment, paymentDetail, revokeGrant } from '../src/api/user.ts'
-import { catalogClinics, catalogServices, demoSession, resetDemo, updateServices } from '../src/api/demo.ts'
+import { catalogClinics, catalogServices, updateServices } from '../src/api/catalog.ts'
+import { demoSession, resetDemo } from '../src/api/demo.ts'
 import { toast } from '../src/utils/toast.ts'
 
 const input = { petId: 5, doctorId: 11, scheduleId: 9, symptom: '预约描述', conditionVersion: 'v1' }

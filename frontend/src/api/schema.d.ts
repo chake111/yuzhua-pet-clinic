@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/admin/appointment/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 停诊待处理、交接记录与医生停诊预览 */
+        get: operations["visitFollowUps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/appointment/page": {
         parameters: {
             query?: never;
@@ -13,6 +30,23 @@ export interface paths {
         };
         /** 订单分页（医生账号自动限定为本人） */
         get: operations["adminAppointmentPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/appointment/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 核对渠道退款流水 */
+        get: operations["refundEntries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -100,6 +134,40 @@ export interface paths {
         put?: never;
         /** 结束问诊（仅医生账号，R4） */
         post: operations["adminAppointmentFinish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/appointment/{id}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 登记联系结果或取消无法履约的预约 */
+        post: operations["recordVisitFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/appointment/{id}/refunds/{number}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按原退款号重新核实人工单 */
+        post: operations["recheckRefund"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1788,6 +1856,7 @@ export interface components {
         AppointmentVo: {
             /** Format: date-time */
             acceptTime?: string;
+            addressSnapshot?: string;
             amount?: number;
             /** Format: date */
             appointmentDate: string;
@@ -1804,9 +1873,14 @@ export interface components {
             /** Format: date-time */
             checkinOpenAt?: string;
             checkinStatus: string;
+            /** Format: int64 */
+            clinicId?: number;
+            clinicName?: string;
+            clinicPhone?: string;
             consultType?: components["schemas"]["ConsultType"];
             /** Format: date-time */
             createTime?: string;
+            currentAddress?: string;
             /** Format: int64 */
             departmentId: number;
             departmentName?: string;
@@ -1856,6 +1930,7 @@ export interface components {
             serverTime: string;
             /** Format: int64 */
             serviceItemId?: number;
+            serviceName?: string;
             /** Format: time-local */
             startTime?: string;
             status?: components["schemas"]["AppointmentStatus"];
@@ -2203,6 +2278,10 @@ export interface components {
              */
             type: "ERROR";
         };
+        FollowUpForm: {
+            cancel: boolean;
+            note: string;
+        };
         Grant: {
             /** Format: int64 */
             appointmentId?: number;
@@ -2492,6 +2571,17 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PageResultRefundEntryVo: {
+            /** Format: int64 */
+            current: number;
+            /** Format: int64 */
+            pages: number;
+            records: components["schemas"]["RefundEntryVo"][];
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            total: number;
+        };
         PageResultReviewVo: {
             /** Format: int64 */
             current: number;
@@ -2520,6 +2610,17 @@ export interface components {
             /** Format: int64 */
             pages: number;
             records: components["schemas"]["UserVo"][];
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PageResultVisitFollowUpVo: {
+            /** Format: int64 */
+            current: number;
+            /** Format: int64 */
+            pages: number;
+            records: components["schemas"]["VisitFollowUpVo"][];
             /** Format: int64 */
             size: number;
             /** Format: int64 */
@@ -2682,6 +2783,21 @@ export interface components {
             expiresAt: string;
             serviceName: string;
             summary: string;
+        };
+        RefundEntryVo: {
+            amount: number;
+            /** Format: int64 */
+            appointmentId: number;
+            channel: string;
+            /** Format: date-time */
+            completedAt?: string;
+            orderNo: string;
+            /** Format: date-time */
+            paidAt: string;
+            payNo: string;
+            reason: string;
+            refundNo: string;
+            status: string;
         };
         Register: {
             email?: string;
@@ -2864,6 +2980,12 @@ export interface components {
             data: components["schemas"]["PageResultPetVo"];
             msg: string;
         };
+        ResultPageResultRefundEntryVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["PageResultRefundEntryVo"];
+            msg: string;
+        };
         ResultPageResultReviewVo: {
             /** Format: int32 */
             code: number;
@@ -2880,6 +3002,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["PageResultUserVo"];
+            msg: string;
+        };
+        ResultPageResultVisitFollowUpVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["PageResultVisitFollowUpVo"];
             msg: string;
         };
         ResultPaymentVo: {
@@ -3062,6 +3190,7 @@ export interface components {
             checkinDeadline?: string;
             /** Format: date-time */
             checkinOpenAt?: string;
+            clinicAddress?: string;
             /** Format: date-time */
             clinicCancelledAt?: string;
             /** Format: int64 */
@@ -3178,6 +3307,23 @@ export interface components {
             status?: components["schemas"]["EnableStatus"];
             username: string;
         };
+        VisitFollowUpVo: {
+            actor?: string;
+            /** Format: int64 */
+            appointmentId: number;
+            checkedIn: boolean;
+            doctorName: string;
+            note?: string;
+            orderNo: string;
+            /** Format: int64 */
+            scheduleId?: number;
+            /** Format: int32 */
+            status: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: date */
+            visitDate: string;
+        };
         Workspace: {
             enabled: boolean;
             /** Format: int64 */
@@ -3192,6 +3338,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    visitFollowUps: {
+        parameters: {
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
+                history?: boolean;
+                doctorId?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultPageResultVisitFollowUpVo"];
+                };
+            };
+        };
+    };
     adminAppointmentPage: {
         parameters: {
             query?: {
@@ -3219,6 +3390,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultPageResultAppointmentVo"];
+                };
+            };
+        };
+    };
+    refundEntries: {
+        parameters: {
+            query?: {
+                pageNum?: number | null;
+                pageSize?: number | null;
+                history?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultPageResultRefundEntryVo"];
                 };
             };
         };
@@ -3321,6 +3516,55 @@ export interface operations {
             header?: never;
             path: {
                 id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyResult"];
+                };
+            };
+        };
+    };
+    recordVisitFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyResult"];
+                };
+            };
+        };
+    };
+    recheckRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                number: string;
             };
             cookie?: never;
         };
@@ -4754,6 +4998,7 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["AppointmentStatus"];
                 petId?: number | null;
+                clinicChanges?: boolean;
                 pageNum?: number | null;
                 pageSize?: number | null;
             };

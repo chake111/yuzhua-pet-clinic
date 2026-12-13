@@ -9,6 +9,14 @@ export const dashboard = (days?: number) => get('/admin/stats/dashboard', days !
 
 export const appointmentPage = (params?: QueryParams<'/admin/appointment/page', 'get'>) =>
   get('/admin/appointment/page', params)
+export const visitFollowUps = (params: QueryParams<'/admin/appointment/follow-ups', 'get'>) =>
+  get('/admin/appointment/follow-ups', params)
+export const recordFollowUp = (id: number, data: Schema<'FollowUpForm'>) =>
+  post('/admin/appointment/{id}/follow-up', data, { path: { id } })
+export const refundEntries = (params: QueryParams<'/admin/appointment/refunds', 'get'>) =>
+  get('/admin/appointment/refunds', params)
+export const recheckRefund = (id: number, number: string) =>
+  post('/admin/appointment/{id}/refunds/{number}/recheck', undefined, { path: { id, number } })
 export const appointmentDetail = (id: number) => get('/admin/appointment/{id}', undefined, { path: { id } })
 export const checkIn = (id: number) => post('/admin/appointment/{id}/check-in', undefined, { path: { id } })
 export const cancelClinic = (id: number, reason: string) => post('/admin/schedule/{id}/cancel-clinic', { reason }, { path: { id } })

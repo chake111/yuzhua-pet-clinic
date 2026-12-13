@@ -70,8 +70,9 @@ public class AppointmentController {
     @GetMapping("/page")
     public Result<PageResult<AppointmentVo>> page(@RequestParam(required = false) @Nullable AppointmentStatus status,
                                                   @RequestParam(required = false) @Nullable Long petId,
+                                                  @RequestParam(defaultValue = "false") boolean clinicChanges,
                                                   PageQuery query) {
-        return Result.ok(appointmentService.pageMine(status, query, petId));
+        return Result.ok(appointmentService.pageMine(status, query, petId, clinicChanges));
     }
 
     @Operation(operationId = "clientAppointmentDetail", summary = "预约详情")

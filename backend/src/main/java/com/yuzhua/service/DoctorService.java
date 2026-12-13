@@ -137,6 +137,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     private static void filterVisit(ClientDoctorQuery q, LambdaQueryWrapper<Doctor> qw, LocalDateTime now) {
+        qw.apply("id IN (SELECT d.id FROM doctor d WHERE " + AdminUserMapper.DOCTOR_ACCOUNT + ")");
         qw.apply("department_id IN (SELECT id FROM department WHERE deleted=0 AND status=1)");
         if ("ONLINE".equals(q.getServiceMode())) {
             return;
@@ -265,7 +266,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
 
     /**
      * 在 READ_COMMITTED 下经 {@code requireDepartment}（持 {@code selectByIdForUpdate} 科室行锁）校验科室存在后创建医生，防止与删科并发形成悬空归属；
-     * 排序默认 {@code DEFAULT_SORT}，{@code status} 默认 {@code EnableStatus.ENABLED}。
+     * 新档案在分配接诊账号后由管理员启用。
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoctorVo create(DoctorForm form) {
@@ -292,7 +293,7 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         d.setReviewCount(0);
         d.setAppointmentCount(0);
         d.setOnlineStatus(0);
-        d.setStatus(form.status() == null ? EnableStatus.ENABLED : form.status());
+        d.setStatus(EnableStatus.DISABLED);
         d.setSort(form.sort() == null ? DEFAULT_SORT : form.sort());
         save(d);
         fileStorage.bind(d.getAvatar(), "DOCTOR", d.getId(), null);
@@ -346,6 +347,9 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
 
     private void applyStatus(Long id, @Nullable EnableStatus status) {
         requireStatus(status);
+        if (status == EnableStatus.ENABLED && adminUserMapper.countStaffedDoctor(id) == 0) {
+            throw new BizException("请先为医生绑定并启用本院接诊账号");
+        }
         update(Wrappers.<Doctor>lambdaUpdate()
                 .set(Doctor::getStatus, status)
                 .set(Doctor::getOnlineStatus, status == EnableStatus.ENABLED && socketRegistry.doctorConnected(id) ? 1 : 0)

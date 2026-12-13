@@ -1,5 +1,5 @@
 import { computed, shallowRef } from 'vue'
-import { get } from '../api/http.ts'
+import { catalogClinics, catalogServices } from '../api/catalog.ts'
 
 export interface ServiceItem { id: number; name: string }
 interface Point { latitude: number; longitude: number }
@@ -26,7 +26,7 @@ let inFlight: Promise<Clinic[]> | undefined
 
 export function listClinics(): Promise<Clinic[]> {
   if (inFlight) return inFlight
-  inFlight = get('/client/catalog/clinics', undefined, { silent: true }).then(rows => {
+  inFlight = catalogClinics(true).then(rows => {
     clinics.value = Array.isArray(rows) ? rows : []
     if (clinicId.value && !clinics.value.some(c => c.id === clinicId.value && c.status === 1)) {
       chooseArea('')
@@ -37,7 +37,7 @@ export function listClinics(): Promise<Clinic[]> {
 }
 
 export async function listServices(): Promise<ServiceItem[]> {
-  const items = await get('/client/catalog/services')
+  const items = await catalogServices()
   return Array.isArray(items) ? items : []
 }
 
@@ -115,15 +115,19 @@ export function clinicMap(clinic: Clinic) {
     encodeURIComponent('虚构院区 · ' + clinic.name)
 }
 
-export async function confirmClinicDistance(id?: number | null, scheduleId?: number | null): Promise<boolean> {
-  if (!id || !point.value || mode.value !== 'current') return true
-  if (!clinics.value.length) await listClinics().catch(() => undefined)
-  const clinic = clinics.value.find(c => c.id === id)
-  if (!clinic || !point.value || mode.value !== 'current' || straightLineKm(point.value, clinic) <= 10) return true
-  const key = [id, scheduleId].join('-')
+export function confirmClinicDistance(id?: number | null, scheduleId?: number | null, deadline = ''): boolean {
+  const clinic = clinics.value.find(c => c.id === id && c.status === 1)
+  if (!clinic?.address?.trim()) return false
+  if (mode.value === 'pending') {
+    if (!window.confirm('定位中，取消可等待定位。确认手动选择' + clinic.name + '（' + clinic.address + '）？' + deadline)) return false
+    chooseArea(clinic.area, clinic.id)
+    return true
+  }
+  if (!point.value || mode.value !== 'current' || straightLineKm(point.value, clinic) <= 10) return true
+  const key = [id, scheduleId, clinic.address, deadline].join('-')
   if (key === confirmed) return true
   if (!window.confirm(clinic.name + '（' + clinic.address + '）距您较远，' +
-    distanceLabel(clinic) + '。确认继续预约？取消后可返回查找附近医生。')) return false
+    distanceLabel(clinic) + '。' + deadline + '确认继续预约？取消后可换近院。')) return false
   confirmed = key
   return true
 }

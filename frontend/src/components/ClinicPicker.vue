@@ -65,5 +65,6 @@ onMounted(() => {
 .locations { margin-block: 12px; line-height: 1.6; }
 .controls { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin-top: 4px; }
 .controls select { padding: 0 8px; border: 1px solid var(--color-hairline-soft); border-radius: var(--radius-md); color: var(--color-ink); background: var(--color-canvas); max-width: 100%; }
+.controls button { border: 0; background: none; font: inherit; color: var(--color-action); cursor: pointer; }
 .controls > * { min-height: 44px; }
 </style>

@@ -4,7 +4,7 @@ import { DEPT_ICONS } from '../src/utils/deptIcons.ts'
 
 const address = process.argv[2]
 assert.ok(address, '需要运行中的预览地址')
-const { browser } = await launchBrowser()
+const { browser } = await launchBrowser({ headless: true })
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
 await context.addInitScript(() => {
   for (const side of ['admin', 'client']) {
@@ -45,10 +45,10 @@ async function assertSeparated(controls) {
   }
 }
 
-const doctor = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科',
+const doctor = { id: 1, name: '陈医生', clinicId: 1, status: 1, consultationFee: 60, departmentName: '内科',
   rating: 4.5, reviewCount: 1, specialty: '口腔护理', title: '主治医师' }
 const slots = [0, 3].map((remainNum, i) => ({
-  id: i + 10, workDate: '2099-10-' + (21 + i), startTime: '09:00:00', endTime: '12:00:00', period: 1, status: 1, remainNum
+  id: i + 10, clinicId: 1, consultationFee: 60, conditionVersion: 'a'.repeat(64), workDate: '2099-10-' + (21 + i), startTime: '09:00:00', endTime: '12:00:00', period: 1, status: 1, remainNum
 }))
 const departments = DEPT_ICONS.map((icon, i) => ({ id: i + 1, name: icon.label, icon: icon.key }))
 const review = { id: 1, rating: 4, attitudeScore: 5, effectScore: 3, status: 1, appointmentId: 9,
@@ -105,7 +105,9 @@ await page.route('**/api/**', async route => {
   let data = null
   let code = 200
   if (p.endsWith('/demo/workspaces')) data = { enabled: false, id: 1 }
-  else if (p.endsWith('/catalog/clinics') || p.endsWith('/catalog/services')) data = []
+  else if (p.endsWith('/catalog/clinics')) data = [{ id: 1, name: '总院', address: '测试路', status: 1 }]
+  else if (p.endsWith('/catalog/services')) data = []
+  else if (p.endsWith('/appointment/follow-ups') || p.endsWith('/appointment/refunds')) data = { records: [], total: 0 }
   else if (p.endsWith('/common/upload/presign')) code = 501
   else if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
   else if (p.endsWith('/client/auth/login')) data = { id: 1, token: 'design-test', name: '测试' }

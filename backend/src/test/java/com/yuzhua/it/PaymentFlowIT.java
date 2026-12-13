@@ -113,6 +113,20 @@ class PaymentFlowIT extends MySqlITSupport {
     }
 
     @Test
+    void twoLateReceiptsKeepTheManualRefundVisibleUntilBothAreConfirmed() {
+        var first = store.reserve(new PaymentForm(901L, "MOCK"));
+        var second = store.reserve(new PaymentForm(901L, "ALIPAY"));
+        appointments.cancelByUser(901L, "改约");
+        settle(first, ledger.now());
+        for (int i = 0; i < 6; i++) store.deferRefund(first, "R" + first.payNo());
+        settle(second, ledger.now());
+        store.refunded(second, "R" + second.payNo());
+        assertEquals("MANUAL", queryString("SELECT refund_status FROM appointment WHERE id=901"));
+        store.refunded(first, "R" + first.payNo());
+        assertEquals("REFUNDED", queryString("SELECT refund_status FROM appointment WHERE id=901"));
+    }
+
+    @Test
     void retainedSlotHonorsTheChannelTimeUntilVerificationEnds() {
         var order = store.reserve(new PaymentForm(901L, "MOCK"));
         backdate(1);
@@ -148,7 +162,9 @@ class PaymentFlowIT extends MySqlITSupport {
         assertEquals(901L, result.refunded().getFirst());
         assertEquals(902L, result.manual().getFirst());
         assertEquals(903L, result.closed().getFirst());
-        assertTrue(cancellation.cancel(9001L, "设备检修").closed().isEmpty());
+        var retry = cancellation.cancel(9001L, "设备检修");
+        assertTrue(retry.closed().isEmpty());
+        assertEquals(result.manual(), retry.manual());
         assertEquals(1, queryInt("SELECT COUNT(*) FROM refund_order"));
         assertThrows(BizException.class, () -> store.reserve(new PaymentForm(901L, "MOCK")));
         assertEquals(1, queryInt("SELECT status FROM appointment WHERE id=902"));
@@ -238,6 +254,7 @@ class PaymentFlowIT extends MySqlITSupport {
                 INSERT INTO clinic(id,workspace_id,name,area,address,latitude,longitude,phone)
                 VALUES(81602,81601,'回归院区','演示区','示例路',0,0,'00000000')
                 """);
+        jdbc.update("UPDATE admin_user SET workspace_id=81601,clinic_id=81602 WHERE doctor_id=9001");
         jdbc.update("UPDATE doctor SET workspace_id=81601,clinic_id=81602 WHERE id=9001");
         jdbc.update("UPDATE doctor_schedule SET workspace_id=81601,clinic_id=81602 WHERE id=9001");
         jdbc.update("UPDATE appointment SET workspace_id=81601,clinic_id=81602 WHERE id=901");

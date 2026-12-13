@@ -113,7 +113,8 @@ onMounted(() => { void load() })
           <div><h1>{{ row.petName || '宠物' }}的预约</h1><p class="pc-muted">预约单号 {{ row.orderNo }}</p></div>
           <div class="line">
             <StatusChip size="lg" :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip>
-            <StatusChip size="lg" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
+            <StatusChip v-if="row.payStatus === 0 && row.refundStatus" size="lg">预约未生效</StatusChip>
+            <StatusChip v-else size="lg" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
           </div>
         </header>
         <div class="visit-strip" :class="{ 'pc-refreshing': phase === 'refreshing' }">
@@ -126,6 +127,8 @@ onMounted(() => { void load() })
         <div class="cols" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <section class="pc-card">
             <h2>预约记录</h2>
+            <div v-if="row.clinicName" class="pc-kv"><span>预约院区</span><b>{{ row.clinicName }} · {{ row.addressSnapshot }}</b></div>
+            <div v-if="row.serviceName" class="pc-kv"><span>预约服务</span><b>{{ row.serviceName }}</b></div>
             <div class="pc-kv"><span>预约创建时间</span><b>{{ toDateTime(row.createTime) }}</b></div>
             <div v-if="row.payTime" class="pc-kv"><span>支付时间</span><b>{{ toDateTime(row.payTime) }}</b></div>
             <div v-if="row.checkinOpenAt" class="pc-kv"><span>报到时段</span><b>{{ toDateTime(row.checkinOpenAt) }} 至 {{ toDateTime(row.checkinDeadline) }}</b></div>

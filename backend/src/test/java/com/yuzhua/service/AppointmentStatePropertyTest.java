@@ -423,6 +423,7 @@ class AppointmentStatePropertyTest {
         }
 
         private @Nullable Object handleAppointmentMapper(String name, @Nullable Object[] args) {
+            if ("visitSites".equals(name)) return java.util.List.of();
             if ("selectByIdForUpdate".equals(name) || "selectById".equals(name)) {
                 Long id = args == null ? null : (Long) args[0];
                 return id == null ? null : copyAppointment(appointments.get(id));

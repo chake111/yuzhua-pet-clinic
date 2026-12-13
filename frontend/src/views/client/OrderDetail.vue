@@ -4,16 +4,15 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import {
-  appointmentDetail, appointmentRecord, cancelAppointment, doctorSchedules, payAppointment
+  appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
 import { CONSULT_TYPE, PERIOD, text } from '@/utils/dict'
-import { listClinics, type Clinic } from '@/composables/nearby'
 import { weekdayLabel } from '@/utils/clinicTime'
 import { money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
@@ -47,25 +46,6 @@ interface OrderOp {
 const route = useRoute()
 const id = Number(route.params.id)
 const order = ref<AppointmentVo | null>(null)
-const visitClinic = ref<Clinic>()
-// 原因: 只按当前待诊单的排班定位院区，历史订单不套用医生今天的地址。轮询同一预约时复用结果。
-watch(() => order.value?.status === 0 ? order.value.scheduleId : undefined, async (scheduleId, _, onCleanup) => {
-  visitClinic.value = undefined
-  const visit = order.value
-  if (!scheduleId || !visit?.doctorId || !visit.appointmentDate) return
-  let cancelled = false
-  onCleanup(() => { cancelled = true })
-  try {
-    const [slots, clinics] = await Promise.all([
-      doctorSchedules(visit.doctorId, { from: visit.appointmentDate, days: 1 }),
-      listClinics()
-    ])
-    const clinicId = slots.find(s => s.id === scheduleId)?.clinicId
-    if (!cancelled && clinicId) visitClinic.value = clinics.find(c => c.id === clinicId)
-  } catch {
-    // 原因: 目录查询异常时保留付款和取消入口。
-  }
-})
 const record = ref<MedicalRecordVo | null>(null)
 const loader = createViewLoader(true)
 const phase = computed(() =>
@@ -172,7 +152,7 @@ const rail = computed<RailStep[]>(() => {
     ]
   }
   if (view.closed) {
-    const first: RailStep = view.payment === 'paid' || view.payment === 'refunded'
+    const first: RailStep = order.value?.refundStatus || view.payment === 'paid' || view.payment === 'refunded'
       ? { label: '已支付', state: 'done' }
       : { label: '未支付', state: 'skip' }
     return [first, { label: view.statusText, state: 'stop' }]
@@ -181,6 +161,7 @@ const rail = computed<RailStep[]>(() => {
 })
 
 const cancelByLabel = computed(() => {
+  if (order.value?.payStatus === 0 && order.value.refundStatus) return '预约未生效，款项进入原路退款流程'
   const by = order.value?.cancelBy
   if (by === 'USER') return '你取消了预约'
   if (by === 'DOCTOR') return '医生取消了预约'
@@ -212,7 +193,7 @@ function cancelNotice(o: AppointmentVo): OrderNotice {
   if (o.refundStatus === 'MANUAL') parts.push('退款需要人工核实，请联系院方。 ')
   if (o.cancelTime) parts.push(`取消于 ${toDateTime(o.cancelTime)}。`)
   if (viewState.value?.payment === 'refunded' || o.refundStatus === 'REFUNDED') parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
-  if (o.cancelReason) parts.push(`原因：${o.cancelReason}`)
+  if (o.cancelReason && !(o.payStatus === 0 && o.refundStatus && o.cancelBy === 'SYSTEM')) parts.push(`原因：${o.cancelReason}`)
   return { tone: 'terminated', body: parts.join('') }
 }
 
@@ -245,6 +226,9 @@ const notice = computed<OrderNotice | null>(() => {
 const payLine = computed(() => {
   const o = order.value
   if (!o) return ''
+  if (o.refundStatus === 'REFUNDED') return '已退款'
+  if (o.refundStatus === 'PENDING') return '原路退款中'
+  if (o.refundStatus === 'MANUAL') return '退款待核实'
   if (viewState.value?.payment === 'paid') return o.payTime ? `已支付 · ${toDateTime(o.payTime)}` : '已支付'
   if (viewState.value?.payment === 'refunded') return '已退款'
   return '未支付'
@@ -415,8 +399,8 @@ onBeforeUnmount(() => {
       </div>
 
       <PaymentTicket v-model="payOpen" :order="order" @closed="load" />
-      <router-link v-if="order.status === 3 && order.cancelReason?.startsWith('院方停诊')" class="go"
-        :to="{ path: '/doctors', query: { departmentId: order.departmentId, serviceItemId: order.serviceItemId } }">改约同科室、同服务的其他医生</router-link>
+      <router-link v-if="order.status === 3 && ['CLINIC', 'DOCTOR', 'ADMIN'].includes(order.cancelBy ?? '')" class="go"
+        :to="{ path: '/doctors', query: { petId: order.petId, departmentId: order.departmentId, serviceItemId: order.serviceItemId } }">改约同科室、同服务的其他医生</router-link>
       <ol class="rail" :class="`t-${viewState?.statusTone}`" :style="{ '--steps': rail.length }" aria-label="预约进度">
         <li
           v-for="(step, i) in rail"
@@ -434,10 +418,16 @@ onBeforeUnmount(() => {
 
       <h2 class="sec">就诊信息</h2>
       <dl class="facts">
-        <div v-if="visitClinic" class="row">
-          <dt>院区</dt>
-          <dd>{{ visitClinic.name }} · {{ visitClinic.address }}</dd>
+        <div v-if="order.addressSnapshot || order.currentAddress" class="row">
+          <dt>预约院区</dt>
+          <dd>{{ order.clinicName }} · {{ order.addressSnapshot || order.currentAddress }}
+            <p v-if="order.currentAddress && order.addressSnapshot && order.currentAddress !== order.addressSnapshot" role="alert">
+              现址已变更为 {{ order.currentAddress }}，请出发前联系院方核实。
+            </p>
+            <a v-if="order.clinicPhone" :href="'tel:' + order.clinicPhone">{{ order.clinicPhone }}</a>
+          </dd>
         </div>
+        <div v-if="order.serviceName" class="row"><dt>预约服务</dt><dd>{{ order.serviceName }}</dd></div>
         <div class="row">
           <dt>医生</dt>
           <dd class="doc">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { catalogClinics, demoSession, resetDemo } from '@/api/demo'
+import { catalogClinics } from '@/api/catalog'
+import { demoSession, resetDemo } from '@/api/demo'
 import type { Schema } from '@/api/types'
 import { clearFileUrls } from '@/api/fileUrls'
 import { useAdminStore } from '@/stores/admin'

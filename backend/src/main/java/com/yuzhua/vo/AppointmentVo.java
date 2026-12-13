@@ -65,6 +65,12 @@ public record AppointmentVo(
         LocalDateTime serverTime,
         @Schema(description = "后台选择的测试收银台", allowableValues = {"MOCK", "ALIPAY", "UNAVAILABLE"},
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        @Nullable String paymentChannel
+        @Nullable String paymentChannel,
+        @Nullable Long clinicId,
+        @Nullable String clinicName,
+        @Nullable String addressSnapshot,
+        @Nullable String currentAddress,
+        @Nullable String clinicPhone,
+        @Nullable String serviceName
 ) {
 }

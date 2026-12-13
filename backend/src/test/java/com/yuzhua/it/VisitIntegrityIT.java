@@ -136,6 +136,7 @@ class VisitIntegrityIT extends MySqlITSupport {
     void staleQuoteAndOverlappingDoctorsConsumeNoSecondSlot() throws Exception {
         String token = loginToken(mockMvc, "ituser");
         jdbc.update("INSERT INTO doctor(id,name,department_id,consultation_fee) VALUES (9002,'乙医生',9001,60)");
+        seedDoctorAccount(9002);
         jdbc.update("""
                 INSERT INTO doctor_schedule (id,doctor_id,work_date,period,start_time,end_time)
                 SELECT 9002,9002,work_date,period,'18:30','22:00' FROM doctor_schedule WHERE id=9001

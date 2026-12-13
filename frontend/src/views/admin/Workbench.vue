@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
       <header class="sheet-heading">
         <div>
           <h1>门诊病历</h1>
-          <p class="sheet-subtitle">{{ order.departmentName }} · {{ order.doctorName }}医生</p>
+          <p class="sheet-subtitle">{{ order.departmentName }} · {{ order.doctorName }}医生 <span v-if="order.serviceName">· {{ order.serviceName }}</span></p>
         </div>
         <div class="visit-meta">
           <StatusChip :tone="tagType(APPT_STATUS, order.status)">{{ text(APPT_STATUS, order.status) }}</StatusChip>

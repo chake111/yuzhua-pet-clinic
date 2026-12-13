@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ClinicOperations from './ClinicOperations.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { type LocationQueryRaw, type LocationQueryValue, useRoute, useRouter } from 'vue-router'
@@ -236,6 +237,7 @@ onMounted(() => {
 
 <template>
   <div class="page">
+    <ClinicOperations v-if="store.isAdmin" @changed="load" />
     <div class="pc-card filter">
       <el-input v-model="keyword" clearable placeholder="订单号、宠物或主人" class="w150" @clear="search" @keyup.enter="search" />
       <el-segmented v-if="store.isDoctor && (q.status ?? 0) <= 2" :model-value="q.status ?? -1" aria-label="接诊状态"
@@ -297,9 +299,11 @@ onMounted(() => {
                 <span class="pc-muted">{{ row.petSpecies }}<template v-if="row.petBreed"> · {{ row.petBreed }}</template></span>
                 <StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip>
                 <!-- 原因: 已支付是默认态，仅在未支付或已退款时渲染胶囊以突出异常状态 -->
-                <StatusChip v-if="row.payStatus !== 1" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
+                <StatusChip v-if="row.refundStatus">{{ row.refundStatus === 'MANUAL' ? '退款待核实' : row.refundStatus === 'PENDING' ? '退款中' : '已退款' }}</StatusChip>
+                <StatusChip v-else-if="row.payStatus !== 1" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
               </div>
               <div class="meta">
+                <span v-if="row.serviceName">{{ row.serviceName }}</span>
                 <span>主人 {{ row.userNickname || '—' }}</span>
                 <span>{{ text(CONSULT_TYPE, row.consultType) }}</span>
                 <span class="order" :title="`预约单号 ${row.orderNo}`">单号 {{ row.orderNo }}</span>
@@ -352,7 +356,7 @@ onMounted(() => {
           <template #default="{ row }"><div class="cell-stack"><span>{{ row.userNickname }}</span><span class="pc-muted">{{ row.userPhone }}</span></div></template>
         </el-table-column>
         <el-table-column label="医生 / 科室" min-width="120">
-          <template #default="{ row }"><div class="cell-stack"><span>{{ row.doctorName }}</span><span class="pc-muted">{{ row.departmentName }}</span></div></template>
+          <template #default="{ row }"><div class="cell-stack"><span>{{ row.doctorName }}</span><span class="pc-muted">{{ row.departmentName }}</span><small>{{ row.serviceName }}</small></div></template>
         </el-table-column>
         <el-table-column label="就诊时间" min-width="168">
           <template #default="{ row }">
@@ -361,7 +365,7 @@ onMounted(() => {
           </template>
         </el-table-column>
         <el-table-column label="状态 / 支付" min-width="112">
-          <template #default="{ row }"><div class="cell-stack"><StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip><StatusChip :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip><small v-if="row.checkedInAt">已报到</small><small v-if="row.refundStatus === 'MANUAL'">退款需人工核实</small><small v-else-if="row.refundStatus === 'PENDING'">退款中</small></div></template>
+          <template #default="{ row }"><div class="cell-stack"><StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip><StatusChip v-if="row.payStatus === 0 && row.refundStatus">预约未生效</StatusChip><StatusChip v-else :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip><small v-if="row.checkedInAt">已报到</small><small v-if="row.refundStatus === 'REFUNDED' && row.payStatus === 0">已退款</small><small v-else-if="row.refundStatus === 'MANUAL'">退款需人工核实</small><small v-else-if="row.refundStatus === 'PENDING'">退款中</small></div></template>
         </el-table-column>
         <el-table-column label="金额" width="96" align="right">
           <template #default="{ row }">{{ money(row.amount) }}</template>

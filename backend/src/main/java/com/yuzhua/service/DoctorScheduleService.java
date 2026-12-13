@@ -61,6 +61,10 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     private int travelMinutes;
 
     public List<ScheduleVo> listBookable(Long doctorId, @Nullable LocalDate from, @Nullable Integer days) {
+        Doctor doctor = doctorMapper.selectById(doctorId);
+        if (doctor == null || doctor.getStatus() != EnableStatus.ENABLED || conditions.missingAccount(doctorId, false)) {
+            return List.of();
+        }
         LocalDate start = from == null ? LocalDate.now() : from;
         int span = days == null ? DEFAULT_BOOKABLE_DAYS : Math.max(1, Math.min(days, MAX_BOOKABLE_DAYS));
         List<DoctorSchedule> rows = list(Wrappers.<DoctorSchedule>lambdaQuery()
@@ -70,8 +74,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 .le(DoctorSchedule::getWorkDate, start.plusDays(span - 1L))
                 .orderByAsc(DoctorSchedule::getWorkDate)
                 .orderByAsc(DoctorSchedule::getPeriod));
-        Doctor doctor = doctorMapper.selectById(doctorId);
-        Map<Long, Doctor> doctorDict = doctor == null ? Map.of() : Map.of(Objects.requireNonNull(doctor.getId()), doctor);
+        Map<Long, Doctor> doctorDict = Map.of(doctorId, doctor);
         Map<Long, Department> deptDict = departmentsOf(doctorDict.values());
         Map<Long, BookingConditions.Terms> terms = new HashMap<>();
         return rows.stream().map(s -> toVo(s, doctorDict, deptDict, null, terms)).collect(Collectors.toList());
@@ -381,6 +384,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         if (requireDoctor(doctorId).getStatus() != EnableStatus.ENABLED) {
             throw new BizException("该医生处于停诊状态，请先在医生管理里恢复出诊再排班");
         }
+        conditions.requireAccount(doctorId);
     }
 
     private void checkSlotSanity(@Nullable LocalDate workDate, @Nullable LocalTime start, @Nullable LocalTime end) {
@@ -420,6 +424,8 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         Doctor d = s.getDoctorId() == null ? null : doctorDict.get(s.getDoctorId());
         Department dept = d == null || d.getDepartmentId() == null ? null : deptDict.get(d.getDepartmentId());
         var times = VisitTimes.window(s);
+        var site = s.getClinicId() == null ? null
+                : terms.computeIfAbsent(s.getClinicId(), id -> conditions.load(id, false));
         return new ScheduleVo(
                 Objects.requireNonNull(s.getId()),
                 Objects.requireNonNull(s.getDoctorId()),
@@ -440,7 +446,8 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 d == null ? null : d.getConsultationFee(),
                 d != null && d.getStatus() == EnableStatus.ENABLED,
                 refNum, times.cutoff(), times.open(), times.deadline(), s.getClinicCancelledAt(),
-                VisitTimes.now(), conditions.display(s, d, terms), s.getClinicId()
+                VisitTimes.now(), d == null || site == null ? null : BookingConditions.version(s, d, site),
+                s.getClinicId(), site == null ? null : site.address()
         );
     }
 

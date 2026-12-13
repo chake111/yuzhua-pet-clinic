@@ -35,6 +35,7 @@ public record ScheduleVo(
         @Nullable LocalDateTime clinicCancelledAt,
         LocalDateTime serverTime,
         @Nullable String conditionVersion,
-        @Nullable Long clinicId
+        @Nullable Long clinicId,
+        @Nullable String clinicAddress
 ) {
 }

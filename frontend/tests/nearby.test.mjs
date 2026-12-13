@@ -6,7 +6,7 @@ import {
 } from '../src/composables/nearby.ts'
 
 const point = { latitude: 31.1, longitude: 121.1 }
-const near = { ...point, id: 2, name: '北院', area: '北', status: 1 }
+const near = { ...point, id: 2, name: '北院', address: '北路', area: '北', status: 1 }
 const far = { ...point, latitude: 32, id: 1, name: '南院', area: '南', status: 1, address: '测试路' }
 clinics.value = [far, near, { ...near, id: 3, status: 0 }]
 
@@ -62,4 +62,23 @@ test('只传营业院区排序，地图只带目标坐标，远距确认允许�
   assert.equal(await confirmClinicDistance(far.id, 2), true)
   assert.equal(prompts, 3)
   delete globalThis.window
+})
+
+test('定位中可等待或手选院区，缺少地址时阻止提交', () => {
+  let finish
+  geo(fn => { finish = fn })
+  locate(true)
+  globalThis.window = { confirm: () => false }
+  try {
+    assert.equal(confirmClinicDistance(far.id), false)
+    assert.equal(mode.value, 'pending')
+    globalThis.window.confirm = () => true
+    assert.equal(confirmClinicDistance(404), false)
+    assert.equal(confirmClinicDistance(far.id), true)
+    finish({ coords: point })
+    assert.equal(clinicId.value, far.id)
+    assert.equal(mode.value, 'manual')
+  } finally {
+    delete globalThis.window
+  }
 })
