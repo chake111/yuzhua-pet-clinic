@@ -1,8 +1,6 @@
 import { nextTick } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
 import { BRAND } from '@/brand.ts'
-import ClientLayout from '@/layouts/ClientLayout.vue'
-import Home from '@/views/client/Home.vue'
 import { useAdminStore } from '@/stores/admin'
 import { useUserStore } from '@/stores/client'
 import { finishRouteProgress, handleRouteAfterEach, startRouteProgress } from '@/utils/routeProgress'
@@ -22,9 +20,9 @@ const routes: RouteRecordRaw[] = [
   { path: '/register', name: 'register', component: () => import('@/views/client/Register.vue'), meta: { title: '用户注册' } },
   {
     path: '/',
-    component: ClientLayout,
+    component: () => import('@/layouts/ClientLayout.vue'),
     children: [
-      { path: '', name: 'home', component: Home, meta: { title: '' } },
+      { path: '', name: 'home', component: () => import('@/views/client/Home.vue'), meta: { title: '' } },
       { path: 'doctors', name: 'doctors', component: () => import('@/views/client/DoctorList.vue'), meta: { title: '找医生' } },
       { path: 'doctor/:id', name: 'doctor', component: () => import('@/views/client/DoctorDetail.vue'), meta: { title: '医生详情' } },
       { path: 'book/:doctorId', name: 'book', component: () => import('@/views/client/Booking.vue'), meta: { auth: true, title: '预约挂号' } },
