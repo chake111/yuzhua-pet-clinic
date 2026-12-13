@@ -3,7 +3,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Close, Loading, PictureFilled, Plus } from '@element-plus/icons-vue'
 import { prepareImage, imageError } from '@/utils/imagePreprocess'
-import { uploadFile } from '@/api/common'
+import { uploadFile, type Purpose } from '@/api/common'
 import type { AuthKind } from '@/api/types'
 import { openImageViewer } from '@/utils/imageViewer'
 
@@ -13,6 +13,8 @@ const props = withDefaults(defineProps<{
   label?: string
   // 原因: /common/upload 不在 /admin 前缀下且同时接受双端 token，后台必须显式传入 'admin'
   kind?: AuthKind
+  purpose?: Purpose
+  clinicId?: number | null
 }>(), {
   modelValue: '',
   max: 6,
@@ -56,7 +58,7 @@ async function upload(row: Item) {
   try {
     const file = await prepareImage(row.file!)
     if (!items.value.includes(row)) return
-    const result = await uploadFile(file, props.kind)
+    const result = await uploadFile(file, props.kind, props.purpose, props.clinicId)
     if (!items.value.includes(row)) return
     row.url = result.url
     row.state = 'done'
@@ -106,7 +108,7 @@ const preview = (index: number) => openImageViewer(urls.value, index, { title: p
   <div class="img-up" @dragover.prevent @drop.prevent="add($event.dataTransfer?.files)">
     <div v-for="(row, i) in items" :key="urls[i]" class="thumb" :data-state="row.state">
       <button type="button" class="thumb-btn" aria-label="放大查看已上传的照片" @click="preview(i)">
-        <el-image :src="urls[i]" fit="cover" class="pic" alt="" loading="lazy">
+        <el-image :src="$imageUrl(urls[i])" fit="cover" class="pic" alt="" loading="lazy">
           <template #error>
             <div class="bad"><el-icon :size="16"><PictureFilled /></el-icon></div>
           </template>

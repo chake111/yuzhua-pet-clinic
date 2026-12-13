@@ -128,7 +128,7 @@ async function submit(): Promise<void> {
       <el-row :gutter="12">
         <el-col :xs="24" :sm="12">
           <el-form-item label="头像">
-            <ImageUpload @pending="uploading = $event" v-model="form.avatar" :max="1" label="宠物照片" />
+            <ImageUpload purpose="PET" @pending="uploading = $event" v-model="form.avatar" :max="1" label="宠物照片" />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12"><el-form-item label="昵称" prop="name"><el-input v-model="form.name" maxlength="20" /></el-form-item></el-col>

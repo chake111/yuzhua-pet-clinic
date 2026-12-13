@@ -150,7 +150,7 @@ onMounted(() => {
                          :key="id" :pet-id="session.petId" :session-id="id" />
         <LoadFailure v-if="!session && failed" @retry="load" />
         <ChatSkeleton v-else-if="!session && loading" shell kind="admin" />
-        <ConsultPanel v-else-if="session" :key="id" :revalidate="revalidate" :account="store.user?.id" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
+        <ConsultPanel v-else-if="session" :clinic-id="session.clinicId" :accepted="session.status === 1" :key="id" :revalidate="revalidate" :account="store.user?.id" :session-id="id" kind="admin" :closed="closed" peer-label="宠物主人"
                       :preview-owner="previewOwner" :fetch-messages="consultMessages" @status-changed="changed" />
         <EmptyState v-else description="找不到这个会话，或它不属于你">
           <router-link to="/admin/consult" custom v-slot="{ href, navigate }">
