@@ -18,4 +18,6 @@ import java.lang.annotation.Target;
 public @interface RequireRole {
 
     AdminRole[] value();
+
+    boolean allowClinicAdmin() default true;
 }

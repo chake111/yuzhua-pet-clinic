@@ -24,6 +24,9 @@ import java.util.Map;
 public class WsHandshakeInterceptor implements HandshakeInterceptor {
 
     public static final String ATTR_USER = "loginUser";
+    public static final String ATTR_WORKSPACE = "wsWorkspace";
+    @org.springframework.beans.factory.annotation.Autowired
+    private @Nullable WorkspaceRegistry spaces;
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
@@ -34,6 +37,18 @@ public class WsHandshakeInterceptor implements HandshakeInterceptor {
             response.setStatusCode(HttpStatus.BAD_REQUEST);
             log.debug("WebSocket 握手被拒：禁止在 query 参数中携带 token uri={}", request.getURI().getPath());
             return false;
+        }
+        if (spaces != null && spaces.enabled()) {
+            if (!(request instanceof org.springframework.http.server.ServletServerHttpRequest servlet)) {
+                response.setStatusCode(HttpStatus.UNAUTHORIZED);
+                return false;
+            }
+            Long workspace = spaces.resolve(servlet.getServletRequest());
+            if (workspace == null) {
+                response.setStatusCode(HttpStatus.UNAUTHORIZED);
+                return false;
+            }
+            attributes.put(ATTR_WORKSPACE, workspace);
         }
         return true;
     }
