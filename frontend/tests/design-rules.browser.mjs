@@ -545,11 +545,12 @@ async function verifyBooking() {
 }
 
 async function confirmAnotherBooking() {
+  page.once('dialog', dialog => {
+    assert.match(dialog.message(), /另约会新建订单/)
+    void dialog.accept()
+  })
   const another = page.getByRole('button', { name: '另约一次' })
   await another.click()
-  const box = page.getByRole('dialog', { name: '另约一次' })
-  await box.getByText(/另约会新建订单/).waitFor()
-  await box.getByRole('button', { name: '确定' }).click()
   await another.waitFor({ state: 'hidden' })
 }
 
