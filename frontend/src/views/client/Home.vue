@@ -93,7 +93,10 @@ onMounted(() => {
     <LoadFailure v-if="failed" @retry="load(false)" />
     <AppointmentChanges />
     <section class="hero">
-      <h1>为爱宠，找到合适的医生</h1>
+      <div class="hero-heading">
+        <h1>为爱宠，找到合适的医生</h1>
+        <ClinicPicker compact />
+      </div>
       <search>
         <form class="el-input el-input--large el-input-group el-input-group--append" @submit.prevent="submitSearch">
           <div class="el-input__wrapper">
@@ -136,7 +139,6 @@ onMounted(() => {
         </form>
       </search>
     </section>
-    <ClinicPicker />
 
     <h2 class="pc-section-title">
       就诊科室
@@ -210,7 +212,8 @@ onMounted(() => {
 /* A 方向：搜索、科室和医生沿同一阅读轴展开。 */
 .home { padding: 20px var(--page-margin) 32px; }
 .hero { color: var(--color-ink); animation: home-enter .3s var(--ease); }
-.hero h1 { margin: 0 0 16px; font-size: 23px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.hero-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 10px; }
+.hero h1 { flex: none; margin: 0; font-size: 23px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
 .hero :deep(.el-input__wrapper) { min-height: 48px; border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .hero :deep(.el-input-group__append) { padding-inline: 16px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .hero :deep(.el-input-group__append .el-button) { transition: transform .15s var(--ease); }
@@ -236,7 +239,7 @@ onMounted(() => {
   .hero { animation: none; }
   .dept, .quick a, .hero :deep(.el-input-group__append .el-button) { transition: none; }
 }
-@media (max-width: 359px) { .home { padding-inline: 16px; } .hero h1 { font-size: 21px; } }
+@media (max-width: 389px) { .hero h1 { font-size: clamp(18px, 5.6vw, 21px); } }
 .more { margin-left: auto; font-size: var(--font-label); font-weight: 400; }
 .doctors { display: grid; gap: 12px; }
 
