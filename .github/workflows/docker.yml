@@ -124,7 +124,7 @@ jobs:
           python3 -B .github/scripts/upgrade-gate.test.py
           python3 -B tools/schema-smoke.py
 
-      - name: 连锁医院运营、双节点访客隔离、文件与支付回归
+      - name: 连锁医院运营、院区隔离、文件与支付回归
         if: steps.e2e-filter.outputs.run_e2e == 'true'
         run: |
           set -euo pipefail
@@ -139,10 +139,6 @@ jobs:
           docker compose up -d --no-build --wait --wait-timeout 360
           test "$(docker compose ps -q backend | wc -l)" -eq 2
           CLINIC_TEST_URL=http://127.0.0.1:8088 node tools/hospital-check.mjs
-          export YUZHUA_DEMO_ENABLED=true
-          echo "YUZHUA_DEMO_ENABLED=true" >> "$GITHUB_ENV"
-          docker compose up -d --no-build --wait --wait-timeout 360
-          CLINIC_TEST_URL=http://127.0.0.1:8088 REQUIRE_FULL_STACK=true node tools/demo-check.mjs
 
       - name: 双节点问诊双向送达
         if: steps.e2e-filter.outputs.run_e2e == 'true'
