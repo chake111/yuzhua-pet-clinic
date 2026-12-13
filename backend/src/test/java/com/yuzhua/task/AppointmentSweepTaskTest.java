@@ -51,7 +51,8 @@ class AppointmentSweepTaskTest {
 
     @BeforeEach
     void setUp() {
-        task = new AppointmentSweepTask(appointmentService, schedulerLease, props);
+        task = new AppointmentSweepTask(appointmentService, schedulerLease, props,
+                org.mockito.Mockito.mock(com.yuzhua.service.PaymentRecovery.class));
         when(props.getScheduler()).thenReturn(schedulerConfig);
         when(schedulerConfig.getLeaseSeconds()).thenReturn(300L);
         taskLogger = (Logger) LoggerFactory.getLogger(AppointmentSweepTask.class);

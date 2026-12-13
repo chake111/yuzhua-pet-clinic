@@ -76,6 +76,33 @@ class PaymentGatewayTest {
         assertThrows(BizException.class, () -> gateway.verify("", null, form));
     }
 
+
+    @Test
+    void queryStartedBeforeDeadlineCannotReleaseOnAStaleUnpaidResponse() {
+        var store = org.mockito.Mockito.mock(PaymentStore.class);
+        var appointments = org.mockito.Mockito.mock(AppointmentService.class);
+        var ledger = org.mockito.Mockito.mock(AppointmentLedger.class);
+        var gateway = org.mockito.Mockito.mock(PaymentGateway.class);
+        var service = new PaymentService(store, appointments, ledger, List.of(gateway),
+                new CheckoutChannel(List.of(gateway), "AUTO"));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "enabled", true);
+        var expiry = LocalDateTime.parse("2026-12-12T09:20:45");
+        var order = new PaymentVo("P1", 1L, "MOCK", "PENDING", BigDecimal.ONE, null, expiry, null);
+        var now = new java.util.concurrent.atomic.AtomicReference<>(expiry.minusSeconds(1));
+        org.mockito.Mockito.when(ledger.now()).thenAnswer(inv -> now.get());
+        org.mockito.Mockito.when(store.read("P1")).thenReturn(order);
+        org.mockito.Mockito.when(gateway.channel()).thenReturn("MOCK");
+        org.mockito.Mockito.when(gateway.enabled()).thenReturn(true);
+        org.mockito.Mockito.when(gateway.query(order)).thenAnswer(inv -> {
+            now.set(expiry.plusSeconds(1));
+            return null;
+        });
+        service.reconcile("P1");
+        org.mockito.Mockito.verify(store).checked(order, false);
+        service.reconcile("P1");
+        org.mockito.Mockito.verify(store).checked(order, true);
+    }
+
     @Test
     void qrIsRenderedLocallyAndDoesNotEchoMarkup() {
         var order = new PaymentVo("P1", 1L, "ALIPAY", "PENDING", BigDecimal.ONE, "https://example.invalid/qr",

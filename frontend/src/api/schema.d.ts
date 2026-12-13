@@ -1411,6 +1411,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/client/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 创建或恢复本次支付 */
+        post: operations["clientPaymentStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/client/payments/{payNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询本人支付及原路退款状态 */
+        get: operations["clientPaymentQuery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/client/pet": {
         parameters: {
             query?: never;
@@ -1560,6 +1594,23 @@ export interface paths {
         put?: never;
         /** 申请临时图片上传签名 */
         post: operations["commonFilePresign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/callback/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 渠道异步通知，按渠道验签并核对订单金额 */
+        post: operations["paymentCallback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2378,6 +2429,23 @@ export interface components {
          * @enum {integer}
          */
         PayStatus: 0 | 1 | 2;
+        PaymentForm: {
+            /** Format: int64 */
+            appointmentId: number;
+            channel: string;
+        };
+        PaymentVo: {
+            amount: number;
+            /** Format: int64 */
+            appointmentId: number;
+            channel: string;
+            checkoutUrl?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            payNo: string;
+            refundStatus?: string;
+            status: string;
+        };
         PeriodTemplate: {
             /** Format: time-local */
             endTime: string;
@@ -2705,6 +2773,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["PageResultUserVo"];
+            msg: string;
+        };
+        ResultPaymentVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["PaymentVo"];
             msg: string;
         };
         ResultPetVo: {
@@ -5198,6 +5272,52 @@ export interface operations {
             };
         };
     };
+    clientPaymentStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPaymentVo"];
+                };
+            };
+        };
+    };
+    clientPaymentQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultPaymentVo"];
+                };
+            };
+        };
+    };
     clientPetList: {
         parameters: {
             query?: never;
@@ -5453,6 +5573,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultPresignedUploadVo"];
+                };
+            };
+        };
+    };
+    paymentCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
         };
