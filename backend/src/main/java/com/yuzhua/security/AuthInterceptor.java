@@ -79,7 +79,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
 
         if (user.getWorkspaceId() != ClinicContext.workspaceId()) {
-            reject(response, 401, "体验空间已变化，请重新选择身份");
+            reject(response, 401, "登录已失效，请重新登录");
             return false;
         }
         if (!accountGuard.active(user)) {

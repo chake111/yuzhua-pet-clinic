@@ -4,6 +4,7 @@ import com.yuzhua.common.BizException;
 import com.yuzhua.entity.Appointment;
 import com.yuzhua.entity.ConsultMessage;
 import com.yuzhua.entity.ConsultSession;
+import com.yuzhua.mapper.AdminUserMapper;
 import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.vo.ReferralSummaryVo;
@@ -23,13 +24,10 @@ public class ConsultReferralService {
     private final JdbcTemplate jdbc;
 
     boolean reachable(@Nullable Long doctor) {
-        Integer count = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM doctor d JOIN admin_user u
-                ON u.workspace_id=d.workspace_id AND u.doctor_id=d.id
-                WHERE d.workspace_id=? AND d.id=? AND d.deleted=0 AND d.status=1
-                AND u.deleted=0 AND u.status=1 AND u.role='DOCTOR'
-                """, Integer.class, ClinicContext.workspaceId(), doctor);
-        return count != null && count > 0;
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM doctor d WHERE d.workspace_id=? AND d.id=? AND d.deleted=0 AND d.status=1
+                AND %s)
+                """.formatted(AdminUserMapper.DOCTOR_ACCOUNT), Boolean.class, ClinicContext.workspaceId(), doctor));
     }
 
     void recommend(ConsultSession session, ConsultMessage message, Long serviceItemId) {

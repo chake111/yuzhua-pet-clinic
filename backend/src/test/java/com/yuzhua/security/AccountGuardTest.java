@@ -34,7 +34,7 @@ class AccountGuardTest {
     private static AccountGuard guard(SysUser user, AdminUser admin) {
         return new AccountGuard(
                 mapper(SysUserMapper.class, name -> user),
-                mapper(AdminUserMapper.class, name -> admin));
+                mapper(AdminUserMapper.class, name -> "activeDoctorAtClinic".equals(name) ? Boolean.TRUE : admin));
     }
 
     private static LoginUser client(Integer tokenVersion) {
@@ -74,6 +74,13 @@ class AccountGuardTest {
         a.setRole(AdminRole.DOCTOR);
         a.setDoctorId(doctorId);
         return a;
+    }
+
+    @Test
+    void rejectNonHospitalTokenEvenWhenAccountAndVersionMatch() {
+        LoginUser user = client(1);
+        user.setWorkspaceId(2);
+        assertFalse(guard(dbUser(EnableStatus.ENABLED, 1), null).active(user));
     }
 
     @Test

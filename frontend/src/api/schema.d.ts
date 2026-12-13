@@ -1634,57 +1634,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/demo/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 关闭原空间并创建新的演示数据 */
-        post: operations["demoReset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/demo/session": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 签发本空间指定角色的登录凭证 */
-        post: operations["demoSession"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/demo/workspaces": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 建立或恢复本浏览器体验空间 */
-        post: operations["demoWorkspace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/payment/callback/{channel}": {
         parameters: {
             query?: never;
@@ -2936,12 +2885,6 @@ export interface components {
             data: components["schemas"]["UserVo"];
             msg: string;
         };
-        ResultWorkspace: {
-            /** Format: int32 */
-            code: number;
-            data: components["schemas"]["Workspace"];
-            msg: string;
-        };
         ReviewForm: {
             /** Format: int64 */
             appointmentId: number;
@@ -3103,12 +3046,6 @@ export interface components {
         Services: {
             itemIds: number[];
         };
-        Session: {
-            /** Format: int64 */
-            clinicId?: number;
-            /** @enum {string} */
-            role: "OWNER" | "DOCTOR" | "CLINIC_ADMIN" | "HQ_ADMIN";
-        };
         SessionFrame: {
             message?: components["schemas"]["ConsultMessageVo"];
             /** Format: int64 */
@@ -3177,11 +3114,6 @@ export interface components {
             remark?: string;
             status?: components["schemas"]["EnableStatus"];
             username: string;
-        };
-        Workspace: {
-            enabled: boolean;
-            /** Format: int64 */
-            id: number;
         };
     };
     responses: never;
@@ -5741,70 +5673,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultPresignedUploadVo"];
-                };
-            };
-        };
-    };
-    demoReset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultWorkspace"];
-                };
-            };
-        };
-    };
-    demoSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Session"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultLoginVo"];
-                };
-            };
-        };
-    };
-    demoWorkspace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ResultWorkspace"];
                 };
             };
         };

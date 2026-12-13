@@ -3114,22 +3114,6 @@
         "required" : [ "code", "data", "msg" ],
         "type" : "object"
       },
-      "ResultWorkspace" : {
-        "properties" : {
-          "code" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/Workspace"
-          },
-          "msg" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "code", "data", "msg" ],
-        "type" : "object"
-      },
       "ReviewForm" : {
         "properties" : {
           "appointmentId" : {
@@ -3514,20 +3498,6 @@
         "required" : [ "itemIds" ],
         "type" : "object"
       },
-      "Session" : {
-        "properties" : {
-          "clinicId" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
-          "role" : {
-            "enum" : [ "OWNER", "DOCTOR", "CLINIC_ADMIN", "HQ_ADMIN" ],
-            "type" : "string"
-          }
-        },
-        "required" : [ "role" ],
-        "type" : "object"
-      },
       "SessionFrame" : {
         "properties" : {
           "message" : {
@@ -3697,19 +3667,6 @@
           }
         },
         "required" : [ "id", "username" ],
-        "type" : "object"
-      },
-      "Workspace" : {
-        "properties" : {
-          "enabled" : {
-            "type" : "boolean"
-          },
-          "id" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        },
-        "required" : [ "enabled", "id" ],
         "type" : "object"
       }
     }
@@ -7541,73 +7498,6 @@
         },
         "summary" : "申请临时图片上传签名",
         "tags" : [ "file-controller" ]
-      }
-    },
-    "/demo/reset" : {
-      "post" : {
-        "operationId" : "demoReset",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultWorkspace"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "关闭原空间并创建新的演示数据",
-        "tags" : [ "demo-controller" ]
-      }
-    },
-    "/demo/session" : {
-      "post" : {
-        "operationId" : "demoSession",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/Session"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultLoginVo"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "签发本空间指定角色的登录凭证",
-        "tags" : [ "demo-controller" ]
-      }
-    },
-    "/demo/workspaces" : {
-      "post" : {
-        "operationId" : "demoWorkspace",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultWorkspace"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "建立或恢复本浏览器体验空间",
-        "tags" : [ "demo-controller" ]
       }
     },
     "/payment/callback/{channel}" : {
