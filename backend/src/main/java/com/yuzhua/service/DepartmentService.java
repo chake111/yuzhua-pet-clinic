@@ -40,7 +40,24 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
 
     private static final int DEFAULT_SORT = 99;
 
+    private @Nullable DepartmentCache cache;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void enableCache(DepartmentCache cache) {
+        this.cache = cache;
+    }
+
+    private void changed() {
+        if (cache != null) {
+            cache.evict();
+        }
+    }
+
     public List<DepartmentVo> listEnabled() {
+        return cache == null ? queryEnabled() : cache.enabled(this::queryEnabled);
+    }
+
+    private List<DepartmentVo> queryEnabled() {
         return list(Wrappers.<Department>lambdaQuery()
                 .eq(Department::getStatus, EnableStatus.ENABLED)
                 .orderByAsc(Department::getSort)
@@ -79,6 +96,7 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         d.setSort(form.sort() == null ? DEFAULT_SORT : form.sort());
         d.setStatus(form.status() == null ? EnableStatus.ENABLED : form.status());
         save(d);
+        changed();
         return toVo(d);
     }
 
@@ -109,6 +127,7 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         row.setSort(form.sort());
         row.setStatus(form.status());
         updateById(row);
+        changed();
     }
 
     /**
@@ -132,6 +151,7 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
             throw new BizException("科室已有业务记录，请使用停用保留档案");
         }
         removeById(id);
+        changed();
     }
 
     /** 停用科室从启用列表下架，关联医生和既有诊疗记录继续保留原科室归属。 */
@@ -142,6 +162,7 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         update(Wrappers.<Department>lambdaUpdate()
                 .set(Department::getStatus, status)
                 .eq(Department::getId, id));
+        changed();
     }
 
     public Department require(Long id) {
