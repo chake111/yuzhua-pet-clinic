@@ -96,20 +96,20 @@ onBeforeUnmount(() => {
     <div class="pc-card schedule-list" :aria-busy="loader.loading.value">
       <header class="list-heading">
         <h2>出诊安排</h2>
-        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 个时段<span v-if="total > q.pageSize"> · 本页 {{ rows.length }} 个</span></span>
       </header>
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
         <div v-for="i in 4" :key="i" class="sk-day">
           <div class="sk-stack sk-day-head">
-            <span class="sk sk-line sk-day-date" />
-            <span class="sk sk-line-sm sk-day-week" />
+            <el-skeleton-item class="sk sk-line sk-day-date" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-day-week" />
           </div>
           <div class="sk-row sk-day-slot">
-            <span class="sk sk-line sk-w-45" />
-            <span class="sk sk-line-sm sk-w-25" />
-            <span class="sk sk-pill sk-day-chip" />
+            <el-skeleton-item class="sk sk-line sk-w-45" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
+            <el-skeleton-item class="sk sk-pill sk-day-chip" />
           </div>
         </div>
       </div>

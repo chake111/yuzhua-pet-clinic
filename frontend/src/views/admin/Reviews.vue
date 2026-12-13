@@ -141,7 +141,7 @@ onMounted(() => {
   }
   void load()
 })
-const closeOpen = useDialogDirtyGuard(open, () => reply.value)
+const closeOpen = useDialogDirtyGuard(open, () => [editing.value?.id, reply.value])
 </script>
 
 <template>
@@ -161,7 +161,7 @@ const closeOpen = useDialogDirtyGuard(open, () => reply.value)
 
     <div class="admin-list-summary">
       <b>评价列表</b>
-      <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+      <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
       <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
     </div>
 
@@ -171,17 +171,17 @@ const closeOpen = useDialogDirtyGuard(open, () => reply.value)
       <template v-else-if="phase === 'initial'">
         <div v-for="i in 4" :key="i" class="pc-card sk-card sk-rev" aria-hidden="true">
           <div class="sk-row">
-            <span class="sk sk-circle sk-rev-ava" />
+            <el-skeleton-item variant="circle" class="sk sk-circle sk-rev-ava" />
             <div class="sk-stack sk-grow">
-              <span class="sk sk-line sk-w-25" />
-              <span class="sk sk-line-sm sk-w-65" />
+              <el-skeleton-item class="sk sk-line sk-w-25" />
+              <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
             </div>
-            <span class="sk sk-rev-score" />
+            <el-skeleton-item class="sk sk-rev-score" />
           </div>
-          <span class="sk sk-line sk-w-85" />
-          <span class="sk sk-line sk-w-50" />
+          <el-skeleton-item class="sk sk-line sk-w-85" />
+          <el-skeleton-item class="sk sk-line sk-w-50" />
           <div class="sk-row">
-            <span class="sk sk-rev-btn" />
+            <el-skeleton-item class="sk sk-rev-btn" />
           </div>
         </div>
       </template>

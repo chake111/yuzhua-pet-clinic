@@ -176,7 +176,7 @@ async function del(row: NoticeVo): Promise<void> {
 }
 
 onMounted(() => { void load() })
-const closeOpen = useDialogDirtyGuard(open, () => form.value)
+const closeOpen = useDialogDirtyGuard(open, () => [editing.value?.id, form.value])
 </script>
 
 <template>
@@ -199,7 +199,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
     <div class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-notices-summary" :aria-busy="loader.loading.value">
       <div id="admin-notices-summary" class="admin-list-summary">
         <b>公告科普</b>
-        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
       <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
@@ -208,7 +208,7 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有内容' : ''">
           <template #empty>
             <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
-              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+              <el-skeleton-item v-for="i in 6" :key="i" class="sk sk-table-row" />
             </div>
             <span v-else-if="phase === 'empty'">还没有内容</span>
           </template>

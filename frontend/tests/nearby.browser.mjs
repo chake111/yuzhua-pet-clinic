@@ -279,7 +279,7 @@ try {
 
   await page.goto(base + '/doctors?referralId=6&petId=7&serviceItemId=8')
   await page.getByRole('link', { name: doctor.name }).click()
-  const map = await page.getByRole('link', { name: /地图/ }).getAttribute('href')
+  const map = await page.getByRole('link', { name: '查看地图' }).getAttribute('href')
   assert.equal(new URL(map).searchParams.get('name'), '北院（请勿前往）')
   assert.equal(new URL(map).searchParams.get('position'), '121.2215,31.1245')
   const booking = await page.getByRole('link', { name: '立即挂号' }).getAttribute('href')
@@ -293,6 +293,8 @@ try {
   }, desk)
   await page.goto(base + '/admin/appointment/9')
   await page.getByText('13900009001').waitFor()
+  await page.getByText(/本场已停诊/).waitFor()
+  assert.equal(await page.getByRole('button', { name: /到院报到|开始接诊|取消预约单/ }).count(), 0)
   assert.equal(await page.getByText(/私有病情|病历管理|问诊记录/).count(), 0)
   for (const path of ['/admin/records', '/admin/consult-records']) {
     const appointments = page.waitForResponse('**/api/admin/appointment/page?*')

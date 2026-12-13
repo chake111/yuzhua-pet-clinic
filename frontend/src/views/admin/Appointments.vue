@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ClinicOperations from './ClinicOperations.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { type LocationQueryRaw, type LocationQueryValue, useRoute, useRouter } from 'vue-router'
@@ -152,7 +153,7 @@ const dayTag = (date: string): string => {
   const label = dayLabel(date)
   return label === '今天' || label === '明天' ? label : ''
 }
-const waiting = (row: AppointmentVo): boolean => row.status === 0 && row.payStatus === 1
+const waiting = (row: AppointmentVo): boolean => row.status === 0 && row.payStatus === 1 && !row.handoverPending
 const canAccept = (row: AppointmentVo): boolean => waiting(row) && !!row.checkedInAt
 const canCheckIn = (row: AppointmentVo): boolean => waiting(row) && !row.checkedInAt
 const isTodayOnly = (): boolean => route.query.day === today()
@@ -236,6 +237,7 @@ onMounted(() => {
 
 <template>
   <div class="page">
+    <ClinicOperations v-if="store.isAdmin" @changed="load" />
     <div class="pc-card filter">
       <el-input v-model="keyword" clearable placeholder="订单号、宠物或主人" class="w150" @clear="search" @keyup.enter="search" />
       <el-segmented v-if="store.isDoctor && (q.status ?? 0) <= 2" :model-value="q.status ?? -1" aria-label="接诊状态"
@@ -268,14 +270,14 @@ onMounted(() => {
     <div v-else-if="store.isDoctor" class="pc-card appt-card" :aria-busy="loading">
       <div class="list-head">
         <h2>接诊清单</h2>
-        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else>共 {{ total }} 单<span v-if="total > q.pageSize"> · 本页 {{ rows.length }} 单</span></span>
       </div>
       <div v-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
         <div v-for="i in 3" :key="i" class="pc-card sk-card">
-          <div class="sk-row"><span class="sk sk-line-lg sk-w-25" /><span class="sk sk-line sk-w-45" /></div>
-          <span class="sk sk-line-sm sk-w-65" />
-          <span class="sk sk-line-sm sk-w-85" />
+          <div class="sk-row"><el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-25" /><el-skeleton-item class="sk sk-line sk-w-45" /></div>
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-85" />
         </div>
       </div>
       <div v-else :class="{ 'pc-refreshing': phase === 'refreshing' }">
@@ -295,11 +297,13 @@ onMounted(() => {
               <div class="headline">
                 <b class="pet">{{ row.petName }}</b>
                 <span class="pc-muted">{{ row.petSpecies }}<template v-if="row.petBreed"> · {{ row.petBreed }}</template></span>
-                <StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip>
+                <StatusChip v-if="row.handoverPending" tone="warning">停诊待交接</StatusChip><StatusChip v-else :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip>
                 <!-- 原因: 已支付是默认态，仅在未支付或已退款时渲染胶囊以突出异常状态 -->
-                <StatusChip v-if="row.payStatus !== 1" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
+                <StatusChip v-if="row.refundStatus">{{ row.refundStatus === 'MANUAL' ? '退款待核实' : row.refundStatus === 'PENDING' ? '退款中' : '已退款' }}</StatusChip>
+                <StatusChip v-else-if="row.payStatus !== 1" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
               </div>
               <div class="meta">
+                <span v-if="row.serviceName">{{ row.serviceName }}</span>
                 <span>主人 {{ row.userNickname || '—' }}</span>
                 <span>{{ text(CONSULT_TYPE, row.consultType) }}</span>
                 <span class="order" :title="`预约单号 ${row.orderNo}`">单号 {{ row.orderNo }}</span>
@@ -323,8 +327,7 @@ onMounted(() => {
               <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
                 <el-button tag="a" :href="href" link @click="navigate">详情</el-button>
               </router-link>
-              <el-button v-if="canCheckIn(row)" link type="primary" size="small" :disabled="actingId === row.id" @click="doCheckIn(row)">报到</el-button>
-            <el-button v-if="row.status === 0" link type="danger" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
+              <el-button v-if="row.status === 0 && !row.handoverPending" link type="danger" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
             </div>
           </article>
         </section>
@@ -339,10 +342,10 @@ onMounted(() => {
     </div>
 
     <div v-else class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-appointments-summary" :aria-busy="loading">
-      <div id="admin-appointments-summary" class="admin-list-summary"><b>预约列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <div id="admin-appointments-summary" class="admin-list-summary"><b>预约列表</b><el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" row-key="id" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
-          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><el-skeleton-item v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
           <span v-else-if="phase === 'empty'">没有符合条件的预约单</span>
         </template>
         <el-table-column label="宠物 / 预约单号" min-width="190">
@@ -352,7 +355,7 @@ onMounted(() => {
           <template #default="{ row }"><div class="cell-stack"><span>{{ row.userNickname }}</span><span class="pc-muted">{{ row.userPhone }}</span></div></template>
         </el-table-column>
         <el-table-column label="医生 / 科室" min-width="120">
-          <template #default="{ row }"><div class="cell-stack"><span>{{ row.doctorName }}</span><span class="pc-muted">{{ row.departmentName }}</span></div></template>
+          <template #default="{ row }"><div class="cell-stack"><span>{{ row.doctorName }}</span><span class="pc-muted">{{ row.departmentName }}</span><small>{{ row.serviceName }}</small></div></template>
         </el-table-column>
         <el-table-column label="就诊时间" min-width="168">
           <template #default="{ row }">
@@ -361,17 +364,18 @@ onMounted(() => {
           </template>
         </el-table-column>
         <el-table-column label="状态 / 支付" min-width="112">
-          <template #default="{ row }"><div class="cell-stack"><StatusChip :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip><StatusChip :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip><small v-if="row.checkedInAt">已报到</small><small v-if="row.refundStatus === 'MANUAL'">退款需人工核实</small><small v-else-if="row.refundStatus === 'PENDING'">退款中</small></div></template>
+          <template #default="{ row }"><div class="cell-stack"><StatusChip v-if="row.handoverPending" tone="warning">停诊待交接</StatusChip><StatusChip v-else :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip><StatusChip v-if="row.payStatus === 0 && row.refundStatus">预约未生效</StatusChip><StatusChip v-else :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip><small v-if="row.checkedInAt">已报到</small><small v-if="row.refundStatus === 'REFUNDED' && row.payStatus === 0">已退款</small><small v-else-if="row.refundStatus === 'MANUAL'">退款需人工核实</small><small v-else-if="row.refundStatus === 'PENDING'">退款中</small></div></template>
         </el-table-column>
         <el-table-column label="金额" width="96" align="right">
           <template #default="{ row }">{{ money(row.amount) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="176" fixed="right">
+        <el-table-column label="操作" width="192" fixed="right">
           <template #default="{ row }">
             <router-link :to="detailLocation(row as AppointmentVo)" custom v-slot="{ href, navigate }">
               <el-button tag="a" :href="href" link type="primary" size="small" @click="navigate">详情</el-button>
             </router-link>
-            <el-button v-if="row.status === 0" link type="danger" size="small" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
+            <el-button v-if="canCheckIn(row as AppointmentVo)" link type="primary" size="small" :disabled="actingId === row.id" @click="doCheckIn(row as AppointmentVo)">报到</el-button>
+            <el-button v-if="row.status === 0 && !row.handoverPending" link type="danger" size="small" :disabled="actingId === row.id" @click="doCancel(row as AppointmentVo)">取消</el-button>
           </template>
         </el-table-column>
       </el-table>

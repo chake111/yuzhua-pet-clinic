@@ -75,7 +75,7 @@ const saveState = computed(() => {
 const imgs = computed(() => (order.value?.images || '').split(',').filter(Boolean))
 // 原因: 后端白名单仅允许已接诊(1)与已完成(2)写病历，按钮显隐与该状态对齐
 const canRecord = computed(() => order.value?.status === 1 || order.value?.status === 2)
-const waiting = computed(() => order.value?.status === 0 && order.value?.payStatus === 1)
+const waiting = computed(() => order.value?.status === 0 && order.value?.payStatus === 1 && !order.value.handoverPending)
 const canAccept = computed(() => waiting.value && !!order.value?.checkedInAt)
 
 async function load(): Promise<void> {
@@ -287,30 +287,30 @@ onBeforeUnmount(() => {
     <div v-else-if="phase === 'initial'" class="record-sheet sk-sheet" aria-hidden="true">
       <div class="sheet-heading">
         <div class="sk-stack sk-head-col">
-          <span class="sk sk-sheet-title" />
-          <span class="sk sk-line-sm sk-w-45" />
+          <el-skeleton-item class="sk sk-sheet-title" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-45" />
         </div>
         <div class="sk-stack sk-meta-col">
-          <span class="sk sk-pill sk-status-pill" />
-          <span class="sk sk-line-sm sk-meta-line" />
+          <el-skeleton-item class="sk sk-pill sk-status-pill" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-meta-line" />
         </div>
       </div>
       <div class="patient-line">
-        <span class="sk sk-line-lg sk-patient-name" />
-        <span class="sk sk-line-sm sk-patient-sub" />
+        <el-skeleton-item variant="h3" class="sk sk-line-lg sk-patient-name" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-patient-sub" />
       </div>
       <div v-for="i in 4" :key="i" class="record-section">
-        <span class="sk sk-line sk-sec-label" />
+        <el-skeleton-item class="sk sk-line sk-sec-label" />
         <div class="sk-stack">
-          <span class="sk sk-line-sm sk-w-25" />
-          <span class="sk sk-field-box" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
+          <el-skeleton-item class="sk sk-field-box" />
         </div>
       </div>
       <div class="record-toolbar">
-        <span class="sk sk-line-sm sk-save-line" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-save-line" />
         <div class="rec-ops">
-          <span class="sk sk-op-btn" />
-          <span class="sk sk-op-btn" />
+          <el-skeleton-item class="sk sk-op-btn" />
+          <el-skeleton-item class="sk sk-op-btn" />
         </div>
       </div>
     </div>
@@ -318,13 +318,14 @@ onBeforeUnmount(() => {
       <header class="sheet-heading">
         <div>
           <h1>门诊病历</h1>
-          <p class="sheet-subtitle">{{ order.departmentName }} · {{ order.doctorName }}医生</p>
+          <p class="sheet-subtitle">{{ order.departmentName }} · {{ order.doctorName }}医生 <span v-if="order.serviceName">· {{ order.serviceName }}</span></p>
         </div>
         <div class="visit-meta">
           <StatusChip :tone="tagType(APPT_STATUS, order.status)">{{ text(APPT_STATUS, order.status) }}</StatusChip>
           <p>{{ toDate(order.appointmentDate) }} · {{ text(PERIOD, order.period) }} {{ order.startTime?.slice(0, 5) }} · {{ order.queueNo }} 号</p>
         </div>
       </header>
+      <p v-if="order.handoverPending" role="status">停诊待交接，请与前台核对本次就诊安排。</p>
       <div class="patient-line">
         <b>{{ order.petName || '未命名宠物' }}</b>
         <span>{{ order.petSpecies }} · {{ order.petBreed || '品种未填' }}</span>
@@ -405,7 +406,7 @@ onBeforeUnmount(() => {
           <router-link v-if="recordId && !dirty" :to="'/admin/record/' + recordId + '?print=1'" target="_blank" rel="noopener">打印病历</router-link>
           <el-button v-if="waiting && !order.checkedInAt" type="primary" :loading="busy" @click="doCheckIn">到院报到</el-button>
           <el-button v-if="canAccept"  type="primary" :loading="action === 'accept'" :disabled="uploadPending || busy" @click="doAccept">开始接诊</el-button>
-          <el-button v-else-if="order.status === 0" disabled>预约未支付</el-button>
+          <el-button v-else-if="order.status === 0 && order.payStatus === 0" disabled>预约未支付</el-button>
           <el-button v-if="order.status === 1" :disabled="uploadPending || busy" @click="finishOpen = true">结束就诊</el-button>
           <el-button v-if="canRecord" title="Ctrl / Cmd + S 保存" aria-keyshortcuts="Control+s Meta+s" type="primary" :loading="action === 'save'" :disabled="uploadPending || busy || (saved && !dirty)" @click="save">保存病历</el-button>
         </div>

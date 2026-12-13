@@ -79,10 +79,21 @@ const matrix = ref(false)
 const canStop = (row: ScheduleVo) => row.status === 1
 const selected = ref<ScheduleVo[]>([])
 const week = computed(() => Array.from({ length: 7 }, (_, i) => addClinicDays(appliedRange[0] || clinicToday(), i)))
-const doctorsInView = computed(() => [...new Set(rows.value.map(row => row.doctorId))])
-function slotsFor(doctor: number | undefined, day: string) {
-  return rows.value.filter(row => row.doctorId === doctor && row.workDate === day)
-}
+const doctorsInView = computed(() => {
+  const byDoctor = new Map<ScheduleVo['doctorId'], { name: ScheduleVo['doctorName']; days: Record<string, ScheduleVo[]> }>()
+  for (const slot of rows.value) {
+    if (!slot.workDate) continue
+    let doctor = byDoctor.get(slot.doctorId)
+    if (!doctor) {
+      doctor = { name: slot.doctorName, days: {} }
+      byDoctor.set(slot.doctorId, doctor)
+    }
+    const slots = doctor.days[slot.workDate] ?? []
+    slots.push(slot)
+    doctor.days[slot.workDate] = slots
+  }
+  return [...byDoctor.values()]
+})
 const shortcuts = [
   { text: '今天', value: (): [Date, Date] => { const d = clinicDateToLocalDate(clinicToday()); return [d, d] } },
   { text: '未来 7 天', value: (): [Date, Date] => { const t = clinicToday(); return [clinicDateToLocalDate(t), clinicDateToLocalDate(addClinicDays(t, 6))] } }
@@ -340,9 +351,9 @@ async function stopVisits(row: ScheduleVo): Promise<void> {
   if (busy.value || row.clinicCancelledAt) return
   const result = await ElMessageBox.prompt(
     (row.doctorName || '医生') + ' · ' + row.workDate + ' ' + text(PERIOD, row.period) +
-    '。本次停诊会关闭未支付预约，已付待诊单将原路退款。接诊中的预约需人工处理，停诊后无法恢复放号。',
+    '。未付款的预约将关闭，已付款且未报到的预约将原路退款。已报到或正在接诊的预约由前台交接。停诊后无法恢复放号。',
     '整场停诊并退款',
-    { inputPlaceholder: '请填写患者可见的停诊原因', inputPattern: /^(?=.{1,200}$).*\S.*$/, inputErrorMessage: '请填写 1 至 200 字的原因',
+    { inputPlaceholder: '请填写宠主可见的停诊原因', inputPattern: /^(?=.{1,200}$).*\S.*$/, inputErrorMessage: '请填写 1 至 200 字的原因',
       confirmButtonText: '确认停诊', cancelButtonText: '保持排班', type: 'warning' }
   ).catch(() => null)
   if (!result) return
@@ -352,7 +363,7 @@ async function stopVisits(row: ScheduleVo): Promise<void> {
     const list = (ids?: number[]) => ids?.length ? ids.join('、') : '无'
     await load()
     await ElMessageBox.alert('未付关闭单号 ' + list(affected.closed) + '。发起退款单号 ' + list(affected.refunded)
-      + '。接诊中，需人工处理的单号 ' + list(affected.manual) + '。', '停诊处理结果')
+      + '。请在预约管理的「停诊处理」中交接，预约编号 ' + list(affected.manual) + '。', '停诊处理结果')
   } finally {
     busy.value = false
   }
@@ -393,7 +404,7 @@ onMounted(() => {
     .catch(() => {})
   void load()
 })
-const closeEditOpen = useDialogDirtyGuard(editOpen, () => form)
+const closeEditOpen = useDialogDirtyGuard(editOpen, () => [editing.value?.id, form])
 const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
 </script>
 
@@ -423,23 +434,20 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-schedules-summary" :aria-busy="loading">
-      <div id="admin-schedules-summary" class="admin-list-summary"><b>排班时段</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 个</span></div>
-      <table v-if="matrix" class="week-grid">
-        <thead><tr><th>医生</th><th v-for="date in week" :key="date">{{ date.slice(5) }}</th></tr></thead>
-        <tbody>
-          <tr v-for="doctor in doctorsInView" :key="doctor">
-            <th>{{ rows.find(r => r.doctorId === doctor)?.doctorName }}</th>
-            <td v-for="date in week" :key="date">
-              <el-button v-for="slot in slotsFor(doctor, date)" :key="slot.id" link @click="openEdit(slot)">
-                {{ text(PERIOD, slot.period) }} {{ slot.status === 1 ? '余' + slot.remainNum : slot.clinicCancelledAt ? '已停诊' : '暂停放号' }}
-              </el-button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div id="admin-schedules-summary" class="admin-list-summary"><b>排班时段</b><el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 个</span></div>
+      <el-table v-if="matrix" class="week-grid" :data="doctorsInView">
+        <el-table-column prop="name" label="医生" align="center" min-width="96" />
+        <el-table-column v-for="date in week" :key="date" :label="date.slice(5)" align="center" min-width="110">
+          <template #default="{ row }">
+            <el-button v-for="slot in row.days[date]" :key="slot.id" link @click="openEdit(slot)">
+              {{ text(PERIOD, slot.period) }} {{ slot.status === 1 ? '余' + slot.remainNum : slot.clinicCancelledAt ? '已停诊' : '暂停放号' }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
       <el-table v-else :data="rows" @selection-change="selected = $event"  :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
-          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><el-skeleton-item v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
           <span v-else-if="phase === 'empty'">该区间还没有排班</span>
         </template>
         <el-table-column type="selection" width="38" :selectable="canStop" />
@@ -587,8 +595,6 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
 </template>
 
 <style scoped>
-.week-grid { width: 100%; border-collapse: collapse; }
-.week-grid :is(td, th) { border-bottom: 1px solid var(--color-hairline); text-align: center; padding: 12px 4px; }
 .week-grid .el-button { display: block; margin: 6px auto; }
 .sp { flex: 1; }
 .w90 { width: 90px; }

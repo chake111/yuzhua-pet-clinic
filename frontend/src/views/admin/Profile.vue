@@ -37,14 +37,14 @@ onMounted(() => { void load() })
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-card" aria-hidden="true">
         <div class="sk-row">
-          <span class="sk sk-circle sk-profile-ava" />
+          <el-skeleton-item variant="circle" class="sk sk-circle sk-profile-ava" />
           <div class="sk-stack sk-grow">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-line-sm sk-w-25" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
           </div>
         </div>
         <div class="sk-desc-grid">
-          <span v-for="i in (store.isDoctor ? 6 : 4)" :key="i" class="sk sk-desc-cell" />
+          <el-skeleton-item v-for="i in (store.isDoctor ? 6 : 4)" :key="i" class="sk sk-desc-cell" />
         </div>
       </div>
       <template v-else>

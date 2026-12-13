@@ -106,7 +106,7 @@ async function del(row: DepartmentVo): Promise<void> {
 }
 
 onMounted(() => { void load() })
-const closeOpen = useDialogDirtyGuard(open, () => form.value)
+const closeOpen = useDialogDirtyGuard(open, () => [editing.value?.id, form.value])
 </script>
 
 <template>
@@ -124,10 +124,10 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-departments-summary" :aria-busy="loading">
-      <div id="admin-departments-summary" class="admin-list-summary"><b>科室列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <div id="admin-departments-summary" class="admin-list-summary"><b>科室列表</b><el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
-          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><el-skeleton-item v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
           <span v-else-if="phase === 'empty'">还没有科室</span>
         </template>
         <el-table-column v-if="visible.has('图标')" label="图标" width="70">
@@ -175,12 +175,12 @@ const closeOpen = useDialogDirtyGuard(open, () => form.value)
         </el-form-item>
         <el-form-item label="图标">
           <div class="pick">
-            <button v-for="e in DEPT_ICONS" :key="e.key" type="button" class="em"
+            <el-button v-for="e in DEPT_ICONS" :key="e.key" class="em pc-control"
                     :class="{ on: form.icon === e.key }" :aria-label="e.label" :aria-pressed="form.icon === e.key"
                     @click="form.icon = e.key">
               <DeptIcon :name="e.key" :size="28" />
               <span>{{ e.label }}</span>
-            </button>
+            </el-button>
           </div>
         </el-form-item>
         <el-form-item label="说明"><el-input v-model="form.description" type="textarea" :rows="2" maxlength="120" show-word-limit /></el-form-item>
