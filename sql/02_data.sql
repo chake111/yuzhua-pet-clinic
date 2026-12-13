@@ -481,3 +481,6 @@ DROP TEMPORARY TABLE IF EXISTS `tmp_period`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_pref`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_userpet`;
+
+UPDATE admin_user u JOIN doctor d ON u.workspace_id=d.workspace_id AND u.doctor_id=d.id
+ SET u.clinic_id=d.clinic_id WHERE u.workspace_id=1;
