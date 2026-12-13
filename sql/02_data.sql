@@ -483,6 +483,8 @@ DROP TEMPORARY TABLE IF EXISTS `tmp_pref`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_userpet`;
 -- 仅首次初始化样例医院。存量库升级不重排医生、不迁移原订单的院区。
+UPDATE clinic SET address='中心路 1 号',phone=''
+ WHERE workspace_id=1 AND id=1 AND address='示例地址 · 中心路 1 号' AND phone='演示专用';
 INSERT INTO clinic (id,workspace_id,name,area,address,latitude,longitude,phone) VALUES
  (2,1,'城东分院','城东区','城东区康宁路 18 号',31.238,121.636,''),
  (3,1,'城南分院','城南区','城南区海棠路 28 号',31.076,121.45,'');
