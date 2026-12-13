@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const dir = process.argv[2] || 'docs/v5/evidence-c'
+const dir = process.argv[2] || 'docs/test-evidence/20261212-booking-consult'
 const singleNode = process.argv[3] === '--single-node'
 const profiles = singleNode ? { off: 5, on: 5 } : { off: 5, on: 5, degraded: 1 }
 const scenarios = {

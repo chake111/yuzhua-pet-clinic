@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { launchBrowser } from '../lib/playwright-launch.mjs'
-import { base, sql } from './v5-local.mjs'
+import { base, sql } from './local-fixture.mjs'
 import { execFileSync } from 'node:child_process'
 
 const { browser } = await launchBrowser({ headless: true })

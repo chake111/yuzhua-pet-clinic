@@ -4,9 +4,9 @@
 
 ## 十访客混合读取
 
-复测中，15 轮的 P95 中位数从 496 ms 降至 298 ms，下降 39.9%。候选最慢一轮 509 ms。早期[原始样本](../visitors.jsonl)的 5,010 ms 在本轮未稳定复现。开发宿主机同时运行的任务不同，无法用两次最大值相减来估算优化收益。
+复测中，15 轮的 P95 中位数从 496 ms 降至 298 ms，下降 39.9%。候选最慢一轮 509 ms。早期[原始样本](visitors.jsonl)的 5,010 ms 在本轮未稳定复现。开发宿主机同时运行的任务不同，无法用两次最大值相减来估算优化收益。
 
-每组都用新数据库、独立卷和新的后端进程。采用 Compose 的 V5 配置和预算覆盖，七服务 CPU 配额合计 2 核，内存上限合计 1,644 MiB。前五轮每轮同时新建两个空间，依次确认十位访客有独立的 Cookie、账号和宠物。随后每位访客同时发起首页、宠物列表、筛选可预约医生三个请求，取收到并解析全部响应的时间。十人同时进行，一轮共三十个请求。每组十五轮，共计 2,250 个混合读取请求。按最近秩计算，十个样本的 P95 就是该轮最大值。
+每组都用新数据库、独立卷和新的后端进程。在基础 Compose 配置上叠加 `compose.infrastructure.yaml` 和 `compose.budget.yaml`，七服务 CPU 配额合计 2 核，内存上限合计 1,644 MiB。前五轮每轮同时新建两个空间，依次确认十位访客有独立的 Cookie、账号和宠物。随后每位访客同时发起首页、宠物列表、筛选可预约医生三个请求，取收到并解析全部响应的时间。十人同时进行，一轮共三十个请求。每组十五轮，共计 2,250 个混合读取请求。按最近秩计算，十个样本的 P95 就是该轮最大值。
 
 | 组别与逐轮数据 | 创建 P95 | 前 5 轮中位数 | 后 5 轮中位数 | 15 轮中位数 | 最慢轮 | 应用 CPU 秒 | 受限周期 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@
 - 两层 MyBatis 拦截器按空间、院区及原 SQL 复用改写后的短 SELECT 字符串。每层最多 256 个条目。参数、查询结果和权限判定均按请求重新处理。原空间条件在无院区限制时仍生效。320 组并发作用域、缓存淘汰、长查询与写入回归见 `MybatisScopeTest`。
 - 空间校验在查询时判断是否需要续期。十五秒内无需重复发出 UPDATE。竞争时再次核对有效性，过期、重置和二十四小时上限仍由数据库控制。
 
-复核存档可执行 `node tools/load/v5-compare-visitors.mjs`。复跑时设置 `V5_LOCAL_URL` 为独立回环地址、`V5_VISITORS_PER_ROUND=2` 和 `V5_MIXED_ROUNDS=15`，运行 `node tools/load/v5-visitors.mjs`。每组使用空白体验空间，在脚本前后读取对应应用容器 `/sys/fs/cgroup/cpu.stat`。
+复核存档可执行 `node tools/load/compare-visitors.mjs`。复跑时设置 `CLINIC_TEST_URL` 为独立回环地址、`VISITORS_PER_ROUND=2` 和 `MIXED_LOAD_ROUNDS=15`，运行 `node tools/load/visitor-load.mjs`。每组使用空白体验空间，在脚本前后读取对应应用容器 `/sys/fs/cgroup/cpu.stat`。
 
 ## 交易时间与 CI
 
@@ -36,9 +36,9 @@
 
 提交 `f634e96` 的 [CI](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48975415032)、[Docker](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48975415038) 与 [Security Scan](https://github.com/chake111/yuzhua-pet-clinic/actions/runs/48975415113) 均通过。上海时区本地重新执行 `mvn -o -q clean verify`，同样通过 1,274 项单元测试和 97 项集成测试。
 
-本地双后端均开启 Redis 预扣。使用 `V5_REQUIRE_VISIT=true` 和 `V5_REQUIRE_STACK=true` 运行 `tools/v5-demo-check.mjs`，通过 12 组断言，覆盖两位访客、四种身份、图片、模拟支付退款、报到、病历、评价、停诊和空间重置。
+本地双后端均开启 Redis 预扣。使用 `REQUIRE_VISIT=true` 和 `REQUIRE_FULL_STACK=true` 运行 `tools/demo-check.mjs`，通过 12 组断言，覆盖两位访客、四种身份、图片、模拟支付退款、报到、病历、评价、停诊和空间重置。
 
-采用 Docker 工作流相同的 Nginx 代理分别连接两个后端，用 `tools/load/v5-latency.mjs` 交替发送消息，核对发送确认、回显、对端接收的消息 ID 和内容。预热 4 条，再测 5 轮，每轮 20 条。[逐条耗时](relay.jsonl)中的正式轮次 P95 依次为 32.4、42.9、36.1、36.9、47.9 ms。共计 104 条，无重复或缺失。此组为本地双实例回归，七服务单实例容量另测。
+采用 Docker 工作流相同的 Nginx 代理分别连接两个后端，用 `tools/load/consult-latency.mjs` 交替发送消息，核对发送确认、回显、对端接收的消息 ID 和内容。预热 4 条，再测 5 轮，每轮 20 条。[逐条耗时](relay.jsonl)中的正式轮次 P95 依次为 32.4、42.9、36.1、36.9、47.9 ms。共计 104 条，无重复或缺失。此组为本地双实例回归，七服务单实例容量另测。
 
 ## 单实例 Redis 抢号开关
 
@@ -54,6 +54,6 @@
 
 共 8,500 次正式预约提交和 500 次科室读取。逐轮核对成功订单数、不同队号、幂等键、余额、同键回放及原单恢复。样本中超卖、误满、重复扣号、未分类失败均为零。最大退化 4.8%，通过本轮 10% 阈值。500 抢 20 的结果也说明收益随负载而变化。双实例本地及 CI 覆盖配置默认启用预扣。单实例仍保留关闭配置，正式镜像在目标主机上复核后再决定启用。
 
-在仓库根目录运行 `node tools/load/v5-compare.mjs docs/v5/limits --single-node` 核验。双节点历史对照使用 `node tools/load/v5-compare.mjs`。两份数据分开统计。
+在仓库根目录运行 `node tools/load/compare-booking.mjs docs/test-evidence/20261212-resource-limits --single-node` 核验。双节点历史对照使用 `node tools/load/compare-booking.mjs`。两份数据分开统计。
 
-重新采集需要全新的本地专用 Compose 项目。示例项目名 `yz-check-v5perf6`、`yz-check-v5perf7`，分别覆盖 `YUZHUA_BOOKING_PREDEDUCT` 为 false、true。两组都在独立覆盖文件内设 `YUZHUA_DEMO_ENABLED=false` 和 `YUZHUA_RATE_LIMIT_ENABLED=false`。使用初始化 SQL 和模拟数据。设置 `V5_BENCH_DB` 为对应专属数据库容器名，`MYSQL_PWD` 从该测试环境注入，`TEST_PORTS` 为同一个环回端口重复两次，如 `15586,15586`。用 `PROFILE=off` 或 `PROFILE=on` 及 `ROUNDS=5` 执行 `node tools/load/v5-booking.mjs`，分别保存标准输出。复测后停止该临时项目。
+重新采集需要全新的本地专用 Compose 项目。示例项目名 `yz-check-v5perf6`、`yz-check-v5perf7`，分别覆盖 `YUZHUA_BOOKING_PREDEDUCT` 为 false、true。两组都在独立覆盖文件内设 `YUZHUA_DEMO_ENABLED=false` 和 `YUZHUA_RATE_LIMIT_ENABLED=false`。使用初始化 SQL 和模拟数据。设置 `BENCH_DB_CONTAINER` 为对应专属数据库容器名，`MYSQL_PWD` 从该测试环境注入，`TEST_PORTS` 为同一个环回端口重复两次，如 `15586,15586`。用 `PROFILE=off` 或 `PROFILE=on` 及 `ROUNDS=5` 执行 `node tools/load/booking-load.mjs`，分别保存标准输出。复测后停止该临时项目。

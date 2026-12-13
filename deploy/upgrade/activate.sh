@@ -6,9 +6,9 @@ current=${2:?database version required}
 [[ $current == 4 || $current == 5 ]]
 [[ $commit =~ ^[0-9a-f]{40}$ ]]
 state=.release-snapshots
-compose=(docker compose --env-file .env --env-file .release.env -f compose.yaml -f compose.v5.yaml)
+compose=(docker compose --env-file .env --env-file .release.env -f compose.yaml -f compose.infrastructure.yaml)
 proof="$state/v5-$commit.json"
-python3 deploy/v5/gate.py check "$commit" "$proof"
+python3 deploy/upgrade/gate.py check "$commit" "$proof"
 grep -qxF "$commit" "$state/v5-sealed"
 sha256sum --quiet --check "$state/v5-backup.sha256"
 test ! -f "$state/v5-migrating"
@@ -27,13 +27,15 @@ SQL
     fi
 fi
 "${compose[@]}" pull db redis rabbitmq seaweedfs
+# gate.py 已核对数据库版本 5 的四个迁移步骤。按文件名顺序执行。
+migrations=(sql/migrations/20261212_0[1-4]_add_*.sql)
+[[ ${#migrations[@]} == 4 ]]
 if [[ ! -f "$state/v5-live" ]]; then
     # 每一步都在封写期内。DDL 部分提交后必须停在维护状态，防止重放同一条 ALTER。
     printf '%s\n' "$commit" > "$state/v5-migrating"
     "${compose[@]}" stop backend
     "${compose[@]}" up -d --no-build --wait --wait-timeout 360 db redis rabbitmq seaweedfs
-    for part in a b c d; do
-        migration="sql/migrations/20261212_v5_$part.sql"
+    for migration in "${migrations[@]}"; do
         if [[ $current == 4 ]]; then
             "${compose[@]}" exec -T db sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"' < "$migration"
         fi
@@ -45,5 +47,14 @@ if [[ ! -f "$state/v5-live" ]]; then
 else
     first=$(cat "$state/v5-live")
     [[ $first =~ ^[0-9a-f]{40}$ ]]
-    sha256sum --quiet --check "$state/v5-$first-applied.sha256"
+    # 旧记录以 a 到 d 标识同一组迁移。按顺序核对全部文件和原始摘要，保留旧记录。
+    applied="$state/v5-$first-applied.sha256"
+    hashes=$(sha256sum "${migrations[@]}")
+    if ! cmp -s "$applied" <(printf '%s\n' "$hashes"); then
+        legacy=(a b c d)
+        for i in "${!migrations[@]}"; do
+            hashes=${hashes//"${migrations[i]}"/"sql/migrations/20261212_v5_${legacy[i]}.sql"}
+        done
+        cmp "$applied" <(printf '%s\n' "$hashes")
+    fi
 fi

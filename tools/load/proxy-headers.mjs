@@ -80,7 +80,7 @@ async function check(port, edge) {
 }
 
 if (process.argv[2] === 'echo') {
-  assert.equal(process.env.V5_FIXTURE, 'proxy-only')
+  assert.equal(process.env.PROXY_TEST_FIXTURE, 'proxy-only')
   backend().listen(8081, '0.0.0.0')
 } else if (process.argv[2] === 'edge') {
   await check(15479, true)
