@@ -21,7 +21,7 @@ function logout() {
 
 <template>
   <el-dropdown ref="menu" trigger="click" placement="bottom-end" @visible-change="expanded = $event">
-    <el-button class="me" :aria-expanded="expanded">
+    <el-button class="me" :aria-expanded="expanded" @keydown.esc="menu?.handleClose()">
       <el-avatar :size="26" :src="$imageUrl(store.user?.avatar)" alt="">{{ store.nickname.slice(0, 1) }}</el-avatar>
       <em>{{ store.nickname }}</em>
     </el-button>
