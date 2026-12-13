@@ -45,7 +45,7 @@ onMounted(() => {
   <section class="locations" aria-label="就诊地点" @keydown.esc.capture="onEscape">
     <el-popover ref="panel" trigger="click" placement="bottom-end" :show-arrow="false" :teleported="false" :persistent="false"
                 width="min(300px, 100vw - 2 * var(--page-margin))" popper-class="clinic-popover"
-                :hide-after="0" role="dialog" aria-label="选择院区" @show="expanded = true" @hide="expanded = false">
+                :hide-after="0" role="dialog" aria-label="选择院区" @before-enter="expanded = true" @before-leave="expanded = false">
       <template #reference>
         <el-button ref="trigger" class="trigger" :title="selection" :aria-expanded="expanded" aria-haspopup="dialog">
           <el-icon class="pin" :size="17"><Location /></el-icon>
