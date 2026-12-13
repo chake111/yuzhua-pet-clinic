@@ -100,27 +100,27 @@ onMounted(() => {
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
         <div class="pc-card sk-row">
-          <span class="sk sk-circle sk-rev-ava" />
+          <el-skeleton-item variant="circle" class="sk sk-circle sk-rev-ava" />
           <div class="sk-stack sk-grow">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-line-sm sk-w-50" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-50" />
           </div>
-          <span class="sk sk-line-sm sk-rev-date" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-rev-date" />
         </div>
         <div class="pc-card sk-card">
           <div v-for="i in 3" :key="i" class="sk-stack sk-rate-item">
-            <span class="sk sk-line-sm sk-w-25" />
-            <span class="sk sk-stars" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
+            <el-skeleton-item class="sk sk-stars" />
           </div>
         </div>
         <div class="pc-card sk-card">
-          <span class="sk sk-line-sm sk-w-25" />
-          <span class="sk sk-rev-area" />
-          <span class="sk sk-rev-img" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
+          <el-skeleton-item class="sk sk-rev-area" />
+          <el-skeleton-item class="sk sk-rev-img" />
         </div>
         <div class="sk-row sk-rev-ops">
-          <span class="sk sk-btn sk-rev-cancel" />
-          <span class="sk sk-btn sk-grow" />
+          <el-skeleton-item variant="button" class="sk sk-btn sk-rev-cancel" />
+          <el-skeleton-item variant="button" class="sk sk-btn sk-grow" />
         </div>
       </div>
       <template v-else-if="order?.status === 2 && !order.isReviewed">
