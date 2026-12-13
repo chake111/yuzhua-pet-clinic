@@ -98,4 +98,30 @@ class VisitInterleavingIT extends MySqlITSupport {
         assertThat(queryInt("SELECT total_num FROM doctor_schedule WHERE id=9001")).isEqualTo(24);
         assertThat(queryInt("SELECT remain_num FROM doctor_schedule WHERE id=9001")).isEqualTo(24);
     }
+
+    @Test
+    void retryingClinicCancellationClosesUnpaidOrderOnlyOnceAndKeepsOngoingVisit() throws Exception {
+        String client = loginToken(mockMvc, "ituser");
+        String staff = loginAdminToken(mockMvc, "itadmin");
+        long unpaid = createAppointment(mockMvc, client, FIRST_PET_ID, IT_DOCTOR_ID, IT_SCHEDULE_ID, "初诊")
+                .path("data").path("id").asLong();
+        long started = createAppointment(mockMvc, client, FIRST_PET_ID + 1, IT_DOCTOR_ID, IT_SCHEDULE_ID, "复诊")
+                .path("data").path("id").asLong();
+        jdbc.update("UPDATE appointment SET pay_status=1,checked_in_at=NOW(),accept_time=NOW(),status=1 WHERE id=?", started);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var result = mockMvc.perform(post("/admin/schedule/9001/cancel-clinic")
+                            .header(authHeaderName(), bearer(staff)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"reason\":\"设备检修\"}"))
+                    .andExpect(jsonPath("$.code").value(200))
+                    .andExpect(jsonPath("$.data.closed.length()").value(attempt == 0 ? 1 : 0))
+                    .andExpect(jsonPath("$.data.refunded.length()").value(0));
+            if (attempt == 0) {
+                result.andExpect(jsonPath("$.data.closed[0]").value(unpaid))
+                        .andExpect(jsonPath("$.data.manual[0]").value(started));
+            }
+        }
+        assertThat(queryInt("SELECT status FROM appointment WHERE id=?", unpaid)).isEqualTo(3);
+        assertThat(queryInt("SELECT status FROM appointment WHERE id=?", started)).isOne();
+        assertThat(queryInt("SELECT COUNT(*) FROM refund_order")).isZero();
+    }
 }
