@@ -15,6 +15,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 class ClinicDirectoryIT extends MySqlITSupport {
     @Autowired ClinicDirectory directory;
@@ -25,6 +28,19 @@ class ClinicDirectoryIT extends MySqlITSupport {
     void clear() {
         ClinicContext.clear();
         UserContext.clear();
+    }
+
+    @Test
+    @Transactional
+    void serviceChangesReachThePublicCatalog() throws Exception {
+        String token = loginAdminToken(mockMvc, "itadmin");
+        mockMvc.perform(get("/client/catalog/services")).andExpect(jsonPath("$.data[0].id").value(1));
+        mockMvc.perform(put("/admin/clinic/1/services").header(authHeaderName(), bearer(token))
+                        .contentType("application/json").content("{\"itemIds\":[2]}"))
+                .andExpect(jsonPath("$.code").value(200));
+        mockMvc.perform(get("/client/catalog/clinics"))
+                .andExpect(jsonPath("$.data[0].serviceItemIds[0]").value(2))
+                .andExpect(jsonPath("$.data[0].serviceItemIds.length()").value(1));
     }
 
     @Test
