@@ -35,7 +35,8 @@ function buildRouteResponse(url, method, scenario, round, state) {
   let code = 200
   let msg = ''
   if (url.endsWith('/demo/workspaces')) return { code, msg, data: { enabled: false, id: 1 } }
-  if (url.endsWith('/catalog/clinics') || url.endsWith('/catalog/services')) return { code, msg, data: [] }
+  if (url.endsWith('/catalog/clinics')) return { code, msg, data: [{ id: 1, name: '总院', address: '测试路', status: 1 }] }
+  if (url.endsWith('/catalog/services')) return { code, msg, data: [] }
   if (url.endsWith('/appointment/99')) {
     if (scenario === 'unknown') { code = 500; msg = '暂不可用' }
     return { code, msg, data: state.order }
@@ -45,9 +46,9 @@ function buildRouteResponse(url, method, scenario, round, state) {
     return { code, msg, data: state.order }
   }
   if (url.endsWith('/schedules')) {
-    data = [{ id: 10, workDate: '2099-10-22', period: 1, startTime: '09:00:00', endTime: '12:00:00', remainNum: 5, status: 1 }]
+    data = [{ id: 10, clinicId: 1, consultationFee: 60, conditionVersion: 'a'.repeat(64), workDate: '2099-10-22', period: 1, startTime: '09:00:00', endTime: '12:00:00', remainNum: 5, status: 1 }]
   } else if (url.endsWith('/doctors/1')) {
-    data = { id: 1, name: '陈医生', status: 1, consultationFee: 60, departmentName: '内科' }
+    data = { id: 1, name: '陈医生', clinicId: 1, status: 1, consultationFee: 60, departmentName: '内科' }
   } else if (url.endsWith('/pet')) {
     data = [{ id: 1, name: '奶糖', species: '猫' }]
   } else if (url.endsWith('/unread')) {
@@ -227,7 +228,7 @@ async function main() {
   const cases = simulateMissingRequest ? [[0, 'success']] : CASES
   const queue = cases.values()
   const passed = new Set()
-  const { browser } = await launchBrowser()
+  const { browser } = await launchBrowser({ headless: true })
   try {
     const results = await Promise.allSettled(Array.from({ length: Math.min(workers, cases.length) }, async () => {
       for (const [round, scenario] of queue) {

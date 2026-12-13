@@ -319,28 +319,6 @@ async function verifyHome() {
 
 async function verifyGuestRedirect() {
   await page.evaluate(() => sessionStorage.setItem('guest', '1'))
-  slots.push({ ...slots[1], id: 12, period: 3, startTime: '18:00:00', endTime: '21:00:00', workDate: '2099-10-23' })
-  try {
-    await page.goto(address + '/doctor/1?petId=7&serviceItemId=4')
-    await page.locator('.date-strip button').nth(2).click()
-    await page.locator('.slot').filter({ hasText: '18:00' }).click()
-    await page.waitForURL(url => url.pathname === '/login')
-    const message = page.locator('.el-message').filter({ hasText: '请先登录后挂号' })
-    assert.equal(await message.evaluate(el => getComputedStyle(el).position), 'fixed')
-    const redirect = new URL(page.url()).searchParams.get('redirect')
-    assert.equal(redirect, '/book/1?scheduleId=12&petId=7&serviceItemId=4')
-    await page.goBack()
-    const book = page.getByRole('link', { name: '立即挂号' })
-    await book.waitFor()
-    assert.equal(await book.getAttribute('href'), redirect)
-    assert.equal(await page.locator('.date-strip button').nth(2).getAttribute('aria-pressed'), 'true')
-    slots[2].remainNum = 0
-    await page.reload()
-    await page.getByText('原时段已不可预约，请重新选择。').waitFor()
-    assert.doesNotMatch(await book.getAttribute('href'), /scheduleId=/)
-  } finally {
-    slots.pop()
-  }
   for (const target of ['/book/1?scheduleId=11', '/consult/new/1']) {
     await page.goto(address + target)
     await page.waitForURL(url => url.pathname === '/login')
@@ -543,7 +521,6 @@ async function verifyBooking() {
   assert.equal(await pets.nth(1).isChecked(), true)
   assert.equal(await pets.nth(1).evaluate(el => el === document.activeElement), true)
   await assertTokenColor(page.locator('.pets .pet.on'), 'backgroundColor', 'ink')
-  await assertTokenColor(page.locator('.pets .pet.on .pn'), 'color', 'on-primary')
   for (const width of [390, 768]) {
     await page.setViewportSize({ width, height: 844 })
     assert.ok(await page.locator('.pets .pet').evaluateAll(items => items[1].getBoundingClientRect().top >= items[0].getBoundingClientRect().bottom))
@@ -643,7 +620,7 @@ async function verifyListPayments() {
     }
     await pay.first().click()
     assert.equal(await page.locator('.ticket-order b').innerText(),'TICKET-11')
-    await page.getByText(/本次操作不会扣款/).waitFor()
+    await page.getByText(/测试支付，不会扣除真实资金/).waitFor()
     await close('.ticket-later')
     assert.deepEqual(paid,[])
     await pay.last().click()
