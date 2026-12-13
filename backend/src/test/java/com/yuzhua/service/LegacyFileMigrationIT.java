@@ -22,18 +22,18 @@ class LegacyFileMigrationIT extends MySqlITSupport {
     @Autowired private TransactionTemplate tx;
 
     @Test
-    void delayedCleanupWaitsForDirectUploadReplayWindow() {
+    void cleanupKeepsPendingUploadsUntilExpiry() {
         var store = mock(SeaweedStore.class);
         var cleaner = new FileCleanup(jdbc, store, tx);
         jdbc.update("""
                 INSERT INTO file_object(id, workspace_id, owner_type, owner_id, purpose, size_bytes, content_type, sha256)
                 VALUES(REPEAT('a',32),702,'CLIENT',42,'PET',20,'image/png',REPEAT('b',64))
                 """);
-        tx.executeWithoutResult(status -> cleaner.discardWorkspace(702));
+        cleaner.sweep();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM file_object WHERE workspace_id=702",
                 Integer.class)).isEqualTo(1);
-        jdbc.update("UPDATE file_object SET created_at=NOW()-INTERVAL 11 MINUTE WHERE workspace_id=702");
-        tx.executeWithoutResult(status -> cleaner.discardWorkspace(702));
+        jdbc.update("UPDATE file_object SET created_at=NOW()-INTERVAL 25 HOUR WHERE workspace_id=702");
+        cleaner.sweep();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM file_object WHERE workspace_id=702",
                 Integer.class)).isZero();
     }

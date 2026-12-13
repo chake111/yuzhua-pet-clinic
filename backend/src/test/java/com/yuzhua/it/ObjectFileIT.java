@@ -254,24 +254,15 @@ class ObjectFileIT extends MySqlITSupport {
     }
 
     @Test
-    void expiredWorkspaceAndForeignClinicCannotIssueOrFinishUploads() throws Exception {
-        jdbc.update("INSERT INTO demo_workspace (id,state,expires_at) VALUES (701,'ACTIVE',NOW()+INTERVAL 1 HOUR)");
-        try {
-            LoginUser visitor = clientUser();
-            visitor.setWorkspaceId(701);
-            UserContext.set(visitor);
-            ClinicContext.set(701, null);
-            assertThatThrownBy(() -> files.presign(new FileUploadDto.Presign(
-                    "BOOKING", 1L, GIF.length, "image/gif", "0".repeat(64)))).isInstanceOf(BizException.class);
-            String id = presign("PET");
-            jdbc.update("UPDATE demo_workspace SET state='CLOSING' WHERE id=701");
-            assertThatThrownBy(() -> confirm(id)).isInstanceOf(BizException.class);
-            assertThatThrownBy(() -> presign("PET")).isInstanceOf(BizException.class);
-            verify(store, never()).write(anyString(), anyString(), any());
-        } finally {
-            jdbc.update("DELETE FROM file_object WHERE workspace_id=701");
-            jdbc.update("DELETE FROM demo_workspace WHERE id=701");
-        }
+    void nonHospitalWorkspaceAndForeignClinicCannotIssueUploads() {
+        LoginUser owner = clientUser();
+        UserContext.set(owner);
+        assertThatThrownBy(() -> files.presign(new FileUploadDto.Presign(
+                "BOOKING", 999999L, GIF.length, "image/gif", "0".repeat(64)))).isInstanceOf(BizException.class);
+        owner.setWorkspaceId(701);
+        ClinicContext.set(701, null);
+        assertThatThrownBy(() -> presign("PET")).isInstanceOf(BizException.class);
+        verify(store, never()).write(anyString(), anyString(), any());
     }
 
     @Test

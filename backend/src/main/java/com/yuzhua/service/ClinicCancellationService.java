@@ -38,13 +38,15 @@ public class ClinicCancellationService {
             throw new BizException("请填写停诊原因");
         }
         // 原因: 退号路径的加锁顺序是预约、排班。锁住排班后重读以覆盖并发提交的新号。
-        affected(id);
+        var prior = affected(id);
         DoctorSchedule s = slots.selectByIdForUpdate(id);
         if (s == null) {
             throw BizException.notFound("排班");
         }
         if (s.getClinicCancelledAt() != null) {
-            return new ClinicCancellationVo(List.of(), List.of(), List.of());
+            return new ClinicCancellationVo(List.of(), List.of(), prior.stream()
+                    .filter(a -> a.getStatus() == AppointmentStatus.ACCEPTED)
+                    .map(a -> Objects.requireNonNull(a.getId())).toList());
         }
         slots.update(null, Wrappers.<DoctorSchedule>lambdaUpdate()
                 .set(DoctorSchedule::getStatus, EnableStatus.DISABLED)
