@@ -6,6 +6,12 @@ import com.yuzhua.common.Result;
 import com.yuzhua.domain.enums.AdminRole;
 import com.yuzhua.dto.AppointmentQuery;
 import com.yuzhua.dto.CancelForm;
+import com.yuzhua.dto.FollowUpForm;
+import com.yuzhua.dto.PageQuery;
+import com.yuzhua.service.ClinicOperationsService;
+import com.yuzhua.vo.RefundEntryVo;
+import com.yuzhua.vo.VisitFollowUpVo;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.yuzhua.security.RequireRole;
 import com.yuzhua.service.AppointmentService;
 import com.yuzhua.vo.AppointmentVo;
@@ -29,6 +35,38 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminAppointmentController {
 
     private final AppointmentService appointmentService;
+    private final ClinicOperationsService operations;
+
+    @Operation(operationId = "visitFollowUps", summary = "停诊待处理、交接记录与医生停诊预览")
+    @RequireRole(AdminRole.ADMIN)
+    @GetMapping("/follow-ups")
+    public Result<PageResult<VisitFollowUpVo>> followUps(PageQuery page, @RequestParam(defaultValue = "false") boolean history,
+            @RequestParam(required = false) @Nullable Long doctorId) {
+        return Result.ok(operations.visits(page, history, doctorId));
+    }
+
+    @Operation(operationId = "recordVisitFollowUp", summary = "登记联系结果或取消无法履约的预约")
+    @RequireRole(AdminRole.ADMIN)
+    @PostMapping("/{id}/follow-up")
+    public EmptyResult followUp(@PathVariable Long id, @Valid @RequestBody FollowUpForm form) {
+        appointmentService.followUp(id, form.note(), form.cancel());
+        return EmptyResult.ok("已登记");
+    }
+
+    @Operation(operationId = "refundEntries", summary = "核对渠道退款流水")
+    @RequireRole(AdminRole.ADMIN)
+    @GetMapping("/refunds")
+    public Result<PageResult<RefundEntryVo>> refunds(PageQuery page, @RequestParam(defaultValue = "false") boolean history) {
+        return Result.ok(operations.refunds(page, history));
+    }
+
+    @Operation(operationId = "recheckRefund", summary = "按原退款号重新核实人工单")
+    @RequireRole(AdminRole.ADMIN)
+    @PostMapping("/{id}/refunds/{number}/recheck")
+    public EmptyResult recheck(@PathVariable Long id, @PathVariable String number) {
+        operations.retry(id, number);
+        return EmptyResult.ok("已提交渠道核实");
+    }
 
     @Operation(operationId = "adminAppointmentPage", summary = "订单分页（医生账号自动限定为本人）")
     @RequireRole({AdminRole.ADMIN, AdminRole.DOCTOR})

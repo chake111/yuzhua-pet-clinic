@@ -38,13 +38,15 @@ public class ClinicCancellationService {
             throw new BizException("请填写停诊原因");
         }
         // 原因: 退号路径的加锁顺序是预约、排班。锁住排班后重读以覆盖并发提交的新号。
-        affected(id);
+        var prior = affected(id);
         DoctorSchedule s = slots.selectByIdForUpdate(id);
         if (s == null) {
             throw BizException.notFound("排班");
         }
         if (s.getClinicCancelledAt() != null) {
-            return new ClinicCancellationVo(List.of(), List.of(), List.of());
+            return new ClinicCancellationVo(List.of(), List.of(), prior.stream()
+                    .filter(ClinicCancellationService::needsHandover)
+                    .map(a -> Objects.requireNonNull(a.getId())).toList());
         }
         slots.update(null, Wrappers.<DoctorSchedule>lambdaUpdate()
                 .set(DoctorSchedule::getStatus, EnableStatus.DISABLED)
@@ -55,16 +57,20 @@ public class ClinicCancellationService {
         List<Long> manual = new ArrayList<>();
         for (Appointment a : affected(id)) {
             Long orderId = Objects.requireNonNull(a.getId());
-            if (a.getStatus() == AppointmentStatus.ACCEPTED) {
+            if (needsHandover(a)) {
                 manual.add(orderId);
                 ledger.action(a, "CLINIC_MANUAL", reason, null);
                 continue;
             }
-            appointments.cancelLocked(a, "院方停诊：" + reason.strip(), CancelSource.ADMIN);
+            appointments.cancelLocked(a, "院方停诊：" + reason.strip(), CancelSource.CLINIC);
             (a.getPayStatus() == PayStatus.PAID ? refunded : closed).add(orderId);
         }
         events.publishEvent(new SlotChanged(id));
         return new ClinicCancellationVo(closed, refunded, manual);
+    }
+
+    static boolean needsHandover(Appointment a) {
+        return a.getStatus() == AppointmentStatus.ACCEPTED || a.getCheckedInAt() != null;
     }
 
     private List<Appointment> affected(Long id) {

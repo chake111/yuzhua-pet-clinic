@@ -63,8 +63,16 @@ public record AppointmentVo(
         boolean paymentEnabled,
         @Nullable Long serviceItemId,
         LocalDateTime serverTime,
-        @Schema(description = "后台选择的测试收银台", allowableValues = {"MOCK", "ALIPAY", "UNAVAILABLE"},
+        @Schema(description = "院方配置的支付渠道", allowableValues = {"MOCK", "ALIPAY", "UNAVAILABLE"},
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        @Nullable String paymentChannel
+        @Nullable String paymentChannel,
+        @Nullable Long clinicId,
+        @Nullable String clinicName,
+        @Nullable String addressSnapshot,
+        @Nullable String currentAddress,
+        @Nullable String clinicPhone,
+        @Nullable String serviceName,
+        @Schema(description = "已到院的预约需由院方完成停诊交接", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        @Nullable Boolean handoverPending
 ) {
 }
