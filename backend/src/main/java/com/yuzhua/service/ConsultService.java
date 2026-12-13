@@ -68,6 +68,14 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     private final SysUserMapper sysUserMapper;
     private final PlatformTransactionManager txManager;
     private final FileStorageService fileStorage;
+    private final ClinicalGrantService grants;
+    @org.springframework.beans.factory.annotation.Autowired
+    private @Nullable ConsultReferralService referrals;
+
+    private boolean unavailable(ConsultSession session) {
+        return session.getStatus() != ConsultSessionStatus.CLOSED && referrals != null
+                && !referrals.reachable(session.getDoctorId());
+    }
 
     /**
      * 校验宠物归属、医生存在且在诊（{@code EnableStatus.ENABLED}）及症状非空白后创建免费图文问诊会话（初始待接诊，未读数归零）。
@@ -89,6 +97,9 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         if (doctor.getStatus() != EnableStatus.ENABLED) {
             throw new BizException("该医生已停诊，请换个医生");
         }
+        if (referrals != null && !referrals.reachable(doctor.getId())) {
+            throw new BizException("这位医生暂时无法接诊，请更换医生");
+        }
         String symptom = req.symptom();
         if (symptom == null || symptom.isBlank()) {
             throw new BizException("请描述症状");
@@ -96,6 +107,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         ConsultSession s = new ConsultSession();
         s.setUserId(pet.getUserId());
         s.setDoctorId(doctor.getId());
+        s.setClinicId(doctor.getClinicId());
         s.setPetId(pet.getId());
         s.setSymptom(symptom.trim());
         fileStorage.validateUploadUrls(req.images());
@@ -104,6 +116,10 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         s.setUserUnread(0);
         s.setDoctorUnread(0);
         save(s);
+        if (Boolean.TRUE.equals(req.shareHistory())) {
+            grants.grant(s);
+        }
+        fileStorage.bind(s.getImages(), "CONSULT", s.getId(), s.getClinicId());
         // 原因: 新建时宠物档案必未删除，直接复用刚校验的实体构建展示摘要；历史列表再走含已删档案查询
         PetDisplayVo brief = new PetDisplayVo(Objects.requireNonNull(pet.getId()), Objects.requireNonNull(pet.getName()), Objects.requireNonNull(pet.getSpecies()), pet.getBreed(), pet.getAvatar());
         return toVo(s, false, brief, doctor, null);
@@ -126,7 +142,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         if (!won) {
             throw new BizException("这个会话已被接诊，请刷新");
         }
-        ConsultMessage sys = systemMessage(sid, "医生已接诊，会话开始。");
+        ConsultMessage sys = systemMessage(sid, s.getClinicId(), "医生已接诊，会话开始。");
         consultPush.push(sid, new ConsultWsServerFrame.SessionFrame(
                 sid, ConsultSessionStatus.ACTIVE, null, toMessageVo(sys)));
     }
@@ -140,7 +156,9 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     public void close(Long sessionId, @Nullable String summary) {
         ConsultSession s = lockMember(sessionId);
         boolean byDoctor = UserContext.require().isDoctor();
-        ConsultPolicy.assertCanClose(s.getStatus(), byDoctor);
+        if (byDoctor || !unavailable(s)) {
+            ConsultPolicy.assertCanClose(s.getStatus(), byDoctor);
+        }
         String concl = byDoctor ? blankToNull(summary) : null;
         if (concl != null && concl.length() > MAX_SUGGEST_LEN) {
             throw new BizException("问诊小结不超过 500 字");
@@ -155,7 +173,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         if (!won) {
             throw new BizException("会话状态刚刚变化，请刷新后再试");
         }
-        ConsultMessage sys = systemMessage(sid, byDoctor ? "医生已结束本次问诊。" : "用户已关闭本次问诊。");
+        ConsultMessage sys = systemMessage(sid, s.getClinicId(), byDoctor ? "医生已结束本次问诊。" : "用户已关闭本次问诊。");
         consultPush.push(sid, new ConsultWsServerFrame.SessionFrame(
                 sid, ConsultSessionStatus.CLOSED, concl, toMessageVo(sys)));
     }
@@ -169,6 +187,9 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             throw BizException.notFound("问诊会话");
         }
         LoginUser u = UserContext.require();
+        if (u.isDoctor() && !Objects.equals(u.getClinicId(), s.getClinicId())) {
+            throw BizException.forbidden("无法访问其他院区的问诊");
+        }
         ConsultPolicy.assertParticipantAccess(u.isClient() ? u.getId() : null, u.isDoctor() ? u.getDoctorId() : null,
                 s.getUserId(), s.getDoctorId(), s.getModerateStatus());
         return s;
@@ -280,20 +301,70 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
      */
     @Transactional
     public ConsultMessageVo send(Long sessionId, @Nullable ConsultMsgType msgType, @Nullable String content) {
+        return send(sessionId, msgType, content, null, null);
+    }
+
+    @Transactional
+    public ConsultMessageVo send(Long sessionId, @Nullable ConsultMsgType msgType, @Nullable String content,
+                                 @Nullable String clientMessageId, @Nullable Long serviceItemId) {
         ConsultSession s = lockMember(sessionId);
-        ConsultPolicy.assertCanSend(s.getStatus());
         LoginUser u = UserContext.require();
         boolean byDoctor = u.isDoctor();
         ConsultMsgType type = ConsultPolicy.validateMessageType(msgType, byDoctor);
         String text = ConsultPolicy.validateMessageContent(type, content);
+        Long sid = Objects.requireNonNull(s.getId());
+        ConsultMessage m = buildMessage(sid, u, byDoctor, type, text);
+        m.setClinicId(s.getClinicId());
+        m.setClientMessageId(clientMessageId);
+        m.setServiceItemId(serviceItemId);
+        ConsultMessage previous = previous(m);
+        if (previous != null) {
+            return toMessageVo(previous);
+        }
+        ConsultPolicy.assertCanSend(s.getStatus());
+        if (unavailable(s)) {
+            throw new BizException("接诊医生暂时无法继续问诊，请刷新后关闭本次会话并另选医生");
+        }
         if (type == ConsultMsgType.IMAGE) {
             fileStorage.validateSingleUploadUrl(text);
         }
-        Long sid = Objects.requireNonNull(s.getId());
-        ConsultMessage m = buildMessage(sid, u, byDoctor, type, text);
+        if (serviceItemId != null && type != ConsultMsgType.SUGGEST) {
+            throw new BizException("仅到院建议可选择服务项目");
+        }
         messageMapper.insert(m);
+        if (type == ConsultMsgType.IMAGE) {
+            fileStorage.bind(text, "MESSAGE", m.getId(), s.getClinicId());
+        }
+        if (type == ConsultMsgType.SUGGEST && referrals != null) {
+            if (serviceItemId == null || s.getStatus() != ConsultSessionStatus.ACTIVE) {
+                throw new BizException("请在接诊后选择服务项目再发送建议");
+            }
+            referrals.recommend(s, m, serviceItemId);
+        }
         baseMapper.touchOnMessage(sid, ConsultPolicy.buildPreview(type, text), byDoctor, true);
         return toMessageVo(m);
+    }
+
+    private @Nullable ConsultMessage previous(ConsultMessage message) {
+        String id = message.getClientMessageId();
+        if (id == null) {
+            return null;
+        }
+        if (!id.matches("[a-zA-Z0-9._:-]{8,64}")) {
+            throw new BizException("发送标识格式有误");
+        }
+        ConsultMessage previous = messageMapper.selectOne(Wrappers.<ConsultMessage>lambdaQuery()
+                .eq(ConsultMessage::getSessionId, message.getSessionId())
+                .eq(ConsultMessage::getSenderRole, message.getSenderRole())
+                .eq(ConsultMessage::getSenderId, message.getSenderId())
+                .eq(ConsultMessage::getClientMessageId, id));
+        if (previous != null && (previous.getMsgType() != message.getMsgType()
+                || !Objects.equals(previous.getContent(), message.getContent())
+                || !Objects.equals(previous.getServiceItemId(), message.getServiceItemId())
+                || Objects.equals(previous.getHidden(), ConsultMessage.HIDE_YES))) {
+            throw new BizException("此发送标识已使用，请核对聊天记录");
+        }
+        return previous;
     }
 
     private ConsultMessage buildMessage(Long sessionId, LoginUser u, boolean byDoctor, ConsultMsgType type, String text) {
@@ -456,7 +527,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         }
         if (closeIt) {
             // 原因: 处置关闭后的系统消息仅管理员审计视图可见，参与方已无法读取整个会话
-            systemMessage(sessionId, "该会话已由管理员处置关闭。");
+            systemMessage(sessionId, s.getClinicId(), "该会话已由管理员处置关闭。");
         }
         // 原因: pushModeration 内部注册 afterCommit，在事务提交后先发 MODERATION 帧再清退房间订阅，防旧连接续收正文
         consultPush.pushModeration(sessionId, new ConsultWsServerFrame.ModerationFrame(sessionId, moderateStatus));
@@ -482,16 +553,23 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 .eq(Doctor::getId, doctorId));
     }
 
+    @org.springframework.beans.factory.annotation.Value("${YUZHUA_REDIS_ENABLED:false}")
+    private boolean distributed;
+
     @PostConstruct
     void resetDoctorOnline() {
+        if (distributed) {
+            return;
+        }
         doctorMapper.update(null, Wrappers.<Doctor>lambdaUpdate()
                 .set(Doctor::getOnlineStatus, 0)
                 .eq(Doctor::getOnlineStatus, 1));
     }
 
-    private ConsultMessage systemMessage(Long sessionId, String text) {
+    private ConsultMessage systemMessage(Long sessionId, @Nullable Long clinicId, String text) {
         ConsultMessage m = new ConsultMessage();
         m.setSessionId(sessionId);
+        m.setClinicId(clinicId);
         m.setSenderId(0L);
         m.setSenderRole(ConsultSenderRole.SYSTEM);
         m.setSenderName("系统");
@@ -503,7 +581,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         return m;
     }
 
-    private static ConsultSessionVo toVo(ConsultSession s, boolean asDoctor,
+    private ConsultSessionVo toVo(ConsultSession s, boolean asDoctor,
                                          @Nullable PetDisplayVo pet, @Nullable Doctor doctor, @Nullable SysUser patient) {
         return new ConsultSessionVo(
                 Objects.requireNonNull(s.getId()),
@@ -531,7 +609,8 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 doctor == null ? null : doctor.getAvatar(),
                 patient == null ? null : patient.getNickname(),
                 patient == null ? null : patient.getPhone(),
-                asDoctor ? s.getDoctorUnread() : s.getUserUnread()
+                asDoctor ? s.getDoctorUnread() : s.getUserUnread(),
+                s.getClinicId(), unavailable(s)
         );
     }
 
@@ -550,7 +629,7 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 m.getHiddenReason(),
                 m.getHiddenBy(),
                 m.getHiddenTime(),
-                m.getCreateTime()
+                m.getCreateTime(), m.getClientMessageId(), m.getServiceItemId()
         );
     }
 

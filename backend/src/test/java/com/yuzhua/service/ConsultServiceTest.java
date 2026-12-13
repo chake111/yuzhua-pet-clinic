@@ -88,7 +88,8 @@ class ConsultServiceTest {
     void setUp() {
         when(txManager.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
         service = new ConsultService(messageMapper, consultPush, petService, petMapper, doctorMapper, sysUserMapper,
-                txManager, new FileStorageService(new com.yuzhua.props.AppProperties()));
+                txManager, new FileStorageService(new com.yuzhua.props.AppProperties()),
+                org.mockito.Mockito.mock(ClinicalGrantService.class));
         ReflectionTestUtils.setField(service, "baseMapper", sessionMapper);
         when(messageMapper.insert(any(ConsultMessage.class))).thenAnswer(inv -> {
             ((ConsultMessage) inv.getArgument(0)).setId(900L);

@@ -208,6 +208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/consult/referral/{appointmentId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在接诊期间查看宠主授权的问诊小结 */
+        get: operations["adminConsultReferralSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/consult/sessions": {
         parameters: {
             query?: never;
@@ -1325,6 +1342,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/client/consult/referral/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 撤销指定到院建议的小结授权 */
+        post: operations["clientConsultRevokeReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/client/consult/sessions": {
         parameters: {
             query?: never;
@@ -1386,7 +1420,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 关闭会话（仅限还没被医生接诊的） */
+        /** 关闭待接诊或医生已停用的问诊会话 */
         post: operations["clientConsultClose"];
         delete?: never;
         options?: never;
@@ -1800,9 +1834,12 @@ export interface components {
             oldPassword: string;
         };
         ChatFrame: {
+            clientMessageId?: string;
             content?: string;
             msgType?: components["schemas"]["ConsultMsgType"];
             requestId?: string;
+            /** Format: int64 */
+            serviceItemId?: number;
             /** Format: int64 */
             sessionId: number;
             /**
@@ -1864,9 +1901,11 @@ export interface components {
             images?: string;
             /** Format: int64 */
             petId: number;
+            shareHistory?: boolean;
             symptom: string;
         };
         ConsultMessageVo: {
+            clientMessageId?: string;
             content: string;
             /** Format: date-time */
             createTime?: string;
@@ -1887,6 +1926,8 @@ export interface components {
             senderId: number;
             senderName?: string;
             senderRole: components["schemas"]["ConsultSenderRole"];
+            /** Format: int64 */
+            serviceItemId?: number;
             /** Format: int64 */
             sessionId: number;
         };
@@ -1911,12 +1952,15 @@ export interface components {
         ConsultSessionVo: {
             /** Format: int64 */
             appointmentId?: number;
+            /** Format: int64 */
+            clinicId?: number;
             /** Format: date-time */
             createTime?: string;
             doctorAvatar?: string;
             /** Format: int64 */
             doctorId: number;
             doctorName?: string;
+            doctorUnavailable: boolean;
             /** Format: int32 */
             doctorUnread?: number;
             /** Format: date-time */
@@ -2303,6 +2347,12 @@ export interface components {
             data?: components["schemas"]["MedicalRecordVo"];
             msg: string;
         };
+        OptionalResultReferralSummaryVo: {
+            /** Format: int32 */
+            code: number;
+            data?: components["schemas"]["ReferralSummaryVo"];
+            msg: string;
+        };
         PageResultAppointmentVo: {
             /** Format: int64 */
             current: number;
@@ -2575,6 +2625,12 @@ export interface components {
              * @enum {string}
              */
             type: "READY";
+        };
+        ReferralSummaryVo: {
+            /** Format: date-time */
+            expiresAt: string;
+            serviceName: string;
+            summary: string;
         };
         Register: {
             email?: string;
@@ -3354,6 +3410,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultPageResultConsultSessionVo"];
+                };
+            };
+        };
+    };
+    adminConsultReferralSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalResultReferralSummaryVo"];
                 };
             };
         };
@@ -5129,6 +5207,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EmptyResult"];
+                };
+            };
+        };
+    };
+    clientConsultRevokeReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyResult"];
                 };
             };
         };
