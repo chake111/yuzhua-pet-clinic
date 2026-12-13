@@ -109,7 +109,7 @@ test('default.conf 正确配置协议映射、real_ip、WS 限流与安全头全
 })
 
 test('两层 REST 和 WS 代理覆盖来源并移除外部 Forwarded 链', () => {
-  for (const path of [NGINX_CONF_PATH, resolve(ROOT, 'deploy/v5/edge-locations.conf')]) {
+  for (const path of [NGINX_CONF_PATH, resolve(ROOT, 'deploy/upgrade/edge-locations.conf')]) {
     const conf = readFileSync(path, 'utf8')
     const locations = extractLocationBlocks(conf).filter(block => /^location (?:\^~ )?\/api\/(?:ws\/)?\s*\{/.test(block))
     assert.equal(locations.length, 2)

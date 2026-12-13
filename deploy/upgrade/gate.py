@@ -10,7 +10,7 @@ import time
 LIMITS = {"db": 420, "backend": 560, "rabbitmq": 240, "seaweedfs": 200,
           "redis": 96, "mock-pay-gateway": 64, "web": 64}
 COMPOSE = ["docker", "compose", "--env-file", ".env", "--env-file", ".release.env",
-           "-f", "compose.yaml", "-f", "compose.v5.yaml"]
+           "-f", "compose.yaml", "-f", "compose.infrastructure.yaml"]
 SECONDS = 7200
 SAMPLE_INTERVAL = 30
 MAX_GAP = 120
@@ -36,9 +36,11 @@ def fingerprint(sha):
         check(int(config["mem_limit"]) == limit * 1024 * 1024, f"unexpected memory budget for {name}")
         check(config.get("deploy", {}).get("replicas", 1) == 1, f"unexpected replica count for {name}")
         images[name] = ref
-    files = [pathlib.Path("compose.yaml"), pathlib.Path("compose.v5.yaml"), pathlib.Path("compose.v5-budget.yaml")]
-    files.extend(sorted(pathlib.Path("sql/migrations").glob("20261212_v5_*.sql")))
-    check(len(files) >= 7, "missing migration files")
+    files = [pathlib.Path("compose.yaml"), pathlib.Path("compose.infrastructure.yaml"), pathlib.Path("compose.budget.yaml")]
+    migrations = sorted(pathlib.Path("sql/migrations").glob("20261212_0[1-4]_add_*.sql"))
+    check([item.name.split("_")[1] for item in migrations] == ["01", "02", "03", "04"],
+          "incomplete clinic migrations")
+    files.extend(migrations)
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     return {"commit": sha, "images": images, "limitsMiB": LIMITS, "sha256": hashes}
 
