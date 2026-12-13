@@ -46,6 +46,7 @@ class AppointmentSweepTaskTest {
 
     private AppointmentSweepTask task;
     private Logger taskLogger;
+    private Level previousLevel;
     private ListAppender<ILoggingEvent> logAppender;
 
     @BeforeEach
@@ -54,6 +55,8 @@ class AppointmentSweepTaskTest {
         when(props.getScheduler()).thenReturn(schedulerConfig);
         when(schedulerConfig.getLeaseSeconds()).thenReturn(300L);
         taskLogger = (Logger) LoggerFactory.getLogger(AppointmentSweepTask.class);
+        previousLevel = taskLogger.getLevel();
+        taskLogger.setLevel(Level.INFO);
         logAppender = new ListAppender<>();
         logAppender.start();
         taskLogger.addAppender(logAppender);
@@ -62,6 +65,8 @@ class AppointmentSweepTaskTest {
     @AfterEach
     void tearDown() {
         taskLogger.detachAppender(logAppender);
+        taskLogger.setLevel(previousLevel);
+        logAppender.stop();
     }
 
     @Test
