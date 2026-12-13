@@ -100,7 +100,7 @@ async function verifyClientMenuPopover(page, base) {
   await page.waitForURL('**/doctors?keyword=%E9%99%88%E6%98%8E%E8%BF%9C')
   await page.goto(`${base}/`)
   const trigger = page.locator('header.top button.me')
-  const menu = page.locator('#client-user-menu')
+  const menu = page.getByRole('menu')
   await trigger.waitFor()
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
   await trigger.click()
@@ -111,7 +111,7 @@ async function verifyClientMenuPopover(page, base) {
   await page.waitForFunction(() => document.querySelector('header.top button.me')?.getAttribute('aria-expanded') === 'false')
   await trigger.click()
   await menu.waitFor({ state: 'visible' })
-  await menu.getByRole('link', { name: '我的预约', exact: true }).click()
+  await menu.getByRole('menuitem', { name: '我的预约', exact: true }).click()
   await page.waitForURL('**/me/orders')
   await menu.waitFor({ state: 'hidden' })
 }

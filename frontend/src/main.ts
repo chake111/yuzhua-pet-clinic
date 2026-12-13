@@ -1,6 +1,5 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
-import './styles/entry-el.css'
 import './styles/main.css'
 import './styles/admin.css'
 import './styles/skeleton.css'
