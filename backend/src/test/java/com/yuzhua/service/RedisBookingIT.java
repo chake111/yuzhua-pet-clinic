@@ -5,8 +5,11 @@ import com.yuzhua.config.RateLimitConfig;
 import com.yuzhua.consult.ws.SlotChanged;
 import com.yuzhua.coordination.RedisLink;
 import com.yuzhua.coordination.RedisPresence;
+import com.yuzhua.domain.enums.ConsultMsgType;
 import com.yuzhua.domain.enums.TokenType;
 import com.yuzhua.domain.enums.UserRole;
+import com.yuzhua.dto.AppointmentForm;
+import com.yuzhua.dto.ConsultForm;
 import com.yuzhua.it.MySqlITSupport;
 import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.LoginUser;
@@ -57,6 +60,8 @@ class RedisBookingIT extends MySqlITSupport {
     @Autowired SlotLedger stock;
     @Autowired DepartmentService departments;
     @Autowired AppointmentService appointments;
+    @Autowired ConsultService consult;
+    @Autowired ConsultReferralService referrals;
 
     @BeforeEach
     void prepare() {
@@ -235,5 +240,45 @@ class RedisBookingIT extends MySqlITSupport {
         doctor.setClinicId(1L);
         UserContext.set(doctor);
         ClinicContext.set(1L, 1L);
+    }
+
+    @Test
+    void deduplicatesSuggestionAndAllowsOnlyAuthorizedSummaryDuringEncounter() {
+        jdbc.update("""
+                INSERT INTO admin_user (id, username, password, real_name, role, doctor_id, clinic_id)
+                VALUES (9002, 'itdoc', ?, '测试医生', 'DOCTOR', ?, 1)
+                """, SEED_PASSWORD_HASH, IT_DOCTOR_ID);
+        var room = consult.create(new ConsultForm(FIRST_PET_ID, IT_DOCTOR_ID, "模拟问诊", null));
+        asDoctor();
+        consult.accept(room.id());
+        var plain = consult.send(room.id(), ConsultMsgType.SUGGEST, "建议携带既往检查结果");
+        assertThat(queryInt("SELECT COUNT(*) FROM consult_referral WHERE id=?", plain.id())).isZero();
+        String key = "suggest-1234";
+        var message = consult.send(room.id(), ConsultMsgType.SUGGEST, "到院建议", key, 1L);
+        assertThat(consult.send(room.id(), ConsultMsgType.SUGGEST, "到院建议", key, 1L).id()).isEqualTo(message.id());
+        assertThatThrownBy(() -> consult.send(room.id(), ConsultMsgType.SUGGEST, "另一条", key, 1L))
+                .isInstanceOf(BizException.class);
+        consult.close(room.id(), "测试小结");
+        ClinicContext.clear();
+        UserContext.set(clientUser());
+        var input = new AppointmentForm(FIRST_PET_ID, IT_DOCTOR_ID, IT_SCHEDULE_ID, "挂号", null,
+                null, false, message.id(), true, 1L);
+        var order = booking.create(input, "referral-1234");
+        asDoctor();
+        assertThat(referrals.summary(order.id())).isNull();
+        jdbc.update("UPDATE appointment SET status=1, accept_time=NOW() WHERE id=?", order.id());
+        assertThat(referrals.summary(order.id())).isNull();
+        jdbc.update("UPDATE appointment SET pay_status=1 WHERE id=?", order.id());
+        assertThat(referrals.summary(order.id())).isNull();
+        jdbc.update("UPDATE appointment SET checked_in_at=NOW() WHERE id=?", order.id());
+        assertThat(Objects.requireNonNull(referrals.summary(order.id())).summary()).isEqualTo("测试小结");
+        jdbc.update("UPDATE appointment SET accept_time=NOW()-INTERVAL 24 HOUR WHERE id=?", order.id());
+        assertThat(referrals.summary(order.id())).isNull();
+        jdbc.update("UPDATE appointment SET accept_time=NOW() WHERE id=?", order.id());
+        ClinicContext.clear();
+        UserContext.set(clientUser());
+        referrals.revoke(message.id());
+        asDoctor();
+        assertThat(referrals.summary(order.id())).isNull();
     }
 }

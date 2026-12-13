@@ -7,6 +7,7 @@ import com.yuzhua.dto.ConsultForm;
 import com.yuzhua.dto.ClientConsultQuery;
 import com.yuzhua.dto.ConsultMessageQuery;
 import com.yuzhua.service.ConsultService;
+import com.yuzhua.service.ConsultReferralService;
 import com.yuzhua.vo.ConsultMessageVo;
 import com.yuzhua.vo.ConsultSessionVo;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class ConsultController {
 
     private final ConsultService consultService;
+    private final ConsultReferralService referrals;
+
+    @Operation(operationId = "clientConsultRevokeReferral", summary = "撤销指定到院建议的小结授权")
+    @PostMapping("/referral/{id}/revoke")
+    public EmptyResult revoke(@PathVariable Long id) {
+        referrals.revoke(id);
+        return EmptyResult.ok("已停止共享本次小结");
+    }
 
     @Operation(operationId = "clientConsultCreate", summary = "发起图文问诊（免费，选宠物 + 描述症状直建会话）")
     @PostMapping("/sessions")
@@ -53,7 +62,7 @@ public class ConsultController {
         return Result.ok(consultService.history(id, query));
     }
 
-    @Operation(operationId = "clientConsultClose", summary = "关闭会话（仅限还没被医生接诊的）")
+    @Operation(operationId = "clientConsultClose", summary = "关闭待接诊或医生已停用的问诊会话")
     @PostMapping("/{id}/close")
     public EmptyResult close(@PathVariable Long id) {
         consultService.close(id, null);

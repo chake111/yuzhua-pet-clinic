@@ -2,6 +2,8 @@ package com.yuzhua.websocket;
 
 import tools.jackson.databind.ObjectMapper;
 import com.yuzhua.consult.ws.ConsultPushGateway;
+import com.yuzhua.security.ClinicContext;
+import com.yuzhua.security.LoginUser;
 import com.yuzhua.consult.ws.ConsultWsServerFrame;
 import com.yuzhua.websocket.ConsultDeliveryGuard.Decision;
 import com.yuzhua.websocket.ConsultSocketRegistry.Conn;
@@ -35,11 +37,16 @@ public class ConsultPush implements ConsultPushGateway {
     private final ConsultSocketRegistry registry;
     private final ConsultDeliveryGuard guard;
     private final ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Autowired
+    private @Nullable ConsultRelay relay;
 
     /** 业务广播：事务提交后向会话房间内的当事人发送 */
     @Override
     public void push(Long sessionId, ConsultWsServerFrame payload) {
-        afterCommit(() -> sendNow(sessionId, payload));
+        afterCommit(() -> {
+            forward(sessionId, payload, null);
+            sendNow(sessionId, payload);
+        });
     }
 
     /**
@@ -49,16 +56,8 @@ public class ConsultPush implements ConsultPushGateway {
     @Override
     public void pushModeration(Long sessionId, ConsultWsServerFrame.ModerationFrame payload) {
         afterCommit(() -> {
-            List<Conn> targets = registry.inRoom(sessionId);
-            try {
-                for (Conn c : targets) {
-                    deliver(c, sessionId, payload, false);
-                }
-            } finally {
-                for (Conn c : targets) {
-                    registry.leaveRoom(c, sessionId);
-                }
-            }
+            forward(sessionId, payload, null);
+            receive(sessionId, payload, null);
         });
     }
 
@@ -104,6 +103,31 @@ public class ConsultPush implements ConsultPushGateway {
         }
     }
 
+    void forward(Long room, ConsultWsServerFrame frame, @Nullable String except) {
+        if (relay != null) {
+            relay.publish(room, frame, except);
+        }
+    }
+
+    void receive(Long room, ConsultWsServerFrame payload, @Nullable String except) {
+        List<Conn> targets = registry.inRoom(room);
+        boolean moderation = payload instanceof ConsultWsServerFrame.ModerationFrame;
+        for (Conn c : targets) {
+            if (c.getUser().getWorkspaceId() != ClinicContext.workspaceId() || c.getKey().equals(except)) {
+                continue;
+            }
+            try {
+                deliver(c, room, payload, !moderation);
+            } catch (org.springframework.dao.DataAccessException failure) {
+                log.warn("问诊接收方资格校验失败 sessionId={}", room);
+            } finally {
+                if (moderation) {
+                    registry.leaveRoom(c, room);
+                }
+            }
+        }
+    }
+
     private void sendNow(Long sessionId, ConsultWsServerFrame payload) {
         for (Conn c : registry.inRoom(sessionId)) {
             deliver(c, sessionId, payload, true);
@@ -114,6 +138,22 @@ public class ConsultPush implements ConsultPushGateway {
         if (conn.getWs() == null) {
             return;
         }
+        LoginUser u = conn.getUser();
+        long workspace = ClinicContext.workspaceId();
+        Long clinic = ClinicContext.clinicId();
+        if (workspace != u.getWorkspaceId()) {
+            return;
+        }
+        try {
+            ClinicContext.set(workspace, u.getClinicId());
+            verifiedDelivery(conn, sessionId, payload, requireNormalModeration);
+        } finally {
+            ClinicContext.set(workspace, clinic);
+        }
+    }
+
+    private void verifiedDelivery(Conn conn, Long sessionId, ConsultWsServerFrame payload,
+                                  boolean requireNormalModeration) {
         Decision decision = requireNormalModeration
                 ? guard.checkBusiness(conn.getUser(), sessionId)
                 : guard.checkParticipant(conn.getUser(), sessionId);
