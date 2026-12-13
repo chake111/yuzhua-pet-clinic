@@ -75,10 +75,21 @@ public class AdminUserService extends ServiceImpl<AdminUserMapper, AdminUser> {
                 .eq(AdminUser::getId, a.getId()));
     }
 
+    LoginVo demoSession(String username) {
+        AdminUser row = baseMapper.selectForLogin(username);
+        if (row == null || row.getStatus() != EnableStatus.ENABLED
+                || com.yuzhua.security.ClinicContext.workspaceId() == 1) {
+            throw BizException.forbidden("体验身份不可用");
+        }
+        return issueToken(row);
+    }
+
     private LoginVo issueToken(AdminUser a) {
         Doctor d = doctorOf(a);
         LoginUser lu = new LoginUser();
+        lu.setWorkspaceId(com.yuzhua.security.ClinicContext.workspaceId());
         lu.setId(a.getId());
+        lu.setClinicId(a.getClinicId());
         lu.setUsername(a.getUsername());
         lu.setName(a.getRealName());
         lu.setAvatar(avatarOf(a, d));
@@ -90,7 +101,7 @@ public class AdminUserService extends ServiceImpl<AdminUserMapper, AdminUser> {
         AdminProfileVo profile = toProfile(a, d);
         return new LoginVo(jwtUtils.create(lu), profile.id(), profile.username(), profile.name(), profile.avatar(),
                 a.getPhone(), a.getEmail(), profile.typ(), profile.role(), profile.doctorId(), profile.doctorName(),
-                profile.departmentName());
+                profile.departmentName(), a.getClinicId());
     }
 
     private AdminProfileVo toProfile(AdminUser a, @Nullable Doctor d) {
