@@ -14,6 +14,10 @@ ssh_command=(ssh "${options[@]}" "$target")
 remote_config=$(printf '%q' "$incoming/.docker")
 remote_env=$(printf 'export DEPLOY_PATH=%q IMAGE_TAG=%q DOCKER_CONFIG=%s' "$DEPLOY_PATH" "$IMAGE_TAG" "$remote_config")
 
+if [[ $phase == preflight ]]; then
+    "${ssh_command[@]}" "bash -s -- $(printf '%q' "$DEPLOY_PATH")" < .github/scripts/release-preflight.sh
+    exit
+fi
 if [[ $phase == activate ]]; then
     "${ssh_command[@]}" "umask 077; mkdir -p -- '$incoming/.docker'"
     scp "${options[@]}" \

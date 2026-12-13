@@ -18,20 +18,20 @@ SHA = "a" * 40
 class GateTest(unittest.TestCase):
     def setUp(self):
         self.expected = {"commit": SHA, "images": {"db": "mysql@sha256:" + "a" * 64}}
-        self.proof = {"candidate": self.expected, "elapsed": 7200, "samples": 121, "maxGapSeconds": 65,
+        self.proof = {"candidate": self.expected, "elapsed": 300, "samples": 6, "maxGapSeconds": 65,
                       "cpuCount": 2, "memoryBytes": 2 * 1024**3}
 
     def test_evidence_is_bound_to_candidate_duration_and_sample_continuity(self):
         gate.verify(self.proof, self.expected)
-        for change in ({"elapsed": 7199}, {"samples": 1}, {"maxGapSeconds": 121}, {"cpuCount": 4},
+        for change in ({"elapsed": 299}, {"samples": 1}, {"maxGapSeconds": 121}, {"cpuCount": 4},
                        {"candidate": {**self.expected, "images": {}}}, {"candidate": {"commit": "b" * 40}}):
             with self.assertRaises(SystemExit):
                 gate.verify({**self.proof, **change}, self.expected)
 
-    def test_two_hours_must_fit_the_sample_count_and_largest_interval(self):
-        gate.verify({**self.proof, "samples": 61, "maxGapSeconds": 120}, self.expected)
-        for change in ({"samples": 2}, {"samples": 60, "maxGapSeconds": 120},
-                       {"samples": 242}, {"samples": 121.5}, {"maxGapSeconds": 0}):
+    def test_duration_must_fit_the_sample_count_and_largest_interval(self):
+        gate.verify({**self.proof, "samples": 4, "maxGapSeconds": 120}, self.expected)
+        for change in ({"samples": 2}, {"samples": 3, "maxGapSeconds": 120},
+                       {"samples": 12}, {"samples": 6.5}, {"maxGapSeconds": 0}):
             with self.subTest(change=change), self.assertRaises(SystemExit):
                 gate.verify({**self.proof, **change}, self.expected)
 
@@ -67,6 +67,9 @@ class GateTest(unittest.TestCase):
                 patch.object(gate.time, "monotonic", side_effect=lambda: clock[0]), \
                 patch.object(gate.time, "sleep", side_effect=sleep):
             proof = gate.record(self.expected)
+            self.assertEqual((proof["elapsed"], proof["samples"]), (320, 9))
+            gate.verify(proof, self.expected)
+            proof = gate.record(self.expected, soak=True)
         self.assertEqual(proof["elapsed"], 7200)
         self.assertEqual(proof["samples"], 181)
         self.assertEqual(proof["maxGapSeconds"], 40)
@@ -83,6 +86,21 @@ class GateTest(unittest.TestCase):
             with patch.object(gate, "output", side_effect=["one", json.dumps([{**info, **change}]), SHA]):
                 with self.assertRaises(SystemExit):
                     gate.sample(self.expected)
+
+    def test_release_preflight_never_activates_or_restores(self):
+        workflow = (ROOT / ".github/workflows/deploy.yml").read_text()
+        for step in workflow.split("      - name: ")[1:]:
+            if any(f"ssh-release.sh {action}" in step for action in ("activate", "commit", "rollback")):
+                self.assertIn("!inputs.preflight_only", step)
+        with tempfile.TemporaryDirectory() as root:
+            state = Path(root) / ".release-snapshots"
+            state.mkdir()
+            (state / ".lock").touch()
+            (state / "pending").touch()
+            result = subprocess.run(["bash", ROOT / ".github/scripts/release-preflight.sh", root],
+                                    capture_output=True, timeout=5)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue((state / "pending").exists())
 
     def test_missing_seal_or_backup_never_executes_mutations(self):
         with tempfile.TemporaryDirectory() as root:

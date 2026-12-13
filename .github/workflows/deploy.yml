@@ -20,6 +20,11 @@ on:
       - '.trivyignore.yaml'
   workflow_dispatch:
     inputs:
+      preflight_only:
+        description: Check rollback images, backup tools and proxy routes without switching traffic
+        required: false
+        type: boolean
+        default: false
       image_tag:
         description: Full commit SHA of a successful main build. Leave empty to build the current main commit.
         required: false
@@ -192,7 +197,12 @@ jobs:
           path: candidate
           persist-credentials: false
 
+      - name: Check rollback and backup readiness
+        if: inputs.preflight_only
+        run: bash .github/scripts/ssh-release.sh preflight
+
       - name: Prepare deploy bundle
+        if: ${{ !inputs.preflight_only }}
         working-directory: candidate
         env:
           BACKEND_DIGEST: ${{ needs.resolve.outputs.backend }}
@@ -221,6 +231,7 @@ jobs:
           fi
 
       - name: Activate candidate and compare running image IDs
+        if: ${{ !inputs.preflight_only }}
         env:
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
@@ -232,6 +243,7 @@ jobs:
 
 
       - name: Smoke-test the live site
+        if: ${{ !inputs.preflight_only }}
         run: |
           set -euo pipefail
           smoke_check() {
@@ -275,17 +287,18 @@ jobs:
           test "$ok" -eq 1
 
       - name: Commit verified release snapshot
+        if: ${{ !inputs.preflight_only }}
         run: bash .github/scripts/ssh-release.sh commit
 
       - name: Restore previous release after failure
-        if: always() && (failure() || cancelled()) && hashFiles('.github/scripts/ssh-release.sh') != ''
+        if: always() && !inputs.preflight_only && (failure() || cancelled()) && hashFiles('.github/scripts/ssh-release.sh') != ''
         run: bash .github/scripts/ssh-release.sh rollback
 
       - name: Clean up private registry credentials and SSH keys
         if: always()
         run: |
           result=0
-          if [[ -f .github/scripts/ssh-release.sh ]]; then
+          if [[ '${{ inputs.preflight_only }}' != true && -f .github/scripts/ssh-release.sh ]]; then
             bash .github/scripts/ssh-release.sh cleanup || result=$?
           fi
           rm -f -- "$RUNNER_TEMP/yuzhua-deploy-key" "$RUNNER_TEMP/yuzhua-known-hosts"
