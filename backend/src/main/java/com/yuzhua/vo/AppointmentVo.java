@@ -5,6 +5,7 @@ import com.yuzhua.domain.enums.CancelSource;
 import com.yuzhua.domain.enums.ConsultType;
 import com.yuzhua.domain.enums.PayStatus;
 import com.yuzhua.domain.enums.SchedulePeriod;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
@@ -51,6 +52,19 @@ public record AppointmentVo(
         @Nullable LocalDateTime payDeadline,
         @Nullable Long recordId,
         @Nullable String userNickname,
-        @Nullable String userPhone
+        @Nullable String userPhone,
+        @Nullable LocalDateTime bookingCutoff,
+        @Nullable LocalDateTime checkinOpenAt,
+        @Nullable LocalDateTime checkinDeadline,
+        @Nullable LocalDateTime checkedInAt,
+        String checkinStatus,
+        @Nullable String refundStatus,
+        @Nullable String paymentState,
+        boolean paymentEnabled,
+        @Nullable Long serviceItemId,
+        LocalDateTime serverTime,
+        @Schema(description = "后台选择的测试收银台", allowableValues = {"MOCK", "ALIPAY", "UNAVAILABLE"},
+                requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        @Nullable String paymentChannel
 ) {
 }
