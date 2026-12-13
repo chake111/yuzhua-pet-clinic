@@ -84,16 +84,19 @@ async function verifyRecordRecovery() {
   const page = await context.newPage()
   page.setDefaultTimeout(12_000)
   page.on('pageerror', e => errors.push(e.message))
-  page.on('dialog', async dialog => {
-    if (dialog.type() === 'confirm') restored.push([new URL(page.url()).pathname, dialog.message()])
-    await dialog.accept()
-  })
+  page.on('dialog', dialog => dialog.accept())
+  async function restore() {
+    const box = page.getByRole('dialog', { name: '恢复草稿' })
+    restored.push([new URL(page.url()).pathname, await box.innerText()])
+    await box.getByRole('button', { name: '恢复', exact: true }).click()
+    await box.waitFor({ state: 'hidden' })
+  }
   await page.route('**/api/**', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     const id = Number(path.split('/').at(-1))
     const response = {
-      workspaces: { enabled: false, id: 1 }, profile: account, unread: 0,
+      profile: account, unread: 0,
       sessions: { records: [], total: 0 }, clinical: { allergy: '模拟数据' },
       page: { total: visits.length, records: visits }
     }
@@ -131,11 +134,13 @@ async function verifyRecordRecovery() {
     assert.equal((await (await failed).json()).code, 500)
     await page.getByText('有未保存修改', { exact: true }).waitFor()
     await page.reload()
+    await restore()
     assert.equal(await diagnosis.inputValue(), '诊断' + visit.id)
     assert.equal(await complaint.inputValue(), '主诉' + visit.id)
     assert.equal(await page.locator('.img-up .thumb').count(), visit.id === 301 ? 3 : 0)
   }
   await page.goto(base + path(301))
+  await restore()
   assert.equal(await diagnosis.inputValue(), '诊断301')
   await save.click()
   await page.locator('.save-state.saved').waitFor()
@@ -143,6 +148,7 @@ async function verifyRecordRecovery() {
   await page.locator('.queue-row').filter({ hasText: visits[1].petName }).click()
   await page.waitForURL(url => url.pathname === path(302))
   await page.locator('.patient-line b').filter({ hasText: visits[1].petName }).waitFor()
+  await restore()
   assert.equal(await diagnosis.inputValue(), '诊断302')
   assert.equal(await complaint.inputValue(), '主诉302')
   await save.click()
@@ -178,9 +184,8 @@ try {
     api.push([url.href, route.request().postData()])
     const suffix = url.pathname.split('/').at(-1)
     const response = {
-      workspaces: { enabled: false, id: 1 },
       profile: desk, page: { records: [], total: 0 },
-      9: { id: 9, appointmentNo: 'IT-9', userPhone: '13900009001', clinicId: 1, status: 0,
+      9: { id: 9, handoverPending: true, checkedInAt: '2026-12-13T13:30:00', payStatus: 1, orderNo: 'IT-9', userPhone: '13900009001', clinicId: 1, status: 0,
         pet: { name: '测试宠物' }, symptom: '私有病情', images: '/api/uploads/private.gif' },
       clinics, services: [{ id: 8, name: '检测' }], departments: [],
       home: { doctors: [doctor], departments: [], notices: [] },
@@ -202,25 +207,21 @@ try {
   await page.getByRole('link', { name: '查看全部 →' }).first().click()
   await page.waitForURL('**/doctors*')
   assert.equal(await page.evaluate(() => window.locationReads), 1)
-  await page.getByRole('button', { name: '重新定位' }).click()
-  await page.getByLabel('优先区域').selectOption('南区')
+  const doctorsLocation = page.getByRole('region', { name: '就诊地点' })
+  await doctorsLocation.getByRole('combobox').first().waitFor({ state: 'hidden' })
+  await doctorsLocation.getByRole('button', { name: '全部院区' }).click()
+  await doctorsLocation.getByRole('button', { name: '重新定位' }).click()
+  await page.getByRole('combobox', { name: '优先区域' }).press('Enter')
+  await page.getByRole('option', { name: '优先南区' }).click()
   await page.evaluate(coords => window.located({ coords }), current)
-  await page.getByText(/按您的选择查找/).waitFor()
-  assert.equal(await page.getByLabel('优先区域').inputValue(), '南区')
+  await doctorsLocation.getByRole('button', { name: '南区' }).waitFor()
+  await page.locator('.locations .el-select__selected-item').getByText('优先南区', { exact: true }).waitFor()
   assert.equal(await page.getByText('停诊院区').count(), 0)
   await page.getByRole('button', { name: '重新定位' }).click()
   await page.evaluate(() => window.denied({ code: 1 }))
   await page.getByText(/网站设置/).waitFor()
   const simulate = page.getByRole('button', { name: '模拟位置' })
   assert.equal(await simulate.count(), 0, '医院模式不展示模拟定位入口')
-
-  // 本次刷新进入访客模式，后续页面继续验证默认的医院模式。
-  await page.route('**/api/demo/workspaces', route => route.fulfill({
-    json: { code: 200, data: { enabled: true, id: 2 } }
-  }), { times: 1 })
-  await page.reload()
-  await simulate.click()
-  await page.getByText(/使用模拟位置/).waitFor()
 
   await page.goto(base + '/doctors?serviceMode=ONLINE')
   await page.getByRole('heading', { name: /全院医生/ }).waitFor()
@@ -233,7 +234,8 @@ try {
 
   await page.goto(base + '/doctors?referralId=6&petId=7&serviceItemId=8')
   await page.getByRole('link', { name: doctor.name }).click()
-  const map = await page.getByText(/地图示例/).getAttribute('href')
+  const map = await page.getByRole('link', { name: /地图/ }).getAttribute('href')
+  assert.equal(new URL(map).searchParams.get('name'), '北院（请勿前往）')
   assert.equal(new URL(map).searchParams.get('position'), '121.2215,31.1245')
   const booking = await page.getByRole('link', { name: '立即挂号' }).getAttribute('href')
   const params = new URL(booking, base).searchParams
