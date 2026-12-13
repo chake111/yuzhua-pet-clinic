@@ -2,6 +2,7 @@ package com.yuzhua.service;
 
 import com.yuzhua.common.BizException;
 import com.yuzhua.config.RateLimitConfig;
+import com.yuzhua.consult.ws.SlotChanged;
 import com.yuzhua.coordination.RedisLink;
 import com.yuzhua.coordination.RedisPresence;
 import com.yuzhua.it.MySqlITSupport;
@@ -21,6 +22,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 
+import java.util.Objects;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,6 +35,7 @@ class RedisBookingIT extends MySqlITSupport {
     static void cacheProperties(DynamicPropertyRegistry properties) {
         CACHE.start();
         properties.add("YUZHUA_REDIS_ENABLED", () -> true);
+        properties.add("YUZHUA_BOOKING_PREDEDUCT", () -> true);
         properties.add("spring.data.redis.host", CACHE::getHost);
         properties.add("spring.data.redis.port", () -> CACHE.getMappedPort(6379));
     }
@@ -45,10 +49,12 @@ class RedisBookingIT extends MySqlITSupport {
     @Autowired DepartmentCache cache;
     @Autowired RedisLink redis;
     @Autowired RedisPresence presence;
+    @Autowired SlotLedger stock;
     @Autowired DepartmentService departments;
 
     @BeforeEach
     void prepare() {
+        stock.invalidate(new SlotChanged(IT_SCHEDULE_ID));
         UserContext.set(clientUser());
     }
 
@@ -56,6 +62,27 @@ class RedisBookingIT extends MySqlITSupport {
     void clear() {
         UserContext.clear();
         ClinicContext.clear();
+    }
+
+    @Test
+    void matchingRevisionAndTokenAreBothRequiredForCompensation() {
+        SlotLedger.Hold first = Objects.requireNonNull(stock.reserve(IT_SCHEDULE_ID));
+        assertThat(left()).isEqualTo("19");
+        stock.finish(first, SlotLedger.Outcome.ROLLBACK, IT_SCHEDULE_ID);
+        stock.finish(first, SlotLedger.Outcome.ROLLBACK, IT_SCHEDULE_ID);
+        assertThat(left()).isEqualTo("20");
+        SlotLedger.Hold later = Objects.requireNonNull(stock.reserve(IT_SCHEDULE_ID));
+        stock.invalidate(new SlotChanged(IT_SCHEDULE_ID));
+        SlotLedger.Hold next = Objects.requireNonNull(stock.reserve(IT_SCHEDULE_ID));
+        assertThat(next.revision()).isNotEqualTo(later.revision());
+        stock.finish(later, SlotLedger.Outcome.REPLAY, IT_SCHEDULE_ID);
+        assertThat(left()).isEqualTo("19");
+        stock.finish(next, SlotLedger.Outcome.UNKNOWN, IT_SCHEDULE_ID);
+        assertThat(left()).isNull();
+    }
+
+    private String left() {
+        return redis.execute(commands -> commands.hget("yz:stock:1:" + IT_SCHEDULE_ID, "left"));
     }
 
     @Test
