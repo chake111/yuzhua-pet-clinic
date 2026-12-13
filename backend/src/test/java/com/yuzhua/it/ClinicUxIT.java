@@ -13,6 +13,18 @@ class ClinicUxIT extends MySqlITSupport {
     }
 
     @Test
+    void ratingUsesPublicReviewsBeforePaginationAndExcludesUnratedDefaults() throws Exception {
+        jdbc.update("UPDATE doctor SET rating=5.0,review_count=0 WHERE id=?", IT_DOCTOR_ID);
+        jdbc.update("INSERT INTO doctor (id, name, department_id, consultation_fee, status, rating, review_count) "
+                + "VALUES (9002, '已评价医生', 9001, 10, 1, 2.0, 1)");
+        mockMvc.perform(get("/client/catalog/doctors?sort=rating&pageSize=1"))
+                .andExpect(jsonPath("$.data.records[0].id").value(9002));
+        jdbc.update("UPDATE doctor SET rating=5.0,review_count=0 WHERE id=9002");
+        mockMvc.perform(get("/client/catalog/doctors?sort=rating&pageSize=1"))
+                .andExpect(jsonPath("$.data.records[0].id").value(IT_DOCTOR_ID));
+    }
+
+    @Test
     void catalogFiltersBeforePagingAndCountsRemainingSlots() throws Exception {
         jdbc.update("UPDATE doctor SET online_status = 1 WHERE id = ?", IT_DOCTOR_ID);
         jdbc.update("INSERT INTO doctor (id, name, department_id, consultation_fee, status) "

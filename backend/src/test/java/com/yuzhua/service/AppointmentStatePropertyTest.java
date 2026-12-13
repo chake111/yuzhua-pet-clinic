@@ -361,7 +361,8 @@ class AppointmentStatePropertyTest {
 
         private PetService buildPetService() {
             SysUserMapper sum = PbtSupport.proxy(SysUserMapper.class, (n, a) -> List.of());
-            return new PetService(sum, new FileStorageService(new AppProperties())) {
+            return new PetService(sum, new FileStorageService(new AppProperties()),
+                    org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class)) {
                 @Override
                 public Pet requireOwned(Long id) {
                     Pet p = new Pet();

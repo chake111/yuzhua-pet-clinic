@@ -1,11 +1,12 @@
 -- =====================================================================
---  愈爪|宠物医院预约与在线问诊平台 (单家宠物医院自用版)  yuzhua
+--  愈爪|宠物医院预约与在线问诊平台 (连锁宠物医院)  yuzhua
 --  02 种子数据脚本   依赖先执行 01_schema.sql
 --  执行: mysql -u root -p yuzhua < 02_data.sql
 --
 --  演示账号 (密码统一 123456, BCrypt 强度10):
 --    用户端   zhangsan / lisi / wangwu / zhaoliu / sunqi   (zhouba 为已禁用示例)
---    管理后台 admin        超级管理员, 可见全部后台菜单
+--    管理后台 admin        总部管理员
+--    院区前台 service01 / service02 / service03  分别负责总院、城东、城南
 --    管理后台 doctorNN     医生登录位, 与 doctor 表按 id 对应 (doctor01 -> 陈明远)
 --
 --  数据自洽约定 (重要, 改动本文件时请保持):
@@ -17,7 +18,7 @@
 --    4) 演示图片(医生/宠物头像、症状照)在 backend/uploads/seed/ 下随仓库跟踪;
 --       只导 SQL 没放图时, 页面自动回退首字/占位, 不影响功能.
 --    5) 10.3 的"待支付"单在导入约 25 分钟后会被支付超时清扫自动取消 ——
---       演示当天再导入本文件.
+--       此文件仅用于首次填充空库，后续排班由医院人员维护。
 -- =====================================================================
 
 USE `yuzhua`;
@@ -481,6 +482,49 @@ DROP TEMPORARY TABLE IF EXISTS `tmp_period`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_pref`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_userpet`;
+-- 仅首次初始化样例医院。存量库升级不重排医生、不迁移原订单的院区。
+INSERT INTO clinic (id,workspace_id,name,area,address,latitude,longitude,phone) VALUES
+ (2,1,'城东分院','城东区','示例地址 · 城东区康宁路 18 号',31.238,121.636,'演示专用'),
+ (3,1,'城南分院','城南区','示例地址 · 城南区海棠路 28 号',31.076,121.45,'演示专用');
+INSERT INTO clinic_service_item (workspace_id,clinic_id,service_item_id)
+ SELECT 1, c.id, s.id FROM clinic c JOIN service_item s ON s.workspace_id=c.workspace_id
+ WHERE c.workspace_id=1 AND c.id IN (2,3)
+ AND (s.name IN ('基础门诊','检验','影像检查') OR (c.id=3 AND s.name='疫苗'));
 
+UPDATE doctor SET clinic_id=CASE
+ WHEN id IN (3,5,7,10) THEN 2 WHEN id IN (4,6,8,13) THEN 3 ELSE 1 END
+ WHERE workspace_id=1;
+UPDATE admin_user SET clinic_id=1,real_name='总院前台' WHERE workspace_id=1 AND username='service01';
+INSERT INTO admin_user (workspace_id,clinic_id,username,password,real_name,role,status) VALUES
+ (1,2,'service02',@pwd,'城东前台','ADMIN',1),
+ (1,3,'service03',@pwd,'城南前台','ADMIN',1);
 UPDATE admin_user u JOIN doctor d ON u.workspace_id=d.workspace_id AND u.doctor_id=d.id
  SET u.clinic_id=d.clinic_id WHERE u.workspace_id=1;
+UPDATE doctor_schedule s JOIN doctor d ON s.workspace_id=d.workspace_id AND s.doctor_id=d.id
+ SET s.clinic_id=d.clinic_id WHERE s.workspace_id=1;
+UPDATE appointment a JOIN doctor d ON a.workspace_id=d.workspace_id AND a.doctor_id=d.id
+ SET a.clinic_id=d.clinic_id WHERE a.workspace_id=1;
+UPDATE medical_record r JOIN appointment a ON r.workspace_id=a.workspace_id AND r.appointment_id=a.id
+ SET r.clinic_id=a.clinic_id WHERE r.workspace_id=1;
+UPDATE doctor_review r JOIN appointment a ON r.workspace_id=a.workspace_id AND r.appointment_id=a.id
+ SET r.clinic_id=a.clinic_id WHERE r.workspace_id=1;
+UPDATE consult_session s JOIN doctor d ON s.workspace_id=d.workspace_id AND s.doctor_id=d.id
+ SET s.clinic_id=d.clinic_id WHERE s.workspace_id=1;
+UPDATE consult_message m JOIN consult_session s ON m.workspace_id=s.workspace_id AND m.session_id=s.id
+ SET m.clinic_id=s.clinic_id WHERE m.workspace_id=1;
+
+UPDATE appointment a JOIN pet p ON p.id=a.pet_id SET a.pet_name_snapshot=p.name WHERE a.workspace_id=1;
+UPDATE medical_record r JOIN appointment a ON a.id=r.appointment_id SET r.pet_name_snapshot=a.pet_name_snapshot WHERE r.workspace_id=1;
+UPDATE appointment a JOIN clinic c ON c.id=a.clinic_id AND c.workspace_id=a.workspace_id
+SET a.address_snapshot=c.address WHERE a.workspace_id=1;
+UPDATE doctor_schedule SET booking_cutoff = TIMESTAMP(work_date,end_time) - INTERVAL 60 MINUTE,
+    checkin_open_at = TIMESTAMP(work_date,start_time) - INTERVAL 30 MINUTE,
+    checkin_deadline = TIMESTAMP(work_date,end_time) - INTERVAL 20 MINUTE WHERE workspace_id=1;
+UPDATE appointment SET booking_cutoff = TIMESTAMP(appointment_date,end_time) - INTERVAL 60 MINUTE,
+    checkin_open_at = TIMESTAMP(appointment_date,start_time) - INTERVAL 30 MINUTE,
+    checkin_deadline = TIMESTAMP(appointment_date,end_time) - INTERVAL 20 MINUTE,
+    expires_at = create_time + INTERVAL 30 MINUTE,
+    pay_type = IF(pay_status IN (1,2), 'LEGACY_MOCK', pay_type),
+    payment_state = CASE WHEN pay_status IN (1,2) THEN 'LEGACY_MOCK'
+                         WHEN status=0 THEN 'UNPAID' ELSE 'CLOSED' END,
+    refund_status = IF(pay_status = 2, 'LEGACY_MOCK', NULL) WHERE workspace_id=1;
