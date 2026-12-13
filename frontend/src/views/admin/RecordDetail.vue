@@ -52,19 +52,19 @@ onMounted(() => { void load() })
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="pc-card sheet sk-card sk-rec-sheet" aria-hidden="true">
         <div class="sk-row sk-top">
-          <span class="sk sk-line-lg sk-w-35" />
-          <span class="sk sk-line-sm sk-w-25" />
+          <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-35" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
         </div>
         <div class="sk-row">
-          <span class="sk sk-ava" />
+          <el-skeleton-item class="sk sk-ava" />
           <div class="sk-stack sk-grow">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-line-sm sk-w-50" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-50" />
           </div>
         </div>
         <div v-for="i in 4" :key="i" class="sk-stack sk-blk">
-          <span class="sk sk-line-sm sk-w-25" />
-          <span class="sk sk-line sk-w-85" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
+          <el-skeleton-item class="sk sk-line sk-w-85" />
         </div>
       </div>
       <MedicalRecordSheet v-else-if="row" class="sheet" :record="row" />

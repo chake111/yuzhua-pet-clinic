@@ -115,7 +115,7 @@ async function verifyRole(browser, role) {
     if (role === 'user') {
       const search = page.getByLabel('搜索医生', { exact: true })
       await search.fill('验收')
-      await page.getByLabel('清空搜索').click()
+      await page.locator('search .el-input__clear').click()
       assert.equal(await search.inputValue(), '')
       record('清空首页搜索')
       await fit(390)
@@ -137,6 +137,7 @@ async function verifyRole(browser, role) {
           await symptom.fill('验收草稿')
           await page.waitForFunction(() => Object.values(sessionStorage).some(value => value.includes('验收草稿')))
           await page.reload()
+          await page.getByRole('dialog', { name: '恢复草稿' }).getByRole('button', { name: '恢复', exact: true }).click()
           await page.locator('.slot.on').waitFor()
           assert.equal(await symptom.inputValue(), '验收草稿')
           record(current)

@@ -76,7 +76,7 @@ async function submit(): Promise<void> {
 
 <template>
   <LoginScene heading="注册宠物主人账号">
-      <p class="privacy-note">测试站点会保留账号和就诊记录，请填写虚构资料。</p>
+      <p class="privacy-note">系统会保存账号和就诊记录，请勿填写真实个人信息。</p>
       <el-form ref="el" :model="form" :rules="rules" label-position="top" size="large" @submit.prevent="submit">
         <el-form-item label="账号" prop="username">
           <el-input v-model.trim="form.username" name="username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="字母开头，4-20 位" clearable @keydown.enter="guardComposing" />

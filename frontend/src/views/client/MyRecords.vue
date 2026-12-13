@@ -50,14 +50,14 @@ onMounted(() => {
       <template v-else-if="phase === 'initial'">
         <div v-for="i in 3" :key="i" class="pc-card sk-card sk-rec" aria-hidden="true">
           <div class="sk-row sk-between">
-            <span class="sk sk-line sk-w-45" />
-            <span class="sk sk-line-sm sk-w-25" />
+            <el-skeleton-item class="sk sk-line sk-w-45" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
           </div>
-          <span class="sk sk-line sk-w-85" />
-          <span class="sk sk-line sk-w-65" />
+          <el-skeleton-item class="sk sk-line sk-w-85" />
+          <el-skeleton-item class="sk sk-line sk-w-65" />
           <div class="sk-row sk-between sk-rec-bt">
-            <span class="sk sk-line-sm sk-w-35" />
-            <span class="sk sk-line-sm sk-w-25" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
           </div>
         </div>
       </template>

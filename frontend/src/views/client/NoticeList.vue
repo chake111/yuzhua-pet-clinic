@@ -77,14 +77,14 @@ onMounted(() => {
       <template v-if="phase === 'initial'">
         <div v-for="i in 4" :key="`ns-${i}`" class="pc-card sk-card sk-notice-item" aria-hidden="true">
           <div class="sk-notice-body">
-            <span class="sk sk-line sk-w-75" />
-            <span class="sk sk-line-sm" />
+            <el-skeleton-item class="sk sk-line sk-w-75" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm" />
             <div class="sk-notice-meta">
-              <span class="sk sk-pill sk-notice-tag" />
-              <span class="sk sk-line-sm sk-w-25" />
+              <el-skeleton-item class="sk sk-pill sk-notice-tag" />
+              <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
             </div>
           </div>
-          <span class="sk sk-cover" />
+          <el-skeleton-item class="sk sk-cover" />
         </div>
       </template>
       <template v-else-if="phase !== 'failed'">

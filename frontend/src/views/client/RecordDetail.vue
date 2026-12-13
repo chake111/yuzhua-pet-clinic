@@ -44,25 +44,25 @@ function printRecord() { window.print() }
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="pc-card sk-card sk-sheet" aria-hidden="true">
         <div class="sk-row sk-sheet-head">
-          <span class="sk sk-line-lg sk-w-35" />
-          <span class="sk sk-line-sm sk-w-25" />
+          <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-35" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
         </div>
         <div class="sk-row">
-          <span class="sk sk-sheet-ava" />
+          <el-skeleton-item class="sk sk-sheet-ava" />
           <div class="sk-stack sk-grow">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-line-sm sk-w-50" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-50" />
           </div>
         </div>
         <div class="sk-meta-grid">
-          <span class="sk sk-line" />
-          <span class="sk sk-line" />
-          <span class="sk sk-line" />
+          <el-skeleton-item class="sk sk-line" />
+          <el-skeleton-item class="sk sk-line" />
+          <el-skeleton-item class="sk sk-line" />
         </div>
         <div v-for="i in 3" :key="i" class="sk-stack sk-section">
-          <span class="sk sk-line-sm sk-w-25" />
-          <span class="sk sk-line sk-w-85" />
-          <span class="sk sk-line sk-w-65" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
+          <el-skeleton-item class="sk sk-line sk-w-85" />
+          <el-skeleton-item class="sk sk-line sk-w-65" />
         </div>
       </div>
       <template v-else-if="row">

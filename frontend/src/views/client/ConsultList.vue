@@ -57,11 +57,11 @@ onMounted(() => {
       <template v-if="phase === 'initial'">
         <div v-for="i in 4" :key="`cs-${i}`" class="pc-card sk-card sk-session" aria-hidden="true">
           <div class="sk-row">
-            <span class="sk sk-circle sk-session-ava" />
+            <el-skeleton-item variant="circle" class="sk sk-circle sk-session-ava" />
             <div class="sk-stack sk-grow">
-              <span class="sk sk-line sk-w-45" />
-              <span class="sk sk-line-sm sk-w-65" />
-              <span class="sk sk-line-sm sk-w-85" />
+              <el-skeleton-item class="sk sk-line sk-w-45" />
+              <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
+              <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-85" />
             </div>
           </div>
         </div>
@@ -88,7 +88,9 @@ onMounted(() => {
           <template #description>
             <p class="pc-muted">选择医生，发起免费图文问诊</p>
           </template>
-          <router-link to="/doctors?serviceMode=ONLINE" class="el-button">去找医生</router-link>
+          <router-link to="/doctors?serviceMode=ONLINE" custom v-slot="{ href, navigate }">
+            <el-button tag="a" :href="href" @click="navigate">去找医生</el-button>
+          </router-link>
         </EmptyState>
       </template>
     </div>

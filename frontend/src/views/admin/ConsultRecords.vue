@@ -186,7 +186,7 @@ onMounted(() => { void load() })
     <div ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-consult-records-summary" :aria-busy="loader.loading.value">
       <div id="admin-consult-records-summary" class="admin-list-summary">
         <b>问诊记录</b>
-        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="phase !== 'failed'">共 {{ total }} 条</span>
       </div>
       <LoadFailure v-if="loader.refreshFailed.value" message="刷新失败，正在显示上次的结果" @retry="load" />
@@ -195,7 +195,7 @@ onMounted(() => { void load() })
         <el-table :data="rows" :empty-text="phase === 'empty' ? '没有符合条件的会话' : ''">
           <template #empty>
             <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
-              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+              <el-skeleton-item v-for="i in 6" :key="i" class="sk sk-table-row" />
             </div>
             <span v-else-if="phase === 'empty'">没有符合条件的会话</span>
           </template>
@@ -268,8 +268,8 @@ onMounted(() => { void load() })
           <LoadFailure v-if="msgFailed && !msgs.length" @retry="sess && openRoom(sess)" />
           <div v-else-if="msgLoading && !msgs.length" class="sk-stack sk-msg-list" aria-hidden="true">
             <div v-for="i in 4" :key="i" class="sk-msg-item">
-              <span class="sk sk-line-sm sk-w-35" />
-              <span class="sk sk-msg-bar" />
+              <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-35" />
+              <el-skeleton-item class="sk sk-msg-bar" />
             </div>
           </div>
           <template v-else>
@@ -287,10 +287,10 @@ onMounted(() => { void load() })
                 </el-button>
               </div>
               <div class="bubble">
-                <button v-if="m.msgType === 'IMAGE'" type="button" class="pic-btn" aria-label="放大查看图片"
+                <el-button v-if="m.msgType === 'IMAGE'" class="pic-btn pc-control" aria-label="放大查看图片"
                         @click="openViewer(m)">
                   <el-image :src="$imageUrl(m.content)" fit="cover" class="pic" alt="" />
-                </button>
+                </el-button>
                 <template v-else-if="m.msgType === 'SUGGEST'">
                   <b>建议到院就医</b><span v-if="m.content">：{{ m.content }}</span>
                 </template>
