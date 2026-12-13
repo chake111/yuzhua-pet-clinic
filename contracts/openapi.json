@@ -2017,6 +2017,52 @@
         "format" : "int32",
         "type" : "integer"
       },
+      "PaymentForm" : {
+        "properties" : {
+          "appointmentId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "channel" : {
+            "pattern" : "MOCK|ALIPAY",
+            "type" : "string"
+          }
+        },
+        "required" : [ "appointmentId", "channel" ],
+        "type" : "object"
+      },
+      "PaymentVo" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "appointmentId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "channel" : {
+            "type" : "string"
+          },
+          "checkoutUrl" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "payNo" : {
+            "type" : "string"
+          },
+          "refundStatus" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "appointmentId", "channel", "expiresAt", "payNo", "status" ],
+        "type" : "object"
+      },
       "PeriodTemplate" : {
         "properties" : {
           "endTime" : {
@@ -2860,6 +2906,22 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/PageResultUserVo"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultPaymentVo" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PaymentVo"
           },
           "msg" : {
             "type" : "string"
@@ -6939,6 +7001,62 @@
         "tags" : [ "用户端-图文问诊" ]
       }
     },
+    "/client/payments" : {
+      "post" : {
+        "operationId" : "clientPaymentStart",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPaymentVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "创建或恢复本次支付",
+        "tags" : [ "payment-controller" ]
+      }
+    },
+    "/client/payments/{payNo}" : {
+      "get" : {
+        "operationId" : "clientPaymentQuery",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "payNo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultPaymentVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查询本人支付及原路退款状态",
+        "tags" : [ "payment-controller" ]
+      }
+    },
     "/client/pet" : {
       "get" : {
         "operationId" : "clientPetList",
@@ -7268,6 +7386,33 @@
         },
         "summary" : "申请临时图片上传签名",
         "tags" : [ "file-controller" ]
+      }
+    },
+    "/payment/callback/{channel}" : {
+      "post" : {
+        "operationId" : "paymentCallback",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "channel",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "渠道异步通知，按渠道验签并核对订单金额",
+        "tags" : [ "payment-callback-controller" ]
       }
     }
   },
