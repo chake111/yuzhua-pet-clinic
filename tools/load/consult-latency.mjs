@@ -8,7 +8,7 @@ const { browser } = await launchBrowser({ headless: true })
 try {
   const context = await browser.newContext()
   const call = async (i, path, token, data) => {
-    const headers = { 'X-Yuzhua-Demo': '1' }
+    const headers = {}
     if (token) headers.Authorization = 'Bearer ' + token
     const response = await context.request.fetch(base[i] + path, {
       headers, method: data ? 'POST' : 'GET', data, maxRedirects: 0
@@ -17,10 +17,8 @@ try {
     assert.equal(result.code, 200, path + ' ' + result.msg)
     return result.data
   }
-  const space = await call(0, '/demo/workspaces', null, {})
-  assert.ok(space.enabled && space.id > 1)
-  const owner = await call(0, '/demo/session', null, { role: 'OWNER' })
-  const doctor = await call(1, '/demo/session', null, { role: 'DOCTOR' })
+  const owner = await call(0, '/client/auth/login', null, { username: 'zhangsan', password: '123456' })
+  const doctor = await call(1, '/admin/auth/login', null, { username: 'doctor03', password: '123456' })
   const [pet] = await call(0, '/client/pet', owner.token)
   const { id } = await call(0, '/client/consult/sessions', owner.token, {
     doctorId: doctor.doctorId, petId: pet.id, symptom: '双节点消息计时'
