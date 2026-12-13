@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { useFormDraft } from '@/composables/useFormDraft'
+import { usePetDraft } from '@/composables/usePetDraft'
+import { useBookingRecovery } from '@/composables/useBookingRecovery'
+import { clinics, confirmClinicDistance, distanceLabel, listClinics, listServices, locate, type ServiceItem } from '@/composables/nearby'
 import { useUserStore } from '@/stores/client'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -9,11 +11,10 @@ import { ArrowLeft } from '@element-plus/icons-vue'
 import PaymentTicket from '@/views/client/components/PaymentTicket.vue'
 import type { AppointmentVo, DoctorVo, PetVo, ScheduleVo } from '@/api/types'
 import {
-  createAppointment, doctorDetail, doctorSchedules, pets
+  doctorDetail, doctorSchedules, pets
 } from '@/api/user'
 import { PERIOD, text } from '@/utils/dict'
 import { dayLabel, money, toDate } from '@/utils/format'
-import { newIdempotencyKey } from '@/utils/idempotencyKey'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { localNow, type DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
@@ -44,8 +45,21 @@ const busy = ref(false)
 const petOpen = ref(false)
 const payOpen = ref(false)
 const paidOrder = ref<AppointmentVo | null>(null)
-// 原因: 同一次下单意图与网络失败后的原样重试共用同一个幂等键，防止服务端二次占号
-const idemKey = ref(newIdempotencyKey())
+const account = useUserStore().userId
+const { pending, order: recovered, checking, notice, lookup, send, retry, cancel, another } =
+  useBookingRecovery(account, vo => {
+    draft.saved()
+    draft.suspend()
+    paidOrder.value = vo
+    payOpen.value = true
+  })
+const clinic = computed(() => clinics.value.find(c => c.id === doctor.value?.clinicId))
+const serviceItems = ref<ServiceItem[]>([])
+const serviceItemId = Number(route.query.serviceItemId) || undefined
+const serviceName = computed(() => serviceItems.value.find(item => item.id === serviceItemId)?.name)
+const referralId = computed(() => Number(route.query.referralId) || undefined)
+const referralPet = computed(() => Number(route.query.petId) || undefined)
+const changed = ref('')
 const days = ref(route.query.scheduleId ? 30 : 7)
 const slotsBusy = ref(false)
 let slotVersion = 0
@@ -66,7 +80,7 @@ const form = reactive<{ petId: number | null; scheduleId: number | null; symptom
 })
 
 const uploadPending = ref(false)
-const draft = useFormDraft(form, 'book:' + doctorId, useUserStore().userId)
+const { draft, shareHistory, shareSummary } = usePetDraft(form, 'book:' + doctorId, account)
 const doctorStatus = computed(() => doctor.value ? (doctor.value.status ?? 0) : 1)
 const { groupedDays: grouped, nowTick, isBookable: bookable, isEnded } = useDoctorSchedules(slotList, { doctorStatus })
 
@@ -108,11 +122,6 @@ function selectSlot(slot: ScheduleVo): void {
 watch(() => form.petId, (value) => { if (value) errors.petId = '' })
 watch(() => form.scheduleId, (value) => { if (value) errors.scheduleId = '' })
 watch(() => form.symptom, (value) => { if (value.trim()) errors.symptom = '' })
-// 原因: 更换宠物或时段属于新下单意图须换新键；请求在途时冻结换键，防止超时重试重复建单
-watch(() => [form.petId, form.scheduleId], () => {
-  if (busy.value) return
-  idemKey.value = newIdempotencyKey()
-})
 watch([selectedDate, scheduleSection], () => {
   void nextTick().then(() => {
     const strip = scheduleSection.value?.querySelector('.date-strip')
@@ -191,6 +200,9 @@ async function reloadSlots(): Promise<void> {
 function validateBeforeSubmit(): ErrorField | undefined {
   errors.scheduleId = form.scheduleId ? '' : '请选择就诊时段'
   errors.petId = form.petId ? '' : '请选择就诊宠物'
+  if (referralId.value && form.petId !== referralPet.value) {
+    errors.petId = '到院建议仅限原问诊宠物，请核对后再提交。'
+  }
   errors.symptom = form.symptom.trim() ? '' : '请描述宠物的症状'
   // 原因: 60 秒轮询时钟可能未触发更新，提交前必须取当前实时时刻兜底重校
   if (form.scheduleId && (!picked.value || !bookable(picked.value) || isEnded(picked.value, localNow()))) {
@@ -200,9 +212,32 @@ function validateBeforeSubmit(): ErrorField | undefined {
   return (['scheduleId', 'petId', 'symptom'] as const).find((field) => Boolean(errors[field]))
 }
 
+function isSlotError(error: unknown): error is Error {
+  return error instanceof Error && /变化|变更|调整|过期|停诊|号源|已满|约满|时段|条件/.test(error.message)
+}
+
+function conditions() {
+  const where = clinic.value ? clinic.value.name + ' ' + clinic.value.address : '待核对院区'
+  return [where, doctor.value?.name, serviceName.value, picked.value?.workDate, slotLabel.value, money(amount.value),
+    picked.value?.bookingCutoff ? '截止 ' + picked.value.bookingCutoff : undefined].filter(Boolean).join(' · ')
+}
+
+async function refreshConditions(message: string, previous: string) {
+  try {
+    const [doc] = await Promise.all([doctorDetail(doctorId), reloadSlots(), listClinics()])
+    doctor.value = doc
+    changed.value = '原挂号条件为 ' + previous + '。当前为 ' + conditions() + '。请核对后重新提交。'
+  } catch {
+    changed.value = '挂号条件已变化，请刷新后重新核对。'
+  }
+  errors.scheduleId = message
+  await focusError('scheduleId')
+}
+
+const submitBusy = computed(() => pending.value || uploadPending.value || slotsBusy.value || busy.value || loader.loading.value)
+
 async function submit(): Promise<void> {
-  if (uploadPending.value || slotsBusy.value) return
-  if (busy.value || loader.loading.value) return
+  if (submitBusy.value) return
   if (paidOrder.value) {
     await router.replace(`/order/${paidOrder.value.id}`)
     return
@@ -212,24 +247,20 @@ async function submit(): Promise<void> {
     await focusError(invalidField)
     return
   }
-  if (!form.petId || !form.scheduleId) return
+  const { petId, scheduleId } = form
+  if (!petId || !scheduleId) return
+  const previous = conditions()
+  const version = picked.value?.conditionVersion
   busy.value = true
   try {
-    const vo = await createAppointment(
-      { doctorId, petId: form.petId, scheduleId: form.scheduleId, symptom: form.symptom.trim(), images: form.images },
-      { headers: { 'Idempotency-Key': idemKey.value } }
-    )
-    draft.saved()
-    draft.suspend()
-    paidOrder.value = vo
-    // 原因: 下单成功后即结束当前意图并换新键，避免后续新单复用旧键命中已完成预约
-    idemKey.value = newIdempotencyKey()
-    payOpen.value = true
+    if (!await confirmClinicDistance(doctor.value?.clinicId, scheduleId)) return
+    if (form.petId !== petId || form.scheduleId !== scheduleId) return
+    await send({ doctorId, petId, scheduleId, symptom: form.symptom.trim(), images: form.images,
+      serviceItemId, conditionVersion: version, shareHistory: shareHistory.value, referralId: referralId.value,
+      shareSummary: Boolean(referralId.value && shareSummary.value) }, previous)
   } catch (error) {
-    if (error instanceof Error && /停诊|号源|已满|约满|时段/.test(error.message)) {
-      await reloadSlots().catch(() => {})
-      errors.scheduleId = error.message
-      await focusError('scheduleId')
+    if (isSlotError(error)) {
+      await refreshConditions(error.message, previous)
     }
   } finally {
     busy.value = false
@@ -247,6 +278,7 @@ function goBack(): void {
 }
 
 function onPetChange(value: unknown): void {
+  if (busy.value) return
   form.petId = typeof value === 'number' ? value : null
 }
 
@@ -255,6 +287,10 @@ function onSymptomFocus(event: FocusEvent): void {
 }
 
 onMounted(() => {
+  locate()
+  void listClinics().catch(() => undefined)
+  if (serviceItemId) void listServices().then(items => { serviceItems.value = items }).catch(() => undefined)
+  void lookup()
   void load()
 })
 
@@ -289,6 +325,21 @@ async function load(): Promise<void> {
       </button>
       <h1 class="pc-title">确认挂号</h1>
     </header>
+    <section v-if="pending" class="pc-card blk" role="status">
+      <h2 class="bh-t">{{ recovered ? '已找到上次预约' : '核对上次挂号结果' }}</h2>
+      <p>{{ pending.summary }}</p>
+      <p v-if="notice">{{ notice }}</p>
+      <template v-if="recovered">
+        <p>{{ recovered.petName }} · {{ recovered.orderNo }}</p>
+        <router-link :to="'/order/' + recovered.id">{{ recovered.status === 0 && recovered.payStatus === 0 ? '继续付款' : '查看原单' }}</router-link>
+        <el-button v-if="recovered.status === 0 && recovered.payStatus === 0" link :disabled="checking" @click="cancel">取消原单</el-button>
+      </template>
+      <template v-else>
+        <el-button :loading="checking" :disabled="busy" @click="lookup">核对结果</el-button>
+        <el-button :disabled="checking || busy" @click="retry">按原内容重试</el-button>
+      </template>
+      <el-button link :disabled="checking || busy" @click="another">另约一次</el-button>
+    </section>
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div v-else-if="phase === 'initial'" class="sk-booking" aria-hidden="true">
       <div class="sk-row">
@@ -322,12 +373,15 @@ async function load(): Promise<void> {
     <template v-else-if="doctor">
 
     <section class="who">
-      <el-avatar :size="48" :src="doctor.avatar" alt="">{{ doctor.name?.[0] }}</el-avatar>
+      <el-avatar :size="48" :src="$imageUrl(doctor.avatar)" alt="">{{ doctor.name?.[0] }}</el-avatar>
       <div class="who-id">
         <b>{{ doctor.name }}</b>
         <span>{{ doctor.title }} · {{ doctor.departmentName }}</span>
+        <span v-if="serviceName">服务项目 · {{ serviceName }}</span>
+        <span v-if="clinic">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</span>
       </div>
     </section>
+    <p v-if="changed" role="alert">{{ changed }}</p>
     <p v-if="doctor.status !== 1" class="notice" role="status">
       <span class="dot" aria-hidden="true" />该医生目前停诊，暂时无法挂号
     </p>
@@ -385,12 +439,19 @@ async function load(): Promise<void> {
 
     <section ref="symptomSection" class="pc-card blk" :class="{ invalid: errors.symptom }" tabindex="-1">
       <h2 class="bh-t">症状描述<span class="pc-muted required">必填</span></h2>
-      <el-input v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :aria-invalid="!!errors.symptom" :aria-describedby="errors.symptom ? 'booking-symptom-error' : undefined" :rows="3" maxlength="500" show-word-limit
+      <el-input :disabled="!form.petId || busy" v-model="form.symptom" type="textarea" aria-label="症状描述" aria-required="true" :aria-invalid="!!errors.symptom" :aria-describedby="errors.symptom ? 'booking-symptom-error' : undefined" :rows="3" maxlength="500" show-word-limit
                 placeholder="何时开始不适？有哪些症状？是否用过药？"
                 @focus="onSymptomFocus" />
       <p v-if="errors.symptom" id="booking-symptom-error" class="field-error" role="alert">{{ errors.symptom }}</p>
       <h2 class="bh-t extra">患处照片<span class="pc-muted required">选填</span></h2>
-      <ImageUpload @pending="uploadPending = $event" v-model="form.images" :max="6" />
+      <ImageUpload v-if="form.petId" :key="form.petId" :clinic-id="doctor.clinicId" purpose="BOOKING"
+                   @pending="uploadPending = $event" v-model="form.images" :max="6" />
+      <p v-else class="pc-muted">先选择宠物，再核对症状和照片。</p>
+      <el-checkbox v-model="shareHistory" :disabled="!form.petId || busy">授权本次接诊医生查看该宠物的跨院病历</el-checkbox>
+      <div v-if="referralId">
+        <p class="pc-muted">本次到院建议仅适用于原问诊宠物，请核对宠物和就诊时间。</p>
+        <el-checkbox v-model="shareSummary" :disabled="form.petId !== referralPet || busy">向到院接诊医生共享本次问诊小结</el-checkbox>
+      </div>
     </section>
 
     <div ref="ctaBar" class="cta-bar pc-cta-bar">
@@ -401,7 +462,7 @@ async function load(): Promise<void> {
           <b>{{ money(amount) }}</b>
         </p>
       </div>
-      <el-button type="primary" size="large" class="go" :loading="busy" :disabled="slotsBusy || uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>
+      <el-button type="primary" size="large" class="go" :loading="busy" :disabled="!!pending || slotsBusy || uploadPending || doctor.status !== 1 || !hasBookable" @click="submit">提交挂号</el-button>
     </div>
 
     <PetForm compact v-model="petOpen" @saved="petSaved" />

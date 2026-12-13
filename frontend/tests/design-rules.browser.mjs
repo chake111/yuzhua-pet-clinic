@@ -222,7 +222,9 @@ async function verifyPreloadError() {
 }
 
 async function verifySymptomUploads() {
+  failPets = false
   await page.goto(address + '/book/1')
+  await page.locator('.pets .pet').first().click()
   const input = page.locator('.booking-page input[type=file]')
   const requests = []
   const images = '**/uploads/symptom-*.png'
@@ -485,6 +487,16 @@ async function verifyBooking() {
   console.log('PASS booking: independent pets retry and native keyboard choice')
 }
 
+async function confirmAnotherBooking() {
+  page.once('dialog', dialog => {
+    assert.match(dialog.message(), /另约会新建订单/)
+    void dialog.accept()
+  })
+  const another = page.getByRole('button', { name: '另约一次' })
+  await another.click()
+  await another.waitFor({ state: 'hidden' })
+}
+
 async function verifyBookingRetry() {
   const endpoint = '**/api/client/appointment'
   const attempts = []
@@ -498,9 +510,15 @@ async function verifyBookingRetry() {
     const submit = page.getByRole('button', { name: '提交挂号' })
     await page.locator('.booking-page textarea').fill('食欲下降')
     for (let i = 0; i < 3; i++) {
-      if (i === 2) await page.locator('.pets .pet').first().click()
+      if (i === 2) {
+        await confirmAnotherBooking()
+        await page.locator('.pets .pet').first().click()
+        assert.equal(await page.locator('.booking-page textarea').inputValue(), '')
+        await page.locator('.booking-page textarea').fill('另一只宠物复查')
+      }
       const response = page.waitForResponse(res => res.url().endsWith('/client/appointment') && res.request().method() === 'POST')
-      await submit.click()
+      if (i === 1) await page.getByRole('button', { name: '按原内容重试' }).click()
+      else await submit.click()
       await response
       await page.waitForFunction(() => !document.querySelector('.booking-page .go.is-loading'))
     }
@@ -508,7 +526,8 @@ async function verifyBookingRetry() {
     assert.ok(attempts.every(a => a.key && a.key.length <= 64))
     assert.equal(attempts[0].key, attempts[1].key)
     assert.notEqual(attempts[1].key, attempts[2].key)
-    assert.equal(await page.locator('.booking-page textarea').inputValue(), '食欲下降')
+    assert.equal(await page.locator('.booking-page textarea').inputValue(), '另一只宠物复查')
+    await confirmAnotherBooking()
   } finally {
     await page.unroute(endpoint, failOrder)
   }
@@ -545,6 +564,7 @@ async function verifyListPayments() {
     }
     await pay.first().click()
     assert.equal(await page.locator('.ticket-order b').innerText(),'TICKET-11')
+    await page.getByText(/测试支付，不会扣除真实资金/).waitFor()
     await close('.ticket-later')
     assert.deepEqual(paid,[])
     await pay.last().click()
@@ -1093,7 +1113,7 @@ async function verifyBookingIntent() {
     const request = route.request()
     attempts.push({ key: await request.headerValue('idempotency-key'), slot: request.postDataJSON().scheduleId })
     if (attempts.length < 3) return route.abort('failed')
-    await route.fulfill({ json: { code: 200, data: { ...appointment, payStatus: 0, amount: 60 } } })
+    await route.fulfill({ json: { code: 200, data: { ...appointment, status: 0, payStatus: 0, amount: 60 } } })
   })
   try {
     await page.goto(address + '/book/1')
@@ -1104,10 +1124,12 @@ async function verifyBookingIntent() {
     await choices.first().click()
     for (let i = 0; i < 2; i++) {
       const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/client/appointment'))
-      await submit.click()
+      if (i === 0) await submit.click()
+      else await page.getByRole('button', { name: '按原内容重试' }).click()
       await failed
       await page.waitForFunction(() => !document.querySelector('.booking-page .go.is-loading'))
     }
+    await confirmAnotherBooking()
     await choices.last().click()
     await page.evaluate(() => {
       const generate = crypto.randomUUID.bind(crypto)
@@ -1126,7 +1148,10 @@ async function verifyBookingIntent() {
     assert.notEqual(attempts[1].key, attempts[2].key)
     const issued = await page.evaluate(() => window.issuedKeys)
     assert.equal(issued.length, 1)
-    assert.ok(attempts.every(a => a.key !== issued[0]))
+    assert.equal(issued[0], attempts[2].key)
+    assert.notEqual(issued[0], attempts[0].key)
+    const pendingKey = await page.evaluate(() => JSON.parse(sessionStorage.getItem('yuzhua_booking_pending_v1_1')).key)
+    assert.equal(pendingKey, issued[0])
   } finally {
     slots.pop()
     slots[1].remainNum = 0

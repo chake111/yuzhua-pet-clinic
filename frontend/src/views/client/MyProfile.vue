@@ -2,8 +2,8 @@
 import { useFormDraft } from '@/composables/useFormDraft'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import type { LoginVo, UserVo } from '@/api/types'
-import { changePassword, updateProfile } from '@/api/user'
+import type { LoginVo, UserVo, Schema } from '@/api/types'
+import { changePassword, updateProfile, clinicalGrants, revokeGrant } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { options, USER_GENDER } from '@/utils/dict'
 import { toDate } from '@/utils/format'
@@ -21,6 +21,22 @@ interface ProfileFormState {
 }
 
 const store = useUserStore()
+const grants = ref<Schema<'Grant'>[]>([])
+const grantError = ref(false)
+const demo = ref(false)
+onMounted(async () => {
+  demo.value = Boolean((await window.__YZ_SPACE__)?.enabled)
+  try {
+    grants.value = await clinicalGrants()
+  } catch {
+    grantError.value = true
+  }
+})
+async function revoke(id: number) {
+  await revokeGrant(id)
+  grants.value = grants.value.filter(item => item.id !== id)
+  ElMessage.success('已撤销本次跨院查阅授权')
+}
 const uploading = ref(false)
 const saving = ref(false)
 
@@ -83,7 +99,7 @@ onMounted(async () => {
       <h2>基本资料</h2>
       <el-form ref="ref0" :model="form" :rules="rules" label-width="72px" label-position="top" size="small" @submit.prevent="save">
         <el-form-item label="头像">
-          <ImageUpload @pending="uploading = $event" v-model="form.avatar" :max="1" />
+          <ImageUpload purpose="PROFILE" @pending="uploading = $event" v-model="form.avatar" :max="1" />
         </el-form-item>
         <el-row :gutter="12">
           <el-col :xs="24" :sm="12"><el-form-item label="昵称" prop="nickname"><el-input v-model="form.nickname" name="nickname" autocomplete="nickname" maxlength="20" @keydown.enter="guardComposing" /></el-form-item></el-col>
@@ -107,6 +123,16 @@ onMounted(async () => {
     </section>
 
     <section class="pc-card">
+      <h2>跨院病历授权</h2>
+      <p class="pc-muted tip">仅在本次接诊期间有效，最长 24 小时。撤销后将停止签发新的附件链接。</p>
+      <p v-if="grantError" role="alert">授权记录加载失败，请刷新后重试。</p>
+      <p v-else-if="!grants.length" class="pc-muted">暂无授权</p>
+      <div v-for="grant in grants" :key="grant.id">
+        {{ grant.appointmentId ? '预约单 ' + grant.appointmentId : '问诊 ' + grant.sessionId }}
+        <el-button type="primary" link @click="revoke(grant.id)">撤销授权</el-button>
+      </div>
+    </section>
+    <section v-if="!demo" class="pc-card">
       <h2>修改密码</h2>
       <ChangePasswordForm label-width="72px" label-position="top" size="small" :submit-request="changePassword" />
     </section>

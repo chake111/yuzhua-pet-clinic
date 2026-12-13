@@ -164,13 +164,19 @@ onBeforeUnmount(() => {
             <div><i>排队号</i>{{ o.queueNo ? o.queueNo + ' 号' : '—' }}</div>
           </div>
 
+          <p v-if="o.cancelReason?.startsWith('院方停诊')" role="status">{{ o.cancelReason }}。请在详情中改约。</p>
+          <p v-else-if="o.status === 0 && o.checkedInAt">已到院报到，请等候接诊。</p>
           <p class="sym" :class="{ expanded: expanded === o.id }">{{ o.symptom }}</p>
           <el-button v-if="(o.symptom?.length || 0) > 42" link @click.stop="expanded = expanded === o.id ? undefined : o.id">{{ expanded === o.id ? '收起' : '展开症状' }}</el-button>
 
           <footer @click.stop>
             <div class="money">
               <b>{{ money(o.amount) }}</b>
-              <StatusChip :tone="tagType(PAY_STATUS, o.payStatus)">{{ text(PAY_STATUS, o.payStatus) }}</StatusChip>
+              <span v-if="o.paymentState === 'VERIFYING'">支付核实中</span>
+              <span v-else-if="o.refundStatus === 'PENDING'">原路退款中</span>
+              <span v-else-if="o.refundStatus === 'MANUAL'">退款需人工核实</span>
+              <span v-else-if="o.refundStatus === 'REFUNDED'">已原路退款</span>
+              <StatusChip v-else :tone="tagType(PAY_STATUS, o.payStatus)">{{ text(PAY_STATUS, o.payStatus) }}</StatusChip>
               <span v-if="needPay(o) && left(o)" class="cd">剩 {{ Math.floor(left(o) / 60) }}:{{ String(left(o) % 60).padStart(2, '0') }} 关闭</span>
             </div>
             <div class="ops">

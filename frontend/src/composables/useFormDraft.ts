@@ -4,8 +4,8 @@ import { draftStore } from '../utils/drafts.ts'
 import { getToken } from '../utils/token.ts'
 import type { AuthKind } from '../api/types.ts'
 
-export function useFormDraft<T extends object>(form: T, subject: string, id?: number, kind: AuthKind = 'client') {
-  const store = draftStore(kind, id, subject)
+export function useFormDraft<T extends object>(form: T, subject: string | (() => string), id?: number, kind: AuthKind = 'client') {
+  let store = draftStore(kind, id, typeof subject === 'string' ? subject : subject())
   const token = getToken(kind)
   let baseline = ''
   let active = false
@@ -50,6 +50,15 @@ export function useFormDraft<T extends object>(form: T, subject: string, id?: nu
     onBeforeRouteUpdate((to, from) => to.path === from.path || leave())
   }
   const suspend = () => { active = false; clearTimeout(timer) }
+  if (typeof subject === 'function') {
+    watch(subject, next => {
+      flush()
+      store = draftStore(kind, id, next)
+      if (!active) return
+      Object.assign(form, JSON.parse(baseline) as T)
+      start()
+    }, { flush: 'sync' })
+  }
   registerDraftEvents(kind, flush, suspend, () => dirty() && token === getToken(kind))
   return { start, saved, dirty, suspend, active: () => active && token === getToken(kind) }
 }
