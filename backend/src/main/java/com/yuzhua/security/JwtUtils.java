@@ -78,6 +78,8 @@ public class JwtUtils {
         Instant now = Instant.now();
         var builder = Jwts.builder()
                 .subject(String.valueOf(u.getId()))
+                .claim("wid", u.getWorkspaceId())
+                .claim("cid", u.getClinicId())
                 .claim(CLAIM_TYP, u.getTyp() == null ? null : u.getTyp().code())
                 .claim(CLAIM_ROLE, u.getRole() == null ? null : u.getRole().code())
                 .claim(CLAIM_NAME, u.getName())
@@ -113,6 +115,10 @@ public class JwtUtils {
                 return null;
             }
             LoginUser u = new LoginUser();
+            Number workspace = c.get("wid", Number.class);
+            Number clinic = c.get("cid", Number.class);
+            u.setWorkspaceId(workspace == null ? 1L : workspace.longValue());
+            u.setClinicId(clinic == null ? null : clinic.longValue());
             u.setExpiresAt(c.getExpiration().toInstant());
             u.setId(Long.valueOf(c.getSubject()));
             String typRaw = c.get(CLAIM_TYP, String.class);

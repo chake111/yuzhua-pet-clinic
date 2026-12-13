@@ -29,12 +29,29 @@ public class AccountGuard {
     private final SysUserMapper sysUserMapper;
     private final AdminUserMapper adminUserMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private @Nullable WorkspaceRegistry spaces;
+
     /** 校验令牌未过期、账号启用、后台角色与医生绑定未变化，且令牌版本与库中当前版本一致。 */
     public boolean active(LoginUser u) {
         if (u.getTyp() == null || u.getId() == null || u.getExpiresAt() == null
                 || !Instant.now().isBefore(u.getExpiresAt())) {
             return false;
         }
+        if (spaces != null && (!spaces.valid(u.getWorkspaceId()) || !spaces.doctorActive(u))) {
+            return false;
+        }
+        long workspace = ClinicContext.workspaceId();
+        Long clinic = ClinicContext.clinicId();
+        try {
+            ClinicContext.set(u.getWorkspaceId(), u.getClinicId());
+            return activeInScope(u);
+        } finally {
+            ClinicContext.set(workspace, clinic);
+        }
+    }
+
+    private boolean activeInScope(LoginUser u) {
         if (u.isClient()) {
             SysUser db = sysUserMapper.selectById(u.getId());
             return db != null && db.getStatus() == EnableStatus.ENABLED
@@ -49,6 +66,7 @@ public class AccountGuard {
                 && Objects.equals(db.getRole() == null ? null : db.getRole().code(),
                 u.getRole() == null ? null : u.getRole().code())
                 && Objects.equals(db.getDoctorId(), u.getDoctorId())
+                && Objects.equals(db.getClinicId(), u.getClinicId())
                 && versionMatches(db.getTokenVersion(), u.getTokenVersion());
     }
 
