@@ -17,7 +17,8 @@ probe() {
 df -Pk . | awk 'NR==2 {print int($4 / 1024)}'
 awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo
 compose=(docker compose --env-file .env --env-file .release.env -f compose.yaml)
-"${compose[@]}" exec -T web grep -Eo '/assets/index-[A-Za-z0-9_-]+\.js' /usr/share/nginx/html/index.html
+# bash -s 从 SSH 标准输入继续读取 SQL 和末尾的发布锁检查。
+"${compose[@]}" exec -T web grep -Eo '/assets/index-[A-Za-z0-9_-]+\.js' /usr/share/nginx/html/index.html </dev/null
 "${compose[@]}" exec -T db sh -ec \
     'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u "$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
 START TRANSACTION READ ONLY;
@@ -40,11 +41,14 @@ probe | ssh -T -i "$tmp/key" -o UserKnownHostsFile="$tmp/hosts" -o StrictHostKey
     exit 1
 }
 mapfile -t row < "$tmp/report"
-[[ ${#row[@]} == 13 && ${row[0]} =~ ^[0-9a-f]{40}$ ]]
+[[ ${#row[@]} == 13 ]] || { echo '远程返回的汇总字段数量异常' >&2; exit 1; }
+trap 'echo "汇总字段校验失败，已隐藏原始内容" >&2' ERR
+[[ ${row[0]} =~ ^[0-9a-f]{40}$ ]]
 for i in 1 2 3 4 5 6; do [[ ${row[i]} =~ ^sha256:[0-9a-f]{64}$ ]]; done
 for i in 7 8 10 11 12; do [[ ${row[i]} =~ ^[0-9]+$ ]]; done
 [[ ${row[9]} =~ ^/assets/index-[a-zA-Z0-9_-]+\.js$ ]]
 
+trap - ERR
 printf '### 生产环境只读核对\n\n'
 printf -- '- 发布提交 `%s`\n- 容器首页入口 `%s`\n' "${row[0]}" "${row[9]}"
 printf -- '- 发布目录所在磁盘可用 %s MiB，主机可用内存 %s MiB\n' "${row[7]}" "${row[8]}"
