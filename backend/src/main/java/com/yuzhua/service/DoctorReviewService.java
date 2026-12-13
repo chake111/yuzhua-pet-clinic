@@ -57,6 +57,7 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         Appointment a = validateSubmitEligibility(req);
         DoctorReview r = buildReview(req, a);
         save(r);
+        fileStorage.bind(r.getImages(), "REVIEW", r.getId(), null);
         appointmentService.markReviewed(Objects.requireNonNull(a.getId()));
         refreshDoctorStats(Objects.requireNonNull(a.getDoctorId()));
         return toVo(r, null, null, a, null, false);
@@ -94,6 +95,7 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         r.setAppointmentId(a.getId());
         r.setUserId(a.getUserId());
         r.setDoctorId(a.getDoctorId());
+        r.setClinicId(a.getClinicId());
         r.setDepartmentId(a.getDepartmentId());
         r.setRating(req.rating());
         r.setAttitudeScore(req.attitudeScore() == null ? req.rating() : req.attitudeScore());

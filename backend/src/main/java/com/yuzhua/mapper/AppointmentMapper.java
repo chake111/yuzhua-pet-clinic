@@ -7,6 +7,7 @@ import com.yuzhua.vo.NamedCountVo;
 import com.yuzhua.vo.StatusCountVo;
 import lombok.Data;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Select;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,7 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
 
     /** 锁定单张预约行供状态更新前重判归属与当前状态，避免快照读并发退号。 */
     @Select("SELECT * FROM appointment WHERE id = #{id} AND deleted = 0 FOR UPDATE")
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
     @Nullable Appointment selectByIdForUpdate(@Param("id") Long id);
 
     /** 按 {@code (userId, idemKey)} 查询未软删预约供幂等重放判定：自定义 {@code @Select} 不自动注入逻辑删除过滤，须显式加 {@code deleted = 0}，避免已软删历史单阻断同键重试。 */
@@ -26,12 +28,15 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
     @Nullable Appointment selectByUserAndIdemKey(@Param("userId") Long userId, @Param("idemKey") String idemKey);
 
     @Select("SELECT id FROM appointment "
-            + "WHERE deleted = 0 AND status = 0 AND pay_status = 0 AND create_time <= #{cutoff} "
+            + "WHERE deleted = 0 AND status = 0 AND pay_status = 0 AND (expires_at <= NOW() "
+            + "OR (expires_at IS NULL AND create_time <= #{cutoff})) "
             + "ORDER BY id")
     List<Long> selectUnpaidOverdueIds(@Param("cutoff") LocalDateTime cutoff);
 
     @Select("SELECT id FROM appointment "
-            + "WHERE deleted = 0 AND status = 0 AND pay_status = 1 AND appointment_date < CURDATE() ORDER BY id")
+            + "WHERE deleted = 0 AND status = 0 AND pay_status = 1 "
+            + "AND (checkin_deadline <= NOW() OR (checkin_deadline IS NULL AND appointment_date < CURDATE())) "
+            + "AND checked_in_at IS NULL AND COALESCE(payment_state, '') <> 'VERIFYING' ORDER BY id")
     List<Long> selectStaleVisitIds();
 
     // 原因: doctorId 参数为 null 时统计全院，非 null 仅统计该医生，显式指定 jdbcType=BIGINT 防驱动 setNull 报错
@@ -119,11 +124,27 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
 
     @Select("""
             SELECT COUNT(DISTINCT user_id) AS users, COUNT(DISTINCT pet_id) AS pets
-            FROM appointment
-            WHERE deleted = 0 AND status <> 3
-              AND (#{doctorId,jdbcType=BIGINT} IS NULL OR doctor_id = #{doctorId,jdbcType=BIGINT})
+            FROM (
+                SELECT user_id, pet_id, doctor_id FROM appointment WHERE deleted=0 AND status IN (1,2)
+                UNION ALL
+                SELECT user_id, pet_id, doctor_id FROM consult_session WHERE start_time IS NOT NULL AND moderate_status=0
+            ) served
+            WHERE (#{doctorId,jdbcType=BIGINT} IS NULL OR doctor_id = #{doctorId,jdbcType=BIGINT})
             """)
     @Nullable ServedCount countServed(@Param("doctorId") @Nullable Long doctorId);
+
+    @Select("""
+            SELECT COALESCE(SUM(IF(pay_status IN (1,2),amount,0)),0) received,
+                   COALESCE(SUM(IF(pay_status=2,amount,0)),0) refunded,
+                   COALESCE(SUM(IF(pay_status=1 AND refund_status IN ('PENDING','FAILED','MANUAL'),amount,0)),0) refunding,
+                   COALESCE(SUM(IF(pay_status=1,amount,0)),0) net,
+                   COALESCE(SUM(cancel_by='USER'),0) patientCancelled,
+                   COALESCE(SUM(cancel_by IN ('ADMIN','DOCTOR','CLINIC')),0) clinicCancelled,
+                   COALESCE(SUM(cancel_by='SYSTEM'),0) timedOut
+            FROM appointment WHERE deleted=0 AND appointment_date=CURDATE()
+              AND (#{doctorId,jdbcType=BIGINT} IS NULL OR doctor_id = #{doctorId,jdbcType=BIGINT})
+            """)
+    com.yuzhua.vo.@Nullable DailySettlementVo settlement(@Param("doctorId") @Nullable Long doctorId);
 
     @Data
     class ServedCount {

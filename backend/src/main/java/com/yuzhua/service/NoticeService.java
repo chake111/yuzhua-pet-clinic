@@ -95,6 +95,12 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         requireTitle(form.title());
         NoticeStatus status = form.status() == null ? NoticeStatus.DRAFT : form.status();
         Notice n = new Notice();
+        Long branch = com.yuzhua.security.ClinicContext.clinicId();
+        if (branch == null && com.yuzhua.security.ClinicContext.workspaceId() != 1L) {
+            branch = baseMapper.mainClinic();
+            if (branch == null) throw new BizException("请先启用院区");
+        }
+        n.setClinicId(branch);
         n.setTitle(form.title());
         fileStorage.validateSingleUploadUrl(form.cover());
         n.setCover(form.cover());
@@ -110,6 +116,7 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
             n.setPublishBy(UserContext.requireId());
         }
         save(n);
+        fileStorage.bind(n.getCover(), "NOTICE", n.getId(), null);
         return toVo(n);
     }
 
@@ -140,6 +147,7 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
             row.setPublishBy(UserContext.requireId());
         }
         updateById(row);
+        fileStorage.bind(row.getCover(), "NOTICE", row.getId(), null);
     }
 
     /** 首次发布写入发布时间和发布人，之后的上下架保留原发布信息。 */
