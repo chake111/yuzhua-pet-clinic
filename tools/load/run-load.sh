@@ -15,6 +15,11 @@
 set -euo pipefail
 
 PROJECT=yuzhuaload
+# compose.yaml 为存量部署显式命名卷，压测须覆盖宿主环境与 .env 的卷名。
+export COMPOSE_FILE=compose.yaml
+export YUZHUA_MYSQL_VOLUME="${PROJECT}_mysql_data"
+export YUZHUA_UPLOADS_VOLUME="${PROJECT}_uploads_data"
+export YUZHUA_BACKEND_IMAGE="${PROJECT}-backend:local"
 NETWORK="${PROJECT}_default"
 BASE_URL=http://backend:8081/api
 
@@ -55,7 +60,7 @@ cleanup() {
   local rc=$?
   if [[ "${KEEP:-0}" == "1" ]]; then
     echo "KEEP=1: 保留 ${PROJECT} 的容器与卷"
-    echo "  清理: docker compose -p ${PROJECT} down -v"
+    echo "  清理: COMPOSE_FILE=compose.yaml YUZHUA_MYSQL_VOLUME=$YUZHUA_MYSQL_VOLUME YUZHUA_UPLOADS_VOLUME=$YUZHUA_UPLOADS_VOLUME docker compose -p ${PROJECT} down -v"
   else
     echo "清理 ${PROJECT} 的容器与卷..."
     docker compose -p "$PROJECT" down -v --remove-orphans || true

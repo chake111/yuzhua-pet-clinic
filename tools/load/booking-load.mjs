@@ -24,11 +24,18 @@ const firstPet = Number(sql(`
   SELECT MIN(id) FROM pet WHERE user_id=1 AND name LIKE '${prefix}%';`))
 assert.ok(firstPet > 0)
 const percentile = (values, p) => Math.round(values.sort((a,b) => a-b)[Math.ceil(p * values.length) - 1] ?? 0)
+function lockCounters() {
+  const counters = Object.fromEntries(sql("SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_row_lock_time','Innodb_row_lock_waits')")
+    .split('\n').map(line => line.split('\t')))
+  return { ms: Number(counters.Innodb_row_lock_time), waits: Number(counters.Innodb_row_lock_waits) }
+}
+
 async function run(scenario, attempts, capacity, round) {
   const row = slot(capacity)
   const conditionVersion = await version(row)
   const same = scenario === 'last-key'
   const split = same || scenario === 'two-nodes' || scenario === 'mixed'
+  const before = lockCounters()
   const start = performance.now()
   const requests = Array.from({ length: attempts }, (_, i) => {
     const ix = same ? 0 : i
@@ -39,6 +46,7 @@ async function run(scenario, attempts, capacity, round) {
     ? Array.from({ length: attempts }, (_, i) => ok(i % 2, '/client/catalog/departments', token)) : []
   const [results] = await Promise.all([Promise.all(requests), Promise.all(reads)])
   const elapsedMs = Math.round(performance.now() - start)
+  const after = lockCounters()
   const success = results.filter(x => x.code === 200)
   const full = results.filter(x => x.code === 400 && /号源已约满|号源不足|余号不足/.test(x.msg))
   const other = results.find(x => x.code !== 200 && !full.includes(x))
@@ -50,8 +58,13 @@ async function run(scenario, attempts, capacity, round) {
   const p99 = percentile(success.map(r => r.elapsed), .99)
   const result = { profile, ports, round, scenario, attempts, reads: reads.length, capacity, elapsedMs,
     success: success.length, full: full.length, other: attempts - success.length - full.length,
+    allP95: percentile(results.map(r => r.elapsed), .95),
+    rejectedP95: full.length ? percentile(full.map(r => r.elapsed), .95) : null,
+    lockWaits: after.waits - before.waits, lockWaitMs: after.ms - before.ms,
     uniqueOrders: new Set(success.map(r => r.data.id)).size, left, queue, issued, ids, serials, p95, p99 }
   console.log(JSON.stringify(result))
+  assert.ok(result.lockWaits >= 0 && result.lockWaitMs >= 0)
+  assert.ok(result.allP95 >= 0 && (result.full ? result.rejectedP95 >= 0 : result.rejectedP95 === null))
   assert.equal(result.other, 0, other?.msg)
   assert.equal(result.success, same ? attempts : capacity)
   assert.equal(result.uniqueOrders, capacity)

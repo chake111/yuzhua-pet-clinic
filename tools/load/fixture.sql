@@ -16,6 +16,7 @@ DELETE FROM `appointment` WHERE `schedule_id` IN (9001, 9002);
 DELETE FROM `doctor_schedule` WHERE `id` IN (9001, 9002);
 DELETE FROM `pet` WHERE `id` BETWEEN 90001 AND 90100;
 DELETE FROM `sys_user` WHERE `id` = 9001;
+DELETE FROM admin_user WHERE workspace_id = 1 AND username = 'itload_doctor' AND doctor_id = 9001;
 DELETE FROM `doctor` WHERE `id` = 9001;
 DELETE FROM `department` WHERE `id` = 9001;
 
@@ -25,6 +26,10 @@ VALUES (9001, 'IT内科', 'IT9001', 1);
 
 INSERT INTO `doctor` (`id`, `name`, `department_id`, `consultation_fee`, `status`)
 VALUES (9001, 'IT医生', 9001, 80.00, 1);
+
+-- 同院接诊账号，仅供隔离环境的排班资格校验。
+INSERT INTO admin_user (username, password, real_name, role, doctor_id, clinic_id, status)
+VALUES ('itload_doctor', '$2a$10$0yzLXUNo8OV8t9fBdTlYFumqcM4IBAsInS.neeSzPwQvEtLKjvIGm', 'IT医生', 'DOCTOR', 9001, 1, 1);
 
 -- 3. 两条排班: 日期与时段都不同, 避开 uk_doctor_date_period
 --    9001: 100 个号, 用于 race 场景 (100 VU 抢 100 个号)
