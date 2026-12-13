@@ -132,7 +132,7 @@ class DemoWorkspaceIT extends MySqlITSupport {
                 {"doctorId":%d,"petId":%d,"scheduleId":%d,"symptom":"测试","serviceItemId":%d,
                 "shareHistory":true,"conditionVersion":"%s"}
                 """.formatted(did, pet, slot.path("id").asLong(), item, slot.path("conditionVersion").asString());
-        String key = "v5-visit-recovery";
+        String key = "demo-visit-recovery";
         var order = call(v, auth(post("/client/appointment").header(IDEM, key), owner).content(body), 200);
         var found = call(v, auth(post("/client/appointment/resolve").header(IDEM, key), owner), 200);
         assertThat(found.path("id").asLong()).isEqualTo(order.path("id").asLong());
