@@ -66,7 +66,10 @@ const all: MenuItem[] = [
   { to: '/admin/notices', label: '公告科普', icon: markRaw(Bell), roles: ['ADMIN'] }
 ]
 
-const menus = computed(() => all.filter((m) => !m.roles || m.roles.includes(store.role)))
+const menus = computed(() => all.filter(m => {
+  if (store.isClinicAdmin && ['/admin/records', '/admin/consult-records'].includes(m.to)) return false
+  return !m.roles || m.roles.includes(store.role)
+}))
 const groups = computed(() => [
   { label: '概览', paths: ['dashboard'] },
   { label: '日常业务', paths: ['appointments', 'schedule', 'my-schedule', 'records', 'reviews', 'consult-records', 'consult'] },
@@ -135,8 +138,9 @@ async function logout(): Promise<void> {
   await ElMessageBox.confirm('退出后需要重新登录，确定吗？', '退出登录', {
     type: 'warning', confirmButtonText: '退出登录', cancelButtonText: '取消'
   })
+  const entry = store.isDoctor ? '/doctor/login' : '/admin/login'
   store.logout()
-  void router.replace('/admin/login')
+  void router.replace(entry)
 }
 
 function onResize(): void {
@@ -191,11 +195,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         </nav>
         <el-dropdown trigger="click">
           <button type="button" class="me">
-            <el-avatar :size="28" :src="store.user?.avatar">{{ store.name.slice(0, 1) }}</el-avatar>
+            <el-avatar :size="28" :src="$imageUrl(store.user?.avatar)">{{ store.name.slice(0, 1) }}</el-avatar>
             <span>
               <b>{{ store.name }} {{ store.user?.departmentName }}</b>
               <i>
-                <StatusChip tone="plain">{{ store.isAdmin ? '管理员' : '医生' }}</StatusChip>
+                <StatusChip tone="plain">{{ store.isClinicAdmin ? '院区前台' : store.isAdmin ? '管理员' : '医生' }}</StatusChip>
               </i>
             </span>
           </button>

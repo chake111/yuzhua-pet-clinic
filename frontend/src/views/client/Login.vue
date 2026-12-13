@@ -12,7 +12,6 @@ const route = useRoute()
 const router = useRouter()
 const demoPreset = computed(() => resolveDemoPreset('client', route.query.demo))
 const initialUsername = computed(() => demoPreset.value?.username || '')
-const initialPassword = computed(() => demoPreset.value?.password || '')
 
 function onLoginSuccess(): void {
   toast.success('欢迎回来')
@@ -26,12 +25,12 @@ function onLoginSuccess(): void {
     :login="store.login"
     :on-success="onLoginSuccess"
     :initial-username="initialUsername"
-    :initial-password="initialPassword"
   >
     <span>还没有账号？<router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }"  class="lnk">注册一个</router-link></span>
     <router-link to="/doctors" class="lnk">先浏览医生</router-link>
     <template #switch>
-      <router-link to="/admin/login" class="lnk">医生与管理员登录 <span aria-hidden="true">→</span></router-link>
+      <router-link to="/doctor/login" class="lnk">医生工作台登录</router-link>
+      <router-link to="/admin/login" class="lnk">院务管理登录</router-link>
     </template>
   </LoginForm>
 </template>

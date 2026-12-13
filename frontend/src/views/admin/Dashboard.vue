@@ -28,6 +28,7 @@ function loadEcharts(): Promise<EChartsModule> {
 </script>
 
 <script setup lang="ts">
+import ClinicServices from '@/components/ClinicServices.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -230,7 +231,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page" :aria-busy="loader.loading.value || chartsLoading">
-    <div class="bar"><h2>{{ store.isDoctor ? '今日接诊' : '今日概览' }}</h2><span class="pc-muted">{{ today() }}</span></div>
+    <div class="bar"><h2>{{ store.isDoctor ? '今日接诊' : '今日概览' }}</h2><ClinicServices v-if="store.isAdmin" /><span class="pc-muted">{{ today() }}</span></div>
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <template v-else>
       <template v-if="phase === 'initial'">
@@ -285,6 +286,16 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
+        <section v-if="store.isAdmin && vo.settlement" class="pc-card settlement">
+          <strong>今日就诊订单</strong>
+          <span>收款 {{ money(vo.settlement.received) }}</span>
+          <span>已退款 {{ money(vo.settlement.refunded) }}</span>
+          <span>退款中 {{ money(vo.settlement.refunding) }}</span>
+          <span>净收款 {{ money(vo.settlement.net) }}</span>
+          <span>宠主取消 {{ vo.settlement.patientCancelled }}</span>
+          <span>院方取消 {{ vo.settlement.clinicCancelled }}</span>
+          <span>超时 {{ vo.settlement.timedOut }}</span>
+        </section>
         <section v-if="store.isDoctor" class="pc-card queue">
           <h2>今日候诊</h2>
           <router-link to="/admin/consult">问诊待接诊 {{ store.pending }} · 有未读消息 {{ store.unread }}</router-link>
@@ -378,6 +389,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.settlement { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 16px; }
 .page { gap: 14px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

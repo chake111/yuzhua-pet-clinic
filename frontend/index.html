@@ -7,7 +7,27 @@
     <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
     <title>%BRAND_TITLE%</title>
     <meta name="description" content="%BRAND_DESCRIPTION%" />
-    <script>if(window.location.pathname==='/'){window.__YUZHUA_HOME_PREFETCH__={ts:Date.now(),promise:fetch('/api/client/catalog/home',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(b=>b&&b.code===200?b.data:null).catch(()=>null)}}</script>
+    <script>
+      window.__YZ_SPACE__ = (async () => {
+        const signal = window.AbortSignal?.timeout?.(10000)
+        const openSpace = () => fetch('/api/demo/workspaces', {
+          method:'POST', credentials:'same-origin', headers:{'X-Yuzhua-Demo':'1'}, signal
+        }).then(r => r.ok ? r.json() : null).then(b => b && b.code === 200 ? b.data : null)
+        try {
+          // 同源标签页等待首个响应写入 Cookie 后再申请恢复。排队和网络请求共用超时。
+          if (signal && window.navigator?.locks?.request) {
+            return await window.navigator.locks.request('yz-space-init', {signal}, openSpace)
+          }
+        } catch (error) {
+          if (signal?.aborted || error?.name !== 'SecurityError') throw error
+        }
+        return openSpace()
+      })().catch(() => null)
+      if(window.location.pathname==='/'){
+        window.__YUZHUA_HOME_PREFETCH__={ts:Date.now(),promise:window.__YZ_SPACE__.then(space => space &&
+          fetch('/api/client/catalog/home',{credentials:'same-origin'})).then(r=>r.ok?r.json():null).then(b=>b&&b.code===200?b.data:null).catch(()=>null)}
+      }
+    </script>
   </head>
   <body>
     <div id="app">
