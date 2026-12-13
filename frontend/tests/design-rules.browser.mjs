@@ -105,7 +105,7 @@ await page.route('**/api/**', async route => {
   let data = null
   let code = 200
   if (p.endsWith('/catalog/clinics')) data = [{ id: 1, name: '总院', address: '测试路', status: 1 }]
-  else if (p.endsWith('/catalog/services')) data = []
+  else if (p.endsWith('/catalog/services')) data = [{ id: 8, name: '影像检查' }]
   else if (p.endsWith('/appointment/follow-ups') || p.endsWith('/appointment/refunds')) data = { records: [], total: 0 }
   else if (p.endsWith('/common/upload/presign')) code = 501
   else if (p.endsWith('/catalog/home')) data = { departments, doctors: [], notices: [] }
@@ -326,13 +326,18 @@ async function verifyDoctorList() {
   await page.goto(address + '/doctors')
   const filter = page.locator('.doctor-list .filter')
   await page.getByText('共 12 位医生').waitFor()
-  for (const [width, columns] of [[279, 1], [390, 2], [700, 2]]) {
+  for (const [width, columns] of [[279, 1], [320, 1], [390, 1], [640, 2], [700, 2]]) {
     await page.setViewportSize({ width, height: 844 })
     assert.equal(await filter.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), columns)
-    assert.ok(await filter.evaluate(el => [...el.children].every(child => child.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1)))
+    assert.ok(await filter.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    const sort = await filter.getByRole('radiogroup').boundingBox()
+    const quick = await filter.getByRole('button', { name: '近7天有号' }).boundingBox()
+    assert.ok(quick.height >= 44 && sort.height >= 44)
+    if (columns === 2) assert.ok(Math.abs(sort.y - quick.y) < 2)
+    else assert.ok(quick.y >= sort.y + sort.height)
   }
   assert.equal(await page.locator('.doctor-list .result').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2)
-  await page.getByText('评分', { exact: true }).first().click()
+  await page.getByRole('radio', { name: '评分' }).check()
   await page.waitForURL(url => url.searchParams.get('sort') === 'rating')
   assert.ok(await page.getByRole('radio', { name: '评分' }).isChecked())
   assert.equal(await filter.evaluate(el => getComputedStyle(el.firstElementChild).gridColumn), '1 / -1')
@@ -343,7 +348,37 @@ async function verifyDoctorList() {
   await page.locator('.pager .btn-next:disabled').waitFor()
   assert.ok(await page.getByRole('radio', { name: '评分' }).isChecked())
   await page.setViewportSize({ width: 390, height: 844 })
-  console.log('PASS doctor list: responsive grid and selected sort reach URL')
+  await filter.getByRole('button', { name: '近7天有号' }).click()
+  await page.waitForURL(url => url.searchParams.get('hasSlots') === '1' && !url.searchParams.has('page'))
+  const toggle = filter.getByRole('button', { name: /^筛选/ })
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  await toggle.click()
+  const panel = filter.getByRole('region', { name: '就诊筛选' })
+  await panel.getByRole('button', { name: '影像检查' }).click()
+  await panel.getByRole('button', { name: '明天' }).click()
+  await panel.getByRole('button', { name: '下午' }).click()
+  await page.waitForURL(url => url.searchParams.has('date') && url.searchParams.get('period') === '2')
+  const day = panel.getByRole('combobox', { name: '选择其他就诊日期' })
+  assert.equal(await day.locator('option').count(), 29)
+  const [date] = await day.selectOption({ index: 11 })
+  await page.waitForURL(url => url.searchParams.get('date') === date)
+  await day.press('Escape')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  assert.ok(await toggle.evaluate(el => document.activeElement === el))
+  const link = new URL(await page.locator('.doctor .name').first().getAttribute('href'), address)
+  assert.deepEqual(['date', 'period', 'serviceItemId'].map(k => link.searchParams.get(k)), [date, '2', '8'])
+  await page.reload()
+  const applied = filter.getByRole('group', { name: '已选条件' })
+  await applied.getByRole('button', { name: /影像检查/ }).click()
+  await page.waitForURL(url => !url.searchParams.has('serviceItemId') && url.searchParams.get('date') === date)
+  await applied.getByRole('button', { name: '重置筛选' }).click()
+  await page.waitForURL(url => url.search === '?sort=rating')
+  await page.goto(address + '/doctors?serviceMode=ONLINE')
+  await filter.getByRole('button', { name: '仅看在线' }).click()
+  await page.waitForURL(url => url.searchParams.get('onlineOnly') === '1')
+  assert.equal(await toggle.count(), 0)
+  assert.equal(await filter.getByRole('radio', { name: /挂号费/ }).count(), 0)
+  console.log('PASS doctor list: responsive controls, date range, applied filters, ordering and online mode')
 }
 
 async function verifyUnratedDoctor() {

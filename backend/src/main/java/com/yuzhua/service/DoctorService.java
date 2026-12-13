@@ -239,7 +239,8 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
                 .in(DoctorSchedule::getDoctorId, BatchLookup.ids(doctors, Doctor::getId))
                 .eq(DoctorSchedule::getStatus, EnableStatus.ENABLED)
                 .gt(DoctorSchedule::getRemainNum, 0)
-                .between(DoctorSchedule::getWorkDate, now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY))
+                .between(q.getDate() == null, DoctorSchedule::getWorkDate,
+                        now.toLocalDate(), now.toLocalDate().plusDays(LAST_SLOT_DAY))
                 .apply("COALESCE(booking_cutoff,TIMESTAMP(work_date,end_time)-INTERVAL 60 MINUTE)>{0}", now)
                 .eq(q.getDate() != null, DoctorSchedule::getWorkDate, q.getDate())
                 .eq(q.getPeriod() != null, DoctorSchedule::getPeriod, q.getPeriod())
