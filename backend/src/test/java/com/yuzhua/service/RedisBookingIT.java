@@ -1,0 +1,163 @@
+package com.yuzhua.service;
+
+import com.yuzhua.common.BizException;
+import com.yuzhua.config.RateLimitConfig;
+import com.yuzhua.consult.ws.SlotChanged;
+import com.yuzhua.coordination.RedisLink;
+import com.yuzhua.coordination.RedisPresence;
+import com.yuzhua.it.MySqlITSupport;
+import com.yuzhua.security.ClinicContext;
+import com.yuzhua.security.UserContext;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+
+import java.util.Objects;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@DirtiesContext
+class RedisBookingIT extends MySqlITSupport {
+    private static final GenericContainer<?> CACHE = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
+    @DynamicPropertySource
+    static void cacheProperties(DynamicPropertyRegistry properties) {
+        CACHE.start();
+        properties.add("YUZHUA_REDIS_ENABLED", () -> true);
+        properties.add("YUZHUA_BOOKING_PREDEDUCT", () -> true);
+        properties.add("spring.data.redis.host", CACHE::getHost);
+        properties.add("spring.data.redis.port", () -> CACHE.getMappedPort(6379));
+    }
+
+    @AfterAll
+    static void stop() {
+        CACHE.stop();
+    }
+
+    @Autowired PlatformTransactionManager transactions;
+    @Autowired DepartmentCache cache;
+    @Autowired RedisLink redis;
+    @Autowired RedisPresence presence;
+    @Autowired SlotLedger stock;
+    @Autowired DepartmentService departments;
+
+    @BeforeEach
+    void prepare() {
+        stock.invalidate(new SlotChanged(IT_SCHEDULE_ID));
+        UserContext.set(clientUser());
+    }
+
+    @AfterEach
+    void clear() {
+        UserContext.clear();
+        ClinicContext.clear();
+    }
+
+    @Test
+    void matchingRevisionAndTokenAreBothRequiredForCompensation() {
+        SlotLedger.Hold first = Objects.requireNonNull(stock.reserve(IT_SCHEDULE_ID));
+        assertThat(left()).isEqualTo("19");
+        stock.finish(first, SlotLedger.Outcome.ROLLBACK, IT_SCHEDULE_ID);
+        stock.finish(first, SlotLedger.Outcome.ROLLBACK, IT_SCHEDULE_ID);
+        assertThat(left()).isEqualTo("20");
+        SlotLedger.Hold later = Objects.requireNonNull(stock.reserve(IT_SCHEDULE_ID));
+        stock.invalidate(new SlotChanged(IT_SCHEDULE_ID));
+        SlotLedger.Hold next = Objects.requireNonNull(stock.reserve(IT_SCHEDULE_ID));
+        assertThat(next.revision()).isNotEqualTo(later.revision());
+        stock.finish(later, SlotLedger.Outcome.REPLAY, IT_SCHEDULE_ID);
+        assertThat(left()).isEqualTo("19");
+        stock.finish(next, SlotLedger.Outcome.UNKNOWN, IT_SCHEDULE_ID);
+        assertThat(left()).isNull();
+    }
+
+    private String left() {
+        return redis.execute(commands -> commands.hget("yz:stock:1:" + IT_SCHEDULE_ID, "left"));
+    }
+
+    @Test
+    void remoteReplacementsAndWorkspaceIsolationUseDifferentGenerations() {
+        String key = "ADMIN:120";
+        assertThat(presence.update(1, key, "one", 2L, RedisPresence.Action.OPEN)).isEmpty();
+        assertThat(presence.update(1, key, "two", 2L, RedisPresence.Action.OPEN)).isEqualTo("one");
+        assertThat(presence.update(1, key, "one", 2L, RedisPresence.Action.CLOSE)).isEqualTo("stale");
+        assertThat(presence.update(1, key, "two", 2L, RedisPresence.Action.TOUCH)).isEqualTo("two");
+        assertThat(presence.onlineDoctors(1)).contains(2L);
+        assertThat(presence.onlineDoctors(2)).isEmpty();
+        assertThat(presence.update(1, key, "two", 2L, RedisPresence.Action.CLOSE)).isEqualTo("two");
+        assertThat(presence.update(1, key, "two", 2L, RedisPresence.Action.TOUCH)).isEqualTo("expired");
+        assertThat(presence.onlineDoctors(1)).doesNotContain(2L);
+        assertThat(departments.listEnabled()).isEqualTo(departments.listEnabled());
+    }
+
+    @Test
+    void malformedCatalogRefreshesAndOnlyEvictsOnceAChangeCommits() {
+        String key = "yz:query:department:1";
+        redis.execute(cmd -> cmd.setex(key, 30, "bad format"));
+        assertThat(departments.listEnabled()).isNotEmpty();
+        String refreshed = redis.execute(cmd -> cmd.get(key));
+        assertThat(refreshed).startsWith("[");
+        var template = new TransactionTemplate(transactions);
+        template.executeWithoutResult(status -> {
+            cache.evict();
+            status.setRollbackOnly();
+        });
+        String afterRollback = redis.execute(cmd -> cmd.get(key));
+        assertThat(afterRollback).isEqualTo(refreshed);
+        template.executeWithoutResult(status -> cache.evict());
+        String afterCommit = redis.execute(cmd -> cmd.get(key));
+        assertThat(afterCommit).isNull();
+        departments.listEnabled();
+        cache.evict();
+        String afterImmediate = redis.execute(cmd -> cmd.get(key));
+        assertThat(afterImmediate).isNull();
+    }
+
+    @Test
+    void redisLimitCountersAreSharedAcrossNodesAndIndependentOfUploads() {
+        var first = new RateLimitConfig(redis);
+        var second = new RateLimitConfig(redis);
+        var request = new MockHttpServletRequest("POST", "/api/client/appointment");
+        var response = new MockHttpServletResponse();
+        long minute = System.currentTimeMillis() / 60_000L;
+        String prefix = "yz:rate:1:BOOK:" + UserContext.require().getTyp() + ":9001:";
+        for (long window : new long[] {minute, minute + 1}) {
+            redis.execute(cmd -> cmd.setex(prefix + window, 65, "39"));
+        }
+        assertThat(first.preHandle(request, response, this)).isTrue();
+        // 跨分钟时上一窗口与下一窗口均已使用完额度。
+        redis.execute(cmd -> cmd.setex(prefix + (minute + 1), 65, "40"));
+        assertThatThrownBy(() -> second.preHandle(request, response, this)).isInstanceOf(BizException.class);
+        request.setRequestURI("/api/common/upload/presign");
+        assertThat(second.preHandle(request, response, this)).isTrue();
+    }
+
+    @Test
+    void failedRedisCommandsOpenCircuitBeforeTheNextAttempt() {
+        RedisLink separate = new RedisLink(true, CACHE.getHost(), CACHE.getMappedPort(6379), "");
+        try {
+            String pong = separate.execute(cmd -> cmd.ping());
+            assertThat(pong).isEqualTo("PONG");
+            String result = separate.execute(cmd -> {
+                throw new io.lettuce.core.RedisCommandTimeoutException("simulated timeout");
+            });
+            assertThat(result).isNull();
+            String skipped = separate.execute(cmd -> {
+                throw new AssertionError("冷却期间执行了迟到操作");
+            });
+            assertThat(skipped).isNull();
+        } finally {
+            separate.stop();
+        }
+    }
+}
