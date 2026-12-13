@@ -115,24 +115,24 @@ onMounted(() => {
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="sk-stack" aria-hidden="true">
         <div class="pc-card sk-row">
-          <span class="sk sk-circle sk-doc-ava" />
+          <el-skeleton-item variant="circle" class="sk sk-circle sk-doc-ava" />
           <div class="sk-stack sk-grow">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-line-sm sk-w-50" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-50" />
           </div>
-          <span class="sk sk-pill sk-free-chip" />
+          <el-skeleton-item class="sk sk-pill sk-free-chip" />
         </div>
         <div class="pc-card sk-card">
-          <span class="sk sk-line sk-w-25" />
+          <el-skeleton-item class="sk sk-line sk-w-25" />
           <div class="sk-pet-grid">
-            <span v-for="i in 2" :key="i" class="sk sk-pet-opt" />
+            <el-skeleton-item v-for="i in 2" :key="i" class="sk sk-pet-opt" />
           </div>
         </div>
         <div class="pc-card sk-card">
-          <span class="sk sk-line sk-w-35" />
-          <span class="sk sk-area" />
-          <span class="sk sk-line sk-w-25" />
-          <span class="sk sk-upload" />
+          <el-skeleton-item class="sk sk-line sk-w-35" />
+          <el-skeleton-item class="sk sk-area" />
+          <el-skeleton-item class="sk sk-line sk-w-25" />
+          <el-skeleton-item class="sk sk-upload" />
         </div>
       </div>
       <template v-else-if="doctor">
