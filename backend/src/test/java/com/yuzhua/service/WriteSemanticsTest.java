@@ -213,8 +213,7 @@ class WriteSemanticsTest {
         Wrapper<Pet> updated;
 
         PetSvc() {
-            super(mapper(SysUserMapper.class, name -> null), new FileStorageService(new com.yuzhua.props.AppProperties()),
-                    Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class));
+            super(mapper(SysUserMapper.class, name -> null), new FileStorageService(new com.yuzhua.props.AppProperties()));
         }
 
         @Override

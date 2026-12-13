@@ -46,8 +46,7 @@ public class PaymentRecovery {
                 WHERE a.status=0 AND a.pay_status=1 AND a.deleted=0 AND a.checked_in_at IS NULL
                     AND COALESCE(a.payment_state,'')<>'VERIFYING'
                     AND (a.checkin_deadline<=NOW() OR (a.checkin_deadline IS NULL AND a.appointment_date<CURDATE()))
-                    AND (a.workspace_id=1 OR EXISTS(SELECT 1 FROM demo_workspace w WHERE w.id=a.workspace_id
-                       AND w.state='ACTIVE' AND w.expires_at>NOW() AND w.last_active_at>NOW()-INTERVAL 2 HOUR))
+                    AND a.workspace_id=1
                 ORDER BY a.checkin_deadline,a.id LIMIT 500
                 """);
     }

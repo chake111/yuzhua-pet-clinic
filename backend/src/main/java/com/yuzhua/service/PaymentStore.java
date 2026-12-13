@@ -131,15 +131,13 @@ public class PaymentStore {
                 """, receipt.tradeNo(), receipt.paidAt(), hold ? "PAID" : "RETURNING", scope, order.payNo());
         if (hold) {
             jdbc.update("""
-                    UPDATE appointment SET pay_status=1,pay_type=?,pay_time=?,settled_pay_no=?,payment_state='PAID'
+                    UPDATE appointment SET pay_status=1,pay_type=?,pay_time=?,settled_pay_no=?,payment_state='PAID',refund_status=NULL
                     WHERE workspace_id=? AND id=?
                     """, order.channel(), receipt.paidAt(), order.payNo(), scope, a.getId());
             ledger.action(a, "PAID", order.payNo(), null);
         } else {
             String refund = ledger.refund(a, order.payNo(), "超时、退号或重复渠道收款");
-            if (a.getSettledPayNo() == null) {
-                jdbc.update("UPDATE appointment SET refund_status='PENDING' WHERE workspace_id=? AND id=?", scope, a.getId());
-            }
+            ledger.refreshRefund(order.appointmentId());
             ledger.action(a, "EXTRA_PAYMENT", order.payNo(), refund);
         }
     }
@@ -167,15 +165,15 @@ public class PaymentStore {
             return;
         }
         jdbc.update("UPDATE payment_order SET status='REFUNDED' WHERE workspace_id=? AND pay_no=?", scope, order.payNo());
-        jdbc.update("""
-                UPDATE appointment SET refund_status='REFUNDED',pay_status=IF(settled_pay_no=?,2,pay_status)
-                WHERE workspace_id=? AND id=? AND (settled_pay_no=? OR settled_pay_no IS NULL)
-                """, order.payNo(), scope, a.getId(), order.payNo());
+        jdbc.update("UPDATE appointment SET pay_status=2 WHERE workspace_id=? AND id=? AND settled_pay_no=?",
+                scope, a.getId(), order.payNo());
+        ledger.refreshRefund(order.appointmentId());
         ledger.action(a, "REFUNDED", order.payNo(), number);
     }
 
     @Transactional
     public void deferRefund(PaymentVo order, String number) {
+        lock(order.appointmentId());
         long scope = ClinicContext.workspaceId();
         int manual = jdbc.update("""
                 UPDATE refund_order SET attempts=attempts+1,status='MANUAL',next_check_at=NULL
@@ -189,10 +187,7 @@ public class PaymentStore {
             return;
         }
         log.error("退款持续失败，请核实原退款号 {}，工作空间 {}", number, scope);
-        jdbc.update("""
-                UPDATE appointment SET refund_status='MANUAL'
-                WHERE workspace_id=? AND id=? AND (settled_pay_no=? OR settled_pay_no IS NULL)
-                """, scope, order.appointmentId(), order.payNo());
+        ledger.refreshRefund(order.appointmentId());
         jdbc.update("""
                 INSERT INTO dead_letter_event(event_id,workspace_id,clinic_id,reason)
                 SELECT CONCAT('REFUND-',refund_no),workspace_id,clinic_id,'退款持续失败，请人工核对原单'

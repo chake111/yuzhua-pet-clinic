@@ -1,6 +1,7 @@
 package com.yuzhua.service;
 
 import com.yuzhua.entity.Appointment;
+import com.yuzhua.mapper.AppointmentMapper;
 import com.yuzhua.security.ClinicContext;
 import com.yuzhua.security.UserContext;
 import lombok.RequiredArgsConstructor;
@@ -67,32 +68,36 @@ public class AppointmentLedger {
         return number;
     }
 
-
-    public boolean clinicUnableToServe(Appointment a) {
+    public boolean contactRecorded(Appointment a) {
+        // 只接受最近一次停诊之后的联系记录，同秒内按日志主键排序。
         return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT NOT EXISTS(
-                  SELECT 1 FROM doctor_schedule s
-                  JOIN doctor d ON s.workspace_id=d.workspace_id AND s.clinic_id=d.clinic_id AND d.id=s.doctor_id
-                  JOIN clinic c ON s.workspace_id=c.workspace_id AND s.clinic_id=c.id
-                  WHERE s.workspace_id=? AND s.id=? AND s.doctor_id=? AND s.clinic_id=?
-                    AND (s.workspace_id=1 OR EXISTS(SELECT 1 FROM demo_workspace w WHERE w.id=s.workspace_id
-                        AND w.state='ACTIVE' AND w.expires_at>NOW() AND w.last_active_at>NOW()-INTERVAL 2 HOUR))
-                    AND s.clinic_cancelled_at IS NULL AND d.status=1 AND d.deleted=0 AND c.status=1
-                    AND (? IS NULL OR EXISTS(
-                       SELECT 1 FROM clinic_service_item cs
-                       JOIN service_item i ON i.workspace_id=cs.workspace_id AND i.id=cs.service_item_id
-                       WHERE cs.workspace_id=s.workspace_id AND cs.clinic_id=s.clinic_id AND cs.service_item_id=? AND i.status=1
-                    ))
-                )
-                """, Boolean.class, ClinicContext.workspaceId(), a.getScheduleId(), a.getDoctorId(), a.getClinicId(),
-                a.getServiceItemId(), a.getServiceItemId()));
+                SELECT COALESCE((
+                    SELECT action_name='CLINIC_CONTACT' FROM appointment_action_log
+                    WHERE workspace_id=? AND clinic_id=? AND appointment_id=?
+                      AND action_name IN ('CLINIC_CONTACT','CLINIC_MANUAL')
+                    ORDER BY id DESC LIMIT 1
+                ), FALSE)
+                """, Boolean.class, ClinicContext.workspaceId(), a.getClinicId(), a.getId()));
     }
 
-    public boolean hasOpenTransactions(long workspaceId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM payment_order WHERE workspace_id=? AND status='PENDING')
-                    OR EXISTS(SELECT 1 FROM refund_order WHERE workspace_id=? AND status<>'REFUNDED')
-                """, Boolean.class, workspaceId, workspaceId));
+    public boolean clinicUnableToServe(Appointment a) {
+        return !Boolean.FALSE.equals(jdbc.queryForObject("SELECT " + AppointmentMapper.UNAVAILABLE
+                + " FROM appointment a WHERE a.workspace_id=? AND a.id=?",
+                Boolean.class, ClinicContext.workspaceId(), a.getId()));
+    }
+
+    // 有效预约仅跟踪入账流水。关单后的多笔迟到款优先显示仍需核实的退款。
+    void refreshRefund(Long id) {
+        jdbc.update("""
+                UPDATE appointment a SET refund_status=(
+                    SELECT CASE WHEN SUM(r.status='MANUAL')>0 THEN 'MANUAL'
+                                WHEN SUM(r.status='PENDING')>0 THEN 'PENDING' ELSE 'REFUNDED' END
+                    FROM payment_order p JOIN refund_order r ON r.pay_no=p.pay_no AND r.workspace_id=p.workspace_id
+                    WHERE p.workspace_id=a.workspace_id AND p.appointment_id=a.id
+                    AND (a.settled_pay_no IS NULL OR a.settled_pay_no=p.pay_no)
+                ) WHERE a.workspace_id=? AND a.id=? AND (a.settled_pay_no IS NULL OR EXISTS(
+                    SELECT 1 FROM refund_order r WHERE r.workspace_id=a.workspace_id AND r.pay_no=a.settled_pay_no))
+                """, ClinicContext.workspaceId(), id);
     }
 
     public LocalDateTime now() {

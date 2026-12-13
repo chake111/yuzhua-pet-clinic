@@ -87,7 +87,7 @@ class PaymentFlowIT extends MySqlITSupport {
         store.refunded(second, refund);
         store.refunded(second, refund);
         assertEquals(1, queryInt("SELECT pay_status FROM appointment WHERE id=901"));
-        assertFalse(ledger.hasOpenTransactions(1L));
+        assertFalse(hasOpenTransactions());
     }
 
     @Test
@@ -108,8 +108,22 @@ class PaymentFlowIT extends MySqlITSupport {
             store.deferRefund(late, "R" + late.payNo());
         }
         assertEquals("MANUAL", store.mine(late.payNo()).refundStatus());
-        assertTrue(ledger.hasOpenTransactions(1L));
+        assertTrue(hasOpenTransactions());
         assertEquals(1, queryInt("SELECT COUNT(*) FROM dead_letter_event"));
+    }
+
+    @Test
+    void twoLateReceiptsKeepTheManualRefundVisibleUntilBothAreConfirmed() {
+        var first = store.reserve(new PaymentForm(901L, "MOCK"));
+        var second = store.reserve(new PaymentForm(901L, "ALIPAY"));
+        appointments.cancelByUser(901L, "改约");
+        settle(first, ledger.now());
+        for (int i = 0; i < 6; i++) store.deferRefund(first, "R" + first.payNo());
+        settle(second, ledger.now());
+        store.refunded(second, "R" + second.payNo());
+        assertEquals("MANUAL", queryString("SELECT refund_status FROM appointment WHERE id=901"));
+        store.refunded(first, "R" + first.payNo());
+        assertEquals("REFUNDED", queryString("SELECT refund_status FROM appointment WHERE id=901"));
     }
 
     @Test
@@ -148,7 +162,9 @@ class PaymentFlowIT extends MySqlITSupport {
         assertEquals(901L, result.refunded().getFirst());
         assertEquals(902L, result.manual().getFirst());
         assertEquals(903L, result.closed().getFirst());
-        assertTrue(cancellation.cancel(9001L, "设备检修").closed().isEmpty());
+        var retry = cancellation.cancel(9001L, "设备检修");
+        assertTrue(retry.closed().isEmpty());
+        assertEquals(result.manual(), retry.manual());
         assertEquals(1, queryInt("SELECT COUNT(*) FROM refund_order"));
         assertThrows(BizException.class, () -> store.reserve(new PaymentForm(901L, "MOCK")));
         assertEquals(1, queryInt("SELECT status FROM appointment WHERE id=902"));
@@ -207,42 +223,18 @@ class PaymentFlowIT extends MySqlITSupport {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
-    void activeDemoDeadlineRunsInItsOwnScope() {
-        demoOrder();
-        jdbc.update("UPDATE appointment SET checkin_deadline=NOW(),pay_status=1 WHERE id=901");
-        var job = recovery.missedVisits().stream().filter(j -> j.workspace() == 81601L).findFirst().orElseThrow();
-        recovery.process(job);
-        assertEquals(4, queryInt("SELECT status FROM appointment WHERE id=901 AND workspace_id=81601"));
-        assertEquals(1L, ClinicContext.workspaceId());
+    void missedVisitsOnlyScanTheHospital() {
+        jdbc.update("UPDATE appointment SET workspace_id=81601,checkin_deadline=NOW(),pay_status=1 WHERE id=901");
+        assertTrue(recovery.missedVisits().stream().noneMatch(j -> j.workspace() == 81601L));
+        assertEquals(0, queryInt("SELECT status FROM appointment WHERE id=901"));
     }
 
-    @Test
-    @org.springframework.transaction.annotation.Transactional
-    void expiredDemoRefundsAlreadyIssuedCheckoutBeforeCleanup() {
-        demoOrder();
-        ClinicContext.set(81601L, null);
-        var order = store.reserve(new PaymentForm(901L, "MOCK"));
-        jdbc.update("UPDATE demo_workspace SET state='CLOSING' WHERE id=81601");
-        settle(order, ledger.now());
-        assertEquals("PENDING", store.mine(order.payNo()).refundStatus());
-        assertTrue(ledger.hasOpenTransactions(81601L));
-        assertEquals(3, queryInt("SELECT status FROM appointment WHERE id=901"));
+    private boolean hasOpenTransactions() {
+        return queryInt("""
+                SELECT EXISTS(SELECT 1 FROM payment_order WHERE workspace_id=1 AND status='PENDING')
+                    OR EXISTS(SELECT 1 FROM refund_order WHERE workspace_id=1 AND status<>'REFUNDED')
+                """) == 1;
     }
-
-    private void demoOrder() {
-        jdbc.update("""
-                INSERT INTO demo_workspace(id,state,expires_at,last_active_at)
-                VALUES(81601,'ACTIVE',NOW()+INTERVAL 1 HOUR,NOW())
-                """);
-        jdbc.update("""
-                INSERT INTO clinic(id,workspace_id,name,area,address,latitude,longitude,phone)
-                VALUES(81602,81601,'回归院区','演示区','示例路',0,0,'00000000')
-                """);
-        jdbc.update("UPDATE doctor SET workspace_id=81601,clinic_id=81602 WHERE id=9001");
-        jdbc.update("UPDATE doctor_schedule SET workspace_id=81601,clinic_id=81602 WHERE id=9001");
-        jdbc.update("UPDATE appointment SET workspace_id=81601,clinic_id=81602 WHERE id=901");
-    }
-
 
     @Test
     void twoSchedulersCannotClaimTheSamePendingAttemptOrRefund() {
@@ -273,12 +265,12 @@ class PaymentFlowIT extends MySqlITSupport {
         store.checkout(order, "/pay-mock/checkout/local");
         assertEquals("/pay-mock/checkout/local", store.mine(order.payNo()).checkoutUrl());
         store.checked(order, false);
-        assertTrue(ledger.hasOpenTransactions(1L));
+        assertTrue(hasOpenTransactions());
         backdate(1);
         assertFalse(appointments.expireOne(901L));
         store.checked(order, true);
         assertTrue(appointments.expireOne(901L));
-        assertFalse(ledger.hasOpenTransactions(1L));
+        assertFalse(hasOpenTransactions());
         jdbc.update("""
                 INSERT INTO appointment(id,order_no,user_id,doctor_id,pet_id,department_id,schedule_id,
                     appointment_date,pay_status,pay_type,amount,clinic_id)

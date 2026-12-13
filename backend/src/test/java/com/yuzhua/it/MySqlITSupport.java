@@ -181,6 +181,7 @@ public abstract class MySqlITSupport {
                         + "VALUES (?, ?, ?, ?, ?, 1, 1)",
                 9001L, "itadmin", SEED_PASSWORD_HASH, "IT管理员", "ADMIN");
 
+        seedDoctorAccount(IT_DOCTOR_ID);
         List<Object[]> pets = new ArrayList<>(100);
         for (int i = 1; i <= 100; i++) {
             pets.add(new Object[]{90000L + i, 9001L, "IT宠物" + i, "猫"});
@@ -189,6 +190,13 @@ public abstract class MySqlITSupport {
     }
 
     // ---------------------------------------------------------------- 辅助
+
+    protected void seedDoctorAccount(long doctorId) {
+        jdbc.update("""
+                INSERT INTO admin_user(username,password,real_name,role,doctor_id,clinic_id)
+                SELECT CONCAT('staff',id),?,name,'DOCTOR',id,clinic_id FROM doctor WHERE id=?
+                """, SEED_PASSWORD_HASH, doctorId);
+    }
 
     protected static LoginUser clientUser() {
         return new LoginUser(9001L, "ituser", "IT用户", null, TokenType.CLIENT, UserRole.USER, null, 1, null);

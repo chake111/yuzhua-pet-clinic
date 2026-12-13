@@ -361,8 +361,7 @@ class AppointmentStatePropertyTest {
 
         private PetService buildPetService() {
             SysUserMapper sum = PbtSupport.proxy(SysUserMapper.class, (n, a) -> List.of());
-            return new PetService(sum, new FileStorageService(new AppProperties()),
-                    org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class)) {
+            return new PetService(sum, new FileStorageService(new AppProperties())) {
                 @Override
                 public Pet requireOwned(Long id) {
                     Pet p = new Pet();
@@ -423,6 +422,7 @@ class AppointmentStatePropertyTest {
         }
 
         private @Nullable Object handleAppointmentMapper(String name, @Nullable Object[] args) {
+            if ("visitSites".equals(name)) return java.util.List.of();
             if ("selectByIdForUpdate".equals(name) || "selectById".equals(name)) {
                 Long id = args == null ? null : (Long) args[0];
                 return id == null ? null : copyAppointment(appointments.get(id));

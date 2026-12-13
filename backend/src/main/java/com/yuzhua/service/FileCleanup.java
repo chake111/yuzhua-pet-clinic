@@ -14,24 +14,6 @@ public class FileCleanup {
     private final SeaweedStore store;
     private final TransactionTemplate transactions;
 
-    void discardWorkspace(long workspace) {
-        if (workspace <= 1) {
-            throw new IllegalArgumentException("仅允许清理演示空间");
-        }
-        // 原因: 重置时原 PUT 签名可能仍有效。保留清理记录至到期并留出传输窗口，避免重放后形成孤儿。
-        var ids = db.queryForList("""
-                SELECT id FROM file_object WHERE workspace_id=? AND created_at < NOW(3) - INTERVAL 10 MINUTE
-                ORDER BY created_at LIMIT 100 FOR UPDATE
-                """, String.class, workspace);
-        for (String id : ids) {
-            if (id != null) {
-                store.delete(ObjectFileService.temporary(workspace, id));
-                store.delete(ObjectFileService.protectedKey(workspace, id));
-                db.update("DELETE FROM file_object WHERE workspace_id=? AND id=?", workspace, id);
-            }
-        }
-    }
-
     public void sweep() {
         var ids = db.queryForList("""
                 SELECT id FROM file_object WHERE
