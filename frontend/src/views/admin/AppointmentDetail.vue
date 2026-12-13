@@ -9,7 +9,7 @@ import ReferralSummary from '@/components/admin/ReferralSummary.vue'
 import { accept, checkIn, appointmentDetail, cancel, finish, recordOfAppointment } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CANCEL_BY, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
-import { money, toDate, toDateTime } from '@/utils/format'
+import { clinicAddress, money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -30,7 +30,7 @@ const returnTo = computed(() => typeof route.query.returnTo === 'string' && /^\/
 const backLabel = computed(() => returnTo.value.startsWith('/admin/reviews') ? '返回评价管理' : '返回预约列表')
 
 const images = computed(() => (row.value?.images || '').split(',').filter(Boolean))
-const waiting = computed(() => row.value?.status === 0 && row.value?.payStatus === 1)
+const waiting = computed(() => row.value?.status === 0 && row.value?.payStatus === 1 && !row.value.handoverPending)
 const canAccept = computed(() => store.isDoctor && waiting.value && !!row.value?.checkedInAt)
 const canFinish = computed(() => store.isDoctor && row.value?.status === 1)
 
@@ -81,31 +81,31 @@ onMounted(() => { void load() })
       <div v-else-if="phase === 'initial'" class="sk-appt" aria-hidden="true">
         <div class="detail-heading">
           <div class="sk-stack sk-head-main">
-            <span class="sk sk-appt-title" />
-            <span class="sk sk-line-sm sk-w-45" />
+            <el-skeleton-item class="sk sk-appt-title" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-45" />
           </div>
           <div class="line">
-            <span class="sk sk-pill sk-chip-lg" />
-            <span class="sk sk-pill sk-chip-lg" />
+            <el-skeleton-item class="sk sk-pill sk-chip-lg" />
+            <el-skeleton-item class="sk sk-pill sk-chip-lg" />
           </div>
         </div>
         <div class="visit-strip">
           <div v-for="i in 4" :key="i" class="sk-stack">
-            <span class="sk sk-line-sm sk-w-45" />
-            <span class="sk sk-line sk-w-85" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-45" />
+            <el-skeleton-item class="sk sk-line sk-w-85" />
           </div>
         </div>
         <div class="cols">
           <div v-for="i in 2" :key="i" class="pc-card sk-card">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-line-sm sk-w-75" />
-            <span class="sk sk-line-sm sk-w-65" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-75" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
           </div>
         </div>
         <div class="pc-card sk-card">
-          <span class="sk sk-line sk-w-25" />
-          <span class="sk sk-line sk-w-85" />
-          <span class="sk sk-line sk-w-50" />
+          <el-skeleton-item class="sk sk-line sk-w-25" />
+          <el-skeleton-item class="sk sk-line sk-w-85" />
+          <el-skeleton-item class="sk sk-line sk-w-50" />
         </div>
       </div>
       <template v-else-if="row">
@@ -113,7 +113,8 @@ onMounted(() => { void load() })
           <div><h1>{{ row.petName || '宠物' }}的预约</h1><p class="pc-muted">预约单号 {{ row.orderNo }}</p></div>
           <div class="line">
             <StatusChip size="lg" :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip>
-            <StatusChip size="lg" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
+            <StatusChip v-if="row.payStatus === 0 && row.refundStatus" size="lg">预约未生效</StatusChip>
+            <StatusChip v-else size="lg" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
           </div>
         </header>
         <div class="visit-strip" :class="{ 'pc-refreshing': phase === 'refreshing' }">
@@ -126,6 +127,8 @@ onMounted(() => { void load() })
         <div class="cols" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <section class="pc-card">
             <h2>预约记录</h2>
+            <div v-if="row.clinicName" class="pc-kv"><span>预约院区</span><b>{{ row.clinicName }} · {{ clinicAddress(row.addressSnapshot || row.currentAddress) }}</b></div>
+            <div v-if="row.serviceName" class="pc-kv"><span>预约服务</span><b>{{ row.serviceName }}</b></div>
             <div class="pc-kv"><span>预约创建时间</span><b>{{ toDateTime(row.createTime) }}</b></div>
             <div v-if="row.payTime" class="pc-kv"><span>支付时间</span><b>{{ toDateTime(row.payTime) }}</b></div>
             <div v-if="row.checkinOpenAt" class="pc-kv"><span>报到时段</span><b>{{ toDateTime(row.checkinOpenAt) }} 至 {{ toDateTime(row.checkinDeadline) }}</b></div>
@@ -172,7 +175,8 @@ onMounted(() => { void load() })
           <p v-else class="pc-muted empty">暂无病历。</p>
         </section>
 
-        <div v-if="row.status === 0 || canFinish" class="ops foot">
+        <p v-if="row.handoverPending" role="status">本场已停诊，请联系前台在预约管理的「停诊处理」中完成交接。</p>
+        <div v-if="(row.status === 0 && !row.handoverPending) || canFinish" class="ops foot">
           <div class="sp" />
           <el-button v-if="row.status === 0" type="danger" plain @click="act('cancel')">取消预约单</el-button>
           <el-button v-if="waiting && !row.checkedInAt" type="primary" @click="act('checkIn')">到院报到</el-button>

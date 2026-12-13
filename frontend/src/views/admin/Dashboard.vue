@@ -28,6 +28,7 @@ function loadEcharts(): Promise<EChartsModule> {
 </script>
 
 <script setup lang="ts">
+import ClinicOperations from './ClinicOperations.vue'
 import ClinicServices from '@/components/ClinicServices.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
@@ -237,16 +238,16 @@ onBeforeUnmount(() => {
       <template v-if="phase === 'initial'">
         <div class="kpis" aria-hidden="true">
           <div v-for="i in 3" :key="i" class="kpi sk-kpi">
-            <span class="sk sk-line-sm sk-w-35" />
-            <span class="sk sk-kpi-num" />
-            <span class="sk sk-line-sm sk-w-65" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-35" />
+            <el-skeleton-item class="sk sk-kpi-num" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
           </div>
         </div>
         <section class="pc-card pending sk-pending" aria-hidden="true">
-          <span class="sk sk-line sk-w-25" />
-          <span class="sk sk-line sk-w-35" />
+          <el-skeleton-item class="sk sk-line sk-w-25" />
+          <el-skeleton-item class="sk sk-line sk-w-35" />
         </section>
-        <span class="sk sk-line-sm sk-w-35" aria-hidden="true" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-35" aria-hidden="true" />
       </template>
       <template v-else-if="vo">
         <div v-if="store.isDoctor" class="kpis doctor-tasks" :class="{ 'pc-refreshing': phase === 'refreshing' }">
@@ -279,7 +280,7 @@ onBeforeUnmount(() => {
           </router-link>
           <div class="kpi">
             <span class="lb">今日营收</span><b class="money">{{ money(vo.todayIncome) }}</b>
-            <i class="pc-muted">模拟支付口径</i>
+            <i class="pc-muted">按就诊日统计已支付订单</i>
           </div>
           <div class="kpi">
             <span class="lb">医生在线</span><b>{{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</b>
@@ -296,6 +297,7 @@ onBeforeUnmount(() => {
           <span>院方取消 {{ vo.settlement.clinicCancelled }}</span>
           <span>超时 {{ vo.settlement.timedOut }}</span>
         </section>
+        <ClinicOperations v-if="store.isAdmin" />
         <section v-if="store.isDoctor" class="pc-card queue">
           <h2>今日候诊</h2>
           <router-link to="/admin/consult">问诊待接诊 {{ store.pending }} · 有未读消息 {{ store.unread }}</router-link>
@@ -327,12 +329,12 @@ onBeforeUnmount(() => {
 
       <template v-if="phase === 'initial'">
         <div v-if="store.isDoctor" class="doctor-summary pc-card" aria-hidden="true">
-          <span v-for="i in 4" :key="i" class="sk sk-line-sm sk-doc-item" />
+          <el-skeleton-item variant="caption" v-for="i in 4" :key="i" class="sk sk-line-sm sk-doc-item" />
         </div>
         <div class="grid" aria-hidden="true">
           <section v-for="i in 4" :key="i" class="pc-card chart">
-            <span class="sk sk-line sk-w-35 sk-chart-title" />
-            <span class="sk sk-cv" />
+            <el-skeleton-item class="sk sk-line sk-w-35 sk-chart-title" />
+            <el-skeleton-item class="sk sk-cv" />
           </section>
         </div>
       </template>
@@ -342,7 +344,7 @@ onBeforeUnmount(() => {
             <el-button tag="a" :href="href" link @click="navigate">今日预约 {{ vo.todayOrders }} 单 →</el-button>
           </router-link>
           <span>已完成 {{ vo.todayFinished }} 单</span>
-          <span>今日营收 {{ money(vo.todayIncome) }}（模拟支付）</span>
+          <span>今日营收 {{ money(vo.todayIncome) }}（按就诊日统计）</span>
           <span>医生在线 {{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</span>
         </div>
         <div class="grid" :class="{ 'pc-refreshing': phase === 'refreshing' }">
@@ -350,7 +352,7 @@ onBeforeUnmount(() => {
             <h3>预约量与营收趋势</h3>
             <div v-show="vo.trend?.length" class="cv-wrap">
               <div ref="elTrend" class="cv" />
-              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><el-skeleton-item class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
             <EmptyState v-if="!vo.trend?.length" size="compact" description="该时段暂无统计数据" />
@@ -359,7 +361,7 @@ onBeforeUnmount(() => {
             <h3>预约状态分布</h3>
             <div v-show="vo.statusDist?.length" class="cv-wrap">
               <div ref="elStatus" class="cv" />
-              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><el-skeleton-item class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
             <EmptyState v-if="!vo.statusDist?.length" size="compact" description="该时段暂无统计数据" />
@@ -368,7 +370,7 @@ onBeforeUnmount(() => {
             <h3>科室预约量</h3>
             <div v-show="vo.deptDist?.length" class="cv-wrap">
               <div ref="elDept" class="cv" />
-              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><el-skeleton-item class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
             <EmptyState v-if="!vo.deptDist?.length" size="compact" description="该时段暂无统计数据" />
@@ -377,7 +379,7 @@ onBeforeUnmount(() => {
             <h3>医生接诊量排行</h3>
             <div v-show="vo.topDoctors?.length" class="cv-wrap">
               <div ref="elTop" class="cv" />
-              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><span class="sk sk-cv" /></div>
+              <div v-if="chartsLoading && !chartFailed" class="cv-overlay" aria-hidden="true"><el-skeleton-item class="sk sk-cv" /></div>
               <div v-else-if="chartFailed" class="cv-fallback" role="alert"><span class="pc-muted">图表加载失败</span><el-button size="small" @click="retryCharts">重试加载图表</el-button></div>
             </div>
             <EmptyState v-if="!vo.topDoctors?.length" size="compact" description="该时段暂无统计数据" />
