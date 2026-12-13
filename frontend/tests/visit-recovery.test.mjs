@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test'
 import { useBookingRecovery } from '../src/composables/useBookingRecovery.ts'
 import { referralSummary, revokeReferral } from '../src/composables/referrals.ts'
 import { clinicalGrants, createPayment, paymentDetail, revokeGrant } from '../src/api/user.ts'
-import { catalogClinics, catalogServices, demoSession, resetDemo, updateServices } from '../src/api/demo.ts'
+import { catalogClinics, catalogServices, updateServices } from '../src/api/catalog.ts'
 import { toast } from '../src/utils/toast.ts'
 
 const input = { petId: 5, doctorId: 11, scheduleId: 9, symptom: '预约描述', conditionVersion: 'v1' }
@@ -90,11 +90,9 @@ test('明确拒绝、已完成重放和用户主动另约允许重新选择', as
   assert.deepEqual(created, [19, 19])
 })
 
-test('演示切换、服务维护、退款查单和授权接口使用各自方法及业务 ID', async () => {
+test('服务维护、退款查单和授权接口使用各自方法及业务 ID', async () => {
   await catalogClinics()
   await catalogServices()
-  await demoSession({ role: 'OWNER' })
-  await resetDemo()
   await updateServices(2, [4])
   await createPayment(19, 'MOCK')
   await paymentDetail('pay one')
@@ -102,11 +100,10 @@ test('演示切换、服务维护、退款查单和授权接口使用各自方�
   await revokeGrant(5)
   await referralSummary(19)
   await revokeReferral(21)
-  for (const i of [2, 3]) assert.equal(calls[i].headers['X-Yuzhua-Demo'], '1')
-  assert.equal(calls[4].method, 'PUT')
-  assert.deepEqual(JSON.parse(calls[4].body), { itemIds: [4] })
-  assert.deepEqual(JSON.parse(calls[5].body), { appointmentId: 19, channel: 'MOCK' })
-  assert.deepEqual(calls.slice(6).map(c => c.url), [
+  assert.equal(calls[2].method, 'PUT')
+  assert.deepEqual(JSON.parse(calls[2].body), { itemIds: [4] })
+  assert.deepEqual(JSON.parse(calls[3].body), { appointmentId: 19, channel: 'MOCK' })
+  assert.deepEqual(calls.slice(4).map(c => c.url), [
     '/api/client/payments/pay%20one', '/api/client/clinical-grants', '/api/client/clinical-grants/5/revoke',
     '/api/admin/consult/referral/19/summary', '/api/client/consult/referral/21/revoke'
   ])

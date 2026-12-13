@@ -305,7 +305,7 @@ async function load(): Promise<void> {
   })
   if (d === undefined) return
   doctor.value = d
-  draft.start()
+  await draft.start()
   if (!pickedPet.value) form.petId = null
   if (form.scheduleId && (!picked.value || !bookable(picked.value))) {
     errors.scheduleId = '草稿中的时段已不可预约，请重新选择'

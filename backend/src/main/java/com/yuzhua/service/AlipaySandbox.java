@@ -185,6 +185,6 @@ public class AlipaySandbox implements PaymentGateway {
     }
 
     private static BizException invalid() {
-        return BizException.forbidden("支付宝签名或交易主体无效");
+        return BizException.forbidden("支付宝沙箱签名或交易主体无效");
     }
 }
