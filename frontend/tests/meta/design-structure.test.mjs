@@ -55,7 +55,7 @@ test('弹窗正文滚动、底栏预留安全区，宠物名称和挂号错误�
   assert.ok(has(cards, '.dept', /border-radius:\s*var\(--radius-/))
   assert.ok(has(cards, '.dept', /transition:[^;]*var\(--ease\)/))
   assert.ok(has(main, 'body.client-mode .el-radio-button', /--el-radio-button-checked-bg-color:\s*var\(--color-ink\)/))
-  const filter = styles('src/views/client/DoctorList.vue')
+  const filter = styles('src/views/client/components/DoctorFilterBar.vue')
   for (const selector of ['.sorting span::after', '.filter .choice']) {
     assert.ok(has(filter, selector, /background-color\s+(?:0?\.18s|180ms)\s+var\(--ease\)/))
   }
