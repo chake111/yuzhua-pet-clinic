@@ -6,6 +6,9 @@ import { Calendar, Picture, Top, ZoomIn } from '@element-plus/icons-vue'
 import { draftStore } from '@/utils/drafts'
 import { imageViewer } from '@/utils/imageViewer'
 import { prepareImage, imageError } from '@/utils/imagePreprocess'
+import { listServices, type ServiceItem } from '@/composables/nearby'
+import { revokeReferral } from '@/composables/referrals'
+import { clearFileUrls } from '@/api/fileUrls'
 import { uploadFile } from '@/api/common'
 import type { ConsultMessageVo, QueryParams, Schema } from '@/api/types'
 import { toClock, toDate, toDateTime } from '@/utils/format'
@@ -34,6 +37,9 @@ const props = withDefaults(defineProps<{
   peerLabel?: string
   previewOwner?: ConsultPreviewOwner
   doctorId?: number | null
+  petId?: number
+  clinicId?: number | null
+  accepted?: boolean
   fetchMessages: (
     sessionId: number,
     query?: QueryParams<'/client/consult/{id}/messages', 'get'>
@@ -59,13 +65,26 @@ const chatDraft = draftStore(props.kind, props.account, 'chat:' + props.sessionI
 const preview = ref('')
 const selection = shallowRef<File>()
 const sendingPhoto = ref(false)
-type Pending = { key: number; content: string; type: Schema<'ConsultMsgType'>; state: '发送中' | '发送失败' | '结果待核对' }
+const serviceItems = ref<ServiceItem[]>([])
+const serviceItemId = ref<number>()
+async function reloadServices() {
+  serviceItems.value = await listServices().catch(() => [])
+}
+async function revoke(id: number) {
+  if (!window.confirm('停止向本次到院医生共享问诊小结？')) return
+  await revokeReferral(id)
+  ElMessage.success('已停止共享本次小结')
+}
+function referral(m: ConsultMessageVo) {
+  return { petId: props.petId, referralId: m.serviceItemId ? m.id : undefined, serviceItemId: m.serviceItemId ?? undefined }
+}
+type Pending = { key: number; clientMessageId?: string; serviceItemId?: number; content: string; type: Schema<'ConsultMsgType'>; state: '发送中' | '发送失败' | '结果待核对' }
 const outbox = ref<Pending[]>([])
 let sequence = 0
 function dismiss(key: number) { outbox.value = outbox.value.filter(row => row.key !== key) }
-function pending(content: string, type: Pending['type']) {
+function pending(content: string, type: Pending['type'], clientMessageId: string, serviceItemId?: number) {
   const key = --sequence
-  outbox.value.push({ key, content, type, state: '发送中' })
+  outbox.value.push({ key, content, type, clientMessageId, serviceItemId, state: '发送中' })
   void scrollBottom()
   return (error?: unknown) => {
     const row = outbox.value.find(m => m.key === key)
@@ -114,9 +133,9 @@ async function retrySync() {
 }
 
 async function retry(row: Pending) {
-  if (row.state !== '发送失败' || !historyReady.value || roomClosed.value) return
+  if (row.state === '发送中' || !historyReady.value || roomClosed.value) return
   dismiss(row.key)
-  try { await ctrl.retry(row.content, row.type) } catch {
+  try { await ctrl.retry(row.content, row.type, row.clientMessageId, row.serviceItemId) } catch {
     // 原因: 失败原因和操作由新生成的消息气泡展示
   }
 }
@@ -156,14 +175,21 @@ const ctrl = createConsultPanelController({
       ElMessage.error('无法读取图片，请重新选择')
       throw error
     })
-    return uploadFile(image, kind)
+    return uploadFile(image, kind, 'MESSAGE', props.clinicId)
   },
   pending,
+  serviceItemId: () => serviceItemId.value,
   canRead: () => near.value,
   onIncoming: () => { incoming.value++ },
   revalidate: () => props.revalidate(),
   fetchMessages: (sessionId, query) => props.fetchMessages(sessionId, query),
-  createSocket: (options) => new ConsultSocket(options),
+  createSocket: (options) => new ConsultSocket({
+    ...options,
+    onFrame: frame => {
+      if (frame.type === 'MODERATION' || frame.type === 'MESSAGE_VISIBILITY' || frame.type === 'HISTORY') clearFileUrls()
+      options.onFrame(frame)
+    }
+  }),
   openImageViewer: (urls, index, options) => openImageViewer(urls, index, { ...options, errorHint: '请检查网络，或让对方重新发送' }),
   closeImageViewerFor,
   toDateTime,
@@ -268,7 +294,7 @@ function restoreOutbox() {
     for (const item of items) {
       if (typeof item.content !== 'string' || !['TEXT', 'IMAGE', 'SUGGEST'].includes(item.type)) continue
       const status = item.state === '发送失败' ? '发送失败' : '结果待核对'
-      outbox.value.push({ key: --sequence, content: item.content, type: item.type, state: status })
+      outbox.value.push({ ...item, key: --sequence, state: status })
     }
   } catch { deliveryStore.remove() } finally { restoring = false }
 }
@@ -277,6 +303,10 @@ watch(outbox, items => {
   if (!items.length || roomClosed.value) deliveryStore.remove()
   else deliveryStore.save(JSON.stringify(items))
 }, { deep: true, flush: 'sync' })
+watch(rows, messages => {
+  const delivered = new Set(messages.filter(isMine).map(m => m.clientMessageId).filter(Boolean))
+  if (delivered.size) outbox.value = outbox.value.filter(m => !m.clientMessageId || !delivered.has(m.clientMessageId))
+})
 watch(historyReady, ready => {
   if (imageViewer.owner === previewOwner) imageViewer.suspended = !ready
 })
@@ -292,6 +322,7 @@ watch(roomClosed, closed => {
 }, { immediate: true })
 onMounted(() => {
   ctrl.mount()
+  void reloadServices()
   restoreOutbox()
   restoring = true
   draft.value = chatDraft.read()?.data || ''
@@ -336,7 +367,7 @@ onBeforeUnmount(() => {
           <div class="bubble">
             <button v-if="m.msgType === 'IMAGE'" type="button" class="shot" aria-label="放大查看这张患部照片"
                     @click="openShot(m)">
-              <img :src="m.content" class="pic" @load="near && scrollBottom()" alt="患部照片" loading="lazy" />
+              <img :src="$imageUrl(m.content)" class="pic" @load="near && scrollBottom()" alt="患部照片" loading="lazy" />
               <span class="hov"><el-icon :size="16"><ZoomIn /></el-icon></span>
             </button>
             <template v-else-if="m.msgType === 'SUGGEST'">
@@ -345,11 +376,12 @@ onBeforeUnmount(() => {
                 {{ isMine(m) ? '已建议患者到院就诊' : '医生建议到院就诊' }}
               </p>
               <p v-if="m.content" class="sg-n">{{ m.content }}</p>
-              <router-link v-if="kind === 'client' && doctorId" :to="`/book/${doctorId}`" custom v-slot="{ href, navigate }">
-                <el-button tag="a" :href="href" type="primary" size="small" @click="navigate">
-                  去预约挂号
-                </el-button>
-              </router-link>
+              <p v-if="m.serviceItemId">{{ serviceItems.find(i => i.id === m.serviceItemId)?.name }}</p>
+              <template v-if="kind === 'client' && doctorId">
+                <router-link :to="{ path: '/book/' + doctorId, query: referral(m) }">预约原医生</router-link>
+                <router-link v-if="m.serviceItemId" :to="{ path: '/doctors', query: referral(m) }"> 查找附近医生</router-link>
+                <el-button v-if="m.serviceItemId" link @click="revoke(m.id)">撤销小结共享</el-button>
+              </template>
             </template>
             <p v-else>{{ m.content }}</p>
           </div>
@@ -361,7 +393,7 @@ onBeforeUnmount(() => {
         <div class="bubble" role="status">
           <p>{{ item.type === 'IMAGE' ? '图片' : item.content }}</p>
           <small>{{ item.state }}</small>
-          <el-button v-if="item.state === '发送失败'" link :disabled="!historyReady" @click="retry(item)">重发</el-button>
+          <el-button v-if="item.state === '发送失败' || (item.state === '结果待核对' && item.clientMessageId)" link :disabled="!historyReady" @click="retry(item)">重发</el-button>
           <el-button v-if="item.state === '结果待核对'" link :loading="checking" :disabled="!historyReady" @click="synchronize">同步记录</el-button>
           <el-button v-if="item.state !== '发送中'" link @click="dismiss(item.key)">移除提示</el-button>
         </div>
@@ -387,7 +419,7 @@ onBeforeUnmount(() => {
                   @keydown.enter.exact="onSendKeydown" />
         <div class="reply-tools">
           <el-button :disabled="!historyReady" @click="file?.click()"><el-icon><Picture /></el-icon>图片</el-button>
-          <el-button v-if="kind === 'admin'" :disabled="!historyReady" @click="suggestOpen = true"><el-icon><Calendar /></el-icon>建议到院</el-button>
+          <el-button v-if="kind === 'admin' && accepted" :disabled="!historyReady" @click="suggestOpen = true"><el-icon><Calendar /></el-icon>建议到院</el-button>
           <el-dropdown v-if="kind === 'admin'" trigger="click" @command="draft = (draft + $event).slice(0, 1000)">
             <el-button>常用语</el-button>
             <template #dropdown><el-dropdown-menu>
@@ -405,11 +437,15 @@ onBeforeUnmount(() => {
     </div>
 
     <el-dialog v-model="suggestOpen" title="建议到院预约" width="min(440px, 92vw)">
+      <el-select v-model="serviceItemId" aria-label="到院服务项目" placeholder="选择到院服务项目">
+        <el-option v-for="item in serviceItems" :key="item.id" :label="item.name" :value="item.id" />
+      </el-select>
+      <el-button v-if="!serviceItems.length" link @click="reloadServices">重新加载服务项目</el-button>
       <el-input v-model="suggestNote" type="textarea" :rows="3" maxlength="500" show-word-limit
                 placeholder="想补充的话（选填），比如：建议明早空腹到院做个 B 超" />
       <template #footer>
         <el-button @click="suggestOpen = false">取消</el-button>
-        <el-button type="primary" :loading="suggesting" :disabled="roomClosed || !historyReady" @click="suggest">发送建议</el-button>
+        <el-button type="primary" :loading="suggesting" :disabled="roomClosed || !historyReady || !serviceItemId" @click="suggest">发送建议</el-button>
       </template>
     </el-dialog>
   </div>

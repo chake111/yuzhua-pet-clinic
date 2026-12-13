@@ -74,6 +74,7 @@ const history = [{ id: 1, sessionId: 1, senderRole: 'DOCTOR', senderName: '陈�
   msgType: 'SUGGEST', content: '建议到院', createTime: '2026-12-11T10:01:00+08:00' }]
 let messages = 0
 let delivery = 'ack'
+const chatClientIds = []
 const firstChat = Promise.withResolvers()
 await page.routeWebSocket('**/ws/**', socket => {
   socket.onMessage(raw => {
@@ -86,6 +87,7 @@ await page.routeWebSocket('**/ws/**', socket => {
     if (frame.type === 'JOIN') socket.send(JSON.stringify({ type: 'HISTORY', sessionId: frame.sessionId, messages: history }))
     if (frame.type === 'CHAT') {
       messages++
+      chatClientIds.push(frame.clientMessageId)
       firstChat.resolve(frame)
       if (delivery === 'lost') return socket.close()
       if (delivery === 'failed') {
@@ -623,7 +625,7 @@ async function verifyConsultList() {
     await page.goto(address + '/consult')
     const create = page.getByRole('link', { name: '发起问诊' })
     await create.waitFor()
-    assert.match(await create.getAttribute('href'), /doctors$/)
+    assert.match(await create.getAttribute('href'), /doctors\?serviceMode=ONLINE$/)
     if (listHasConsult) {
       const last = page.locator('a[href="/consult/1"] .last')
       await last.waitFor()
@@ -654,7 +656,7 @@ async function verifyConsult() {
   assert.equal(await box.evaluate(el => getComputedStyle(el).scrollbarWidth), 'thin')
   assert.equal(await box.locator('.msg').last().evaluate(el => getComputedStyle(el).marginBottom), '0px')
   await assertTokenColor(box, 'backgroundColor', 'canvas')
-  assert.match(await page.getByRole('link', { name: '去预约挂号' }).getAttribute('href'), /book\/1$/)
+  assert.match(await page.getByRole('link', { name: '预约原医生' }).getAttribute('href'), /book\/1$/)
   assert.ok(await page.getByRole('button', { name: '图片', exact: true }).isVisible())
   assert.equal(await page.getByRole('button', { name: '建议到院', exact: true }).count(), 0)
   const displayedRows = () => draft.evaluate(el => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)))
@@ -940,10 +942,22 @@ async function verifyDeliveryAndDrafts() {
   await input.press('Enter')
   await page.getByText('结果待核对', {exact:true}).waitFor()
   await page.locator('.message-content').first().waitFor()
-  assert.equal(await retry.count(),0)
+  await page.getByRole('button', { name: '同步记录' }).waitFor()
   assert.equal(messages,before+3)
+  const lostId = chatClientIds.at(-1)
+  assert.ok(lostId)
   delivery = 'ack'
+  await retry.click()
+  await retry.waitFor({state:'detached'})
+  assert.equal(messages,before+4)
+  assert.equal(chatClientIds.at(-1), lostId)
+  delivery = 'lost'
+  await input.fill('已核对，可移除')
+  await input.press('Enter')
   await page.getByRole('button',{name:'移除提示'}).click()
+  delivery = 'ack'
+  await retry.waitFor({state:'detached'})
+  assert.equal(messages,before+5)
   await page.evaluate(() => {
     Object.defineProperty(navigator,'onLine',{value:false,configurable:true})
     window.dispatchEvent(new Event('offline'))
@@ -954,7 +968,7 @@ async function verifyDeliveryAndDrafts() {
     window.dispatchEvent(new Event('online'))
   })
   await page.locator('.pc-offline-bar').waitFor({state:'hidden'})
-  console.log('PASS chat: tab draft, explicit retry, no retry after missing acknowledgement')
+  console.log('PASS chat: tab draft, explicit retry, lost acknowledgement reuses key only on manual retry')
 }
 
 async function verifyNavigation() {

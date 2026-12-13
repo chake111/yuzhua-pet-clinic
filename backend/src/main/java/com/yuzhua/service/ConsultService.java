@@ -336,13 +336,10 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             fileStorage.bind(text, "MESSAGE", m.getId(), s.getClinicId());
         }
         if (type == ConsultMsgType.SUGGEST && referrals != null) {
-            if (s.getStatus() != ConsultSessionStatus.ACTIVE || (clientMessageId != null && serviceItemId == null)) {
+            if (serviceItemId == null || s.getStatus() != ConsultSessionStatus.ACTIVE) {
                 throw new BizException("请在接诊后选择服务项目再发送建议");
             }
-            // 旧版医生端的普通建议没有服务项目，维持消息展示，不建立转诊或共享关系。
-            if (serviceItemId != null) {
-                referrals.recommend(s, m, serviceItemId);
-            }
+            referrals.recommend(s, m, serviceItemId);
         }
         baseMapper.touchOnMessage(sid, ConsultPolicy.buildPreview(type, text), byDoctor, true);
         return toMessageVo(m);

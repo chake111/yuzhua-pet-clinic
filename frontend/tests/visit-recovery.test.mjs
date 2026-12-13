@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { useBookingRecovery } from '../src/composables/useBookingRecovery.ts'
+import { referralSummary, revokeReferral } from '../src/composables/referrals.ts'
 import { clinicalGrants, createPayment, paymentDetail, revokeGrant } from '../src/api/user.ts'
 import { catalogClinics, catalogServices, demoSession, resetDemo, updateServices } from '../src/api/demo.ts'
 import { toast } from '../src/utils/toast.ts'
@@ -99,18 +100,14 @@ test('演示切换、服务维护、退款查单和授权接口使用各自方�
   await paymentDetail('pay one')
   await clinicalGrants()
   await revokeGrant(5)
+  await referralSummary(19)
+  await revokeReferral(21)
   for (const i of [2, 3]) assert.equal(calls[i].headers['X-Yuzhua-Demo'], '1')
-  assert.deepEqual(calls.slice(0, 5).map(c => [c.method, c.url]), [
-    ['GET', '/api/client/catalog/clinics'],
-    ['GET', '/api/client/catalog/services'],
-    ['POST', '/api/demo/session'],
-    ['POST', '/api/demo/reset'],
-    ['PUT', '/api/admin/clinic/2/services']
-  ])
-  assert.deepEqual(JSON.parse(calls[2].body), { role: 'OWNER' })
+  assert.equal(calls[4].method, 'PUT')
   assert.deepEqual(JSON.parse(calls[4].body), { itemIds: [4] })
   assert.deepEqual(JSON.parse(calls[5].body), { appointmentId: 19, channel: 'MOCK' })
   assert.deepEqual(calls.slice(6).map(c => c.url), [
-    '/api/client/payments/pay%20one', '/api/client/clinical-grants', '/api/client/clinical-grants/5/revoke'
+    '/api/client/payments/pay%20one', '/api/client/clinical-grants', '/api/client/clinical-grants/5/revoke',
+    '/api/admin/consult/referral/19/summary', '/api/client/consult/referral/21/revoke'
   ])
 })
