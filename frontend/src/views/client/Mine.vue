@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { markRaw, onMounted, type Component } from 'vue'
+import CheckoutReturn from './components/CheckoutReturn.vue'
+import { computed, markRaw, onMounted, type Component } from 'vue'
 import { toast } from '@/utils/toast'
 import { useRouter, useRoute } from 'vue-router'
 import { Notebook, Setting, Sunny, Tickets } from '@element-plus/icons-vue'
@@ -20,6 +21,9 @@ function logout() {
   void router.replace('/')
 }
 const route = useRoute()
+const checkout = computed(() => route.name === 'my-orders'
+  ? /^#(receipt|order)-([a-zA-Z0-9]{1,48})$/.exec(route.hash)
+  : null)
 
 const nav: MineNavItem[] = [
   { to: '/me/orders', label: '我的预约', icon: markRaw(Tickets) },
@@ -37,7 +41,8 @@ const on = (to: string): boolean => route.path === to
 
 <template>
   <!-- 原因: 个人中心子页共用此外壳容器，统一控制页面边距 -->
-  <div class="pc-narrow">
+  <CheckoutReturn v-if="checkout" :key="route.hash" :pay-no="checkout[2]!" :receipt="checkout[1] === 'receipt'" />
+  <div v-else class="pc-narrow">
     <section class="pc-card prof">
       <el-avatar :size="52" :src="$imageUrl(store.user?.avatar)" alt="">{{ store.nickname?.[0] }}</el-avatar>
       <div class="txt">

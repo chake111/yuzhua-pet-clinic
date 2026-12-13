@@ -9,7 +9,7 @@ import type { DoctorVo, ReviewVo, ScheduleVo } from '@/api/types'
 import { doctorDetail, doctorReviews, doctorSchedules } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { PERIOD, text } from '@/utils/dict'
-import { dayLabel, money, toDate } from '@/utils/format'
+import { clinicAddress, dayLabel, money, toDate } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import type { DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
@@ -65,7 +65,11 @@ const currentDay = computed(() => grouped.value.find((g) => g.date === selectedD
 function firstBookable(list?: readonly ScheduleVo[]): ScheduleVo | null {
   return (list || []).find(s => bookable(s) && (!route.query.period || s.period === Number(route.query.period))) || null
 }
-const nextSlot = computed(() => firstBookable(currentDay.value?.list))
+const nextSlot = computed(() => {
+  const list = currentDay.value?.list
+  if (!route.query.scheduleId || selectedDate.value !== route.query.date) return firstBookable(list)
+  return list?.find(s => s.id === Number(route.query.scheduleId) && bookable(s)) ?? null
+})
 
 
 function dayHasBookable(g: DateSlotGroup<ScheduleVo>): boolean {
@@ -82,6 +86,7 @@ function slotState(s: ScheduleVo): string {
 
 function pickDate(): void {
   if (grouped.value.some((g) => g.date === selectedDate.value)) return
+  if (route.query.scheduleId && route.query.date === selectedDate.value) return
   const first = grouped.value.find(dayHasBookable) || grouped.value[0]
   selectedDate.value = first?.date || ''
 }
@@ -91,14 +96,14 @@ function visitPath(scheduleId?: number) {
   return router.resolve({ path: '/book/' + id, query: { scheduleId, petId, referralId, serviceItemId } }).fullPath
 }
 
-function goBook(s: ScheduleVo): void {
+async function goBook(s: ScheduleVo) {
   if (!bookable(s)) return
-  if (!store.logged) {
-    ElMessage.info('请先登录后挂号')
-    void router.push({ path: '/login', query: { redirect: visitPath(s.id) } })
-    return
-  }
-  void router.push(visitPath(s.id))
+  // 原因: 返回详情时按原排班重新核对余号，保留搜索和转诊条件。
+  const path = route.path
+  await router.replace({ query: { ...route.query, date: s.workDate, scheduleId: s.id } })
+  if (route.path !== path) return
+  if (!store.logged) ElMessage.info('请先登录后挂号')
+  await router.push(visitPath(s.id))
 }
 
 const consultPath = computed(() => router.resolve({ path: '/consult/new/' + id, query: { petId: route.query.petId } }).fullPath)
@@ -107,16 +112,16 @@ const bookNextPath = computed(() => visitPath(nextSlot.value?.id))
 function onCtaClick(
   event: MouseEvent,
   navigate: (e?: MouseEvent) => Promise<unknown>,
-  redirectPath: string,
-  tip: string
+  tip: string,
+  slot?: ScheduleVo | null
 ): void {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-  if (!store.logged) {
+  if (slot) {
     event.preventDefault()
-    ElMessage.info(tip)
-    void router.push({ path: '/login', query: { redirect: redirectPath } })
+    void goBook(slot)
     return
   }
+  if (!store.logged) ElMessage.info(tip)
   void navigate(event)
 }
 
@@ -172,31 +177,31 @@ async function load(): Promise<void> {
     <div v-else-if="phase === 'initial'" class="sk-detail" aria-hidden="true">
       <div class="pc-card sk-card sk-prof">
         <div class="sk-row">
-          <span class="sk sk-circle sk-ava-lg" />
+          <el-skeleton-item variant="circle" class="sk sk-circle sk-ava-lg" />
           <div class="sk-stack sk-grow">
-            <span class="sk sk-line-lg sk-w-45" />
-            <span class="sk sk-line-sm sk-w-75" />
+            <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-45" />
+            <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-75" />
           </div>
         </div>
-        <span class="sk sk-line-sm sk-w-65" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
         <div class="sk-chips">
-          <span v-for="i in 3" :key="i" class="sk sk-pill sk-chip-w" />
+          <el-skeleton-item v-for="i in 3" :key="i" class="sk sk-pill sk-chip-w" />
         </div>
       </div>
-      <span class="sk sk-line-lg sk-w-35 sk-sec-gap" />
+      <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-35 sk-sec-gap" />
       <div class="pc-card sk-card">
         <div class="sk-dates">
-          <span v-for="i in 4" :key="i" class="sk sk-date-box" />
+          <el-skeleton-item v-for="i in 4" :key="i" class="sk sk-date-box" />
         </div>
         <div class="sk-slot-list">
-          <span v-for="i in 3" :key="i" class="sk sk-slot-box" />
+          <el-skeleton-item v-for="i in 3" :key="i" class="sk sk-slot-box" />
         </div>
       </div>
-      <span class="sk sk-line-lg sk-w-25 sk-sec-gap" />
+      <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-25 sk-sec-gap" />
       <div class="sk-stack">
-        <span class="sk sk-line" />
-        <span class="sk sk-line sk-w-85" />
-        <span class="sk sk-line sk-w-65" />
+        <el-skeleton-item class="sk sk-line" />
+        <el-skeleton-item class="sk sk-line sk-w-85" />
+        <el-skeleton-item class="sk sk-line sk-w-65" />
       </div>
     </div>
     <template v-else-if="doctor">
@@ -231,8 +236,8 @@ async function load(): Promise<void> {
 
       <template v-if="!online">
       <p v-if="clinic" class="pc-muted">
-        {{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}
-        <a class="el-link" :href="clinicMap(clinic)" target="_blank" rel="noopener noreferrer">虚构院区 · 地图示例</a>
+        {{ clinic.name }} · {{ clinicAddress(clinic.address) }} {{ distanceLabel(clinic) }}
+        <el-link :href="clinicMap(clinic)" target="_blank" rel="noopener noreferrer">查看地图</el-link>
       </p>
       <div class="sec">
         <h2>近期号源</h2>
@@ -242,26 +247,29 @@ async function load(): Promise<void> {
       </div>
       <div class="sched pc-card">
         <template v-if="grouped.length">
+          <p v-if="route.query.scheduleId && !slots.some(s => s.id === Number(route.query.scheduleId) && bookable(s))" role="status">
+            原时段已不可预约，请重新选择。
+          </p>
           <div class="date-strip pc-date-strip" role="group" aria-label="选择就诊日期">
-            <button v-for="g in grouped" :key="g.date" type="button" class="date-option pc-date-option"
+            <el-button v-for="g in grouped" :key="g.date" class="date-option pc-date-option pc-control"
                     :class="{ on: selectedDate === g.date }" :aria-pressed="selectedDate === g.date"
                     @click="selectedDate = g.date">
               <b>{{ dayLabel(g.date).split(' ').at(-1) }}</b>
-              <span>{{ toDate(g.date).slice(5).replace('-', '/') }}</span>
+              <span class="dt">{{ toDate(g.date).slice(5).replace('-', '/') }}</span>
               <span class="date-state">{{ dayHasBookable(g) ? `余 ${dayRemain(g)}` : '暂无号源' }}</span>
-            </button>
+            </el-button>
           </div>
           <Transition name="day-switch" mode="out-in">
             <div v-if="currentDay" :key="selectedDate" class="slots" role="group"
                  :aria-label="`${toDate(selectedDate)} 就诊时段`">
-              <button v-for="s in currentDay.list" :key="s.id" type="button" class="slot"
+              <el-button v-for="s in currentDay.list" :key="s.id" class="slot pc-control"
                       :class="{ off: !bookable(s), next: nextSlot?.id === s.id }" :disabled="!bookable(s)"
                       :aria-label="`${text(PERIOD, s.period)} ${s.startTime?.slice(0, 5)} 至 ${s.endTime?.slice(0, 5)}，${slotState(s)}`"
                       @click="goBook(s)">
                 <span class="pd">{{ text(PERIOD, s.period) }}</span>
                 <span class="tm">{{ s.startTime?.slice(0, 5) }}–{{ s.endTime?.slice(0, 5) }}</span>
                 <span class="rm">{{ slotState(s) }}<span v-if="bookable(s)" aria-hidden="true"> ›</span></span>
-              </button>
+              </el-button>
             </div>
           </Transition>
         </template>
@@ -313,10 +321,10 @@ async function load(): Promise<void> {
         </p>
         <span v-if="doctor.status !== 1" role="status">医生已停诊</span>
         <router-link v-else :to="consultPath" custom v-slot="{ href, navigate }">
-          <el-button tag="a" :href="href" size="large" class="consult" @click="onCtaClick($event, navigate, consultPath, '请先登录后发起图文问诊')">图文问诊 免费</el-button>
+          <el-button tag="a" :href="href" size="large" class="consult" @click="onCtaClick($event, navigate, '请先登录后发起图文问诊')">图文问诊 免费</el-button>
         </router-link>
         <router-link v-if="!online && doctor.status === 1" :to="bookNextPath" custom v-slot="{ href, navigate }">
-          <el-button tag="a" :href="href" size="large" type="primary" class="go" @click="onCtaClick($event, navigate, bookNextPath, '请先登录后挂号')">立即挂号</el-button>
+          <el-button tag="a" :href="href" size="large" type="primary" class="go" @click="onCtaClick($event, navigate, '请先登录后挂号', nextSlot)">立即挂号</el-button>
         </router-link>
       </div>
     </template>

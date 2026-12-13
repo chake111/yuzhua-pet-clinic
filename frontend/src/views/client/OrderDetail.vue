@@ -4,18 +4,17 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailure from '@/components/LoadFailure.vue'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import type { AppointmentVo, MedicalRecordVo } from '@/api/types'
 import {
-  appointmentDetail, appointmentRecord, cancelAppointment, doctorSchedules, payAppointment
+  appointmentDetail, appointmentRecord, cancelAppointment, payAppointment
 } from '@/api/user'
 import { CONSULT_TYPE, PERIOD, text } from '@/utils/dict'
-import { listClinics, type Clinic } from '@/composables/nearby'
 import { weekdayLabel } from '@/utils/clinicTime'
-import { money, toDate, toDateTime } from '@/utils/format'
+import { clinicAddress, money, toClock, toDate, toDateTime, visitTimeRange } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { deriveAppointmentViewState } from '@/domain/appointmentViewState'
 import { formatPayCountdown, remainingPaySeconds } from '@/domain/paymentDeadline'
@@ -47,25 +46,6 @@ interface OrderOp {
 const route = useRoute()
 const id = Number(route.params.id)
 const order = ref<AppointmentVo | null>(null)
-const visitClinic = ref<Clinic>()
-// 原因: 只按当前待诊单的排班定位院区，历史订单不套用医生今天的地址。轮询同一预约时复用结果。
-watch(() => order.value?.status === 0 ? order.value.scheduleId : undefined, async (scheduleId, _, onCleanup) => {
-  visitClinic.value = undefined
-  const visit = order.value
-  if (!scheduleId || !visit?.doctorId || !visit.appointmentDate) return
-  let cancelled = false
-  onCleanup(() => { cancelled = true })
-  try {
-    const [slots, clinics] = await Promise.all([
-      doctorSchedules(visit.doctorId, { from: visit.appointmentDate, days: 1 }),
-      listClinics()
-    ])
-    const clinicId = slots.find(s => s.id === scheduleId)?.clinicId
-    if (!cancelled && clinicId) visitClinic.value = clinics.find(c => c.id === clinicId)
-  } catch {
-    // 原因: 目录查询异常时保留付款和取消入口。
-  }
-})
 const record = ref<MedicalRecordVo | null>(null)
 const loader = createViewLoader(true)
 const phase = computed(() =>
@@ -109,11 +89,7 @@ const doctorMeta = computed(() =>
 const petMeta = computed(() =>
   [order.value?.petSpecies, order.value?.petBreed || '品种未填'].filter(Boolean).join(' · ')
 )
-const slotRange = computed(() => {
-  const s = order.value?.startTime?.slice(0, 5)
-  const e = order.value?.endTime?.slice(0, 5)
-  return s && e ? `${s}–${e}` : ''
-})
+const slotRange = computed(() => visitTimeRange(order.value?.startTime, order.value?.endTime))
 
 const dateParts = computed(() => {
   const raw = toDate(order.value?.appointmentDate)
@@ -172,15 +148,17 @@ const rail = computed<RailStep[]>(() => {
     ]
   }
   if (view.closed) {
-    const first: RailStep = view.payment === 'paid' || view.payment === 'refunded'
+    const first: RailStep = order.value?.refundStatus || view.payment === 'paid' || view.payment === 'refunded'
       ? { label: '已支付', state: 'done' }
       : { label: '未支付', state: 'skip' }
     return [first, { label: view.statusText, state: 'stop' }]
   }
+  if (order.value?.handoverPending) return [{ label: '已支付', state: 'done' }, { label: '停诊待交接', state: 'now' }]
   return buildActiveRail(view)
 })
 
 const cancelByLabel = computed(() => {
+  if (order.value?.payStatus === 0 && order.value.refundStatus) return '预约未生效，款项进入原路退款流程'
   const by = order.value?.cancelBy
   if (by === 'USER') return '你取消了预约'
   if (by === 'DOCTOR') return '医生取消了预约'
@@ -202,7 +180,7 @@ function paymentNotice(o: AppointmentVo): OrderNotice {
   return {
     tone: 'warning',
     lead: `请在 ${toDateTime(o.payDeadline)} 前完成支付`,
-    body: '测试支付不会扣除真实资金。超时后系统会自动取消预约并退回号源。'
+    body: '本次操作不会扣款。超时未支付，系统将取消预约并释放号源。'
   }
 }
 
@@ -212,7 +190,7 @@ function cancelNotice(o: AppointmentVo): OrderNotice {
   if (o.refundStatus === 'MANUAL') parts.push('退款需要人工核实，请联系院方。 ')
   if (o.cancelTime) parts.push(`取消于 ${toDateTime(o.cancelTime)}。`)
   if (viewState.value?.payment === 'refunded' || o.refundStatus === 'REFUNDED') parts.push(`已支付的 ${money(o.amount)} 已原路退回。`)
-  if (o.cancelReason) parts.push(`原因：${o.cancelReason}`)
+  if (o.cancelReason && !(o.payStatus === 0 && o.refundStatus && o.cancelBy === 'SYSTEM')) parts.push(`原因：${o.cancelReason}`)
   return { tone: 'terminated', body: parts.join('') }
 }
 
@@ -220,10 +198,14 @@ const notice = computed<OrderNotice | null>(() => {
   const o = order.value
   const view = viewState.value
   if (!o || !view) return null
+  if (o.handoverPending) return { tone: 'quiet', body: '本次门诊已停诊，请联系前台确认就诊安排。取消后，您可以在这里查看退款进度。' }
   if (view.needsPayment) return paymentNotice(o)
   if (view.canCancel) {
     if (o.checkedInAt) return { tone: 'quiet', body: '已报到，请等候接诊。' }
-    if (o.checkinOpenAt && o.checkinDeadline) return { tone: 'quiet', body: '请在 ' + toDateTime(o.checkinOpenAt) + ' 至 ' + toDateTime(o.checkinDeadline) + ' 到院报到。', action: { kind: 'action', label: '取消预约', onClick: () => { void cancel() } } }
+    if (o.checkinOpenAt && o.checkinDeadline) {
+      const end = toDate(o.checkinOpenAt) === toDate(o.checkinDeadline) ? toClock(o.checkinDeadline) : toDateTime(o.checkinDeadline)
+      return { tone: 'quiet', body: '请在 ' + toDateTime(o.checkinOpenAt) + ' 至 ' + end + ' 到院报到。', action: { kind: 'action', label: '取消预约', onClick: () => { void cancel() } } }
+    }
     return { tone: 'quiet', body: '到院后请按排队号就诊。', action: { kind: 'action', label: '取消预约', onClick: () => { void cancel() } } }
   }
   if (view.stage === 'accepted') {
@@ -245,6 +227,9 @@ const notice = computed<OrderNotice | null>(() => {
 const payLine = computed(() => {
   const o = order.value
   if (!o) return ''
+  if (o.refundStatus === 'REFUNDED') return '已退款'
+  if (o.refundStatus === 'PENDING') return '原路退款中'
+  if (o.refundStatus === 'MANUAL') return '退款待核实'
   if (viewState.value?.payment === 'paid') return o.payTime ? `已支付 · ${toDateTime(o.payTime)}` : '已支付'
   if (viewState.value?.payment === 'refunded') return '已退款'
   return '未支付'
@@ -352,34 +337,34 @@ onBeforeUnmount(() => {
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
     <div v-else-if="phase === 'initial'" class="sk-order" aria-hidden="true">
       <div class="sk-order-hero">
-        <span class="sk sk-order-date" />
+        <el-skeleton-item class="sk sk-order-date" />
         <div class="sk-order-slot">
-          <span class="sk sk-line sk-w-65" />
-          <span class="sk sk-line-sm" />
+          <el-skeleton-item class="sk sk-line sk-w-65" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm" />
         </div>
       </div>
       <div class="sk-order-status">
-        <span class="sk sk-pill sk-order-chip" />
-        <span class="sk sk-line-sm sk-w-25" />
+        <el-skeleton-item class="sk sk-pill sk-order-chip" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
       </div>
       <div class="sk-rail">
         <div v-for="i in 4" :key="i" class="sk-rail-step">
-          <span class="sk sk-circle sk-rail-dot" />
-          <span class="sk sk-line-sm sk-w-65" />
+          <el-skeleton-item variant="circle" class="sk sk-circle sk-rail-dot" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
         </div>
       </div>
-      <span class="sk sk-order-notice" />
+      <el-skeleton-item class="sk sk-order-notice" />
       <div class="sk-order-sec">
-        <span class="sk sk-line sk-w-25" />
+        <el-skeleton-item class="sk sk-line sk-w-25" />
         <div v-for="i in 4" :key="i" class="sk-order-fact">
-          <span class="sk sk-line-sm" />
-          <span class="sk sk-line sk-w-65" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm" />
+          <el-skeleton-item class="sk sk-line sk-w-65" />
         </div>
       </div>
       <div class="sk-order-sec">
-        <span class="sk sk-line sk-w-25" />
-        <span class="sk sk-line" />
-        <span class="sk sk-line sk-w-75" />
+        <el-skeleton-item class="sk sk-line sk-w-25" />
+        <el-skeleton-item class="sk sk-line" />
+        <el-skeleton-item class="sk sk-line sk-w-75" />
       </div>
     </div>
     <template v-else-if="order">
@@ -408,6 +393,8 @@ onBeforeUnmount(() => {
         </template>
       </section>
 
+      <div v-if="route.hash === '#receipt' && order.payStatus === 1 && order.status === 0 && !order.handoverPending && !order.refundStatus"
+           class="receipt" role="status">支付成功，预约已生效</div>
       <div class="statusline">
         <StatusChip v-if="!verdict" :tone="viewState?.statusTone">{{ viewState?.statusText }}</StatusChip>
         <span class="sub">{{ text(CONSULT_TYPE, order.consultType) }}</span>
@@ -415,8 +402,8 @@ onBeforeUnmount(() => {
       </div>
 
       <PaymentTicket v-model="payOpen" :order="order" @closed="load" />
-      <router-link v-if="order.status === 3 && order.cancelReason?.startsWith('院方停诊')" class="go"
-        :to="{ path: '/doctors', query: { departmentId: order.departmentId, serviceItemId: order.serviceItemId } }">改约同科室、同服务的其他医生</router-link>
+      <router-link v-if="order.status === 3 && ['CLINIC', 'DOCTOR', 'ADMIN'].includes(order.cancelBy ?? '')" class="go"
+        :to="{ path: '/doctors', query: { petId: order.petId, departmentId: order.departmentId, serviceItemId: order.serviceItemId } }">改约同科室、同服务的其他医生</router-link>
       <ol class="rail" :class="`t-${viewState?.statusTone}`" :style="{ '--steps': rail.length }" aria-label="预约进度">
         <li
           v-for="(step, i) in rail"
@@ -429,15 +416,21 @@ onBeforeUnmount(() => {
       <p v-if="notice" class="notice" :class="`t-${notice.tone}`">
         <b v-if="notice.lead">{{ notice.lead }}</b>
         <span>{{ notice.body }}<template v-if="notice.cd"> 剩余 <span class="cd">{{ countdown }}</span>。</template></span>
-        <button v-if="notice.action?.kind === 'action'" type="button" class="notice-link" @click="notice.action.onClick()">{{ notice.action.label }}</button>
+        <el-button v-if="notice.action?.kind === 'action'" class="notice-link pc-control" @click="notice.action.onClick()">{{ notice.action.label }}</el-button>
       </p>
 
       <h2 class="sec">就诊信息</h2>
       <dl class="facts">
-        <div v-if="visitClinic" class="row">
-          <dt>院区</dt>
-          <dd>{{ visitClinic.name }} · {{ visitClinic.address }}</dd>
+        <div v-if="order.addressSnapshot || order.currentAddress" class="row">
+          <dt>预约院区</dt>
+          <dd>{{ order.clinicName }} · {{ clinicAddress(order.addressSnapshot || order.currentAddress) }}
+            <p v-if="order.currentAddress && order.addressSnapshot && clinicAddress(order.currentAddress) !== clinicAddress(order.addressSnapshot)" role="alert">
+              现址已变更为 {{ clinicAddress(order.currentAddress) }}，请出发前联系院方核实。
+            </p>
+            <a v-if="order.clinicPhone && /^\+?[\d -]+$/.test(order.clinicPhone)" :href="'tel:' + order.clinicPhone">{{ order.clinicPhone }}</a>
+          </dd>
         </div>
+        <div v-if="order.serviceName" class="row"><dt>预约服务</dt><dd>{{ order.serviceName }}</dd></div>
         <div class="row">
           <dt>医生</dt>
           <dd class="doc">
@@ -614,6 +607,7 @@ onBeforeUnmount(() => {
 .rail.t-success { --now-color: var(--color-success); --now-halo: var(--color-success-soft); }
 
 /* 状态说明：底色只承担语义，文字都用同色系深色 */
+.receipt { margin-top: 16px; color: var(--color-success); font-weight: 600; }
 .notice {
   margin: 16px 0 0; padding: 12px 14px;
   border-radius: var(--radius-sm);

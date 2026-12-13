@@ -10,7 +10,7 @@ import { ElMessageBox } from '@/utils/messageBox'
 import type { AppointmentVo, Schema } from '@/api/types'
 import { appointmentPage, cancelAppointment } from '@/api/user'
 import { APPT_STATUS, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
-import { money, toDate, toDateTime } from '@/utils/format'
+import { money, toDate, toDateTime, visitTimeRange } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { deriveAppointmentViewState } from '@/domain/appointmentViewState'
 import { canSubmitPayment, needPayment, remainingPaySeconds } from '@/domain/paymentDeadline'
@@ -136,16 +136,16 @@ onBeforeUnmount(() => {
       <template v-if="phase === 'initial'">
         <div v-for="i in 3" :key="`os-${i}`" class="pc-card sk-card" aria-hidden="true">
           <div class="sk-order-top">
-            <span class="sk sk-line sk-w-35" />
-            <span class="sk sk-pill sk-order-tag" />
+            <el-skeleton-item class="sk sk-line sk-w-35" />
+            <el-skeleton-item class="sk sk-pill sk-order-tag" />
           </div>
           <div class="sk-order-grid">
-            <span v-for="j in 4" :key="j" class="sk sk-line-sm sk-w-75" />
+            <el-skeleton-item variant="caption" v-for="j in 4" :key="j" class="sk sk-line-sm sk-w-75" />
           </div>
-          <span class="sk sk-order-sym" />
+          <el-skeleton-item class="sk sk-order-sym" />
           <div class="sk-order-top">
-            <span class="sk sk-line sk-w-25" />
-            <span class="sk sk-pill sk-order-act" />
+            <el-skeleton-item class="sk sk-line sk-w-25" />
+            <el-skeleton-item class="sk sk-pill sk-order-act" />
           </div>
         </div>
       </template>
@@ -158,13 +158,14 @@ onBeforeUnmount(() => {
           </header>
 
           <div class="grid">
-            <div><i>就诊时间</i>{{ toDate(o.appointmentDate) }} {{ o.startTime?.slice(0, 5) }}</div>
+            <div><i>就诊时段</i>{{ toDate(o.appointmentDate) }} <span class="range">{{ visitTimeRange(o.startTime, o.endTime) }}</span></div>
             <div><i>就诊宠物</i>{{ o.petName }}（{{ o.petSpecies }}）</div>
             <div><i>问诊方式</i>{{ text(CONSULT_TYPE, o.consultType) }}</div>
             <div><i>排队号</i>{{ o.queueNo ? o.queueNo + ' 号' : '—' }}</div>
           </div>
 
-          <p v-if="o.cancelReason?.startsWith('院方停诊')" role="status">{{ o.cancelReason }}。请在详情中改约。</p>
+          <p v-if="o.handoverPending" role="status">请联系前台确认就诊安排。</p>
+          <p v-else-if="o.cancelBy === 'CLINIC'" role="status">{{ o.cancelReason }}。请在详情中改约。</p>
           <p v-else-if="o.status === 0 && o.checkedInAt">已到院报到，请等候接诊。</p>
           <p class="sym" :class="{ expanded: expanded === o.id }">{{ o.symptom }}</p>
           <el-button v-if="(o.symptom?.length || 0) > 42" link @click.stop="expanded = expanded === o.id ? undefined : o.id">{{ expanded === o.id ? '收起' : '展开症状' }}</el-button>
@@ -242,6 +243,7 @@ header { flex-wrap: wrap; }
 header b { overflow-wrap: anywhere; }
 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 14px; gap: 10px 16px; }
 .grid > div { min-width: 0; overflow-wrap: anywhere; }
+.grid .range { white-space: nowrap; }
 .grid i { display: block; font-size: var(--font-label); margin-bottom: 3px; }
 .money { flex-wrap: wrap; }
 .ops { margin-left: auto; }

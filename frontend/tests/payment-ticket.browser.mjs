@@ -34,7 +34,6 @@ function buildRouteResponse(url, method, scenario, round, state) {
   let data = null
   let code = 200
   let msg = ''
-  if (url.endsWith('/demo/workspaces')) return { code, msg, data: { enabled: false, id: 1 } }
   if (url.endsWith('/catalog/clinics')) return { code, msg, data: [{ id: 1, name: '总院', address: '测试路', status: 1 }] }
   if (url.endsWith('/catalog/services')) return { code, msg, data: [] }
   if (url.endsWith('/appointment/99')) {
@@ -139,7 +138,7 @@ async function verifyPaymentInteraction({ page, dialog, scenario, round, shots, 
   state.release()
   if (scenario === 'retry') await verifyRetryFlow({ page, dialog, round, shots, beforePayment, state })
   await dialog.getByRole('button', { name: '查看预约' }).waitFor()
-  const expectedText = scenario === 'unknown' ? '暂时无法确认支付结果，请查看预约后确认。' : '支付成功，请按预约时间到院'
+  const expectedText = scenario === 'unknown' ? '暂时无法确认支付结果，请查看预约后确认。' : '支付成功，可查看预约详情'
   await dialog.getByText(expectedText).waitFor()
   if (scenario === 'success') {
     await capture(page, shots, `success-${round}.png`)
@@ -183,7 +182,7 @@ async function runScenario({ browser, base, shots, round, scenario, simulateMiss
       await page.getByRole('button', { name: '提交挂号' }).click()
       const dialog = page.getByRole('dialog')
       await dialog.waitFor()
-      assert.equal(await dialog.getByText('模拟支付', { exact: false }).count(), 0)
+      assert.doesNotMatch(await dialog.innerText(), /模拟|沙箱|测试支付|演示|示例|MOCK/)
       assert.equal(await dialog.locator('.ticket-summary h3').innerText(), state.order.petName)
       assert.equal(await dialog.locator('.ticket-time').innerText(), '09:00–12:00')
       assert.match(await dialog.locator('.ticket-money').innerText(), /60/)
