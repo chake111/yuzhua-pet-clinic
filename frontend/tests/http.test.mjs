@@ -5,6 +5,7 @@ import { del, get, patch, post, put, request, upload } from '../src/api/http.ts'
 import {
   hideConsultMessage, moderateConsult, noticeStatus, reviewStatus, toggleDepartment, toggleDoctor, userStatus
 } from '../src/api/admin.ts'
+import { chooseArea, clinicId, listClinics, listServices } from '../src/composables/nearby.ts'
 
 const originalFetchDesc = Object.getOwnPropertyDescriptor(globalThis, 'fetch')
 const originalStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -78,6 +79,19 @@ test('路径参数进行 URI 编码并忽略 null/undefined 占位符', async ()
     await request('get', '/client/appointments/{id}', { path: { id } })
     assert.equal(fetchCalls.at(-1).url, '/api/client/appointments/{id}')
   }
+})
+
+test('院区刷新合并并发查询，已停用的手选院区不会沿用到服务筛选', async () => {
+  chooseArea('城东', 2)
+  const rows = [{ id: 2, status: 0 }]
+  currentFetchImpl = async () => jsonResponse({ code: 200, data: rows })
+  const request = listClinics()
+  assert.equal(listClinics(), request)
+  assert.deepEqual(await request, rows)
+  assert.equal(clinicId.value, undefined)
+  currentFetchImpl = async () => jsonResponse({ code: 200, data: [{ id: 1, name: '内科' }] })
+  assert.deepEqual(await listServices(), [{ id: 1, name: '内科' }])
+  assert.deepEqual(fetchCalls.map(c => c.url), ['/api/client/catalog/clinics', '/api/client/catalog/services'])
 })
 
 test('PATCH 将状态写入 JSON 请求体', async () => {
