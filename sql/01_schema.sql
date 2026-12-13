@@ -408,7 +408,7 @@ CREATE TABLE clinic_service_item (
  workspace_id BIGINT NOT NULL, clinic_id BIGINT NOT NULL, service_item_id BIGINT NOT NULL,
  PRIMARY KEY(workspace_id,clinic_id,service_item_id)
 );
-INSERT INTO clinic VALUES(1,1,'旗舰总院','中心区','中心路 1 号',31.2304,121.4737,'',1);
+INSERT INTO clinic VALUES(1,1,'旗舰总院','中心区','示例地址 · 中心路 1 号',31.2304,121.4737,'演示专用',1);
 INSERT INTO service_item(workspace_id,name) VALUES(1,'基础门诊'),(1,'影像检查'),(1,'检验'),(1,'疫苗');
 INSERT INTO clinic_service_item SELECT 1,1,id FROM service_item WHERE workspace_id=1;
 

@@ -78,6 +78,8 @@ def test():
         for name in ("01_schema.sql", "02_data.sql"):
             sql((ROOT / "sql" / name).read_bytes())
         verify(5)
+        if sql(b"SELECT address FROM clinic WHERE workspace_id=1 AND id=1 AND phone=''", "yuzhua") != "中心路 1 号".encode():
+            raise RuntimeError("fresh clinic address or phone is outdated")
         if int(sql(guard, "yuzhua")) == 0:
             raise RuntimeError("missed fresh seed accounts")
         sql(b"UPDATE admin_user SET status=0; UPDATE sys_user SET status=0;", "yuzhua")
