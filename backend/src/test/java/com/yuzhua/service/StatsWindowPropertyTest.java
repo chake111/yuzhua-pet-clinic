@@ -14,8 +14,6 @@ import com.yuzhua.entity.SysUser;
 import com.yuzhua.mapper.AppointmentMapper;
 import com.yuzhua.mapper.DoctorMapper;
 import com.yuzhua.mapper.DoctorReviewMapper;
-import com.yuzhua.mapper.PetMapper;
-import com.yuzhua.mapper.SysUserMapper;
 import com.yuzhua.security.LoginUser;
 import com.yuzhua.security.UserContext;
 import com.yuzhua.support.PbtSupport;
@@ -218,11 +216,9 @@ class StatsWindowPropertyTest {
         private StatsHarness(List<Appointment> rows) {
             this.rows = rows;
             AppointmentMapper apptMapper = PbtSupport.proxy(AppointmentMapper.class, this::handleApptMapper);
-            SysUserMapper userMapper = PbtSupport.proxy(SysUserMapper.class, (n, a) -> 0L);
-            PetMapper petMapper = PbtSupport.proxy(PetMapper.class, (n, a) -> 0L);
             DoctorMapper doctorMapper = PbtSupport.proxy(DoctorMapper.class, (n, a) -> 0L);
             DoctorReviewMapper reviewMapper = PbtSupport.proxy(DoctorReviewMapper.class, (n, a) -> 0L);
-            this.service = new StatsService(apptMapper, userMapper, petMapper, doctorMapper, reviewMapper);
+            this.service = new StatsService(apptMapper, doctorMapper, reviewMapper);
         }
 
         private @Nullable Object handleApptMapper(String name, @Nullable Object[] args) {

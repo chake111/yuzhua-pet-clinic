@@ -223,7 +223,7 @@ class StatusValidationTest {
 
     static DoctorForm doctor(EnableStatus status) {
         return new DoctorForm("陈明远", null, null, null, null, 1L,
-                null, null, null, new BigDecimal("50"), status, null);
+                null, null, null, new BigDecimal("50"), status, null, null);
     }
 
     static Doctor doctorEntity(EnableStatus status) {

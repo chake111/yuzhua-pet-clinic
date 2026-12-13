@@ -31,6 +31,7 @@ public record DoctorVo(
         @Nullable LocalDate nextSlotDate,
         @Nullable SchedulePeriod nextSlotPeriod,
         @Nullable Integer nextSlotRemain,
-        @Nullable Integer bookableRemain
+        @Nullable Integer bookableRemain,
+        @Nullable Long clinicId
 ) {
 }

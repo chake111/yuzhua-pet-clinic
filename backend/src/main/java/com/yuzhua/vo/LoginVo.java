@@ -16,6 +16,7 @@ public record LoginVo(
         @Nullable UserRole role,
         @Nullable Long doctorId,
         @Nullable String doctorName,
-        @Nullable String departmentName
+        @Nullable String departmentName,
+        @Nullable Long clinicId
 ) {
 }

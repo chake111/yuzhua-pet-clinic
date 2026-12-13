@@ -376,6 +376,45 @@
         "required" : [ "sessionId", "type" ],
         "type" : "object"
       },
+      "Clinic" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "area" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "serviceItemIds" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "address", "area", "id", "latitude", "longitude", "name", "phone", "serviceItemIds", "status" ],
+        "type" : "object"
+      },
       "ClinicalPetVo" : {
         "properties" : {
           "ageMonth" : {
@@ -731,6 +770,36 @@
           "$ref" : "#/components/schemas/PongFrame"
         } ]
       },
+      "DailySettlementVo" : {
+        "properties" : {
+          "clinicCancelled" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "net" : {
+            "type" : "number"
+          },
+          "patientCancelled" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "received" : {
+            "type" : "number"
+          },
+          "refunded" : {
+            "type" : "number"
+          },
+          "refunding" : {
+            "type" : "number"
+          },
+          "timedOut" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "clinicCancelled", "net", "patientCancelled", "received", "refunded", "refunding", "timedOut" ],
+        "type" : "object"
+      },
       "DailyTrendItemVo" : {
         "properties" : {
           "cnt" : {
@@ -766,6 +835,9 @@
           "reviewPendingReply" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "settlement" : {
+            "$ref" : "#/components/schemas/DailySettlementVo"
           },
           "statusDist" : {
             "items" : {
@@ -891,6 +963,10 @@
           "avatar" : {
             "type" : "string"
           },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "consultationFee" : {
             "minimum" : 0,
             "type" : "number"
@@ -946,6 +1022,10 @@
           },
           "bookableRemain" : {
             "format" : "int32",
+            "type" : "integer"
+          },
+          "clinicId" : {
+            "format" : "int64",
             "type" : "integer"
           },
           "consultationFee" : {
@@ -1131,6 +1211,19 @@
         "required" : [ "departments", "doctors", "notices" ],
         "type" : "object"
       },
+      "Item" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ],
+        "type" : "object"
+      },
       "Login" : {
         "properties" : {
           "password" : {
@@ -1149,6 +1242,10 @@
         "properties" : {
           "avatar" : {
             "type" : "string"
+          },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "departmentName" : {
             "type" : "string"
@@ -2299,6 +2396,25 @@
         "required" : [ "code", "data", "msg" ],
         "type" : "object"
       },
+      "ResultListClinic" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Clinic"
+            },
+            "type" : "array"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
       "ResultListDepartmentVo" : {
         "properties" : {
           "code" : {
@@ -2327,6 +2443,25 @@
           "data" : {
             "items" : {
               "$ref" : "#/components/schemas/Grant"
+            },
+            "type" : "array"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "msg" ],
+        "type" : "object"
+      },
+      "ResultListItem" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
             },
             "type" : "array"
           },
@@ -3064,6 +3199,19 @@
         "required" : [ "doctorId", "endTime", "id", "period", "startTime", "workDate" ],
         "type" : "object"
       },
+      "Services" : {
+        "properties" : {
+          "itemIds" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "itemIds" ],
+        "type" : "object"
+      },
       "SessionFrame" : {
         "properties" : {
           "message" : {
@@ -3540,6 +3688,44 @@
         },
         "summary" : "当前登录账号",
         "tags" : [ "后台-认证" ]
+      }
+    },
+    "/admin/clinic/{id}/services" : {
+      "put" : {
+        "operationId" : "adminClinicServices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Services"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmptyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "维护本院提供的服务",
+        "tags" : [ "clinic-controller" ]
       }
     },
     "/admin/consult/message/{msgId}/hidden" : {
@@ -4124,6 +4310,58 @@
           "schema" : {
             "format" : "int64",
             "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceItemId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceMode",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicOrder",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
           }
         }, {
           "in" : "query",
@@ -5792,6 +6030,25 @@
         "tags" : [ "用户端-认证" ]
       }
     },
+    "/client/catalog/clinics" : {
+      "get" : {
+        "operationId" : "clientClinics",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultListClinic"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查看院区及支持的诊疗项目",
+        "tags" : [ "clinic-catalog-controller" ]
+      }
+    },
     "/client/catalog/departments" : {
       "get" : {
         "operationId" : "clientCatalogDepartments",
@@ -5821,6 +6078,58 @@
           "schema" : {
             "format" : "int64",
             "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceItemId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "serviceMode",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clinicOrder",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : [ "array", "null" ]
           }
         }, {
           "in" : "query",
@@ -6094,6 +6403,25 @@
         },
         "summary" : "公告/科普详情（累加阅读量）",
         "tags" : [ "用户端-公开浏览" ]
+      }
+    },
+    "/client/catalog/services" : {
+      "get" : {
+        "operationId" : "clientServices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultListItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "查看可选诊疗项目",
+        "tags" : [ "clinic-catalog-controller" ]
       }
     },
     "/client/clinical-grants" : {
