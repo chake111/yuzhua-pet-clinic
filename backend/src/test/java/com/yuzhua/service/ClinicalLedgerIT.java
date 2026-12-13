@@ -122,4 +122,3 @@ class ClinicalLedgerIT extends MySqlITSupport {
         assertThat(grants.canReadHistory(IT_DOCTOR_ID, FIRST_PET_ID)).isFalse();
     }
 }
-
