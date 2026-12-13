@@ -98,7 +98,7 @@ class DoctorScheduleServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = spy(new DoctorScheduleService(doctorMapper, appointmentMapper, departmentMapper));
+        service = spy(new DoctorScheduleService(doctorMapper, appointmentMapper, departmentMapper, event -> {}, org.mockito.Mockito.mock(BookingConditions.class)));
         ReflectionTestUtils.setField(service, "baseMapper", scheduleMapper);
 
         when(scheduleMapper.insert(any(DoctorSchedule.class))).thenReturn(1);
@@ -704,7 +704,8 @@ class DoctorScheduleServiceTest {
                 d.setId(1L);
                 d.setStatus(doctorStatus == 1 ? EnableStatus.ENABLED : EnableStatus.DISABLED);
                 return "selectBatchIds".equals(name) ? List.of(d) : d;
-            }), mapper(AppointmentMapper.class, name -> refs), mapper(DepartmentMapper.class, name -> List.of()));
+            }), mapper(AppointmentMapper.class, name -> refs), mapper(DepartmentMapper.class, name -> List.of()), event -> {},
+                    org.mockito.Mockito.mock(BookingConditions.class));
             baseMapper = mapper(DoctorScheduleMapper.class, name -> current);
         }
 

@@ -137,6 +137,9 @@
       },
       "AppointmentForm" : {
         "properties" : {
+          "conditionVersion" : {
+            "type" : "string"
+          },
           "doctorId" : {
             "format" : "int64",
             "type" : "integer"
@@ -148,9 +151,23 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "referralId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "scheduleId" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "serviceItemId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "shareHistory" : {
+            "type" : "boolean"
+          },
+          "shareSummary" : {
+            "type" : "boolean"
           },
           "symptom" : {
             "maxLength" : 500,
@@ -3055,6 +3072,18 @@
       },
       "ScheduleEditForm" : {
         "properties" : {
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "doctorId" : {
             "format" : "int64",
             "type" : "integer"
@@ -3089,6 +3118,18 @@
       },
       "ScheduleForm" : {
         "properties" : {
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "doctorId" : {
             "format" : "int64",
             "type" : "integer"
@@ -3127,6 +3168,29 @@
       },
       "ScheduleVo" : {
         "properties" : {
+          "bookingCutoff" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "clinicCancelledAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "clinicId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "conditionVersion" : {
+            "type" : "string"
+          },
           "consultationFee" : {
             "type" : "number"
           },
@@ -3180,6 +3244,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "serverTime" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "startTime" : {
             "format" : "time-local",
             "type" : "string"
@@ -3196,7 +3264,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "doctorId", "endTime", "id", "period", "startTime", "workDate" ],
+        "required" : [ "doctorId", "endTime", "id", "period", "serverTime", "startTime", "workDate" ],
         "type" : "object"
       },
       "Services" : {
