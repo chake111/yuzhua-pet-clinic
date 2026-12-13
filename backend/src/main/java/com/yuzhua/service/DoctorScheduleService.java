@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.yuzhua.consult.ws.SlotChanged;
 import com.yuzhua.common.BatchLookup;
 import com.yuzhua.common.BizException;
 import com.yuzhua.common.PageResult;
@@ -28,12 +29,15 @@ import com.yuzhua.vo.ScheduleVo;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +55,10 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     private final DoctorMapper doctorMapper;
     private final AppointmentMapper appointmentMapper;
     private final DepartmentMapper departmentMapper;
+    private final ApplicationEventPublisher events;
+    private final BookingConditions conditions;
+    @Value("${yuzhua.arrival-buffer-minutes:8}")
+    private int travelMinutes;
 
     public List<ScheduleVo> listBookable(Long doctorId, @Nullable LocalDate from, @Nullable Integer days) {
         LocalDate start = from == null ? LocalDate.now() : from;
@@ -65,7 +73,8 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         Doctor doctor = doctorMapper.selectById(doctorId);
         Map<Long, Doctor> doctorDict = doctor == null ? Map.of() : Map.of(Objects.requireNonNull(doctor.getId()), doctor);
         Map<Long, Department> deptDict = departmentsOf(doctorDict.values());
-        return rows.stream().map(s -> toVo(s, doctorDict, deptDict, null)).collect(Collectors.toList());
+        Map<Long, BookingConditions.Terms> terms = new HashMap<>();
+        return rows.stream().map(s -> toVo(s, doctorDict, deptDict, null, terms)).collect(Collectors.toList());
     }
 
     public PageResult<ScheduleVo> pageAdmin(@Nullable Long doctorId, @Nullable LocalDate start, @Nullable LocalDate end,
@@ -82,7 +91,8 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         Map<Long, Doctor> doctors = doctorsOf(page.getRecords());
         Map<Long, Department> depts = departmentsOf(doctors.values());
         Map<Long, Long> refs = refCounts(page.getRecords());
-        return PageResult.of(page, s -> toVo(s, doctors, depts, refs.getOrDefault(s.getId(), 0L)));
+        Map<Long, BookingConditions.Terms> terms = new HashMap<>();
+        return PageResult.of(page, s -> toVo(s, doctors, depts, refs.getOrDefault(s.getId(), 0L), terms));
     }
 
     /**
@@ -102,6 +112,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         }
         DoctorSchedule s = new DoctorSchedule();
         s.setDoctorId(req.doctorId());
+        s.setClinicId(requireDoctor(req.doctorId()).getClinicId());
         s.setWorkDate(req.workDate());
         s.setPeriod(req.period());
         s.setStartTime(req.startTime());
@@ -109,9 +120,10 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         s.setTotalNum(req.totalNum());
         s.setRemainNum(req.totalNum());
         s.setStatus(req.status() == null ? EnableStatus.ENABLED : req.status());
+        VisitTimes.set(s, req.bookingCutoff(), req.checkinOpenAt(), req.checkinDeadline(), travelMinutes);
         save(s);
         Map<Long, Doctor> doctors = doctorsOf(List.of(s));
-        return toVo(s, doctors, departmentsOf(doctors.values()), null);
+        return toVo(s, doctors, departmentsOf(doctors.values()), null, new HashMap<>());
     }
 
     /**
@@ -129,6 +141,9 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 || !isSameSlot(cur, req) || isTimeChanged(cur, req))) {
             throw new BizException("排班已变更，请刷新后重新核对");
         }
+        if (cur.getClinicCancelledAt() != null) {
+            throw new BizException("已停诊的排班无法修改");
+        }
         validateUpdateFields(id, cur, req);
         int booked = appointmentMapper.selectCount(Wrappers.<Appointment>lambdaQuery()
                 .eq(Appointment::getScheduleId, id)
@@ -140,6 +155,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         DoctorSchedule s = new DoctorSchedule();
         s.setId(id);
         s.setDoctorId(req.doctorId());
+        s.setClinicId(requireDoctor(req.doctorId()).getClinicId());
         s.setWorkDate(req.workDate());
         s.setPeriod(req.period());
         s.setStartTime(req.startTime());
@@ -147,7 +163,12 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         s.setTotalNum(totalNum);
         s.setRemainNum(totalNum - booked);
         // 原因: status 仅由 stopClinic/resumeClinic 写入，避免旧编辑弹窗提交覆盖停诊状态
+        if (isTimeChanged(cur, req) || !isSameSlot(cur, req) || req.bookingCutoff() != null
+                || req.checkinOpenAt() != null || req.checkinDeadline() != null) {
+            VisitTimes.set(s, req.bookingCutoff(), req.checkinOpenAt(), req.checkinDeadline(), travelMinutes);
+        }
         updateById(s);
+        events.publishEvent(new SlotChanged(id));
     }
 
     private void validateUpdateFields(Long id, DoctorSchedule cur, ScheduleEditForm req) {
@@ -255,10 +276,11 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         }
     }
 
-    private static DoctorSchedule buildBatchSchedule(ScheduleBatchForm req, LocalDate date,
+    private DoctorSchedule buildBatchSchedule(ScheduleBatchForm req, LocalDate date,
                                                      ScheduleBatchForm.PeriodTemplate t) {
         DoctorSchedule s = new DoctorSchedule();
         s.setDoctorId(req.doctorId());
+        s.setClinicId(requireDoctor(req.doctorId()).getClinicId());
         s.setWorkDate(date);
         s.setPeriod(t.period());
         s.setStartTime(t.startTime());
@@ -268,6 +290,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         s.setTotalNum(total);
         s.setRemainNum(total);
         s.setStatus(EnableStatus.ENABLED);
+        VisitTimes.set(s, null, null, null, travelMinutes);
         return s;
     }
 
@@ -287,6 +310,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
             throw new BizException("该时段已有 " + refs + " 条预约记录（含已取消），不能删除，请改为停诊保留历史");
         }
         removeById(id);
+        events.publishEvent(new SlotChanged(id));
     }
 
     private long referencedById(Long scheduleId) {
@@ -308,6 +332,7 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         if (!changed) {
             throw BizException.notFound("排班");
         }
+        events.publishEvent(new SlotChanged(id));
     }
 
     /**
@@ -319,13 +344,18 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     @Transactional
     public void resumeClinic(Long id) {
         DoctorSchedule s = require(id);
+        if (s.getClinicCancelledAt() != null) {
+            throw new BizException("已停诊的排班不能恢复放号，请另建排班");
+        }
         requireSchedulable(s.getDoctorId());
         boolean changed = update(Wrappers.<DoctorSchedule>lambdaUpdate()
                 .set(DoctorSchedule::getStatus, EnableStatus.ENABLED)
+                .isNull(DoctorSchedule::getClinicCancelledAt)
                 .eq(DoctorSchedule::getId, id));
         if (!changed) {
             throw BizException.notFound("排班");
         }
+        events.publishEvent(new SlotChanged(id));
     }
 
     public DoctorSchedule require(Long id) {
@@ -384,10 +414,12 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 BatchLookup.ids(rows, DoctorSchedule::getDoctorId), Doctor::getId);
     }
 
-    private static ScheduleVo toVo(DoctorSchedule s, Map<Long, Doctor> doctorDict,
-                                    Map<Long, Department> deptDict, @Nullable Long refNum) {
+    private ScheduleVo toVo(DoctorSchedule s, Map<Long, Doctor> doctorDict,
+                                    Map<Long, Department> deptDict, @Nullable Long refNum,
+                                    Map<Long, BookingConditions.Terms> terms) {
         Doctor d = s.getDoctorId() == null ? null : doctorDict.get(s.getDoctorId());
         Department dept = d == null || d.getDepartmentId() == null ? null : deptDict.get(d.getDepartmentId());
+        var times = VisitTimes.window(s);
         return new ScheduleVo(
                 Objects.requireNonNull(s.getId()),
                 Objects.requireNonNull(s.getDoctorId()),
@@ -407,7 +439,8 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 dept == null ? null : dept.getName(),
                 d == null ? null : d.getConsultationFee(),
                 d != null && d.getStatus() == EnableStatus.ENABLED,
-                refNum
+                refNum, times.cutoff(), times.open(), times.deadline(), s.getClinicCancelledAt(),
+                VisitTimes.now(), conditions.display(s, d, terms), s.getClinicId()
         );
     }
 

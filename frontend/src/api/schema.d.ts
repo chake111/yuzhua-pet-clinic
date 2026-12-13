@@ -1577,13 +1577,20 @@ export interface components {
         /** @enum {string} */
         AdminRole: "ADMIN" | "DOCTOR";
         AppointmentForm: {
+            conditionVersion?: string;
             /** Format: int64 */
             doctorId: number;
             images?: string;
             /** Format: int64 */
             petId: number;
             /** Format: int64 */
+            referralId?: number;
+            /** Format: int64 */
             scheduleId: number;
+            /** Format: int64 */
+            serviceItemId?: number;
+            shareHistory?: boolean;
+            shareSummary?: boolean;
             symptom: string;
         };
         /**
@@ -2727,6 +2734,12 @@ export interface components {
             skipped: number;
         };
         ScheduleEditForm: {
+            /** Format: date-time */
+            bookingCutoff?: string;
+            /** Format: date-time */
+            checkinDeadline?: string;
+            /** Format: date-time */
+            checkinOpenAt?: string;
             /** Format: int64 */
             doctorId: number;
             /** Format: time-local */
@@ -2742,6 +2755,12 @@ export interface components {
             workDate: string;
         };
         ScheduleForm: {
+            /** Format: date-time */
+            bookingCutoff?: string;
+            /** Format: date-time */
+            checkinDeadline?: string;
+            /** Format: date-time */
+            checkinOpenAt?: string;
             /** Format: int64 */
             doctorId: number;
             /** Format: time-local */
@@ -2761,6 +2780,17 @@ export interface components {
          */
         SchedulePeriod: 1 | 2 | 3;
         ScheduleVo: {
+            /** Format: date-time */
+            bookingCutoff?: string;
+            /** Format: date-time */
+            checkinDeadline?: string;
+            /** Format: date-time */
+            checkinOpenAt?: string;
+            /** Format: date-time */
+            clinicCancelledAt?: string;
+            /** Format: int64 */
+            clinicId?: number;
+            conditionVersion?: string;
             consultationFee?: number;
             /** Format: date-time */
             createTime?: string;
@@ -2784,6 +2814,8 @@ export interface components {
             refNum?: number;
             /** Format: int32 */
             remainNum?: number;
+            /** Format: date-time */
+            serverTime: string;
             /** Format: time-local */
             startTime: string;
             status?: components["schemas"]["EnableStatus"];
