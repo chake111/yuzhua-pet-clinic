@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** 四种入口独立计数。认证后使用账号，游客使用容器解析的来源地址。 */
+/** 三种入口独立计数。认证后使用账号，游客使用容器解析的来源地址。 */
 @Configuration
 @RequiredArgsConstructor
 public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
@@ -32,7 +32,7 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
             return n
             """;
     private enum Bucket {
-        LOGIN(30), UPLOAD(60), DEMO(10), BOOK(40);
+        LOGIN(30), UPLOAD(60), BOOK(40);
         private final int limit;
         Bucket(int limit) {
             this.limit = limit;
@@ -65,13 +65,6 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
         String actor = user == null ? request.getRemoteAddr() : user.getTyp() + ":" + user.getId();
         check(ClinicContext.workspaceId(), bucket, actor);
         return true;
-    }
-
-    /** 新建和重置均消耗来源地址额度。刷新已有空间只校验 Cookie。 */
-    public void creatingWorkspace(HttpServletRequest request) {
-        if (enabled) {
-            check(1L, Bucket.DEMO, request.getRemoteAddr());
-        }
     }
 
     private void check(long workspace, Bucket bucket, String actor) {

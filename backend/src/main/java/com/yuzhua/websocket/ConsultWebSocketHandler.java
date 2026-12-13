@@ -247,11 +247,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
             failPendingAuth(session, pending, "unauthorized");
             return null;
         }
-        Object expected = session.getAttributes().get(WsHandshakeInterceptor.ATTR_WORKSPACE);
-        if (expected instanceof Long workspace && workspace.longValue() != user.getWorkspaceId()) {
-            failPendingAuth(session, pending, "forbidden");
-            return null;
-        }
         if (!user.isClient() && !user.isDoctor()) {
             failPendingAuth(session, pending, "forbidden");
             return null;
