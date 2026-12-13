@@ -25,6 +25,26 @@ def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+def runtime_settings(env):
+    # Only publish allowlisted switches. AUTO also depends on sandbox credential readiness.
+    settings = {}
+    for key in ("YUZHUA_DEMO_ENABLED", "YUZHUA_BOOKING_PREDEDUCT", "YUZHUA_PAYMENT_ENABLED",
+                "YUZHUA_RATE_LIMIT_ENABLED", "YUZHUA_REDIS_ENABLED", "YUZHUA_MQ_ENABLED", "YUZHUA_STORAGE_ENABLED"):
+        check(env.get(key) in ("true", "false"), f"invalid {key}")
+        settings[key] = env[key]
+    channel = env.get("YUZHUA_PAYMENT_CHANNEL")
+    check(channel in ("AUTO", "MOCK", "ALIPAY"), "invalid payment channel")
+    settings["YUZHUA_PAYMENT_CHANNEL"] = channel
+    notify = env.get("ALIPAY_NOTIFY_URL", "")
+    settings["alipayReady"] = all(env.get(key, "").strip() for key in (
+        "ALIPAY_APP_ID", "ALIPAY_SELLER_ID", "ALIPAY_PRIVATE_KEY", "ALIPAY_PUBLIC_KEY"
+    )) and notify.startswith("https://") and notify.endswith("/payment/callback/alipay")
+    tiers = re.findall(r"(?:^|\s)-XX:TieredStopAtLevel=([1-4])(?=\s|$)", env.get("JAVA_TOOL_OPTIONS", ""))
+    check(len(tiers) == 1, "invalid JIT tier")
+    settings["jitTier"] = tiers[0]
+    return settings
+
+
 def fingerprint(sha):
     check(re.fullmatch("[a-f0-9]{40}", sha), "invalid commit")
     configs = json.loads(output(*COMPOSE, "config", "--format", "json"))["services"]
@@ -42,16 +62,20 @@ def fingerprint(sha):
           "incomplete clinic migrations")
     files.extend(migrations)
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-    return {"commit": sha, "images": images, "limitsMiB": LIMITS, "sha256": hashes}
+    return {"commit": sha, "images": images, "limitsMiB": LIMITS, "sha256": hashes,
+            "runtime": runtime_settings(configs["backend"]["environment"])}
 
 
-def sample(images, verify_cgroup=False):
+def sample(candidate, verify_cgroup=False):
     containers = {}
     cpu = 0
-    for name, image in images.items():
+    for name, image in candidate["images"].items():
         ids = output(*COMPOSE, "ps", "-q", name).splitlines()
         check(len(ids) == 1, f"expected one running instance for {name}")
         info = json.loads(output("docker", "inspect", ids[0]))[0]
+        if name == "backend":
+            env = dict(item.split("=", 1) for item in info["Config"]["Env"])
+            check(runtime_settings(env) == candidate["runtime"], "backend runtime settings differ from evidence")
         state = info["State"]
         check(state["Running"] and not state["OOMKilled"] and info["RestartCount"] == 0,
               f"{name} exited, restarted or OOM")
@@ -84,12 +108,12 @@ def verify(proof, expected):
 def record(expected):
     cpu, memory = map(int, output("docker", "info", "--format", "{{.NCPU}} {{.MemTotal}}").split())
     limited = cpu > 2 or memory > 2 * 1024**3
-    initial = sample(expected["images"], limited)
+    initial = sample(expected, limited)
     started = previous = time.monotonic()
     count, elapsed, gap = 1, 0, 0
     while elapsed < SECONDS:
         time.sleep(SAMPLE_INTERVAL)
-        check(initial == sample(expected["images"], limited), "service replaced during run")
+        check(initial == sample(expected, limited), "service replaced during run")
         current = time.monotonic()
         gap = max(gap, current - previous)
         check(gap <= MAX_GAP, "health monitoring interrupted")
@@ -112,4 +136,6 @@ if __name__ == "__main__":
     else:
         verify(json.loads(args.proof.read_text(encoding="utf-8")), candidate)
         if args.action == "running":
-            sample(candidate["images"])
+            sample(candidate)
+        else:
+            print(candidate["runtime"]["YUZHUA_DEMO_ENABLED"])
