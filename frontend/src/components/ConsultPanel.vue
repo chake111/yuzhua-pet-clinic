@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { confirmation } from '@/utils/confirmation'
+import ImagePicker from './ImagePicker.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -53,7 +55,6 @@ const props = withDefaults(defineProps<{
 })
 
 const box = ref<HTMLElement | null>(null)
-const file = ref<HTMLInputElement | null>(null)
 const previewOwner: ConsultPreviewOwner = props.previewOwner ?? Symbol('consult-preview')
 
 const near = ref(true)
@@ -70,10 +71,18 @@ const serviceItemId = ref<number>()
 async function reloadServices() {
   serviceItems.value = await listServices().catch(() => [])
 }
+const revoking = ref(false)
 async function revoke(id: number) {
-  if (!window.confirm('停止向本次到院医生共享问诊小结？')) return
-  await revokeReferral(id)
-  ElMessage.success('已停止共享本次小结')
+  if (revoking.value) return
+  const session = props.sessionId
+  const account = props.account
+  revoking.value = true
+  try {
+    const accepted = await confirmation.ask('停止向本次到院医生共享问诊小结？', '撤销共享')
+    if (!accepted || disposed || session !== props.sessionId || account !== props.account) return
+    await revokeReferral(id)
+    ElMessage.success('已停止共享本次小结')
+  } finally { revoking.value = false }
 }
 function referral(m: ConsultMessageVo) {
   return { petId: props.petId, referralId: m.serviceItemId ? m.id : undefined, serviceItemId: m.serviceItemId ?? undefined }
@@ -257,11 +266,6 @@ function clearSelection() {
   selection.value = undefined
 }
 
-function sendImage() {
-  pickImage(file.value?.files?.[0])
-  if (file.value) file.value.value = ''
-}
-
 async function confirmPhoto() {
   sendingPhoto.value = true
   try { await ctrl.sendImageFile(selection.value) } finally {
@@ -365,11 +369,11 @@ onBeforeUnmount(() => {
               <span v-if="isMine(m)">{{ m.isRead ? '已读' : '已送达' }}</span>
             </div>
           <div class="bubble">
-            <button v-if="m.msgType === 'IMAGE'" type="button" class="shot" aria-label="放大查看这张患部照片"
+            <el-button v-if="m.msgType === 'IMAGE'" class="shot pc-control" aria-label="放大查看这张患部照片"
                     @click="openShot(m)">
               <img :src="$imageUrl(m.content)" class="pic" @load="near && scrollBottom()" alt="患部照片" loading="lazy" />
               <span class="hov"><el-icon :size="16"><ZoomIn /></el-icon></span>
-            </button>
+            </el-button>
             <template v-else-if="m.msgType === 'SUGGEST'">
               <p class="sg-t">
                 <el-icon><Calendar /></el-icon>
@@ -380,7 +384,7 @@ onBeforeUnmount(() => {
               <template v-if="kind === 'client' && doctorId">
                 <router-link :to="{ path: '/book/' + doctorId, query: referral(m) }">预约原医生</router-link>
                 <router-link v-if="m.serviceItemId" :to="{ path: '/doctors', query: referral(m) }"> 查找附近医生</router-link>
-                <el-button v-if="m.serviceItemId" link @click="revoke(m.id)">撤销小结共享</el-button>
+                <el-button v-if="m.serviceItemId" link :disabled="revoking" @click="revoke(m.id)">撤销小结共享</el-button>
               </template>
             </template>
             <p v-else>{{ m.content }}</p>
@@ -418,7 +422,9 @@ onBeforeUnmount(() => {
                   :aria-label="kind === 'client' ? '问诊消息' : '问诊回复'" :placeholder="kind === 'client' ? '描述宠物的情况…' : '输入回复，继续了解宠物的情况…'"
                   @keydown.enter.exact="onSendKeydown" />
         <div class="reply-tools">
-          <el-button :disabled="!historyReady" @click="file?.click()"><el-icon><Picture /></el-icon>图片</el-button>
+          <ImagePicker :disabled="!historyReady" @pick="pickImage">
+            <el-button tag="span" :disabled="!historyReady"><el-icon><Picture /></el-icon>图片</el-button>
+          </ImagePicker>
           <el-button v-if="kind === 'admin' && accepted" :disabled="!historyReady" @click="suggestOpen = true"><el-icon><Calendar /></el-icon>建议到院</el-button>
           <el-dropdown v-if="kind === 'admin'" trigger="click" @command="draft = (draft + $event).slice(0, 1000)">
             <el-button>常用语</el-button>
@@ -426,7 +432,6 @@ onBeforeUnmount(() => {
               <el-dropdown-item v-for="phrase in ['症状出现多久了？', '最近食欲和精神状态如何？', '方便补充一张清晰的患处照片吗？']" :key="phrase" :command="phrase">{{ phrase }}</el-dropdown-item>
             </el-dropdown-menu></template>
           </el-dropdown>
-          <input ref="file"  type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="sendImage" />
           <span class="reply-hint pc-muted">Enter 发送 · Shift+Enter 换行</span>
           <span v-if="draft.length >= 900" class="reply-count pc-muted">{{ draft.length }} / 1000</span>
           <el-button class="send-button" type="primary" circle aria-label="发送消息" title="发送消息"

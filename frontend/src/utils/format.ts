@@ -6,12 +6,28 @@ import {
   weekdayLabel
 } from './clinicTime.ts'
 
+// 原因: 旧预约保存了院址标签，展示和比较时忽略标签可避免误报迁址。
+export function clinicAddress(value?: string | null): string {
+  return value?.replace(/^示例地址 · /, '') ?? ''
+}
+
+export function paymentChannelName(channel?: string | null): string {
+  if (channel === 'ALIPAY') return '支付宝'
+  if (channel === 'MOCK') return '在线收银台'
+  return '其他渠道'
+}
+
 export function toDate(v: string | number | Date | null | undefined): string {
   return formatClinicDateTime(v, 'date')
 }
 
 export function toDateTime(v: string | number | Date | null | undefined): string {
   return formatClinicDateTime(v, 'datetime') || '—'
+}
+
+export function visitTimeRange(start?: string, end?: string): string {
+  if (!start || !end) return ''
+  return start.slice(0, 5) + '–' + end.slice(0, 5)
 }
 
 export function toClock(v: string | number | Date | null | undefined): string {

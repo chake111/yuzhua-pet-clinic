@@ -33,7 +33,7 @@ function open(i: number): void {
 
 <template>
   <div v-if="list.length" class="gal" :style="gapStyle">
-    <button v-for="(u, i) in list" :key="`${u}-${i}`" class="th" type="button" :style="boxStyle"
+    <el-button v-for="(u, i) in list" :key="`${u}-${i}`" class="th pc-control" :style="boxStyle"
             :aria-label="`放大查看第 ${i + 1} 张，共 ${list.length} 张`" @click="open(i)">
       <el-image :src="$imageUrl(u)" fit="cover" class="pic" loading="lazy" :alt="`${label || '图片'}第 ${i + 1} 张`">
         <template #error>
@@ -41,7 +41,7 @@ function open(i: number): void {
         </template>
       </el-image>
       <span class="hov"><el-icon :size="18"><ZoomIn /></el-icon></span>
-    </button>
+    </el-button>
   </div>
 </template>
 

@@ -5,6 +5,7 @@ import { Close, Loading, PictureFilled, Plus } from '@element-plus/icons-vue'
 import { prepareImage, imageError } from '@/utils/imagePreprocess'
 import { uploadFile, type Purpose } from '@/api/common'
 import type { AuthKind } from '@/api/types'
+import ImagePicker from './ImagePicker.vue'
 import { openImageViewer } from '@/utils/imageViewer'
 
 const props = withDefaults(defineProps<{
@@ -22,7 +23,6 @@ const props = withDefaults(defineProps<{
   kind: 'client'
 })
 const emit = defineEmits<{ 'update:modelValue': [value: string]; pending: [value: boolean] }>()
-const input = ref<HTMLInputElement | null>(null)
 type Item = { url: string; local?: string; file?: File; state: 'queued' | 'upload' | 'done' | 'failed' }
 const items = ref<Item[]>([])
 const urls = computed(() => items.value.map(row => row.url || row.local || ''))
@@ -81,7 +81,7 @@ function pump() {
   }
 }
 
-function add(files?: FileList | null) {
+function add(files?: FileList | File[] | null) {
   if (!files?.length) return
   const room = props.max === 1 && items.value.every(row => row.state === 'done') ? 1 : props.max - items.value.length
   if (files.length > room) ElMessage.warning('最多上传 ' + props.max + ' 张')
@@ -91,10 +91,6 @@ function add(files?: FileList | null) {
     else items.value.push({ url: '', file, local: URL.createObjectURL(file), state: 'queued' })
   }
   pump()
-}
-function change() {
-  add(input.value?.files)
-  if (input.value) input.value.value = ''
 }
 function remove(index: number) {
   const row = items.value.splice(index, 1)[0]
@@ -107,25 +103,27 @@ const preview = (index: number) => openImageViewer(urls.value, index, { title: p
 <template>
   <div class="img-up" @dragover.prevent @drop.prevent="add($event.dataTransfer?.files)">
     <div v-for="(row, i) in items" :key="urls[i]" class="thumb" :data-state="row.state">
-      <button type="button" class="thumb-btn" aria-label="放大查看已上传的照片" @click="preview(i)">
+      <el-button class="thumb-btn pc-control" aria-label="放大查看已上传的照片" @click="preview(i)">
         <el-image :src="$imageUrl(urls[i])" fit="cover" class="pic" alt="" loading="lazy">
           <template #error>
             <div class="bad"><el-icon :size="16"><PictureFilled /></el-icon></div>
           </template>
         </el-image>
-      </button>
-      <button v-if="row.state === 'failed'" class="retry" type="button" @click="row.state = 'queued'; pump()">重试</button>
+      </el-button>
+      <el-button v-if="row.state === 'failed'" class="retry pc-control" @click="row.state = 'queued'; pump()">重试</el-button>
       <el-icon v-else-if="row.state !== 'done'" class="retry is-loading"><Loading /></el-icon>
-      <button class="del"  type="button" aria-label="移除这张照片" @click="remove(i)">
+      <el-button class="del pc-control" aria-label="移除这张照片" @click="remove(i)">
         <el-icon :size="12"><Close /></el-icon>
-      </button>
+      </el-button>
     </div>
-    <button v-if="urls.length < max || (max === 1 && items[0]?.state === 'done')" class="add" type="button" :aria-label="`上传照片，已选 ${urls.length} 张，最多 ${max} 张`" @click="input?.click()">
-      <el-icon :size="20"><Plus /></el-icon>
-      <span>{{ urls.length }}/{{ max }}</span>
-    </button>
+    <ImagePicker v-if="urls.length < max || (max === 1 && items[0]?.state === 'done')" :multiple="max > 1" @pick="add([$event])">
+      <span class="add">
+        <el-icon :size="20"><Plus /></el-icon>
+        <span class="sr-only">上传照片，已选</span>
+        <span>{{ urls.length }}/{{ max }}</span>
+      </span>
+    </ImagePicker>
     <small class="upload-note pc-muted">JPG、PNG、WebP 或 GIF，单张最多 5 MB</small>
-    <input ref="input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" :multiple="max > 1" hidden @change="change" />
   </div>
 </template>
 
@@ -151,6 +149,7 @@ const preview = (index: number) => openImageViewer(urls.value, index, { title: p
   .del::after { content: ''; position: absolute; inset: -8px; }
 }
 .add {
+  padding: 0;
   border: 1px dashed var(--color-border-strong); background: var(--color-surface-soft);
   color: var(--color-muted); cursor: pointer; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 2px; font-size: 13px;

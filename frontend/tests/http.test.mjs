@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
+import { toast } from '../src/utils/toast.ts'
 import { del, get, patch, post, put, request, upload } from '../src/api/http.ts'
 import {
-  hideConsultMessage, moderateConsult, noticeStatus, reviewStatus, toggleDepartment, toggleDoctor, userStatus
+  hideConsultMessage, moderateConsult, noticeStatus, recheckRefund, recordFollowUp, refundEntries,
+  reviewStatus, toggleDepartment, toggleDoctor, userStatus, visitFollowUps
 } from '../src/api/admin.ts'
+import { chooseArea, clinicId, listClinics, listServices } from '../src/composables/nearby.ts'
 
 const originalFetchDesc = Object.getOwnPropertyDescriptor(globalThis, 'fetch')
 const originalStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -77,6 +80,35 @@ test('路径参数进行 URI 编码并忽略 null/undefined 占位符', async ()
     await request('get', '/client/appointments/{id}', { path: { id } })
     assert.equal(fetchCalls.at(-1).url, '/api/client/appointments/{id}')
   }
+})
+
+test('停诊交接与按原退款号核账使用对应订单，保留历史筛选和联系结果', async () => {
+  const contact = { cancel: false, note: '已联系，等待改约' }
+  await visitFollowUps({ doctorId: 5, history: false })
+  await recordFollowUp(27, contact)
+  await refundEntries({ history: true, pageNum: 2 })
+  await recheckRefund(27, 'RP3908')
+  assert.deepEqual(fetchCalls.map(({ url, init }) => [init.method, url]), [
+    ['GET', '/api/admin/appointment/follow-ups?doctorId=5&history=false'],
+    ['POST', '/api/admin/appointment/27/follow-up'],
+    ['GET', '/api/admin/appointment/refunds?history=true&pageNum=2'],
+    ['POST', '/api/admin/appointment/27/refunds/RP3908/recheck']
+  ])
+  assert.deepEqual(JSON.parse(fetchCalls[1].init.body), contact)
+  assert.equal(fetchCalls[3].init.body, undefined)
+})
+
+test('院区刷新合并并发查询，已停用的手选院区不会沿用到服务筛选', async () => {
+  chooseArea('城东', 2)
+  const rows = [{ id: 2, status: 0 }]
+  currentFetchImpl = async () => jsonResponse({ code: 200, data: rows })
+  const request = listClinics()
+  assert.equal(listClinics(), request)
+  assert.deepEqual(await request, rows)
+  assert.equal(clinicId.value, undefined)
+  currentFetchImpl = async () => jsonResponse({ code: 200, data: [{ id: 1, name: '内科' }] })
+  assert.deepEqual(await listServices(), [{ id: 1, name: '内科' }])
+  assert.deepEqual(fetchCalls.map(c => c.url), ['/api/client/catalog/clinics', '/api/client/catalog/services'])
 })
 
 test('PATCH 将状态写入 JSON 请求体', async () => {
@@ -211,7 +243,7 @@ test('FormData 主动删除大小写 Content-Type，JSON/字符串/GET 请求体
   assert.equal(fetchCalls.at(-1).init.headers['Content-Type'], 'text/plain')
 })
 
-test('真实 AbortController 超时中止请求并在完成或失败时清理定时器', async () => {
+test('真实 AbortController 超时中止请求并在完成或失败时清理定时器', async t => {
   const realSetTimeout = globalThis.setTimeout
   const realClearTimeout = globalThis.clearTimeout
   const cleared = []
@@ -226,21 +258,7 @@ test('真实 AbortController 超时中止请求并在完成或失败时清理定
     if (ms === 3000 || ms === 4500) handle.unref?.()
     return handle
   }
-  globalThis.document = {
-    body: { appendChild: () => {} },
-    createElement: () => {
-      const el = {
-        className: '',
-        style: {},
-        setAttribute: () => {},
-        remove: () => {},
-        appendChild: (child) => { if (child.textContent) toastText = child.textContent },
-        set textContent(v) { this._text = v },
-        get textContent() { return this._text }
-      }
-      return el
-    }
-  }
+  t.mock.method(toast, 'error', message => { toastText = message })
 
   try {
     currentFetchImpl = (_url, init) => new Promise((_resolve, reject) => {
@@ -278,7 +296,6 @@ test('真实 AbortController 超时中止请求并在完成或失败时清理定
     )
     assert.equal(toastText, '')
 
-    globalThis.document = { ...globalThis.document }
     currentFetchImpl = async () => { throw new Error('network timeout') }
     await assert.rejects(() => get('/client/home'), /timeout of 20000ms exceeded/)
     assert.equal(toastText, '请求超时，请稍后重试')
@@ -319,7 +336,7 @@ test('401 业务码清理对应端令牌并跳转登录（silent=true 仍强制�
   assert.deepEqual(replaceCalls, [])
 })
 
-test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷解包', async () => {
+test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷解包', async t => {
   const realSetTimeout = globalThis.setTimeout
   let toastText = ''
   globalThis.setTimeout = (fn, ms, ...args) => {
@@ -327,18 +344,7 @@ test('处理 HTTP 非 2xx、非 200 业务码、空响应体与非信封载荷�
     if (ms === 3000 || ms === 4500) handle.unref?.()
     return handle
   }
-  globalThis.document = {
-    body: { appendChild: () => {} },
-    createElement: () => ({
-      className: '',
-      style: {},
-      setAttribute: () => {},
-      remove: () => {},
-      appendChild: (child) => { if (child.textContent) toastText = child.textContent },
-      set textContent(v) { this._text = v },
-      get textContent() { return this._text }
-    })
-  }
+  t.mock.method(toast, 'error', message => { toastText = message })
 
   try {
     currentFetchImpl = async () => jsonResponse({ code: 503, msg: '存储空间不足' }, 503)
