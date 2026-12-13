@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
           </router-link>
           <div class="kpi">
             <span class="lb">今日营收</span><b class="money">{{ money(vo.todayIncome) }}</b>
-            <i class="pc-muted">模拟支付口径</i>
+            <i class="pc-muted">按就诊日统计已支付订单</i>
           </div>
           <div class="kpi">
             <span class="lb">医生在线</span><b>{{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</b>
@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
             <el-button tag="a" :href="href" link @click="navigate">今日预约 {{ vo.todayOrders }} 单 →</el-button>
           </router-link>
           <span>已完成 {{ vo.todayFinished }} 单</span>
-          <span>今日营收 {{ money(vo.todayIncome) }}（模拟支付）</span>
+          <span>今日营收 {{ money(vo.todayIncome) }}（按就诊日统计）</span>
           <span>医生在线 {{ vo.onlineDoctors }} / {{ vo.totalDoctors }}</span>
         </div>
         <div class="grid" :class="{ 'pc-refreshing': phase === 'refreshing' }">

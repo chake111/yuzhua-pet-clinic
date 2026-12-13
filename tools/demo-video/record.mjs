@@ -1164,7 +1164,7 @@ async function runRecording(args, storyboard, brand) {
     await docConsultPage.waitForTimeout(300)
     clipMetas.set('doctor-consult', await doctorConsultClip.closeAndFinalize(outDir))
 
-    // --- S05: 挂号页选今天时段 + 团团 + 提交 + 模拟支付 + 查看预约 ---
+    // --- S05: 挂号页选今天时段 + 团团 + 提交 + 确认支付 + 查看预约 ---
     const s5LoadStart = Date.now()
     await ownerPage.waitForSelector('h1:has-text("确认挂号")', { state: 'visible' })
     await ownerPage.locator('.date-option').first().waitFor({ state: 'visible', timeout: 15000 })
@@ -1231,9 +1231,9 @@ async function runRecording(args, storyboard, brand) {
       pauseBeforeMs: 220,
       pauseAfterMs: 0
     })
-    await ownerPage.getByText('支付成功，请按预约时间到院').first().waitFor({ state: 'visible', timeout: 15000 })
-    ownerClip.addEvent(s5.shotId, 'paid', '模拟支付成功，预约已生效', { epochMs: Date.now() })
-    await assertPageState(ownerPage, 'S05-ownerPayTicket-after', ['预约已生效', '支付成功，请按预约时间到院'], brand, forbiddenMatchers, assertions)
+    await ownerPage.getByText('支付成功，可查看预约详情').first().waitFor({ state: 'visible', timeout: 15000 })
+    ownerClip.addEvent(s5.shotId, 'paid', '支付成功，预约已生效', { epochMs: Date.now() })
+    await assertPageState(ownerPage, 'S05-ownerPayTicket-after', ['预约已生效', '支付成功，可查看预约详情'], brand, forbiddenMatchers, assertions)
     await ownerPage.waitForTimeout(1350)
 
     await ownerClip.clickAndTrack(s5.shotId, ownerPage.locator(actViewOrder.selector).first(), actViewOrder.selector, '点击「查看预约」', {
@@ -1441,7 +1441,7 @@ async function runRecording(args, storyboard, brand) {
       epochMs: s8StartMs,
       target: stampTarget
     })
-    landingClip.addEvent(s8.shotId, 'card_shown', '红章「看演示」坐标定位', {
+    landingClip.addEvent(s8.shotId, 'card_shown', '红章「看视频」坐标定位', {
       epochMs: Date.now(),
       target: stampTarget
     })

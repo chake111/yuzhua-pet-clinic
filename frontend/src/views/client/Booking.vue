@@ -15,7 +15,7 @@ import {
 } from '@/api/user'
 import { PERIOD, text } from '@/utils/dict'
 import { parseClinicTimestamp } from '@/utils/clinicTime'
-import { dayLabel, money, toDate, toDateTime } from '@/utils/format'
+import { clinicAddress, dayLabel, money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { localNow, type DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
@@ -252,7 +252,7 @@ function isSlotError(error: unknown): error is Error {
 }
 
 function conditions() {
-  const where = clinic.value ? clinic.value.name + ' ' + clinic.value.address : '待核对院区'
+  const where = clinic.value ? clinic.value.name + ' ' + clinicAddress(clinic.value.address) : '待核对院区'
   return [where, doctor.value?.name, serviceName.value, picked.value?.workDate, slotLabel.value, money(amount.value),
     picked.value?.bookingCutoff ? '截止 ' + picked.value.bookingCutoff : undefined].filter(Boolean).join(' · ')
 }
@@ -421,7 +421,7 @@ async function load(): Promise<void> {
         <b>{{ doctor.name }}</b>
         <span>{{ doctor.title }} · {{ doctor.departmentName }}</span>
         <span v-if="serviceName">服务项目 · {{ serviceName }}</span>
-        <span v-if="clinic && addressReady">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</span>
+        <span v-if="clinic && addressReady">{{ clinic.name }} · {{ clinicAddress(clinic.address) }} {{ distanceLabel(clinic) }}</span>
         <span v-else role="alert">待核对院区地址 <el-button link @click="reloadSlots()">重试</el-button></span>
         <span v-if="mode === 'pending'">正在定位，可等待或在提交时手动确认院区</span>
         <span v-if="deadlineHint">{{ deadlineHint }}</span>

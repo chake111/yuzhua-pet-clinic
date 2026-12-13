@@ -224,7 +224,8 @@ try {
 
   await page.goto(base + '/doctors?referralId=6&petId=7&serviceItemId=8')
   await page.getByRole('link', { name: doctor.name }).click()
-  const map = await page.getByText(/地图示例/).getAttribute('href')
+  const map = await page.getByRole('link', { name: '查看地图' }).getAttribute('href')
+  assert.equal(new URL(map).searchParams.get('name'), '北院（请勿前往）')
   assert.equal(new URL(map).searchParams.get('position'), '121.2215,31.1245')
   const booking = await page.getByRole('link', { name: '立即挂号' }).getAttribute('href')
   const params = new URL(booking, base).searchParams

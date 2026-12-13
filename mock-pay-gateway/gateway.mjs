@@ -46,13 +46,13 @@ export function startGateway({file = '/data/gateway.sqlite', port = 8090, host =
         }
       }
       const state = view(row).status
-      const content = state === 'PENDING' ? '<form method="post"><button>确认模拟付款</button></form>'
-        : state === 'CLOSED' ? '已过期' : state === 'REFUNDED' ? '已原路退回' : '已付款，请关闭此页返回预约核实结果。'
+      const content = state === 'PENDING' ? '<form method="post"><button>确认付款</button></form>'
+        : state === 'CLOSED' ? '已过期' : state === 'REFUNDED' ? '已原路退回' : '已付款，请返回预约页面查看结果。'
       return res.writeHead(200, {
         'Content-Type':'text/html; charset=utf-8', 'Referrer-Policy':'no-referrer',
         'Content-Security-Policy': "default-src 'none'; form-action 'self'; frame-ancestors 'self'"
-      }).end(`<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟收银台</title>
-        <main><h2>模拟收银台</h2><p>仅演示，不会实际扣款。</p><h1>¥ ${row.amount}</h1>${content}</main></html>`)
+      }).end(`<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>愈爪收银台</title>
+        <main><h2>愈爪收银台</h2><p>本次操作不会扣款。</p><h1>¥ ${row.amount}</h1>${content}</main></html>`)
     }
     if (req.method !== 'POST' || req.url !== '/private') return json(res,404,{})
     let raw = ''

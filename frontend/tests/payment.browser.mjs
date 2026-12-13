@@ -15,7 +15,7 @@ try {
       localStorage.setItem('yuzhua_client_user', JSON.stringify({ id: 1, nickname: '付款回归' }))
     })
     const order = { id: 99, orderNo: 'B99', petId: 1, userId: 1, doctorId: 1, departmentId: 1,
-      petName: '示例宠物', doctorName: '示例医生', amount: 60, appointmentDate: '2099-10-22',
+      petName: '布丁', doctorName: '陈医生', amount: 60, appointmentDate: '2099-10-22',
       period: 1, startTime: '09:00:00', endTime: '12:00:00', payStatus: 0, status: 0, queueNo: 1,
       serverTime: new Date().toISOString(), payDeadline: new Date(Date.now() + 1800000).toISOString(),
       paymentEnabled: true, paymentChannel: channel, checkinStatus: 'NOT_CHECKED_IN', paymentState: 'UNPAID' }
@@ -51,12 +51,14 @@ try {
       console.log('PASS 全部渠道停用时禁止发起支付')
       continue
     }
-    const label = channel === 'ALIPAY' ? '支付宝沙箱' : '模拟收银台'
-    await dialog.getByText(label + ' · 测试支付，不会扣除真实资金').waitFor()
-    if (channel !== 'ALIPAY') assert.equal(await dialog.getByText(/支付宝沙箱/).count(), 0)
+    const label = channel === 'ALIPAY' ? '支付宝' : '在线收银台'
+    await dialog.getByText(label + ' · 本次操作不会扣款').waitFor()
+    assert.doesNotMatch(await dialog.innerText(), /模拟|沙箱|测试|演示|示例|MOCK/)
     await dialog.getByRole('button', { name: /确认支付/ }).click()
-    if (channel !== 'ALIPAY') await dialog.getByRole('link', { name: '进入模拟收银台' }).waitFor()
-    else await dialog.getByAltText('使用支付宝沙箱扫码').waitFor()
+    if (channel !== 'ALIPAY') await dialog.getByRole('link', { name: '进入收银台' }).waitFor()
+    else await dialog.getByAltText('使用支付宝扫码').waitFor()
+    assert.match(await dialog.innerText(), /不会扣款/)
+    assert.doesNotMatch(await dialog.innerText(), /模拟|沙箱|测试|演示|示例|MOCK/)
     assert.equal(await dialog.getByText('预约已生效').count(), 0)
     await dialog.getByText('预约已生效').waitFor()
     assert.deepEqual(attempts, [{ appointmentId: 99, channel: channel ?? 'MOCK' }])

@@ -36,6 +36,11 @@ async function login(path, username, landing, password = '123456') {
   return page
 }
 try {
+  const intro = await open('/demo/')
+  const internalTerms = /模拟|测试|演示|虚构|示例|沙箱|MOCK/
+  assert.doesNotMatch(await intro.locator('body').innerText(), internalTerms)
+  assert.doesNotMatch(await intro.locator('meta[name="description"]').getAttribute('content'), internalTerms)
+  await intro.close()
   const owner = await open('/register')
   for (const path of ['workspaces', 'session', 'reset']) {
     const response = await owner.request.post(base + '/api/demo/' + path, {
@@ -46,10 +51,11 @@ try {
   }
   assert.equal((await owner.context().cookies()).length, 0)
   await owner.locator('input[name=username]').waitFor()
+  assert.doesNotMatch(await owner.locator('body').innerText(), internalTerms)
   assert.equal(await owner.locator('[aria-label=演示空间]').count(), 0)
   const username = 'owner' + randomBytes(5).toString('hex')
   const password = 'T' + randomBytes(6).toString('hex')
-  const fields = { username, nickname: '测试宠主', phone: '139' + randomInt(10000000, 100000000), password, confirm: password }
+  const fields = { username, nickname: '林晓', phone: '139' + randomInt(10000000, 100000000), password, confirm: password }
   for (const [name, value] of Object.entries(fields)) await owner.locator('input[name=' + name + ']').fill(value)
   await owner.getByRole('button', { name: '注册并登录' }).click()
   await owner.waitForURL(base + '/me/pets')
@@ -60,6 +66,7 @@ try {
   console.log('PASS 注册、跨浏览器读取宠物、禁用身份切换与重置')
   const clinics = await api(owner, 'client/catalog/clinics')
   assert.equal(clinics.length, 3)
+  for (const site of clinics) assert.doesNotMatch(site.address + site.phone, internalTerms)
   const imaging = (await api(owner, 'client/catalog/services')).find(item => item.name === '影像检查')
   assert.ok(imaging)
   const imagingDoctors = await api(owner, 'client/catalog/doctors?clinicId=3&departmentId=6&serviceItemId=' + imaging.id)
@@ -103,16 +110,20 @@ try {
   console.log('PASS 三院排班、医生与院务入口、跨院与跨宠主隔离、总部查单')
   await second.goto(base + '/order/' + order.id)
   await second.getByText(/城东分院.*康宁路/).waitFor()
+  assert.doesNotMatch(await second.locator('body').innerText(), internalTerms)
   await second.goto(base + '/me/orders')
   await second.getByRole('button', { name: '支付', exact: true }).click()
   const dialog = second.getByRole('dialog')
-  await dialog.getByText(/模拟收银台.*不会扣除真实资金/).waitFor()
+  await dialog.getByText(/在线收银台.*本次操作不会扣款/).waitFor()
   assert.equal(await dialog.getByRole('radio').count(), 0)
   await dialog.getByRole('button', { name: /确认支付/ }).click()
-  const link = await dialog.getByRole('link', { name: '进入模拟收银台' }).getAttribute('href')
+  const link = await dialog.getByRole('link', { name: '进入收银台' }).getAttribute('href')
   assert.match(link, /^\/pay-mock\/checkout\/[0-9a-f]+$/)
   const checkout = await open(link)
-  await checkout.getByRole('button', { name: '确认模拟付款' }).click()
+  assert.equal(await checkout.title(), '愈爪收银台')
+  assert.match(await checkout.locator('main').innerText(), /本次操作不会扣款/)
+  assert.doesNotMatch(await checkout.locator('main').innerText(), internalTerms)
+  await checkout.getByRole('button', { name: '确认付款' }).click()
   await dialog.getByText('预约已生效').waitFor()
   assert.equal((await api(east, 'admin/' + detail)).payStatus, 1)
   await api(doctor, 'admin/' + detail + '/accept', {}, [400, 409])
@@ -123,7 +134,15 @@ try {
     await new Promise(resolve => setTimeout(resolve, 500))
   }
   assert.equal((await api(hq, 'admin/' + detail)).payStatus, 2)
-  console.log('PASS 后台选渠道、模拟收款、禁止提前接诊、另一设备取消、总部退款同步')
+  await hq.getByText('按就诊日统计已支付订单', { exact: true }).waitFor()
+  await hq.getByRole('button', { name: /渠道待核账/ }).click()
+  const refunds = hq.getByRole('dialog')
+  await refunds.getByText('含已退款').click()
+  const entry = refunds.locator('article').filter({ hasText: order.orderNo })
+  await entry.getByRole('link').waitFor()
+  assert.match(await entry.innerText(), /在线收银台/)
+  assert.doesNotMatch(await hq.locator('body').innerText(), internalTerms)
+  console.log('PASS 后台选渠道、确认付款、禁止提前接诊、另一设备取消、总部退款同步')
   await verifyVisit(owner, hq, pet.id)
   const extra = await api(owner, 'client/appointment', form)
   const suspend = () => api(east, 'admin/schedule/' + slot.id + '/cancel-clinic', { reason: '临时停诊' })
@@ -181,7 +200,7 @@ async function verifyVisit(owner, hq, petId) {
     assert.equal((await pay()).payNo, attempt.payNo)
     assert.match(attempt.checkoutUrl, /^\/pay-mock\/checkout\/[0-9a-f]+$/)
     const checkout = await open(attempt.checkoutUrl)
-    await checkout.getByRole('button', { name: '确认模拟付款' }).click()
+    await checkout.getByRole('button', { name: '确认付款' }).click()
     const deadline = Date.now() + 30000
     while ((await api(owner, 'client/payments/' + attempt.payNo)).status !== 'PAID') {
       assert.ok(Date.now() < deadline, '等待收款超时')
@@ -192,9 +211,9 @@ async function verifyVisit(owner, hq, petId) {
     await api(elsewhere, target + '/check-in', {}, [403, 404])
     await api(reception, target + '/check-in', {})
     await api(physician, target + '/accept', {})
-    await api(physician, 'admin/record/appointment/' + order.id, { chiefComplaint: '复诊', diagnosis: '模拟病历' })
+    await api(physician, 'admin/record/appointment/' + order.id, { chiefComplaint: '复诊', diagnosis: '复诊记录' })
     await api(physician, target + '/finish', {})
-    assert.equal((await api(owner, 'client/appointment/' + order.id + '/record')).diagnosis, '模拟病历')
+    assert.equal((await api(owner, 'client/appointment/' + order.id + '/record')).diagnosis, '复诊记录')
     const before = (await api(owner, path + '/reviews')).total
     const review = { appointmentId: order.id, rating: 2 }
     await api(owner, 'client/review', review, 400)

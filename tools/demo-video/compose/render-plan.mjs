@@ -583,7 +583,7 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
                 endingSpec.ctaSubline ||
                 '免注册 · 三端直接进入 · 链接在简介',
               stampLabel:
-                spec.stampLabel || endingSpec.stampText || endingSpec.stampLabel || '看演示',
+                spec.stampLabel || endingSpec.stampText || endingSpec.stampLabel || '看视频',
               minOutroHoldSec: outroMinHold,
               flashSec: endingFlashSec,
             }

@@ -10,9 +10,11 @@ import {
   weekdayLabel
 } from '../src/utils/clinicTime.ts'
 import {
+  clinicAddress,
   dayLabel,
   maskPhone,
   money,
+  paymentChannelName,
   since,
   slotEnded,
   toClock,
@@ -38,6 +40,15 @@ import {
   resolveScheduleSlotState
 } from '../src/domain/scheduleFormRules.ts'
 import { buildNoticePayload, validateNoticeDraft } from '../src/domain/noticeDraftRules.ts'
+
+test('历史院址去除原有标签，支付与核账统一渠道名称', () => {
+  assert.equal(clinicAddress('示例地址 · 中心路 1 号'), '中心路 1 号')
+  assert.equal(clinicAddress('中心路 1 号 · 门诊楼'), '中心路 1 号 · 门诊楼')
+  assert.equal(clinicAddress(null), '')
+  assert.equal(paymentChannelName('MOCK'), '在线收银台')
+  assert.equal(paymentChannelName('ALIPAY'), '支付宝')
+  assert.equal(paymentChannelName('UNAVAILABLE'), '其他渠道')
+})
 
 test('支付倒计时与超时判定边界', () => {
   const pending = { status: 0, payStatus: 0, payDeadline: '2026-10-16 12:00:00' }

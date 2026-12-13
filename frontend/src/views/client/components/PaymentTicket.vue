@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { AppointmentVo, Schema } from '@/api/types'
 import { appointmentDetail, payAppointment, createPayment, paymentDetail } from '@/api/user'
-import { money, toDate } from '@/utils/format'
+import { money, paymentChannelName, toDate } from '@/utils/format'
 import {
   canSubmitPayment, formatPayCountdown, needPayment, parsePayDeadlineMs, remainingPaySeconds
 } from '@/domain/paymentDeadline'
@@ -172,17 +172,17 @@ async function pay(): Promise<void> {
 
         <div v-if="!success && !unavailable && !uncertain" class="ticket-channel">
           <p v-if="!attempt" role="status">
-            {{ channel === 'ALIPAY' ? '支付宝沙箱' : '模拟收银台' }} · 测试支付，不会扣除真实资金
+            {{ paymentChannelName(channel) }} · 本次操作不会扣款
           </p>
           <template v-else>
-            <a v-if="attempt.channel === 'MOCK' && attempt.checkoutUrl" :href="attempt.checkoutUrl" target="_blank" rel="noopener noreferrer">进入模拟收银台</a>
-            <img v-else-if="attempt.checkoutUrl" :src="attempt.checkoutUrl" width="184" height="184" alt="使用支付宝沙箱扫码" />
-            <p role="status">测试支付不扣真钱，付款后将自动确认。</p>
+            <a v-if="attempt.channel === 'MOCK' && attempt.checkoutUrl" :href="attempt.checkoutUrl" target="_blank" rel="noopener noreferrer">进入收银台</a>
+            <img v-else-if="attempt.checkoutUrl" :src="attempt.checkoutUrl" width="184" height="184" alt="使用支付宝扫码" />
+            <p role="status">本次操作不会扣款。完成后，页面会自动更新。</p>
           </template>
         </div>
         <div class="ticket-feedback-slot">
         <Transition name="ticket-feedback" mode="out-in">
-          <p v-if="success" key="success" class="ticket-feedback success" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>支付成功，请按预约时间到院</p>
+          <p v-if="success" key="success" class="ticket-feedback success" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>支付成功，可查看预约详情</p>
           <p v-else-if="unavailable || error" key="error" class="ticket-feedback error" role="alert">{{ unavailable || error }}</p>
           <p v-else-if="busy" key="busy" class="ticket-feedback" role="status">正在确认支付结果，请稍候…</p>
         </Transition>

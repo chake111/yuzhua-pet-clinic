@@ -8,19 +8,19 @@
 
 [本地体验](#本地体验) · [多院区复验与源码定位](docs/test-evidence/20261213-clinic-operations/README.md)
 
-[连锁医院运营指南](docs/operations/连锁医院运营.md)介绍各角色的权限与交接。测试站点请使用虚构资料，收银台仅支持测试支付。
+[连锁医院运营指南](docs/operations/连锁医院运营.md)介绍各角色的权限与交接。浏览时请勿填写真实个人信息，收银台不会扣款。
 
 宠主端与后台共用 Vue 3 和 TypeScript 工程。Spring Boot 4.1 提供 REST 和 WebSocket 接口，前端类型由 OpenAPI 3.1 契约生成。MySQL 8 保存业务数据。
 
 ## 界面预览
 
-以下为独立医院样本库的实测页面。按[城东门诊示例](docs/operations/连锁医院运营.md)可核对前台权限、接诊和退款。
+以下页面截自本地运行的医院系统。按[城东门诊流程](docs/operations/连锁医院运营.md)可核对前台权限、接诊和退款。
 
 | 选择院区 | 确认挂号 | 总部工作台 |
 | --- | --- | --- |
 | <img src="docs/screenshots/clinic-selection.png" width="200" alt="筛选城东分院的医生"> | <img src="docs/screenshots/clinic-booking.png" width="200" alt="确认院址、服务、价格和报到截止"> | <img src="docs/screenshots/clinic-dashboard.png" width="590" alt="总部工作台的就诊日汇总、停诊处理和渠道核账"> |
 
-[历史单院界面](docs/screenshots/) · [演示与技术决策](docs/career/面试与技术决策.md)
+[历史单院界面](docs/screenshots/) · [业务流程与技术决策](docs/career/面试与技术决策.md)
 
 ## 一次门诊中的分工
 
@@ -40,7 +40,7 @@
 | 前端 | Vue 3.5、TypeScript 5.8、Vite 5.4、Element Plus、Pinia 2、Vue Router 4、ECharts 6、openapi-typescript 7.13 |
 | 后端 | Spring Boot 4.1.3 JDK 25 LTS MyBatis-Plus 3.5.18 Jackson 3 原生 WebSocket（15 密封帧） jjwt 0.13.0 JSpecify + ErrorProne + NullAway |
 | 接口文档与契约 | springdoc-openapi 3.2.0 + Swagger UI（OpenAPI 3.1.0），离线导出 `contracts/openapi.json` -> `frontend/src/api/schema.d.ts` |
-| 数据 | MySQL 8.4、Redis、RabbitMQ、SeaweedFS。独立模拟支付网关使用 SQLite |
+| 数据 | MySQL 8.4、Redis、RabbitMQ、SeaweedFS。独立支付网关用 SQLite 保存本地交易记录 |
 | 认证 | JWT（HMAC-SHA，jjwt 按密钥长度自动选 HS256/384/512；7 天）+ `HandlerInterceptor` 路径前缀 Fail-Closed 鉴权 + `@RequireRole` / `@PublicEndpoint`；密码 BCrypt |
 
 预约由 MySQL 排班行锁和条件更新控制余号，幂等键用于找回重复请求的原单。Redis 预扣可以按部署配置开启，单实例默认关闭。详见[抢号与问诊性能对照](docs/test-evidence/20261212-booking-consult/README.md)。
@@ -109,14 +109,14 @@ bash tools/load/run-steady.sh
 
 ## 本地体验
 
-本地验收使用虚构资料。在仓库根目录将 `.env.example` 复制为 `.env`，保留已有配置。填入 MySQL 两个口令和至少 32 字节的 JWT 密钥。七服务另外填写存储访问密钥、Redis 和 RabbitMQ 口令、至少 32 字符的 `MOCK_GATEWAY_SECRET`。密钥分别随机生成，保存在本机。
+本地验收请使用预置资料。在仓库根目录将 `.env.example` 复制为 `.env`，保留已有配置。填入 MySQL 两个口令和至少 32 字节的 JWT 密钥。七服务另外填写存储访问密钥、Redis 和 RabbitMQ 口令、至少 32 字符的 `MOCK_GATEWAY_SECRET`。密钥分别随机生成，保存在本机。
 
 | 路线 | 使用场景 | 验收标志 |
 | --- | --- | --- |
-| 三服务 | 本地浏览及同步模拟付款 | 三个服务健康，付款后预约生效 |
-| 七服务医院 | 长期账号、跨设备挂号、渠道回执 | 城东医生和前台查到同一单，模拟退款成功 |
+| 三服务 | 本地浏览及同步确认付款 | 三个服务健康，付款后预约生效 |
+| 七服务医院 | 长期账号、跨设备挂号、渠道回执 | 城东医生和前台查到同一单，原渠道退款状态同步 |
 
-下列命令在 Bash 中运行。每次选择一条路线，网站地址为 [127.0.0.1:8088](http://127.0.0.1:8088)。切换前用相同项目名和 Compose 文件执行 `down` 释放端口。每条路线使用独立的数据库卷和上传卷。首次启动会导入示例账号与排班。
+下列命令在 Bash 中运行。每次选择一条路线，网站地址为 [127.0.0.1:8088](http://127.0.0.1:8088)。切换前用相同项目名和 Compose 文件执行 `down` 释放端口。每条路线使用独立的数据库卷和上传卷。首次启动会导入预置账号与排班。
 
 ```bash
 # 三服务
@@ -129,9 +129,9 @@ YUZHUA_MYSQL_VOLUME=clinic_hospital_db YUZHUA_UPLOADS_VOLUME=clinic_hospital_fil
   docker compose -p clinic-hospital -f compose.yaml -f compose.infrastructure.yaml up -d --build --wait --wait-timeout 360
 ```
 
-打开[项目介绍页](http://127.0.0.1:8088/demo/)选择角色。入口预填样本账号，需要输入[本地密码](#本地开发演示账号)登录。多角色联调请分别使用独立的浏览器配置文件。
+打开[项目介绍页](http://127.0.0.1:8088/demo/)选择角色。入口预填样本账号，需要输入[本地密码](#本地开发账号)登录。多角色联调请分别使用独立的浏览器配置文件。
 
-七服务自动验收需要 Node.js 和 Playwright Chromium。仅在专用样本库执行 `CLINIC_TEST_URL=http://127.0.0.1:8088 node tools/hospital-check.mjs`。脚本会注册宠主、上传图片、模拟收退款，并取消一场空闲门诊。开诊后且仍可挂号时可设置 `REQUIRE_VISIT=true` 强制验证完诊与评价。
+七服务自动验收需要 Node.js 和 Playwright Chromium。仅在专用样本库执行 `CLINIC_TEST_URL=http://127.0.0.1:8088 node tools/hospital-check.mjs`。脚本会注册宠主、上传图片、完成付款与退款，并取消一场空闲门诊。开诊后且仍可挂号时可设置 `REQUIRE_VISIT=true` 强制验证完诊与评价。
 
 存量系统升级及生产发布请按[多院区部署、备份与回退](docs/operations/部署备份与回退.md)核对卷名、总部名单、三个应用镜像和七服务验收证据。
 
@@ -152,21 +152,21 @@ cd frontend && npm ci && BROWSER=none npm run dev
 
 打开[本地前端](http://127.0.0.1:5173)。本地开发的前置条件、端口冲突处理与目录约定见 [docs/部署步骤.md](docs/部署步骤.md)。
 
-## 本地开发演示账号
+## 本地开发账号
 
 本机样本账号的初始密码为 `123456`。共享环境对外开放前，须改密或禁用这些账号。
 
 | 入口 | 账号 | 身份 | 说明 |
 | --- | --- | --- | --- |
 | `/` | `zhangsan` | 宠主 | 有预约、病历和进行中的问诊会话 |
-| `/` | `lisi` | 宠主 | 新用户，适合演示注册到下单全流程 |
+| `/` | `lisi` | 宠主 | 新用户，可从建档开始预约 |
 | `/admin/login` | `admin` | 总部管理员 | 集团经营看板 |
 | `/admin/login` | `service01`、`service02`、`service03` | 院区前台 | 依次负责旗舰总院、城东分院、城南分院 |
 | `/doctor/login` | `doctor01` | 医生（陈明远） | 有当日排班 |
-| `/doctor/login` | `doctor03` | 医生（赵启铭） | 城东门诊演示，与 `service02` 配合 |
+| `/doctor/login` | `doctor03` | 医生（赵启铭） | 城东门诊，与 `service02` 配合 |
 | `/doctor/login` | `doctor11` | 医生（刘恋） | 有进行中 / 待接诊 / 已结束的图文会话，和一张待接诊的到院单 |
 
-`zhouba` 是禁用账号示例，用于验证账号状态。
+`zhouba` 为已停用账号，用于验证账号状态。
 
 ## 目录结构
 
@@ -210,10 +210,10 @@ cd frontend && npm ci && BROWSER=none npm run dev
 
 ## 已知边界
 
-- 本地开发默认使用模拟支付和本地文件存储。启用独立网关、消息队列和对象存储时，叠加 `compose.infrastructure.yaml`，按[部署手册](docs/operations/部署备份与回退.md)填写凭据。
-- 支付宝通道需配置沙箱参数，并在授权后完成外部收款、回调、查单和退款核对。
+- 本地开发默认在应用内确认付款并使用本地文件存储，付款流程不扣款。启用独立网关、消息队列和对象存储时，叠加 `compose.infrastructure.yaml`，按[部署手册](docs/operations/部署备份与回退.md)填写凭据。
+- 支付宝通道仅接入开放平台的开发环境，需单独配置凭据。获得授权后可验证回调、查单与退款流程。
 - 医生账号由管理员在数据库/后台维护，没有自助入驻与资质审核流程。
 - 会话消息只有文字、图片和到院建议卡片，没有视频、语音与文件。
 - 医生从医管后台进入接诊和问诊工作台。停诊信息可在宠主首页与预约详情查看。
-- Swagger UI 与 OpenAPI 描述（`/api/swagger-ui.html`、`/api/v3/api-docs`）免登录公开，方便联调与演示；上公网前应在网关屏蔽或以 `springdoc.api-docs.enabled=false` 关闭。
-- 部署前核查跨域、WebSocket 握手、来源 IP 和限流。宿主机反向代理示例位于 `deploy/upgrade/edge-locations.conf`。
+- Swagger UI 与 OpenAPI 描述（`/api/swagger-ui.html`、`/api/v3/api-docs`）免登录公开，便于联调。上公网前应在网关屏蔽或以 `springdoc.api-docs.enabled=false` 关闭。
+- 部署前核查跨域、WebSocket 握手、来源 IP 和限流。宿主机反向代理配置见 `deploy/upgrade/edge-locations.conf`。

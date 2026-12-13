@@ -1,4 +1,5 @@
 import { computed, shallowRef } from 'vue'
+import { clinicAddress } from '../utils/format.ts'
 import { catalogClinics, catalogServices } from '../api/catalog.ts'
 
 export interface ServiceItem { id: number; name: string }
@@ -108,21 +109,21 @@ export function distanceLabel(clinic: Clinic): string {
 export function clinicMap(clinic: Clinic) {
   const pos = [clinic.longitude, clinic.latitude].join(',')
   return 'https://uri.amap.com/marker?position=' + pos + '&coordinate=wgs84&name=' +
-    encodeURIComponent('虚构院区 · ' + clinic.name)
+    encodeURIComponent(clinic.name + '（请勿前往）')
 }
 
 export function confirmClinicDistance(id?: number | null, scheduleId?: number | null, deadline = ''): boolean {
   const clinic = clinics.value.find(c => c.id === id && c.status === 1)
   if (!clinic?.address?.trim()) return false
   if (mode.value === 'pending') {
-    if (!window.confirm('定位中，取消可等待定位。确认手动选择' + clinic.name + '（' + clinic.address + '）？' + deadline)) return false
+    if (!window.confirm('定位中，取消可等待定位。确认手动选择' + clinic.name + '（' + clinicAddress(clinic.address) + '）？' + deadline)) return false
     chooseArea(clinic.area, clinic.id)
     return true
   }
   if (!point.value || mode.value !== 'current' || straightLineKm(point.value, clinic) <= 10) return true
   const key = [id, scheduleId, clinic.address, deadline].join('-')
   if (key === confirmed) return true
-  if (!window.confirm(clinic.name + '（' + clinic.address + '）距您较远，' +
+  if (!window.confirm(clinic.name + '（' + clinicAddress(clinic.address) + '）距您较远，' +
     distanceLabel(clinic) + '。' + deadline + '确认继续预约？取消后可换近院。')) return false
   confirmed = key
   return true

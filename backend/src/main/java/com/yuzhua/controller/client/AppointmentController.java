@@ -53,7 +53,7 @@ public class AppointmentController {
         return Result.ok("预约成功，请在有效期内支付", coordination.create(req, idemKey));
     }
 
-    @Operation(operationId = "clientAppointmentPay", summary = "模拟支付")
+    @Operation(operationId = "clientAppointmentPay", summary = "确认预约付款（不扣款）")
     @PostMapping("/{id}/pay")
     public Result<AppointmentVo> pay(@PathVariable Long id) {
         return Result.ok("支付成功", appointmentService.pay(id));

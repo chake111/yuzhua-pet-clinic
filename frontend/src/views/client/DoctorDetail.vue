@@ -9,7 +9,7 @@ import type { DoctorVo, ReviewVo, ScheduleVo } from '@/api/types'
 import { doctorDetail, doctorReviews, doctorSchedules } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 import { PERIOD, text } from '@/utils/dict'
-import { dayLabel, money, toDate } from '@/utils/format'
+import { clinicAddress, dayLabel, money, toDate } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import type { DateSlotGroup } from '@/domain/schedule'
 import { useDoctorSchedules } from '@/composables/useDoctorSchedules'
@@ -231,8 +231,8 @@ async function load(): Promise<void> {
 
       <template v-if="!online">
       <p v-if="clinic" class="pc-muted">
-        {{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}
-        <a class="el-link" :href="clinicMap(clinic)" target="_blank" rel="noopener noreferrer">虚构院区 · 地图示例</a>
+        {{ clinic.name }} · {{ clinicAddress(clinic.address) }} {{ distanceLabel(clinic) }}
+        <a class="el-link" :href="clinicMap(clinic)" target="_blank" rel="noopener noreferrer">查看地图</a>
       </p>
       <div class="sec">
         <h2>近期号源</h2>

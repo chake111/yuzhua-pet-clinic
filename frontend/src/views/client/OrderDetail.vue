@@ -14,7 +14,7 @@ import {
 } from '@/api/user'
 import { CONSULT_TYPE, PERIOD, text } from '@/utils/dict'
 import { weekdayLabel } from '@/utils/clinicTime'
-import { money, toDate, toDateTime } from '@/utils/format'
+import { clinicAddress, money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import { deriveAppointmentViewState } from '@/domain/appointmentViewState'
 import { formatPayCountdown, remainingPaySeconds } from '@/domain/paymentDeadline'
@@ -183,7 +183,7 @@ function paymentNotice(o: AppointmentVo): OrderNotice {
   return {
     tone: 'warning',
     lead: `请在 ${toDateTime(o.payDeadline)} 前完成支付`,
-    body: '测试支付不会扣除真实资金。超时后系统会自动取消预约并退回号源。'
+    body: '本次操作不会扣款。超时未支付，系统将取消预约并释放号源。'
   }
 }
 
@@ -420,11 +420,11 @@ onBeforeUnmount(() => {
       <dl class="facts">
         <div v-if="order.addressSnapshot || order.currentAddress" class="row">
           <dt>预约院区</dt>
-          <dd>{{ order.clinicName }} · {{ order.addressSnapshot || order.currentAddress }}
-            <p v-if="order.currentAddress && order.addressSnapshot && order.currentAddress !== order.addressSnapshot" role="alert">
-              现址已变更为 {{ order.currentAddress }}，请出发前联系院方核实。
+          <dd>{{ order.clinicName }} · {{ clinicAddress(order.addressSnapshot || order.currentAddress) }}
+            <p v-if="order.currentAddress && order.addressSnapshot && clinicAddress(order.currentAddress) !== clinicAddress(order.addressSnapshot)" role="alert">
+              现址已变更为 {{ clinicAddress(order.currentAddress) }}，请出发前联系院方核实。
             </p>
-            <a v-if="order.clinicPhone" :href="'tel:' + order.clinicPhone">{{ order.clinicPhone }}</a>
+            <a v-if="order.clinicPhone && /^\+?[\d -]+$/.test(order.clinicPhone)" :href="'tel:' + order.clinicPhone">{{ order.clinicPhone }}</a>
           </dd>
         </div>
         <div v-if="order.serviceName" class="row"><dt>预约服务</dt><dd>{{ order.serviceName }}</dd></div>

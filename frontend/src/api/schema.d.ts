@@ -1112,7 +1112,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 模拟支付 */
+        /** 确认预约付款（不扣款） */
         post: operations["clientAppointmentPay"];
         delete?: never;
         options?: never;
@@ -1855,7 +1855,7 @@ export interface components {
             payTime?: string;
             payType?: string;
             /**
-             * @description 后台选择的测试收银台
+             * @description 院方配置的支付渠道
              * @enum {string}
              */
             paymentChannel?: "MOCK" | "ALIPAY" | "UNAVAILABLE";

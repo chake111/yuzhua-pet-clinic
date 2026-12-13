@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import EntryIcon from '@/components/EntryIcon.vue'
 import { PERIOD, text } from '@/utils/dict'
-import { money } from '@/utils/format'
+import { clinicAddress, money } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 import type { DoctorVo } from '@/api/types'
 import { clinics, distanceLabel } from '@/composables/nearby'
@@ -58,7 +58,7 @@ function open(): void {
       </div>
     </div>
 
-    <p v-if="!online && clinic" class="pc-muted dep">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</p>
+    <p v-if="!online && clinic" class="pc-muted dep">{{ clinic.name }} · {{ clinicAddress(clinic.address) }} {{ distanceLabel(clinic) }}</p>
     <p v-if="tags.length" class="tags">
       <StatusChip v-for="t in tags" :key="t" tone="plain">{{ t }}</StatusChip>
     </p>

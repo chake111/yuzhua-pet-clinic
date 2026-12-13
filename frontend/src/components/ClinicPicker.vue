@@ -41,7 +41,7 @@ onMounted(() => {
 
 <template>
   <section class="locations" aria-label="就诊地点">
-    <div class="pc-muted" aria-live="polite">{{ help[mode] }} · 院区为虚构示例</div>
+    <div class="pc-muted" aria-live="polite">{{ help[mode] }}。所列院址不接待线下就诊。</div>
     <div class="controls">
       <select aria-label="优先区域" :value="area" @change="pickArea">
         <option value="">全部区域</option>

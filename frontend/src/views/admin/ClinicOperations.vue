@@ -4,7 +4,7 @@ import { ElMessage } from 'element-plus'
 import { ElMessageBox } from '@/utils/messageBox'
 import { recheckRefund, recordFollowUp, refundEntries, visitFollowUps } from '@/api/admin'
 import type { Schema } from '@/api/types'
-import { money, toDateTime } from '@/utils/format'
+import { money, paymentChannelName, toDateTime } from '@/utils/format'
 
 const emit = defineEmits<{ changed: [] }>()
 const open = ref(false)
@@ -108,7 +108,7 @@ async function retry(row: Schema<'RefundEntryVo'>) {
         <template v-else-if="finance">
           <article v-for="r in refunds" :key="r.refundNo" class="entry">
             <router-link :to="'/admin/appointment/' + r.appointmentId">{{ r.orderNo }}</router-link>
-            · {{ r.channel }} · {{ money(r.amount) }} · {{ r.status === 'MANUAL' ? '人工核实' : r.status === 'REFUNDED' ? '已退款' : '退款中' }}
+            · {{ paymentChannelName(r.channel) }} · {{ money(r.amount) }} · {{ r.status === 'MANUAL' ? '人工核实' : r.status === 'REFUNDED' ? '已退款' : '退款中' }}
             <div>支付号 {{ r.payNo }} · {{ toDateTime(r.paidAt) }}</div>
             <div>退款号 {{ r.refundNo }} · {{ r.reason }} {{ r.completedAt ? toDateTime(r.completedAt) : '' }}</div>
             <el-button v-if="r.status === 'MANUAL'" @click="retry(r)">按原号核实并重试</el-button>

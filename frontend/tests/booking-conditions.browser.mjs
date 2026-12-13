@@ -10,7 +10,7 @@ const slot = { id: 10, clinicId: 2, doctorId: 3, workDate: '2099-12-02', period:
 const owner = { id: 1, nickname: '测试宠主' }
 const order = { id: 99, orderNo: 'B99', petId: 7, userId: 1, doctorId: 3, departmentId: 2, petName: '豆包',
   doctorName: '测试医生', amount: 100, appointmentDate: slot.workDate, payStatus: 1, status: 0, scheduleId: slot.id,
-  clinicName: clinic.name, addressSnapshot: clinic.address, currentAddress: '测试路 9 号', clinicPhone: '00000000' }
+  clinicName: clinic.name, addressSnapshot: '示例地址 · ' + clinic.address, currentAddress: '测试路 9 号', clinicPhone: '00000000' }
 
 try {
   for (const scenario of ['refresh', 'pending', 'missing', 'stopped', 'refunded']) {
@@ -52,7 +52,7 @@ try {
         3: { id: 3, name: '测试医生', status: 1, clinicId: 2, consultationFee: 100 },
         pet: [{ id: 7, userId: 1, name: '豆包', species: '猫' }],
         schedules: scenario === 'stopped' ? [] : [{ ...slot, consultationFee: price, conditionVersion: String(price) }],
-        99: scenario === 'refunded' ? { ...order, status: 3, payStatus: 0, cancelBy: 'SYSTEM', refundStatus: 'REFUNDED' } : order
+        99: scenario === 'refunded' ? { ...order, currentAddress: clinic.address, clinicPhone: '演示专用', status: 3, payStatus: 0, cancelBy: 'SYSTEM', refundStatus: 'REFUNDED' } : order
       }[key] ?? null
       return route.fulfill({ json: { code: 200, data } })
     })
@@ -61,7 +61,14 @@ try {
       await page.getByText('就诊信息', { exact: true }).waitFor()
       const content = await page.locator('body').innerText()
       assert.match(content, /城东分院.*康宁路 18 号/)
-      assert.match(content, /现址已变更为 测试路 9 号/)
+      assert.doesNotMatch(content, /示例地址|演示专用/)
+      if (scenario === 'stopped') {
+        assert.match(content, /现址已变更为 测试路 9 号/)
+        assert.equal(await page.locator('a[href="tel:00000000"]').count(), 1)
+      } else {
+        assert.doesNotMatch(content, /现址已变更/)
+        assert.equal(await page.locator('a[href^="tel:"]').count(), 0)
+      }
       if (scenario === 'refunded') {
         assert.match(content, /已原路退回/)
         assert.doesNotMatch(content, /未支付/)

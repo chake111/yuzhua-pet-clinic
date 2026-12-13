@@ -9,7 +9,7 @@ import ReferralSummary from '@/components/admin/ReferralSummary.vue'
 import { accept, checkIn, appointmentDetail, cancel, finish, recordOfAppointment } from '@/api/admin'
 import { useAdminStore } from '@/stores/admin'
 import { APPT_STATUS, CANCEL_BY, CONSULT_TYPE, PAY_STATUS, PERIOD, tagType, text } from '@/utils/dict'
-import { money, toDate, toDateTime } from '@/utils/format'
+import { clinicAddress, money, toDate, toDateTime } from '@/utils/format'
 import { createViewLoader, resolveViewPhase } from '@/utils/loadingPhase'
 import ImageGallery from '@/components/ImageGallery.vue'
 import StatusChip from '@/components/StatusChip.vue'
@@ -127,7 +127,7 @@ onMounted(() => { void load() })
         <div class="cols" :class="{ 'pc-refreshing': phase === 'refreshing' }">
           <section class="pc-card">
             <h2>预约记录</h2>
-            <div v-if="row.clinicName" class="pc-kv"><span>预约院区</span><b>{{ row.clinicName }} · {{ row.addressSnapshot }}</b></div>
+            <div v-if="row.clinicName" class="pc-kv"><span>预约院区</span><b>{{ row.clinicName }} · {{ clinicAddress(row.addressSnapshot || row.currentAddress) }}</b></div>
             <div v-if="row.serviceName" class="pc-kv"><span>预约服务</span><b>{{ row.serviceName }}</b></div>
             <div class="pc-kv"><span>预约创建时间</span><b>{{ toDateTime(row.createTime) }}</b></div>
             <div v-if="row.payTime" class="pc-kv"><span>支付时间</span><b>{{ toDateTime(row.payTime) }}</b></div>
