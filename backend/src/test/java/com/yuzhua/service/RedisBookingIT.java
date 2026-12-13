@@ -251,6 +251,8 @@ class RedisBookingIT extends MySqlITSupport {
         var room = consult.create(new ConsultForm(FIRST_PET_ID, IT_DOCTOR_ID, "模拟问诊", null));
         asDoctor();
         consult.accept(room.id());
+        var plain = consult.send(room.id(), ConsultMsgType.SUGGEST, "建议携带既往检查结果");
+        assertThat(queryInt("SELECT COUNT(*) FROM consult_referral WHERE id=?", plain.id())).isZero();
         String key = "suggest-1234";
         var message = consult.send(room.id(), ConsultMsgType.SUGGEST, "到院建议", key, 1L);
         assertThat(consult.send(room.id(), ConsultMsgType.SUGGEST, "到院建议", key, 1L).id()).isEqualTo(message.id());
