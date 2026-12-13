@@ -22,6 +22,26 @@ function usesIllustration(source) {
     || elements(descriptor.template?.ast ?? {}).some(el => el.tag?.replaceAll('-', '').toLowerCase() === 'depticon')
 }
 
+test('两端控件统一使用 Element Plus，避免手抄组件内部结构或阻塞式确认', () => {
+  const cwd = fileURLToPath(root)
+  const controls = new Set(['input', 'button', 'select', 'textarea', 'table', 'dialog'])
+  const violations = []
+  for (const file of globSync('src/**/*.{vue,ts}', { cwd })) {
+    const source = read(file.replaceAll('\\', '/'))
+    if (/\bwindow\.(?:alert|confirm|prompt)\s*\(/.test(source)) violations.push(file + ' 浏览器弹窗')
+    if (!file.endsWith('.vue')) continue
+    const { descriptor } = parse(source)
+    for (const node of elements(descriptor.template?.ast ?? {})) {
+      if (!node.tag) continue
+      const manual = node.props.some(p => p.name === 'popover' ||
+        (p.name === 'class' && /(?:^|\s)el-/.test(p.value?.content ?? '')))
+      const placeholder = node.props.some(p => p.name === 'class' && /(?:^|\s)sk(?:\s|$)/.test(p.value?.content ?? ''))
+      if (manual || controls.has(node.tag) || (placeholder && node.tag !== 'el-skeleton-item')) violations.push(file + ':' + node.loc.start.line)
+    }
+  }
+  assert.deepEqual(violations, [])
+})
+
 test('科室彩色插画仅用于首页与后台科室管理', () => {
   assert.ok(usesIllustration('<template><dept-icon /></template>'))
   assert.ok(usesIllustration('<script setup>import X from "@/components/DeptIcon.vue"</script><template><X/></template>'))
@@ -55,8 +75,10 @@ test('弹窗正文滚动、底栏预留安全区，宠物名称和挂号错误�
   assert.ok(has(cards, '.dept', /border-radius:\s*var\(--radius-/))
   assert.ok(has(cards, '.dept', /transition:[^;]*var\(--ease\)/))
   assert.ok(has(main, 'body.client-mode .el-radio-button', /--el-radio-button-checked-bg-color:\s*var\(--color-ink\)/))
-  const filter = styles('src/views/client/DoctorList.vue')
-  assert.ok(has(filter, '.filter :deep(.el-radio-button__inner)', /background-color\s+(?:0?\.18s|180ms)\s+var\(--ease\)/))
+  const filter = styles('src/views/client/components/DoctorFilterBar.vue')
+  for (const selector of ['.sorting span::after', '.filter .choice']) {
+    assert.ok(has(filter, selector, /background-color\s+(?:0?\.18s|180ms)\s+var\(--ease\)/))
+  }
 })
 
 test('封面、实体名和首页标语采用各自的标题字号与字重', () => {

@@ -1,43 +1,37 @@
 <script setup lang="ts">
+import 'element-plus/es/components/message/style/css'
 import brandLogo from '@/assets/logo.svg'
 import { BRAND } from '@/brand.ts'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import EntryIcon from '@/components/EntryIcon.vue'
-import { toast } from '@/utils/toast'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { ChatDotRound, HomeFilled, Search, User } from '@element-plus/icons-vue'
 import { consultUnread } from '@/api/user'
 import { useUserStore } from '@/stores/client'
 
 interface NavTab {
   to: string
   label: string
-  icon: string
+  icon: typeof User
   badge?: boolean
 }
 
 const store = useUserStore()
 const route = useRoute()
-const router = useRouter()
+const ClientAccountMenu = defineAsyncComponent(() => import('./ClientAccountMenu.vue'))
 const focused = computed(() => ['book', 'consultNew', 'review'].includes(String(route.name)))
 const isConsultRoom = computed(() => route.name === 'consultRoom')
 const viewKey = computed(() => route.query.serviceMode === 'ONLINE'
   ? route.path + '-online'
   : Object.keys(route.params).length ? route.path : undefined)
 const unread = ref(0)
-const menuId = 'client-user-menu'
-const menuOpen = ref(false)
-const menuEl = ref<HTMLElement | null>(null)
-const avatarError = ref(false)
 let timer: ReturnType<typeof setInterval> | null = null
 
 const tabs: readonly NavTab[] = [
-  { to: '/', label: '首页', icon: 'HomeFilled' },
-  { to: '/doctors', label: '找医生', icon: 'Search' },
-  { to: '/consult', label: '问诊', icon: 'ChatDotRound', badge: true },
-  { to: '/me', label: '我的', icon: 'User' }
+  { to: '/', label: '首页', icon: HomeFilled },
+  { to: '/doctors', label: '找医生', icon: Search },
+  { to: '/consult', label: '问诊', icon: ChatDotRound, badge: true },
+  { to: '/me', label: '我的', icon: User }
 ]
-
-watch(() => store.user?.avatar, () => { avatarError.value = false })
 
 const activeTab = computed(() => {
   const path = route.path
@@ -66,27 +60,15 @@ function loop(on: boolean): void {
   timer = on && visible ? setInterval(() => { void pollUnread() }, 30000) : null
 }
 
-function hideMenu(): void {
-  if (menuOpen.value && menuEl.value?.matches(':popover-open')) {
-    menuEl.value.hidePopover()
-  }
-}
-
-watch(() => store.logged, (on) => {
-  if (!on) hideMenu()
+watch(() => store.logged, on => {
   void pollUnread()
   loop(on)
 }, { immediate: true })
 
 // 原因: 进入问诊或个人中心路由时主动拉取未读数，确保底栏角标与服务端状态一致
 watch(() => route.path, (p, previous) => {
-  hideMenu()
   if (previous.startsWith('/consult/') || p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
 })
-
-function onMenuToggle(event: Event): void {
-  menuOpen.value = (event as ToggleEvent).newState === 'open'
-}
 
 function onVisibilityChange(): void {
   if (document.hidden) {
@@ -106,12 +88,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-function logout(): void {
-  hideMenu()
-  store.logout()
-  toast.info('已退出登录')
-  void router.push('/')
-}
 watch([unread, () => route.fullPath], () => {
   const heading = document.title.replace(/^\(\d+\) /, '')
   document.title = unread.value ? '(' + unread.value + ') ' + heading : heading
@@ -130,29 +106,10 @@ watch([unread, () => route.fullPath], () => {
         </span>
       </router-link>
       <div class="who">
-        <div v-if="store.logged" class="me-wrap">
-          <button
-            type="button"
-            class="me"
-            :popovertarget="menuId"
-            :aria-expanded="menuOpen"
-          >
-            <span class="el-avatar el-avatar--circle" style="--el-avatar-size: 26px">
-              <img v-if="store.user?.avatar && !avatarError" :src="$imageUrl(store.user.avatar)" width="26" height="26" decoding="async" alt="" @error="avatarError = true" />
-              <template v-else>{{ store.nickname.slice(0, 1) }}</template>
-            </span>
-            <em>{{ store.nickname }}</em>
-          </button>
-          <ul :id="menuId" ref="menuEl" class="me-menu" popover="auto" @toggle="onMenuToggle">
-            <li><router-link to="/me/orders" @click="hideMenu">我的预约</router-link></li>
-            <li><router-link to="/me/pets" @click="hideMenu">宠物档案</router-link></li>
-            <li><router-link to="/me/profile" @click="hideMenu">账号设置</router-link></li>
-            <li><router-link to="/me/records" @click="hideMenu">我的病历</router-link></li>
-            <li class="divided"><button type="button" @click="logout">退出登录</button></li>
-          </ul>
-        </div>
-        <router-link v-else :to="{ path: '/login', query: { redirect: route.path === '/' ? undefined : route.fullPath } }"  class="el-button el-button--primary el-button--small">
-          <span>登录</span>
+        <ClientAccountMenu v-if="store.logged" />
+        <router-link v-else :to="{ path: '/login', query: { redirect: route.path === '/' ? undefined : route.fullPath } }"
+                     custom v-slot="{ href, navigate }">
+          <el-button tag="a" type="primary" size="small" :href="href" @click="navigate">登录</el-button>
         </router-link>
       </div>
     </header>
@@ -172,10 +129,9 @@ watch([unread, () => route.fullPath], () => {
         :aria-current="activeTab === index ? 'page' : undefined"
       >
         <span class="ico">
-          <span class="el-badge">
-            <EntryIcon :name="t.icon" :size="24" />
-            <sup v-if="t.badge && unread > 0" class="el-badge__content is-fixed">{{ unread > 99 ? '99+' : unread }}</sup>
-          </span>
+          <el-badge :value="unread" :hidden="!t.badge || !unread" :max="99">
+            <el-icon :size="24"><component :is="t.icon" /></el-icon>
+          </el-badge>
         </span>
         <span>{{ t.label }}</span>
       </router-link>
@@ -245,69 +201,6 @@ watch([unread, () => route.fullPath], () => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.me-wrap {
-  position: relative;
-}
-
-.me {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-
-.me em {
-  font-style: normal;
-  font-size: 13px;
-  max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--color-body);
-}
-
-.me-menu {
-  min-width: 128px;
-  padding: 6px 0;
-  list-style: none;
-  background: var(--color-canvas);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-card);
-}
-
-.me-menu[popover] {
-  inset: 60px max(var(--page-margin), calc((100% - var(--content-width)) / 2 + var(--page-margin))) auto auto;
-  margin: 0;
-}
-
-.me-menu li.divided {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--color-hairline-soft);
-}
-
-.me-menu :is(a, button) {
-  display: block;
-  width: 100%;
-  padding: 8px 16px;
-  border: 0;
-  background: none;
-  color: var(--color-body);
-  font: 14px/1.5 inherit;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.me-menu :is(a, button):hover {
-  background: var(--color-surface-soft);
-  color: var(--color-ink);
 }
 
 /* 为底栏和设备安全区预留空间。 */
@@ -398,7 +291,6 @@ watch([unread, () => route.fullPath], () => {
 @media (max-width: 359px) {
   /* 留白已由 --page-margin 的下限接管，这里只剩挤不下时的间距收紧 */
   .top { gap: 8px; }
-  .me em { display: none; }
   .brand b { font-size: 14px; }
 }
 /* 200% 放大阅读下产品名与副标题会折行，顶栏只剩 logo（链接仍有可访问名称） */

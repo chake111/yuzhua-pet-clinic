@@ -10,23 +10,23 @@ withDefaults(defineProps<{
   <div class="sk-doc-grid" :class="{ 'sk-doc-grid--single': singleColumn }" aria-hidden="true">
     <div v-for="i in 6" :key="i" class="pc-card sk-card sk-doc">
       <div class="sk-row">
-        <span class="sk sk-circle sk-doc-ava" />
+        <el-skeleton-item variant="circle" class="sk sk-circle sk-doc-ava" />
         <div class="sk-doc-meta">
-          <span class="sk sk-line sk-w-45" />
-          <span class="sk sk-line-sm sk-w-65" />
+          <el-skeleton-item class="sk sk-line sk-w-45" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-65" />
         </div>
-        <span class="sk sk-doc-fee" />
+        <el-skeleton-item class="sk sk-doc-fee" />
       </div>
       <div class="sk-doc-tags">
-        <span class="sk sk-pill sk-doc-tag-a" />
-        <span class="sk sk-pill sk-doc-tag-b" />
-        <span class="sk sk-pill sk-doc-tag-c" />
+        <el-skeleton-item class="sk sk-pill sk-doc-tag-a" />
+        <el-skeleton-item class="sk sk-pill sk-doc-tag-b" />
+        <el-skeleton-item class="sk sk-pill sk-doc-tag-c" />
       </div>
       <div class="sk-doc-foot">
-        <span class="sk sk-line-sm sk-w-45" />
-        <span class="sk sk-line-sm sk-w-25" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-45" />
+        <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-25" />
       </div>
-      <span class="sk sk-btn" />
+      <el-skeleton-item variant="button" class="sk sk-btn" />
     </div>
   </div>
 </template>

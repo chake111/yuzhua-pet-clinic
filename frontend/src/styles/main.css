@@ -429,7 +429,15 @@ body.client-mode .el-button--primary.is-plain {
    large 48（button-primary）/ 其余 44（touch.min-target）；输入统一 52（input-height）。
    字号按契约：large/默认 16（button-md）、small 14（button-sm）。
    Element 只把 --el-button-size 声明在 default/small/large 变体上，基础类用 height 直给。 */
-body.client-mode .el-button {
+/* 卡片、时段等复合按钮由所在布局指定尺寸和间距。 */
+:where(.el-button).pc-control {
+  height: auto;
+  margin-left: 0;
+  white-space: normal;
+}
+.el-button.pc-control > span { display: contents; }
+
+body.client-mode .el-button:where(:not(.pc-control)) {
   height: auto;
   min-height: 44px;
   padding: 0 16px;
@@ -636,9 +644,9 @@ body.client-mode .pc-date-option {
 }
 
 body.client-mode .pc-date-option b { font-weight: 600; }
-body.client-mode .pc-date-option span { font-size: var(--font-meta); color: var(--color-muted); line-height: 1.5; }
+body.client-mode .pc-date-option :where(.dt, .date-state) { font-size: var(--font-meta); color: var(--color-muted); line-height: 1.5; }
 body.client-mode .pc-date-option.on { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-primary); }
-body.client-mode .pc-date-option.on span { color: var(--color-on-primary); opacity: .82; }
+body.client-mode .pc-date-option.on :where(.dt, .date-state) { color: var(--color-on-primary); opacity: .82; }
 body.client-mode .pc-date-option:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 
 /* 提示和标签参与阅读；日期、编号由各组件保持辅助层级。 */
@@ -665,9 +673,6 @@ body.client-mode .el-button:is(.is-link, .is-text) { white-space: normal; height
   }
 }
 
-.pc-toast-host button { background: transparent; color: inherit; border: 0; cursor: pointer; padding: 6px; }
-.pc-toast-host button::before { content: '×'; font-size: 18px; }
-.pc-toast-host .el-message__content { line-height: 1.45; overflow-wrap: anywhere; }
-body:has(.pc-toast-host > div) > .el-message { top: auto !important; bottom: 80px; }
+.pc-toast { display: flex; align-items: center; gap: 8px; line-height: 1.45; overflow-wrap: anywhere; }
+.pc-toast .el-button { color: inherit; font-size: 18px; padding: 0 6px; }
 .pc-offline-bar { z-index: 3100; position: fixed; inset: 0 0 auto; padding: 6px; background: var(--color-ink); color: var(--color-canvas); text-align: center; }
-body:has(.pc-offline-bar) .pc-toast-host { top: 48px; }

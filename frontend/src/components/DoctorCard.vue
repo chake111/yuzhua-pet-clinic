@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
-import EntryIcon from '@/components/EntryIcon.vue'
+import { ArrowRight } from '@element-plus/icons-vue'
 import { PERIOD, text } from '@/utils/dict'
-import { money } from '@/utils/format'
+import { clinicAddress, money } from '@/utils/format'
 import StatusChip from '@/components/StatusChip.vue'
 import type { DoctorVo } from '@/api/types'
 import { clinics, distanceLabel } from '@/composables/nearby'
@@ -18,16 +18,9 @@ const props = withDefaults(defineProps<{
 
 const router = useRouter()
 const clinic = computed(() => clinics.value.find(c => c.id === props.doctor.clinicId))
-const avatarError = ref(false)
-watch(() => props.doctor?.avatar, () => { avatarError.value = false })
 const tags = computed(() => (props.doctor.specialty || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3))
 
-function starFill(index: number): number {
-  const val = Number(props.doctor.rating) || 0
-  if (val >= index) return 100
-  if (val <= index - 1) return 0
-  return Math.round((val - (index - 1)) * 100)
-}
+const rating = computed(() => Number(props.doctor.rating) || 0)
 
 function open(): void {
   void router.push(props.to || `/doctor/${props.doctor.id}`)
@@ -37,10 +30,7 @@ function open(): void {
 <template>
   <article class="doctor pc-card" @click="open">
     <div class="head">
-      <span class="el-avatar el-avatar--circle ava" style="--el-avatar-size: 52px">
-        <img v-if="doctor.avatar && !avatarError" :src="$imageUrl(doctor.avatar)" width="52" height="52" decoding="async" alt="" @error="avatarError = true" />
-        <template v-else>{{ doctor.name?.[0] }}</template>
-      </span>
+      <el-avatar :size="52" :src="$imageUrl(doctor.avatar)" class="ava" alt="">{{ doctor.name?.[0] }}</el-avatar>
       <div class="id">
         <div class="line1">
           <router-link class="name" :to="to || `/doctor/${doctor.id}`" @click.stop><b>{{ doctor.name }}</b></router-link>
@@ -58,34 +48,24 @@ function open(): void {
       </div>
     </div>
 
-    <p v-if="!online && clinic" class="pc-muted dep">{{ clinic.name }} · {{ clinic.address }} {{ distanceLabel(clinic) }}</p>
+    <p v-if="!online && clinic" class="pc-muted dep">{{ clinic.name }} · {{ clinicAddress(clinic.address) }} {{ distanceLabel(clinic) }}</p>
     <p v-if="tags.length" class="tags">
       <StatusChip v-for="t in tags" :key="t" tone="plain">{{ t }}</StatusChip>
     </p>
 
     <footer>
       <span v-if="doctor.reviewCount" class="rate">
-        <span class="el-rate el-rate--small is-disabled" role="img" :aria-label="`评分 ${Number(doctor.rating || 0).toFixed(1)}`">
-          <span v-for="i in 5" :key="i" class="el-rate__item">
-            <span class="el-rate__icon" :class="{ 'is-active': starFill(i) >= 100 }">
-              <EntryIcon name="StarFilled" />
-              <span v-if="starFill(i) > 0 && starFill(i) < 100" class="el-rate__decimal" :style="{ width: `${starFill(i)}%` }">
-                <EntryIcon name="StarFilled" />
-              </span>
-            </span>
-          </span>
+        <span role="img" :aria-label="`评分 ${rating.toFixed(1)}`">
+          <el-rate :model-value="rating" disabled size="small" aria-hidden="true" />
         </span>
-        <b>{{ Number(doctor.rating || 0).toFixed(1) }}</b>
+        <b>{{ rating.toFixed(1) }}</b>
         <span class="pc-muted">({{ doctor.reviewCount || 0 }} 条评价)</span>
       </span>
       <span v-else class="pc-muted">暂无评价</span>
       <span class="pc-muted">已接诊 {{ doctor.appointmentCount || 0 }} 次</span>
     </footer>
     <div class="action">
-      <span class="el-button is-plain" aria-hidden="true">
-        <span>查看医生</span>
-        <EntryIcon name="ArrowRight" />
-      </span>
+      <el-button plain tag="span" aria-hidden="true">查看医生<el-icon><ArrowRight /></el-icon></el-button>
     </div>
   </article>
 </template>
@@ -115,9 +95,11 @@ footer {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px;
 }
 .rate { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rate [role="img"] { display: flex; }
 .rate b { color: var(--color-ink); }
 .tags :deep(.chip) { height: auto; min-height: 24px; white-space: normal; overflow-wrap: anywhere; padding-block: 3px; }
 .action { margin-top: auto; padding-top: 12px; }
-.action .el-button { width: 100%; justify-content: space-between; color: var(--color-ink); }
+.action .el-button { width: 100%; color: var(--color-ink); }
+.action :deep(.el-button > span) { width: 100%; justify-content: space-between; }
 .name:hover { text-decoration: underline; text-underline-offset: 4px; }
 </style>

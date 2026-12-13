@@ -4,7 +4,7 @@ import LoadFailure from '@/components/LoadFailure.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppointmentChanges from './components/AppointmentChanges.vue'
-import EntryIcon from '@/components/EntryIcon.vue'
+import { ArrowRight, ChatDotRound, Search, Tickets } from '@element-plus/icons-vue'
 import type { HomeVo } from '@/api/types'
 import { doctors, homeData } from '@/api/user'
 import ClinicPicker from '@/components/ClinicPicker.vue'
@@ -20,7 +20,6 @@ const router = useRouter()
 const loader = createViewLoader(true)
 const loading = loader.loading
 const failed = loader.failed
-const searchInput = ref<HTMLInputElement>()
 const keyword = ref('')
 const showAllDepartments = ref(false)
 const data = reactive<HomeVo>({ departments: [], doctors: [], notices: [] })
@@ -78,11 +77,6 @@ function submitSearch(): void {
   void router.push({ path: '/doctors', query: kw ? { keyword: kw } : {} })
 }
 
-function clearKeyword(): void {
-  keyword.value = ''
-  searchInput.value?.focus()
-}
-
 onMounted(() => {
   void loadWithSavedScroll(() => load(true))
 })
@@ -93,64 +87,36 @@ onMounted(() => {
     <LoadFailure v-if="failed" @retry="load(false)" />
     <AppointmentChanges />
     <section class="hero">
-      <h1>为爱宠，找到合适的医生</h1>
+      <div class="hero-heading">
+        <h1>为爱宠，找到合适的医生</h1>
+        <ClinicPicker />
+      </div>
       <search>
-        <form class="el-input el-input--large el-input-group el-input-group--append" @submit.prevent="submitSearch">
-          <div class="el-input__wrapper">
-            <span class="el-input__prefix">
-              <span class="el-input__prefix-inner">
-                <EntryIcon name="Search" />
-              </span>
-            </span>
-            <input
-              ref="searchInput" v-model="keyword"
-              class="el-input__inner"
-              type="search"
-              name="q"
-              enterkeyhint="search"
-              autocorrect="off"
-              spellcheck="false"
-              placeholder="医生姓名或擅长领域"
-              aria-label="搜索医生"
-            />
-            <span v-if="keyword" class="el-input__suffix">
-              <span class="el-input__suffix-inner">
-                <button
-                  type="button"
-                  class="el-input__icon el-input__clear"
-                  aria-label="清空搜索"
-                  @mousedown.prevent
-                  @click="clearKeyword"
-                >
-                  <EntryIcon name="CircleClose" />
-                </button>
-              </span>
-            </span>
-          </div>
-          <div class="el-input-group__append">
-            <button type="submit" class="el-button">
-              <EntryIcon name="Search" />
-              <span>搜索</span>
-            </button>
-          </div>
+        <form @submit.prevent="submitSearch">
+          <el-input v-model="keyword" size="large" type="search" name="q" enterkeyhint="search"
+                    autocorrect="off" spellcheck="false" placeholder="医生姓名或擅长领域"
+                    aria-label="搜索医生" :prefix-icon="Search" clearable>
+            <template #append>
+              <el-button native-type="submit" :icon="Search">搜索</el-button>
+            </template>
+          </el-input>
         </form>
       </search>
     </section>
-    <ClinicPicker />
 
     <h2 class="pc-section-title">
       就诊科室
-      <button v-if="data.departments.length > 6" type="button" class="el-button is-link more"
+      <el-button v-if="data.departments.length > 6" link class="more"
               :aria-expanded="showAllDepartments" aria-controls="home-departments"
               @click="showAllDepartments = !showAllDepartments">
-        <span>{{ showAllDepartments ? '收起科室' : '全部科室' }}</span>
-      </button>
+        {{ showAllDepartments ? '收起科室' : '全部科室' }}
+      </el-button>
     </h2>
     <div id="home-departments" class="depts" :aria-busy="loading">
       <template v-if="loading && !data.departments.length">
         <div v-for="i in 6" :key="`ds-${i}`" class="dept sk-dept" aria-hidden="true">
-          <span class="sk sk-ico" />
-          <span class="sk sk-nm" />
+          <el-skeleton-item class="sk sk-ico" />
+          <el-skeleton-item class="sk sk-nm" />
         </div>
       </template>
       <router-link
@@ -166,13 +132,15 @@ onMounted(() => {
     <div v-if="!failed && !loading && !data.departments.length" class="pc-empty">暂无就诊科室</div>
 
     <div class="quick">
-      <router-link to="/me/orders"><EntryIcon name="Tickets" /><span>我的预约</span><EntryIcon name="ArrowRight" class="arrow" /></router-link>
-      <router-link to="/consult"><EntryIcon name="ChatDotRound" /><span>在线问诊</span><EntryIcon name="ArrowRight" class="arrow" /></router-link>
+      <router-link to="/me/orders"><el-icon><Tickets /></el-icon><span>我的预约</span><el-icon class="arrow"><ArrowRight /></el-icon></router-link>
+      <router-link to="/consult"><el-icon><ChatDotRound /></el-icon><span>在线问诊</span><el-icon class="arrow"><ArrowRight /></el-icon></router-link>
     </div>
 
     <h2 class="pc-section-title">
       推荐医生
-      <router-link to="/doctors" class="el-link more">查看全部 →</router-link>
+      <router-link to="/doctors" custom v-slot="{ href, navigate }">
+        <el-link class="more" :href="href" @click="navigate">查看全部 →</el-link>
+      </router-link>
     </h2>
     <div class="doctors" :aria-busy="loading || recommending">
       <DoctorCardSkeleton v-if="(loading || recommending) && !recommended.length" single-column />
@@ -182,13 +150,15 @@ onMounted(() => {
 
     <h2 class="pc-section-title">
       公告与养宠科普
-      <router-link to="/notices" class="el-link more">更多 →</router-link>
+      <router-link to="/notices" custom v-slot="{ href, navigate }">
+        <el-link class="more" :href="href" @click="navigate">更多 →</el-link>
+      </router-link>
     </h2>
     <div class="notices pc-card" :aria-busy="loading">
       <template v-if="loading && !data.notices.length">
         <div v-for="i in 3" :key="`nt-${i}`" class="notice sk-notice" aria-hidden="true">
-          <span class="sk sk-line sk-w-75" />
-          <span class="sk sk-line sk-w-35" />
+          <el-skeleton-item class="sk sk-line sk-w-75" />
+          <el-skeleton-item class="sk sk-line sk-w-35" />
         </div>
       </template>
       <router-link v-for="n in data.notices" :key="n.id" :to="`/notice/${n.id}`" class="notice">
@@ -210,7 +180,8 @@ onMounted(() => {
 /* A 方向：搜索、科室和医生沿同一阅读轴展开。 */
 .home { padding: 20px var(--page-margin) 32px; }
 .hero { color: var(--color-ink); animation: home-enter .3s var(--ease); }
-.hero h1 { margin: 0 0 16px; font-size: 23px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.hero-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 10px; }
+.hero h1 { flex: none; margin: 0; font-size: 23px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
 .hero :deep(.el-input__wrapper) { min-height: 48px; border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .hero :deep(.el-input-group__append) { padding-inline: 16px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .hero :deep(.el-input-group__append .el-button) { transition: transform .15s var(--ease); }
@@ -236,7 +207,7 @@ onMounted(() => {
   .hero { animation: none; }
   .dept, .quick a, .hero :deep(.el-input-group__append .el-button) { transition: none; }
 }
-@media (max-width: 359px) { .home { padding-inline: 16px; } .hero h1 { font-size: 21px; } }
+@media (max-width: 389px) { .hero h1 { font-size: clamp(18px, 5.6vw, 21px); } }
 .more { margin-left: auto; font-size: var(--font-label); font-weight: 400; }
 .doctors { display: grid; gap: 12px; }
 
