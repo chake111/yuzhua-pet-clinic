@@ -70,8 +70,10 @@ public abstract class MySqlITSupport {
     protected static final String SEED_PASSWORD_HASH =
             "$2a$10$0yzLXUNo8OV8t9fBdTlYFumqcM4IBAsInS.neeSzPwQvEtLKjvIGm";
 
-    /** schema 里的全部 13 张表；外键检查关闭后按任意顺序清空 */
+    /** 每轮需要重置的业务表；外键检查关闭后按任意顺序清空 */
     private static final String[] ALL_TABLES = {
+            "appointment_action_log", "payment_order", "refund_order", "outbox_event", "mq_consumed_event",
+            "dead_letter_event", "file_object", "clinical_access_log", "clinical_access_grant", "consult_referral",
             "appointment", "consult_message", "consult_session", "medical_record",
             "doctor_review", "notice", "doctor_schedule", "doctor",
             "admin_user", "sys_user", "pet", "department", "scheduler_lease"
@@ -87,6 +89,7 @@ public abstract class MySqlITSupport {
             .withUsername("test")
             .withPassword("test")
             .withUrlParam("serverTimezone", "Asia/Shanghai")
+            .withUrlParam("forceConnectionTimeZoneToSession", "true")
             .withUrlParam("useSSL", "false")
             .withUrlParam("allowPublicKeyRetrieval", "true")
             .withUrlParam("rewriteBatchedStatements", "true");

@@ -7,6 +7,9 @@ import org.apache.ibatis.annotations.Select;
 import org.jspecify.annotations.Nullable;
 
 public interface DoctorMapper extends BaseMapper<Doctor> {
+    @Select("SELECT id FROM clinic WHERE status=1 AND id=#{id} FOR UPDATE")
+    @Nullable Long activeClinic(@Param("id") long id);
+
 
     /** 删除与评分重算在调用方事务内共用此行锁。医生不存在或已删除时返回 null。 */
     @Select("SELECT * FROM doctor WHERE id = #{doctorId} AND deleted = 0 FOR UPDATE")
