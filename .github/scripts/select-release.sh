@@ -40,11 +40,13 @@ jq -e --arg commit "$commit" --arg run "$run_id" --arg attempt "$attempt" '
     .commit == $commit and .run_id == $run and .run_attempt == $attempt
     and (.backend | test("^sha256:[a-f0-9]{64}$"))
     and (.web | test("^sha256:[a-f0-9]{64}$"))
+    and (.gateway == null or (.gateway | test("^sha256:[a-f0-9]{64}$")))
 ' "$destination/release.json" >/dev/null
 
 {
     printf 'commit=%s\n' "$commit"
     jq -r '"backend=" + .backend + "\nweb=" + .web' "$destination/release.json"
+    jq -r 'select(.gateway) | "gateway=" + .gateway' "$destination/release.json"
 } >> "$GITHUB_OUTPUT"
 {
     printf '### 发布镜像\n\n'

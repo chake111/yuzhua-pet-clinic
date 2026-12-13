@@ -1,7 +1,13 @@
 {
   "schemaVersion": 1,
+  "requiredDatabaseVersion": 5,
   "paths": [
     "compose.yaml",
+    "compose.v5.yaml",
+    "compose.v5-ha.yaml",
+    "compose.v5-budget.yaml",
+    "deploy/v5",
+    "sql/migrations",
     "sql/01_schema.sql",
     "sql/02_data.sql",
     "deploy/observability"
