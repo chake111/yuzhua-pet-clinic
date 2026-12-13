@@ -98,7 +98,7 @@ async function load(): Promise<void> {
   if (res === undefined) return
   const [d] = res
   doctor.value = d
-  draft.start()
+  await draft.start()
   if (!myPets.value.some(p => p.id === form.petId)) form.petId = null
   if (d && d.status !== 1) ElMessage.warning('该医生目前停诊，暂时无法发起图文问诊')
 }

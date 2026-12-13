@@ -90,7 +90,7 @@ async function load(): Promise<void> {
   recordId.value = record?.id
   saved.value = Boolean(record)
   baseline.value = snapshot()
-  if (canRecord.value) draft.start()
+  if (canRecord.value) await draft.start()
 }
 
 async function doCheckIn(): Promise<void> {
@@ -109,7 +109,7 @@ async function doAccept(): Promise<void> {
   try {
     await accept(id.value)
     order.value.status = 1
-    draft.start()
+    await draft.start()
     ElMessage.success('已开始接诊')
   } catch {
     // 原因: 请求层已提示失败原因，保留当前表单内容以便重试
