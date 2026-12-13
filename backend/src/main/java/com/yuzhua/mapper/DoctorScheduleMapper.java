@@ -15,7 +15,8 @@ public interface DoctorScheduleMapper extends BaseMapper<DoctorSchedule> {
      */
     @Update("UPDATE doctor_schedule SET remain_num = remain_num - 1, "
             + "last_queue_no = last_queue_no + 1 "
-            + "WHERE id = #{id} AND status = 1 AND remain_num > 0")
+            + "WHERE id = #{id} AND status = 1 AND remain_num > 0 AND clinic_cancelled_at IS NULL "
+            + "AND NOW() < COALESCE(booking_cutoff, TIMESTAMP(work_date, end_time) - INTERVAL 60 MINUTE)")
     int tryOccupy(@Param("id") Long id);
 
     /**

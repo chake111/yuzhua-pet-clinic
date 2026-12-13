@@ -20,6 +20,12 @@ public class DoctorSchedule {
 
     @TableId(type = IdType.AUTO)
     private @Nullable Long id;
+    private @Nullable Long workspaceId;
+    private @Nullable Long clinicId;
+    private @Nullable LocalDateTime bookingCutoff;
+    private @Nullable LocalDateTime checkinOpenAt;
+    private @Nullable LocalDateTime checkinDeadline;
+    private @Nullable LocalDateTime clinicCancelledAt;
 
     private @Nullable Long doctorId;
     private @Nullable LocalDate workDate;

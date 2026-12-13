@@ -25,6 +25,20 @@ public class Appointment {
 
     @TableId(type = IdType.AUTO)
     private @Nullable Long id;
+    private @Nullable Long workspaceId;
+    private @Nullable Long clinicId;
+    private @Nullable LocalDateTime bookingCutoff;
+    private @Nullable LocalDateTime checkinOpenAt;
+    private @Nullable LocalDateTime checkinDeadline;
+    private @Nullable LocalDateTime checkedInAt;
+    private @Nullable LocalDateTime expiresAt;
+    private @Nullable String paymentState;
+    private @Nullable String refundStatus;
+    private @Nullable String settledPayNo;
+    private @Nullable Long serviceItemId;
+    private @Nullable String conditionVersion;
+    private @Nullable String addressSnapshot;
+    private @Nullable String petNameSnapshot;
 
     private @Nullable String orderNo;
 

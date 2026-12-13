@@ -1,5 +1,5 @@
 -- =====================================================================
---  愈爪|宠物医院预约与在线问诊平台 (单家宠物医院自用版)  yuzhua
+--  愈爪|宠物医院预约与在线问诊平台 (V5 新库与本地测试专用，执行时重建数据库)  yuzhua
 --  01 建表脚本   MySQL 8.0 / InnoDB / utf8mb4
 --  执行: mysql -u root -p < 01_schema.sql
 --
@@ -210,7 +210,7 @@ CREATE TABLE `appointment` (
   `finish_time`      DATETIME               DEFAULT NULL   COMMENT '完成时间',
   `cancel_reason`    VARCHAR(255)           DEFAULT NULL   COMMENT '取消原因',
   `cancel_time`      DATETIME               DEFAULT NULL   COMMENT '取消时间',
-  `cancel_by`        VARCHAR(20)            DEFAULT NULL   COMMENT '取消方 USER/DOCTOR/ADMIN/SYSTEM',
+  `cancel_by`        VARCHAR(20)            DEFAULT NULL   COMMENT '取消方 USER/DOCTOR/ADMIN/CLINIC/SYSTEM',
   `is_reviewed`      TINYINT       NOT NULL DEFAULT 0      COMMENT '是否已评价 0否 1是',
   `create_time`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -381,3 +381,212 @@ CREATE TABLE `scheduler_lease` (
   `locked_at`    DATETIME(3)  NOT NULL COMMENT '获得或续租时刻（数据库时钟）',
   PRIMARY KEY (`name`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务多实例租约';
+
+-- V5 generated migrations
+-- Existing rows belong to the original site. Run once, before V5 B/C/D, with writes paused.
+CREATE TABLE demo_workspace (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ key_hash BINARY(32) UNIQUE,
+ state VARCHAR(16) NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ last_active_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ expires_at DATETIME NOT NULL,
+ INDEX idx_demo_reap(state,expires_at,last_active_at)
+);
+INSERT INTO demo_workspace(id,state,expires_at) VALUES(1,'LEGACY','9999-12-31');
+CREATE TABLE clinic (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, workspace_id BIGINT NOT NULL,
+ name VARCHAR(64) NOT NULL, area VARCHAR(48) NOT NULL, address VARCHAR(180) NOT NULL,
+ latitude DECIMAL(9,6) NOT NULL, longitude DECIMAL(9,6) NOT NULL, phone VARCHAR(24) NOT NULL,
+ status TINYINT NOT NULL DEFAULT 1, UNIQUE KEY uk_clinic(workspace_id,name)
+);
+CREATE TABLE service_item (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, workspace_id BIGINT NOT NULL, name VARCHAR(48) NOT NULL,
+ status TINYINT NOT NULL DEFAULT 1, UNIQUE KEY uk_item(workspace_id,name)
+);
+CREATE TABLE clinic_service_item (
+ workspace_id BIGINT NOT NULL, clinic_id BIGINT NOT NULL, service_item_id BIGINT NOT NULL,
+ PRIMARY KEY(workspace_id,clinic_id,service_item_id)
+);
+INSERT INTO clinic VALUES(1,1,'旗舰总院','中心区','示例地址 · 中心路 1 号',31.2304,121.4737,'演示专用',1);
+INSERT INTO service_item(workspace_id,name) VALUES(1,'基础门诊'),(1,'影像检查'),(1,'检验'),(1,'疫苗');
+INSERT INTO clinic_service_item SELECT 1,1,id FROM service_item WHERE workspace_id=1;
+
+ALTER TABLE sys_user ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,id);
+ALTER TABLE pet ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,id);
+ALTER TABLE department ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,id);
+ALTER TABLE doctor ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE admin_user ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NULL, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE doctor_schedule ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE appointment ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE consult_session ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE consult_message ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,id);
+ALTER TABLE medical_record ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE doctor_review ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE notice ADD workspace_id BIGINT NOT NULL DEFAULT 1, ADD clinic_id BIGINT NOT NULL DEFAULT 1, ADD INDEX idx_scope(workspace_id,clinic_id,id);
+ALTER TABLE sys_user DROP INDEX uk_username, DROP INDEX uk_active_phone,
+  ADD UNIQUE KEY uk_username(workspace_id, username), ADD UNIQUE KEY uk_active_phone(workspace_id,active_phone);
+ALTER TABLE admin_user DROP INDEX uk_username, ADD UNIQUE KEY uk_username(workspace_id,username);
+UPDATE admin_user SET clinic_id=1 WHERE doctor_id IS NOT NULL;
+ALTER TABLE department DROP INDEX uk_code, ADD UNIQUE KEY uk_code(workspace_id,code);
+ALTER TABLE appointment ADD pet_name_snapshot VARCHAR(50), ADD address_snapshot VARCHAR(180),
+ ADD condition_version VARCHAR(64), ADD INDEX idx_pet_visit(workspace_id,pet_id,appointment_date,status);
+UPDATE appointment a JOIN pet p ON p.id=a.pet_id SET a.pet_name_snapshot=p.name;
+UPDATE appointment a JOIN clinic c ON c.id=a.clinic_id AND c.workspace_id=a.workspace_id
+SET a.address_snapshot=c.address;
+ALTER TABLE consult_session ADD INDEX idx_pet_chat(workspace_id,pet_id,status);
+
+CREATE TABLE clinical_access_grant (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, workspace_id BIGINT NOT NULL, clinic_id BIGINT NOT NULL,
+ user_id BIGINT NOT NULL, pet_id BIGINT NOT NULL, doctor_id BIGINT NOT NULL,
+ appointment_id BIGINT, consult_session_id BIGINT,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, revoked_at DATETIME,
+ UNIQUE KEY uk_grant_visit(appointment_id), UNIQUE KEY uk_grant_chat(consult_session_id),
+ INDEX idx_grants(workspace_id,user_id,pet_id),
+ CHECK ((appointment_id IS NULL) <> (consult_session_id IS NULL))
+);
+CREATE TABLE clinical_access_log (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, workspace_id BIGINT NOT NULL, grant_id BIGINT NOT NULL,
+ doctor_id BIGINT NOT NULL, pet_id BIGINT NOT NULL, accessed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_grant_log(workspace_id,grant_id)
+);
+ALTER TABLE medical_record ADD pet_name_snapshot VARCHAR(50);
+UPDATE medical_record r JOIN appointment a ON a.id=r.appointment_id SET r.pet_name_snapshot=a.pet_name_snapshot;
+
+-- 在 V5 空间与院区迁移后执行一次。支付与报到时间沿用业务库 Asia/Shanghai 时区。
+ALTER TABLE doctor_schedule
+    ADD booking_cutoff DATETIME NULL,
+    ADD checkin_open_at DATETIME NULL,
+    ADD checkin_deadline DATETIME NULL,
+    ADD clinic_cancelled_at DATETIME NULL;
+UPDATE doctor_schedule SET booking_cutoff = TIMESTAMP(work_date,end_time) - INTERVAL 60 MINUTE,
+    checkin_open_at = TIMESTAMP(work_date,start_time) - INTERVAL 30 MINUTE,
+    checkin_deadline = TIMESTAMP(work_date,end_time) - INTERVAL 20 MINUTE;
+
+ALTER TABLE appointment
+    ADD service_item_id BIGINT NULL,
+    ADD booking_cutoff DATETIME NULL,
+    ADD checkin_open_at DATETIME NULL,
+    ADD checkin_deadline DATETIME NULL,
+    ADD checked_in_at DATETIME NULL,
+    ADD expires_at DATETIME NULL,
+    ADD payment_state VARCHAR(20) NULL,
+    ADD settled_pay_no VARCHAR(48) NULL,
+    ADD refund_status VARCHAR(20) NULL,
+    ADD KEY idx_expiration (status,pay_status,deleted,expires_at);
+UPDATE appointment SET booking_cutoff = TIMESTAMP(appointment_date,end_time) - INTERVAL 60 MINUTE,
+    checkin_open_at = TIMESTAMP(appointment_date,start_time) - INTERVAL 30 MINUTE,
+    checkin_deadline = TIMESTAMP(appointment_date,end_time) - INTERVAL 20 MINUTE,
+    expires_at = create_time + INTERVAL 30 MINUTE,
+    pay_type = IF(pay_status IN (1,2), 'LEGACY_MOCK', pay_type),
+    payment_state = CASE WHEN pay_status IN (1,2) THEN 'LEGACY_MOCK'
+                         WHEN status=0 THEN 'UNPAID' ELSE 'CLOSED' END,
+    refund_status = IF(pay_status = 2, 'LEGACY_MOCK', NULL);
+
+CREATE TABLE payment_order (
+    pay_no VARCHAR(48) NOT NULL PRIMARY KEY,
+    workspace_id BIGINT NOT NULL DEFAULT 1, clinic_id BIGINT NULL,
+    appointment_id BIGINT NOT NULL, user_id BIGINT NOT NULL,
+    amount DECIMAL(12,2) NOT NULL, channel VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL, channel_trade_no VARCHAR(96) NULL,
+    expires_at DATETIME NOT NULL, paid_at DATETIME(3) NULL,
+    checkout_url VARCHAR(1024) NULL, next_check_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_attempt(workspace_id,appointment_id,channel),
+    UNIQUE KEY uk_channel_trade(channel,channel_trade_no),
+    KEY idx_check(next_check_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE refund_order (
+    refund_no VARCHAR(48) NOT NULL PRIMARY KEY,
+    workspace_id BIGINT NOT NULL DEFAULT 1, clinic_id BIGINT NULL,
+    pay_no VARCHAR(48) NOT NULL, appointment_id BIGINT NOT NULL,
+    amount DECIMAL(12,2) NOT NULL, status VARCHAR(20) NOT NULL,
+    reason VARCHAR(255) NOT NULL, attempts INT NOT NULL DEFAULT 0,
+    next_check_at DATETIME NULL, completed_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_refund_payment(pay_no), KEY idx_check(next_check_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE appointment_action_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    workspace_id BIGINT NOT NULL DEFAULT 1, clinic_id BIGINT NULL,
+    appointment_id BIGINT NOT NULL, actor_id BIGINT NULL, action_name VARCHAR(48) NOT NULL,
+    reason VARCHAR(255) NULL, refund_no VARCHAR(48) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_appointment(workspace_id,appointment_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE outbox_event (
+    event_id VARCHAR(80) PRIMARY KEY,
+    workspace_id BIGINT NOT NULL DEFAULT 1, clinic_id BIGINT NULL,
+    event_type VARCHAR(32) NOT NULL, aggregate_no VARCHAR(48) NOT NULL,
+    ready_at DATETIME(3) NOT NULL, sent_at DATETIME NULL, attempts INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ready(sent_at,ready_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE mq_consumed_event (
+    event_id VARCHAR(80) PRIMARY KEY,
+    workspace_id BIGINT NOT NULL DEFAULT 1, clinic_id BIGINT NULL,
+    consumed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE dead_letter_event (
+    event_id VARCHAR(80) PRIMARY KEY,
+    workspace_id BIGINT NOT NULL DEFAULT 1, clinic_id BIGINT NULL,
+    reason VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 在 V5 工作空间、院区和服务项目迁移之后执行。
+ALTER TABLE consult_message
+  ADD COLUMN client_message_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  ADD COLUMN service_item_id BIGINT NULL,
+  ADD UNIQUE KEY uk_consult_sender_message (workspace_id, session_id, sender_role, sender_id, client_message_id);
+
+-- 以建议消息 ID 作为转诊 ID。预约取消后可重新绑定，撤销仅作用于当前绑定。
+CREATE TABLE consult_referral (
+  id BIGINT NOT NULL COMMENT '到院建议消息 ID',
+  workspace_id BIGINT NOT NULL DEFAULT 1,
+  clinic_id BIGINT NOT NULL COMMENT '来源问诊院区',
+  session_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  pet_id BIGINT NOT NULL,
+  service_item_id BIGINT NOT NULL,
+  appointment_id BIGINT NULL,
+  target_clinic_id BIGINT NULL,
+  share_summary TINYINT NOT NULL DEFAULT 0,
+  revoked_at DATETIME NULL,
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_consult_referral_booking (workspace_id, appointment_id),
+  KEY idx_consult_referral_owner (workspace_id, user_id, pet_id),
+  KEY idx_consult_referral_session (workspace_id, clinic_id, session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS file_object (
+    id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    workspace_id BIGINT NOT NULL DEFAULT 1,
+    clinic_id BIGINT NULL,
+    owner_type VARCHAR(12) NOT NULL,
+    owner_id BIGINT NOT NULL,
+    purpose VARCHAR(16) NOT NULL,
+    target_id BIGINT NULL,
+    size_bytes INT NOT NULL,
+    content_type VARCHAR(24) NOT NULL,
+    sha256 CHAR(64) CHARACTER SET ascii NOT NULL,
+    source_etag VARCHAR(128) NULL,
+    protected_etag VARCHAR(128) NULL,
+    state VARCHAR(12) NOT NULL DEFAULT 'PENDING',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    verified_at DATETIME(3) NULL,
+    bound_at DATETIME(3) NULL,
+    temporary_deleted_at DATETIME(3) NULL,
+    PRIMARY KEY (id),
+    KEY idx_files_cleanup (state, created_at),
+    KEY idx_files_tmp (temporary_deleted_at, created_at),
+    KEY idx_files_business (workspace_id, purpose, target_id),
+    CONSTRAINT chk_file_state CHECK (state IN ('PENDING','VERIFIED','BOUND')),
+    CONSTRAINT chk_file_size CHECK (size_bytes BETWEEN 1 AND 5242880)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
