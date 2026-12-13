@@ -14,35 +14,34 @@ withDefaults(
 </script>
 
 <template>
-  <div class="el-empty empty-state" :class="{ 'empty-state--compact': size === 'compact' }">
-    <div class="empty-state__scene" aria-hidden="true">
-      <span class="empty-state__ground" />
-      <div class="empty-state__slot">
-        <span class="empty-state__bar empty-state__bar--lead" />
-        <span class="empty-state__bar empty-state__bar--full" />
-        <span class="empty-state__bar empty-state__bar--short" />
+  <el-empty class="empty-state" :class="{ 'empty-state--compact': size === 'compact' }">
+    <template #image>
+      <div class="empty-state__scene" aria-hidden="true">
+        <span class="empty-state__ground" />
+        <div class="empty-state__slot">
+          <span class="empty-state__bar empty-state__bar--lead" />
+          <span class="empty-state__bar empty-state__bar--full" />
+          <span class="empty-state__bar empty-state__bar--short" />
+        </div>
+        <img
+          class="empty-state__dog"
+          :src="emptyDog"
+          width="206"
+          height="320"
+          alt=""
+          decoding="async"
+        />
       </div>
-      <img
-        class="empty-state__dog"
-        :src="emptyDog"
-        width="206"
-        height="320"
-        alt=""
-        decoding="async"
-      />
-    </div>
-    <div class="el-empty__description">
-      <slot name="description"><p>{{ description }}</p></slot>
-    </div>
-    <div v-if="$slots.default" class="el-empty__bottom">
-      <slot />
-    </div>
-  </div>
+    </template>
+    <template #description><slot name="description"><p>{{ description }}</p></slot></template>
+    <template v-if="$slots.default" #default><slot /></template>
+  </el-empty>
 </template>
 
 <style scoped>
 .empty-state {
   --empty-size: 112px;
+  --el-empty-image-width: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,30 +126,30 @@ withDefaults(
   width: 50%;
 }
 
-.el-empty__description {
+:deep(.el-empty__description) {
   margin-top: 14px;
 }
 
-.empty-state--compact .el-empty__description {
+.empty-state--compact :deep(.el-empty__description) {
   margin-top: 10px;
 }
 
-:where(.empty-state) .el-empty__description p {
+:where(.empty-state) :deep(.el-empty__description) p {
   margin: 0;
   font-size: 14px;
   line-height: 1.6;
   color: var(--color-muted);
 }
 
-:where(.empty-state--compact) .el-empty__description p {
+:where(.empty-state--compact) :deep(.el-empty__description) p {
   font-size: 13px;
 }
 
-.el-empty__bottom {
+:deep(.el-empty__bottom) {
   margin-top: 14px;
 }
 
-.empty-state--compact .el-empty__bottom {
+.empty-state--compact :deep(.el-empty__bottom) {
   margin-top: 10px;
 }
 </style>
