@@ -211,7 +211,15 @@ try {
   await page.getByRole('button', { name: '重新定位' }).click()
   await page.evaluate(() => window.denied({ code: 1 }))
   await page.getByText(/网站设置/).waitFor()
-  await page.getByRole('button', { name: '模拟位置' }).click()
+  const simulate = page.getByRole('button', { name: '模拟位置' })
+  assert.equal(await simulate.count(), 0, '医院模式不展示模拟定位入口')
+
+  // 本次刷新进入访客模式，后续页面继续验证默认的医院模式。
+  await page.route('**/api/demo/workspaces', route => route.fulfill({
+    json: { code: 200, data: { enabled: true, id: 2 } }
+  }), { times: 1 })
+  await page.reload()
+  await simulate.click()
   await page.getByText(/使用模拟位置/).waitFor()
 
   await page.goto(base + '/doctors?serviceMode=ONLINE')
