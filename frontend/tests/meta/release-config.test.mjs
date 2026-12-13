@@ -33,7 +33,9 @@ test('Web build publishes precompressed dist and accepts HTTP 1.0 gzip upstream'
   assert.match(nginx, /\bgzip_proxied\s+any;/)
   assert.match(JSON.parse(read('frontend/package.json')).scripts.build, /vite\.js build && node tools\/postbuild-assets\.mjs/)
   const docker = read('deploy/web/Dockerfile').replace(/^\s*#.*$/gm, '')
-  assert.match(docker, /^ARG VITE_DEMO_PASSWORD=""\s+ENV VITE_DEMO_PASSWORD=\$VITE_DEMO_PASSWORD\s+[^]*?^RUN npm run build\s+FROM nginx:/m)
+  assert.doesNotMatch(docker, /VITE_DEMO_PASSWORD/)
+  assert.doesNotMatch(read('docker-bake.hcl'), /VITE_DEMO_PASSWORD/)
+  assert.doesNotMatch(read('.github/workflows/deploy.yml'), /VITE_DEMO_PASSWORD/)
   assert.match(docker, /^COPY --from=build \/src\/frontend\/dist \/usr\/share\/nginx\/html\s*$/m)
 })
 
@@ -41,7 +43,10 @@ test('Compose accepts both image overrides and retains local build defaults', ()
   const { backend, web } = parse(read('compose.yaml')).services
   assert.equal(backend.image, '${YUZHUA_BACKEND_IMAGE:-yuzhua-backend:local}')
   assert.equal(web.image, '${YUZHUA_WEB_IMAGE:-yuzhua-web:local}')
-  assert.equal(web.build.args.VITE_DEMO_PASSWORD, '${YUZHUA_DEMO_PASSWORD:-123456}')
+  assert.equal(web.build.args?.VITE_DEMO_PASSWORD, undefined)
+  const env = parse(read('compose.infrastructure.yaml')).services.backend.environment
+  assert.equal(env.YUZHUA_DEMO_ENABLED, '${YUZHUA_DEMO_ENABLED:-false}')
+  assert.equal(env.YUZHUA_PAYMENT_CHANNEL, '${YUZHUA_PAYMENT_CHANNEL:-AUTO}')
 })
 
 test('PR validation remains read-only and summarizes the control plane on failure', () => {

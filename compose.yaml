@@ -68,8 +68,6 @@ services:
     build:
       context: .
       dockerfile: deploy/web/Dockerfile
-      args:
-        VITE_DEMO_PASSWORD: ${YUZHUA_DEMO_PASSWORD:-123456}
     image: ${YUZHUA_WEB_IMAGE:-yuzhua-web:local}
     restart: unless-stopped
     ports:

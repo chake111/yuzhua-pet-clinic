@@ -1,0 +1,121 @@
+"""Verify upgrade evidence checks and first activation with an isolated fake compose process."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("gate", ROOT / "deploy/upgrade/gate.py")
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+SHA = "a" * 40
+
+
+class GateTest(unittest.TestCase):
+    def setUp(self):
+        self.expected = {"commit": SHA, "images": {"db": "mysql@sha256:" + "a" * 64}}
+        self.proof = {"candidate": self.expected, "elapsed": 7200, "samples": 121, "maxGapSeconds": 65,
+                      "cpuCount": 2, "memoryBytes": 2 * 1024**3}
+
+    def test_evidence_is_bound_to_candidate_duration_and_sample_continuity(self):
+        gate.verify(self.proof, self.expected)
+        for change in ({"elapsed": 7199}, {"samples": 1}, {"maxGapSeconds": 121}, {"cpuCount": 4},
+                       {"candidate": {**self.expected, "images": {}}}, {"candidate": {"commit": "b" * 40}}):
+            with self.assertRaises(SystemExit):
+                gate.verify({**self.proof, **change}, self.expected)
+
+    def test_two_hours_must_fit_the_sample_count_and_largest_interval(self):
+        gate.verify({**self.proof, "samples": 61, "maxGapSeconds": 120}, self.expected)
+        for change in ({"samples": 2}, {"samples": 60, "maxGapSeconds": 120},
+                       {"samples": 242}, {"samples": 121.5}, {"maxGapSeconds": 0}):
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                gate.verify({**self.proof, **change}, self.expected)
+
+    def test_measurement_begins_when_all_services_first_pass(self):
+        clock = [0]
+
+        def inspect(*_):
+            clock[0] += 10
+            return {"db": "one"}
+
+        def sleep(seconds):
+            clock[0] += seconds
+
+        with patch.object(gate, "output", return_value="4 4294967296"), \
+                patch.object(gate, "sample", side_effect=inspect), \
+                patch.object(gate.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(gate.time, "sleep", side_effect=sleep):
+            proof = gate.record(self.expected)
+        self.assertEqual(proof["elapsed"], 7200)
+        self.assertEqual(proof["samples"], 181)
+        self.assertEqual(proof["maxGapSeconds"], 40)
+        gate.verify(proof, self.expected)
+
+    def test_live_checks_reject_oom_restart_unhealthy_image_drift_and_budget_drift(self):
+        info = {"State": {"Running": True, "OOMKilled": False, "Health": {"Status": "healthy"}},
+                "RestartCount": 0, "Image": SHA, "HostConfig": {"Memory": 420 * 1024 * 1024}}
+        with patch.object(gate, "output", side_effect=["one", json.dumps([info]), SHA]):
+            self.assertEqual(gate.sample(self.expected["images"]), {"db": "one"})
+        for change in ({"State": {**info["State"], "OOMKilled": True}}, {"RestartCount": 1},
+                       {"State": {**info["State"], "Health": {"Status": "unhealthy"}}},
+                       {"HostConfig": {"Memory": 123}}, {"Image": "wrong"}):
+            with patch.object(gate, "output", side_effect=["one", json.dumps([{**info, **change}]), SHA]):
+                with self.assertRaises(SystemExit):
+                    gate.sample(self.expected["images"])
+
+    def test_missing_seal_or_backup_never_executes_mutations(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            state = folder / ".release-snapshots"
+            state.mkdir()
+            docker = folder / "docker"
+            docker.write_text('#!/bin/sh\necho "$@" >> actions\ncase "$*" in *--skip-column-names*) echo "$SEEDED";; esac\n')
+            (folder / ".env").write_text("YUZHUA_DEMO_ENABLED=false\n")
+            docker.chmod(0o700)
+            gate_script = folder / "deploy/upgrade/gate.py"
+            gate_script.parent.mkdir(parents=True)
+            gate_script.write_text("")
+            migrations = folder / "sql/migrations"
+            migrations.mkdir(parents=True)
+            scripts = sorted((ROOT / "sql/migrations").glob("20261212_0[1-4]_add_*.sql"))
+            for number, script in enumerate(scripts, 1):
+                (migrations / script.name).write_text(f"SELECT {number};")
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+            cmd = ["bash", str(ROOT / "deploy/upgrade/activate.sh"), SHA, "4"]
+
+            def execute():
+                return subprocess.run(cmd, cwd=folder, env=env, capture_output=True, timeout=10)
+
+            self.assertNotEqual(execute().returncode, 0)
+            (state / "v5-sealed").write_text(SHA)
+            self.assertNotEqual(execute().returncode, 0)
+            self.assertFalse((folder / "actions").exists())
+            (state / "v5-backup.sha256").write_bytes(subprocess.check_output(
+                ["sha256sum", ".release-snapshots/v5-sealed"], cwd=folder))
+            env["SEEDED"] = "1"
+            self.assertNotEqual(execute().returncode, 0)
+            self.assertFalse((state / "v5-migrating").exists())
+            self.assertNotIn("stop backend", (folder / "actions").read_text())
+            env["SEEDED"] = "0"
+            self.assertEqual(execute().returncode, 0)
+            self.assertEqual((state / "v5-live").read_text().strip(), SHA)
+            self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)
+            self.assertEqual(execute().returncode, 0)
+            applied = state / f"v5-{SHA}-applied.sha256"
+            legacy = applied.read_text()
+            for part, script in zip("abcd", scripts, strict=True):
+                legacy = legacy.replace(script.name, f"20261212_v5_{part}.sql")
+            applied.write_text(legacy)
+            self.assertEqual(execute().returncode, 0)
+            self.assertEqual(applied.read_text(), legacy)
+            (migrations / scripts[0].name).write_text("SELECT 0;")
+            self.assertNotEqual(execute().returncode, 0)
+            self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
