@@ -84,10 +84,13 @@ async function verifyRecordRecovery() {
   const page = await context.newPage()
   page.setDefaultTimeout(12_000)
   page.on('pageerror', e => errors.push(e.message))
-  page.on('dialog', async dialog => {
-    if (dialog.type() === 'confirm') restored.push([new URL(page.url()).pathname, dialog.message()])
-    await dialog.accept()
-  })
+  page.on('dialog', dialog => dialog.accept())
+  async function restore() {
+    const box = page.getByRole('dialog', { name: '恢复草稿' })
+    restored.push([new URL(page.url()).pathname, await box.innerText()])
+    await box.getByRole('button', { name: '恢复', exact: true }).click()
+    await box.waitFor({ state: 'hidden' })
+  }
   await page.route('**/api/**', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -131,11 +134,13 @@ async function verifyRecordRecovery() {
     assert.equal((await (await failed).json()).code, 500)
     await page.getByText('有未保存修改', { exact: true }).waitFor()
     await page.reload()
+    await restore()
     assert.equal(await diagnosis.inputValue(), '诊断' + visit.id)
     assert.equal(await complaint.inputValue(), '主诉' + visit.id)
     assert.equal(await page.locator('.img-up .thumb').count(), visit.id === 301 ? 3 : 0)
   }
   await page.goto(base + path(301))
+  await restore()
   assert.equal(await diagnosis.inputValue(), '诊断301')
   await save.click()
   await page.locator('.save-state.saved').waitFor()
@@ -143,6 +148,7 @@ async function verifyRecordRecovery() {
   await page.locator('.queue-row').filter({ hasText: visits[1].petName }).click()
   await page.waitForURL(url => url.pathname === path(302))
   await page.locator('.patient-line b').filter({ hasText: visits[1].petName }).waitFor()
+  await restore()
   assert.equal(await diagnosis.inputValue(), '诊断302')
   assert.equal(await complaint.inputValue(), '主诉302')
   await save.click()

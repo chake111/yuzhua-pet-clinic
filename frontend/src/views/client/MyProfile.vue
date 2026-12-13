@@ -86,7 +86,7 @@ async function save(): Promise<void> {
 
 onMounted(async () => {
   fill(store.user)
-  await draft.start()
+  draft.start()
   const me = await store.refresh().catch(() => store.user)
   if (!draft.dirty()) { fill(me); draft.saved() }
 })
