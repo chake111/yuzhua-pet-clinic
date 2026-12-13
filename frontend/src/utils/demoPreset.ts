@@ -7,8 +7,8 @@ const DEMO_PRESETS: Record<string, Record<string, string>> = {
     user: 'zhangsan'
   },
   admin: {
-    doctor: 'doctor01',
-    reception: 'service01',
+    doctor: 'doctor03',
+    reception: 'service02',
     admin: 'admin'
   }
 }

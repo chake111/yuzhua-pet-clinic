@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import 'element-plus/es/components/message/style/css'
 import brandLogo from '@/assets/logo.svg'
 import mascot from '@/assets/tuantuan.webp'
 import { BRAND } from '@/brand.ts'

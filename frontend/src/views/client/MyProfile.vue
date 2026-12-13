@@ -23,9 +23,7 @@ interface ProfileFormState {
 const store = useUserStore()
 const grants = ref<Schema<'Grant'>[]>([])
 const grantError = ref(false)
-const demo = ref(false)
 onMounted(async () => {
-  demo.value = Boolean((await window.__YZ_SPACE__)?.enabled)
   try {
     grants.value = await clinicalGrants()
   } catch {
@@ -86,9 +84,9 @@ async function save(): Promise<void> {
 
 onMounted(async () => {
   fill(store.user)
-  draft.start()
+  await draft.start()
   const me = await store.refresh().catch(() => store.user)
-  if (!draft.dirty()) { fill(me); draft.saved() }
+  if (draft.canRefresh()) { fill(me); draft.saved() }
 })
 </script>
 
@@ -132,7 +130,7 @@ onMounted(async () => {
         <el-button type="primary" link @click="revoke(grant.id)">撤销授权</el-button>
       </div>
     </section>
-    <section v-if="!demo" class="pc-card">
+    <section class="pc-card">
       <h2>修改密码</h2>
       <ChangePasswordForm label-width="72px" label-position="top" size="small" :submit-request="changePassword" />
     </section>

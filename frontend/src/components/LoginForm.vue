@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import EntryIcon from '@/components/EntryIcon.vue'
+import { Lock, User } from '@element-plus/icons-vue'
+import type { InputInstance } from 'element-plus'
 import LoginScene from '@/components/LoginScene.vue'
 import type { LoginVo } from '@/api/types'
 
@@ -26,13 +27,17 @@ const form = ref<LoginCredentials>({
 })
 let usernameEdited = false
 const errors = reactive({ username: '', password: '' })
-const usernameEl = ref<HTMLInputElement | null>(null)
-const passwordEl = ref<HTMLInputElement | null>(null)
-const showPwd = ref(false)
+const usernameEl = ref<InputInstance>()
+const passwordEl = ref<InputInstance>()
 const busy = ref(false)
 const failure = ref('')
-function accountEnter(event: KeyboardEvent) {
-  if (event.isComposing) return event.preventDefault()
+function onUsernameInput() {
+  usernameEdited = true
+  if (errors.username) validateField('username')
+}
+
+function accountEnter(event: Event | KeyboardEvent) {
+  if (event instanceof KeyboardEvent && event.isComposing) return event.preventDefault()
   if (form.value.username.trim() && !form.value.password) {
     event.preventDefault()
     passwordEl.value?.focus()
@@ -66,13 +71,8 @@ function validate(): boolean {
   return okUser && okPass
 }
 
-function clearUsername(): void {
-  usernameEdited = true
-  form.value.username = ''
-}
-
-function guardComposing(event: KeyboardEvent): void {
-  if (event.isComposing) event.preventDefault()
+function guardComposing(event: Event | KeyboardEvent): void {
+  if (event instanceof KeyboardEvent && event.isComposing) event.preventDefault()
 }
 
 async function submit(): Promise<void> {
@@ -93,119 +93,37 @@ async function submit(): Promise<void> {
 
 <template>
   <LoginScene :staff="staff" :heading="heading">
-    <!-- 原因: 使用原生表单控件配合 Element Plus 同名类名，避免将 el-form 依赖打入首屏入口包 -->
-    <form class="el-form el-form--large el-form--label-top" novalidate @submit.prevent="submit">
-      <div class="el-form-item el-form-item--large el-form-item--label-top is-required" :class="{ 'is-error': errors.username }">
-        <label class="el-form-item__label" for="login-username">账号</label>
-        <div class="el-form-item__content">
-          <div class="el-input el-input--large el-input--prefix el-input--suffix">
-            <div class="el-input__wrapper">
-              <span class="el-input__prefix">
-                <span class="el-input__prefix-inner">
-                  <EntryIcon name="User" />
-                </span>
-              </span>
-              <input
-                id="login-username"
-                ref="usernameEl"
-                v-model.trim="form.username"
-                class="el-input__inner"
-                type="text"
-                name="username"
-                required
-                autocomplete="username"
-                enterkeyhint="next"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-                placeholder="请输入登录账号"
-                :aria-invalid="errors.username ? 'true' : undefined"
-                :aria-describedby="errors.username ? 'login-username-error' : undefined"
-                @blur="validateField('username')"
-                @input="usernameEdited = true; if (errors.username) validateField('username')"
-                @keydown.enter="accountEnter"
-              />
-              <span v-if="form.username" class="el-input__suffix">
-                <span class="el-input__suffix-inner">
-                  <button
-                    type="button"
-                    class="el-input__icon el-input__clear"
-                    aria-label="清空账号"
-                    @mousedown.prevent
-                    @click="clearUsername"
-                  >
-                    <EntryIcon name="CircleClose" />
-                  </button>
-                </span>
-              </span>
-            </div>
-          </div>
-          <div v-if="errors.username" id="login-username-error" class="el-form-item__error">{{ errors.username }}</div>
-        </div>
-      </div>
-
-      <div class="el-form-item el-form-item--large el-form-item--label-top is-required" :class="{ 'is-error': errors.password }">
-        <label class="el-form-item__label" for="login-password">密码</label>
-        <div class="el-form-item__content">
-          <div class="el-input el-input--large el-input--prefix el-input--suffix">
-            <div class="el-input__wrapper">
-              <span class="el-input__prefix">
-                <span class="el-input__prefix-inner">
-                  <EntryIcon name="Lock" />
-                </span>
-              </span>
-              <input
-                id="login-password"
-                ref="passwordEl"
-                v-model="form.password"
-                class="el-input__inner"
-                :type="showPwd ? 'text' : 'password'"
-                name="password"
-                required
-                minlength="6"
-                autocomplete="current-password"
-                enterkeyhint="done"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-                placeholder="请输入密码"
-                :aria-invalid="errors.password ? 'true' : undefined"
-                :aria-describedby="errors.password ? 'login-password-error' : undefined"
-                @blur="validateField('password')"
-                @input="errors.password && validateField('password')"
-                @keydown.enter="guardComposing"
-              />
-              <span v-if="form.password" class="el-input__suffix">
-                <span class="el-input__suffix-inner">
-                  <button
-                    type="button"
-                    class="el-input__icon el-input__password"
-                    :aria-label="showPwd ? '隐藏密码' : '显示密码'"
-                    :aria-pressed="showPwd"
-                    @mousedown.prevent
-                    @click="showPwd = !showPwd"
-                  >
-                    <EntryIcon :name="showPwd ? 'View' : 'Hide'" />
-                  </button>
-                </span>
-              </span>
-            </div>
-          </div>
-          <div v-if="errors.password" id="login-password-error" class="el-form-item__error">{{ errors.password }}</div>
-        </div>
-      </div>
-
-      <button
-        type="submit"
-        class="el-button el-button--primary el-button--large go"
-        :class="{ 'is-loading': busy, 'is-disabled': busy }"
-        :disabled="busy"
-      >
-        <span>{{ busy ? '登录中…' : '登录' }}</span>
-      </button>
+    <el-form :model="form" size="large" label-position="top" novalidate @submit.prevent="submit">
+      <el-form-item label="账号" for="login-username" required :error="errors.username">
+        <el-input id="login-username" ref="usernameEl" v-model.trim="form.username"
+                  name="username" autocomplete="username" enterkeyhint="next" required
+                  autocorrect="off" autocapitalize="none" spellcheck="false"
+                  placeholder="请输入登录账号" :prefix-icon="User" clearable
+                  :aria-invalid="!!errors.username" :aria-describedby="errors.username ? 'login-username-error' : undefined"
+                  @blur="validateField('username')" @input="onUsernameInput"
+                  @keydown.enter="accountEnter" />
+        <template #error="{ error }"><span id="login-username-error" class="field-error">{{ error }}</span></template>
+      </el-form-item>
+      <el-form-item label="密码" for="login-password" required :error="errors.password">
+        <el-input id="login-password" ref="passwordEl" v-model="form.password" name="password" type="password"
+                  required minlength="6" autocomplete="current-password" enterkeyhint="done"
+                  autocorrect="off" autocapitalize="none" spellcheck="false"
+                  placeholder="请输入密码" :prefix-icon="Lock" show-password
+                  :aria-invalid="!!errors.password" :aria-describedby="errors.password ? 'login-password-error' : undefined"
+                  @blur="validateField('password')" @input="errors.password && validateField('password')"
+                  @keydown.enter="guardComposing" />
+        <template #error="{ error }"><span id="login-password-error" class="field-error">{{ error }}</span></template>
+      </el-form-item>
+      <el-button native-type="submit" type="primary" class="go" :loading="busy">
+        {{ busy ? '登录中…' : '登录' }}
+      </el-button>
       <p v-if="failure" role="alert">{{ failure }}</p>
-    </form>
+    </el-form>
     <div v-if="$slots.default" class="foot"><slot /></div>
     <template #switch><slot name="switch" /></template>
   </LoginScene>
 </template>
+
+<style scoped>
+.field-error { color: var(--color-danger-text); font-size: var(--font-label); line-height: 1.5; padding-top: 4px; }
+</style>

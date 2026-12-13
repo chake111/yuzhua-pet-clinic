@@ -8,7 +8,7 @@ test('合法角色按登录侧返回对应演示账号且忽略口令', () => {
     username: 'zhangsan'
   })
   assert.deepEqual(resolveDemoPreset('admin', 'doctor', 'DemoPass#2026'), {
-    username: 'doctor01'
+    username: 'doctor03'
   })
   assert.deepEqual(resolveDemoPreset('admin', 'admin', 'DemoPass#2026'), {
     username: 'admin'
@@ -26,12 +26,12 @@ test('跨端角色严格隔离，禁止用户端预填后台账号或反向越�
 })
 
 test('入口仅预填账号，即使传入口令也不返回密码', () => {
-  assert.deepEqual(resolveDemoPreset('admin', 'reception'), { username: 'service01' })
+  assert.deepEqual(resolveDemoPreset('admin', 'reception'), { username: 'service02' })
   assert.deepEqual(resolveDemoPreset('client', 'user'), {
     username: 'zhangsan'
   })
   assert.deepEqual(resolveDemoPreset('admin', 'doctor', ''), {
-    username: 'doctor01'
+    username: 'doctor03'
   })
   assert.deepEqual(resolveDemoPreset('admin', 'admin', null), {
     username: 'admin'
