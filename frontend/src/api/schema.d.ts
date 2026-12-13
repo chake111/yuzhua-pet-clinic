@@ -1189,6 +1189,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/client/clinical-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看本人尚可撤销的授权 */
+        get: operations["listClinicalGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/client/clinical-grants/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 撤销本次接诊查阅跨院病历的授权 */
+        post: operations["revokeClinicalGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/client/consult/sessions": {
         parameters: {
             query?: never;
@@ -1858,6 +1892,16 @@ export interface components {
              */
             type: "ERROR";
         };
+        Grant: {
+            /** Format: int64 */
+            appointmentId?: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            petId: number;
+            /** Format: int64 */
+            sessionId?: number;
+        };
         HistoryFrame: {
             messages: components["schemas"]["ConsultMessageVo"][];
             /** Format: int64 */
@@ -2356,6 +2400,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["DepartmentVo"][];
+            msg: string;
+        };
+        ResultListGrant: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["Grant"][];
             msg: string;
         };
         ResultListPetVo: {
@@ -4591,6 +4641,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultNoticeVo"];
+                };
+            };
+        };
+    };
+    listClinicalGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultListGrant"];
+                };
+            };
+        };
+    };
+    revokeClinicalGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EmptyResult"];
                 };
             };
         };

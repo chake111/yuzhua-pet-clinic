@@ -14,6 +14,7 @@ import com.yuzhua.mapper.AppointmentMapper;
 import com.yuzhua.mapper.ConsultSessionMapper;
 import com.yuzhua.mapper.PetMapper;
 import com.yuzhua.security.UserContext;
+import com.yuzhua.security.ClinicContext;
 import com.yuzhua.vo.ClinicalPetVo;
 import com.yuzhua.vo.MedicalRecordVo;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class ClinicalService {
     private final ConsultSessionMapper sessions;
     private final PetMapper pets;
     private final MedicalRecordService records;
+    private final ClinicalGrantService grants;
 
     @Transactional(readOnly = true)
     public ClinicalPetVo clinical(Long petId, @Nullable Long appointmentId, @Nullable Long sessionId) {
@@ -39,14 +41,27 @@ public class ClinicalService {
                 p.getWeight(), p.getIsNeutered(), p.getVaccineStatus(), p.getDewormFlag(), p.getAllergy(), p.getMedicalHistory());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PageResult<MedicalRecordVo> history(Long petId, @Nullable Long appointmentId, @Nullable Long sessionId, PageQuery page) {
         Pet pet = authorize(petId, appointmentId, sessionId);
-        return records.clinicalHistory(petId, Objects.requireNonNull(pet.getUserId()), appointmentId, page);
+        var actor = UserContext.require();
+        Long scope = ClinicContext.clinicId();
+        boolean allowed = actor.isDoctor() && grants.audit(UserContext.requireDoctorId(), petId, appointmentId, sessionId);
+        try {
+            if (allowed) {
+                ClinicContext.set(actor.getWorkspaceId(), null);
+            }
+            return records.clinicalHistory(petId, Objects.requireNonNull(pet.getUserId()), appointmentId, page);
+        } finally {
+            ClinicContext.set(actor.getWorkspaceId(), scope);
+        }
     }
 
     private Pet authorize(Long petId, @Nullable Long appointmentId, @Nullable Long sessionId) {
         if (appointmentId != null && sessionId != null) throw new BizException("请指定单一接诊来源");
+        if (UserContext.require().isClinicAdmin()) {
+            throw BizException.forbidden("院区前台仅可查看服务档案");
+        }
         Long owner = null;
         if (!UserContext.require().isAdmin()) {
             if (!UserContext.require().isDoctor()) throw BizException.forbidden("仅接诊医生可查看");

@@ -85,7 +85,9 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
                     + String.format(Locale.ROOT, "%04d", ThreadLocalRandom.current().nextInt(RECORD_NO_RANDOM_BOUND)));
             r.setUserId(a.getUserId());
             r.setPetId(a.getPetId());
+            r.setPetNameSnapshot(a.getPetNameSnapshot());
             r.setDoctorId(a.getDoctorId());
+        r.setClinicId(a.getClinicId());
             r.setDepartmentId(a.getDepartmentId());
             save(r);
         } else {
@@ -93,6 +95,7 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
             update(r, Wrappers.<MedicalRecord>lambdaUpdate().eq(MedicalRecord::getId, exist.getId())
                     .set(req.isNextVisitDateSubmitted(), MedicalRecord::getNextVisitDate, req.getNextVisitDate()));
         }
+        fileStorage.bind(r.getImages(), "RECORD", r.getId(), null);
         MedicalRecord saved = getById(r.getId());
         return saved == null ? toVo(r, null, null, null) : fillSingle(saved);
     }
@@ -219,7 +222,7 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
                 r.getNextVisitDate(),
                 r.getImages(),
                 r.getCreateTime(),
-                pet == null ? null : pet.name(),
+                r.getPetNameSnapshot() != null ? r.getPetNameSnapshot() : (pet == null ? null : pet.name()),
                 pet == null ? null : pet.species(),
                 pet == null ? null : pet.breed(),
                 pet == null ? null : pet.avatar(),

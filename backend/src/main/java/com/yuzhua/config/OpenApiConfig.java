@@ -326,6 +326,8 @@ public class OpenApiConfig {
         for (String pattern : List.of(
                 "classpath*:com/yuzhua/vo/**/*.class",
                 "classpath*:com/yuzhua/dto/**/*.class",
+                "classpath*:com/yuzhua/controller/common/DemoController$Session.class",
+                "classpath*:com/yuzhua/service/ClinicalGrantService$Grant.class",
                 "classpath*:com/yuzhua/consult/ws/**/*.class")) {
             try {
                 for (Resource resource : resolver.getResources(pattern)) {
