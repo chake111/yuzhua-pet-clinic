@@ -20,26 +20,26 @@ const bubbles = [
     <div class="box">
       <div class="chat-sk">
         <div v-for="(item, index) in bubbles" :key="index" class="chat-sk-row" :class="{ 'is-mine': item.mine }">
-          <span class="sk chat-sk-meta" :class="item.meta" />
-          <div class="sk chat-sk-bubble" :class="[item.bubble, { 'is-tall': item.tall }]" />
+          <el-skeleton-item class="sk chat-sk-meta" :class="item.meta" />
+          <el-skeleton-item class="sk chat-sk-bubble" :class="[item.bubble, { 'is-tall': item.tall }]" />
         </div>
       </div>
     </div>
     <div class="editor">
       <div class="sk-composer">
-        <span class="sk sk-input" />
+        <el-skeleton-item class="sk sk-input" />
         <div class="sk-tools">
-          <span class="sk sk-tool" />
-          <span v-if="kind === 'admin'" class="sk sk-tool" />
-          <span class="sk sk-send" />
+          <el-skeleton-item class="sk sk-tool" />
+          <el-skeleton-item v-if="kind === 'admin'" class="sk sk-tool" />
+          <el-skeleton-item class="sk sk-send" />
         </div>
       </div>
     </div>
   </div>
   <div v-else class="chat-sk" aria-hidden="true">
     <div v-for="(item, index) in bubbles" :key="index" class="chat-sk-row" :class="{ 'is-mine': item.mine }">
-      <span class="sk chat-sk-meta" :class="item.meta" />
-      <div class="sk chat-sk-bubble" :class="[item.bubble, { 'is-tall': item.tall }]" />
+      <el-skeleton-item class="sk chat-sk-meta" :class="item.meta" />
+      <el-skeleton-item class="sk chat-sk-bubble" :class="[item.bubble, { 'is-tall': item.tall }]" />
     </div>
   </div>
 </template>
