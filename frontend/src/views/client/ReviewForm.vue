@@ -81,7 +81,7 @@ async function load(): Promise<void> {
   const data = await loader.run(() => appointmentDetail(orderId))
   if (data === undefined) return
   order.value = data
-  if (data?.status === 2 && !data.isReviewed) draft.start()
+  if (data?.status === 2 && !data.isReviewed) await draft.start()
   if (order.value?.isReviewed === 1) {
     ElMessage.info('这次就诊已经评价过了')
     void router.replace(`/order/${orderId}`)

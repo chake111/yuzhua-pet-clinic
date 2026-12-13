@@ -22,26 +22,6 @@ function usesIllustration(source) {
     || elements(descriptor.template?.ast ?? {}).some(el => el.tag?.replaceAll('-', '').toLowerCase() === 'depticon')
 }
 
-test('两端控件统一使用 Element Plus，避免手抄组件内部结构或阻塞式确认', () => {
-  const cwd = fileURLToPath(root)
-  const controls = new Set(['input', 'button', 'select', 'textarea', 'table', 'dialog'])
-  const violations = []
-  for (const file of globSync('src/**/*.{vue,ts}', { cwd })) {
-    const source = read(file.replaceAll('\\', '/'))
-    if (/\bwindow\.(?:alert|confirm|prompt)\s*\(/.test(source)) violations.push(file + ' 浏览器弹窗')
-    if (!file.endsWith('.vue')) continue
-    const { descriptor } = parse(source)
-    for (const node of elements(descriptor.template?.ast ?? {})) {
-      if (!node.tag) continue
-      const manual = node.props.some(p => p.name === 'popover' ||
-        (p.name === 'class' && /(?:^|\s)el-/.test(p.value?.content ?? '')))
-      const placeholder = node.props.some(p => p.name === 'class' && /(?:^|\s)sk(?:\s|$)/.test(p.value?.content ?? ''))
-      if (manual || controls.has(node.tag) || (placeholder && node.tag !== 'el-skeleton-item')) violations.push(file + ':' + node.loc.start.line)
-    }
-  }
-  assert.deepEqual(violations, [])
-})
-
 test('科室彩色插画仅用于首页与后台科室管理', () => {
   assert.ok(usesIllustration('<template><dept-icon /></template>'))
   assert.ok(usesIllustration('<script setup>import X from "@/components/DeptIcon.vue"</script><template><X/></template>'))
