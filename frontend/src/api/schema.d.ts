@@ -1362,6 +1362,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/common/files/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按当前业务权限获取短时图片链接 */
+        get: operations["commonFileAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/common/upload": {
         parameters: {
             query?: never;
@@ -1373,6 +1390,40 @@ export interface paths {
         put?: never;
         /** 上传单张图片，返回可访问 URL */
         post: operations["commonUploadUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/common/upload/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 核验上传版本和图片内容 */
+        post: operations["commonFileConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/common/upload/presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 申请临时图片上传签名 */
+        post: operations["commonFilePresign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1566,6 +1617,10 @@ export interface components {
             /** Format: int32 */
             vaccineStatus?: number;
             weight?: number;
+        };
+        Confirm: {
+            etag: string;
+            id: string;
         };
         ConsultCloseForm: {
             summary?: string;
@@ -2188,6 +2243,21 @@ export interface components {
              */
             type: "PRESENCE";
         };
+        Presign: {
+            /** Format: int64 */
+            clinicId?: number;
+            contentType: string;
+            purpose: string;
+            sha256: string;
+            /** Format: int32 */
+            size: number;
+        };
+        PresignedUploadVo: {
+            /** Format: int32 */
+            expiresIn: number;
+            id: string;
+            url: string;
+        };
         ReadFrame: {
             /** Format: int64 */
             sessionId: number;
@@ -2395,6 +2465,12 @@ export interface components {
             /** Format: int32 */
             code: number;
             data: components["schemas"]["PetVo"];
+            msg: string;
+        };
+        ResultPresignedUploadVo: {
+            /** Format: int32 */
+            code: number;
+            data: components["schemas"]["PresignedUploadVo"];
             msg: string;
         };
         ResultReviewVo: {
@@ -4820,6 +4896,28 @@ export interface operations {
             };
         };
     };
+    commonFileAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultUploadVo"];
+                };
+            };
+        };
+    };
     commonUploadUpload: {
         parameters: {
             query?: never;
@@ -4843,6 +4941,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultUploadVo"];
+                };
+            };
+        };
+    };
+    commonFileConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultUploadVo"];
+                };
+            };
+        };
+    };
+    commonFilePresign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Presign"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultPresignedUploadVo"];
                 };
             };
         };
