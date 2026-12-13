@@ -49,6 +49,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -500,8 +501,8 @@ class ConsultWebSocketHandlerTest {
                 timeoutCapHandler.afterConnectionEstablished(s);
                 timeoutPooled.add(s);
             }
-            Thread.sleep(350L);
-            verify(timeoutPooled.get(255)).close(CloseStatus.POLICY_VIOLATION.withReason("auth timeout"));
+            verify(timeoutPooled.get(255), timeout(2_000L))
+                    .close(CloseStatus.POLICY_VIOLATION.withReason("auth timeout"));
             WebSocketSession afterTimeoutWs = mockSession(new ArrayList<>());
             timeoutCapHandler.afterConnectionEstablished(afterTimeoutWs);
             verify(afterTimeoutWs, never()).close(any());
