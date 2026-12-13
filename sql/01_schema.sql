@@ -383,7 +383,7 @@ CREATE TABLE `scheduler_lease` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务多实例租约';
 
 -- Consolidated clinic migrations
--- Existing rows belong to the original site. Run once, before V5 B/C/D, with writes paused.
+-- 原有数据归入旗舰总院，后续按院区隔离业务。
 CREATE TABLE demo_workspace (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  key_hash BINARY(32) UNIQUE,
@@ -408,7 +408,7 @@ CREATE TABLE clinic_service_item (
  workspace_id BIGINT NOT NULL, clinic_id BIGINT NOT NULL, service_item_id BIGINT NOT NULL,
  PRIMARY KEY(workspace_id,clinic_id,service_item_id)
 );
-INSERT INTO clinic VALUES(1,1,'旗舰总院','中心区','示例地址 · 中心路 1 号',31.2304,121.4737,'演示专用',1);
+INSERT INTO clinic VALUES(1,1,'旗舰总院','中心区','中心路 1 号',31.2304,121.4737,'',1);
 INSERT INTO service_item(workspace_id,name) VALUES(1,'基础门诊'),(1,'影像检查'),(1,'检验'),(1,'疫苗');
 INSERT INTO clinic_service_item SELECT 1,1,id FROM service_item WHERE workspace_id=1;
 
@@ -453,7 +453,7 @@ CREATE TABLE clinical_access_log (
 ALTER TABLE medical_record ADD pet_name_snapshot VARCHAR(50);
 UPDATE medical_record r JOIN appointment a ON a.id=r.appointment_id SET r.pet_name_snapshot=a.pet_name_snapshot;
 
--- 在 V5 空间与院区迁移后执行一次。支付与报到时间沿用业务库 Asia/Shanghai 时区。
+-- 支付与报到时间沿用业务库 Asia/Shanghai 时区。
 ALTER TABLE doctor_schedule
     ADD booking_cutoff DATETIME NULL,
     ADD checkin_open_at DATETIME NULL,
@@ -539,7 +539,7 @@ CREATE TABLE dead_letter_event (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 在 V5 工作空间、院区和服务项目迁移之后执行。
+-- 问诊转诊关联院区与服务项目。
 ALTER TABLE consult_message
   ADD COLUMN client_message_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
   ADD COLUMN service_item_id BIGINT NULL,

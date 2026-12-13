@@ -35,6 +35,23 @@ class GateTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(SystemExit):
                 gate.verify({**self.proof, **change}, self.expected)
 
+    def test_evidence_and_runtime_use_only_public_settings(self):
+        env = {"JAVA_TOOL_OPTIONS": "-XX:TieredStopAtLevel=1", "YUZHUA_PAYMENT_CHANNEL": "AUTO",
+               "YUZHUA_BOOKING_PREDEDUCT": "false", "YUZHUA_PAYMENT_ENABLED": "true",
+               "YUZHUA_RATE_LIMIT_ENABLED": "true", "YUZHUA_REDIS_ENABLED": "true", "YUZHUA_MQ_ENABLED": "true",
+               "YUZHUA_STORAGE_ENABLED": "true", "ALIPAY_PRIVATE_KEY": "private-key-value"}
+        settings = gate.runtime_settings(env)
+        self.assertNotIn("private-key-value", json.dumps(settings))
+        self.assertEqual(settings, gate.runtime_settings({**env, "ALIPAY_PRIVATE_KEY": "changed"}))
+        candidate = {"images": {"backend": SHA}, "runtime": settings}
+        for key, value in (("YUZHUA_BOOKING_PREDEDUCT", "true"),
+                           ("YUZHUA_PAYMENT_CHANNEL", "MOCK"), ("JAVA_TOOL_OPTIONS", "-XX:TieredStopAtLevel=4")):
+            changed = {**env, key: value}
+            self.assertNotEqual(settings, gate.runtime_settings(changed))
+            info = {"Config": {"Env": [f"{k}={v}" for k, v in changed.items()]}}
+            with patch.object(gate, "output", side_effect=["one", json.dumps([info])]), self.assertRaises(SystemExit):
+                gate.sample(candidate)
+
     def test_measurement_begins_when_all_services_first_pass(self):
         clock = [0]
 
@@ -59,13 +76,13 @@ class GateTest(unittest.TestCase):
         info = {"State": {"Running": True, "OOMKilled": False, "Health": {"Status": "healthy"}},
                 "RestartCount": 0, "Image": SHA, "HostConfig": {"Memory": 420 * 1024 * 1024}}
         with patch.object(gate, "output", side_effect=["one", json.dumps([info]), SHA]):
-            self.assertEqual(gate.sample(self.expected["images"]), {"db": "one"})
+            self.assertEqual(gate.sample(self.expected), {"db": "one"})
         for change in ({"State": {**info["State"], "OOMKilled": True}}, {"RestartCount": 1},
                        {"State": {**info["State"], "Health": {"Status": "unhealthy"}}},
                        {"HostConfig": {"Memory": 123}}, {"Image": "wrong"}):
             with patch.object(gate, "output", side_effect=["one", json.dumps([{**info, **change}]), SHA]):
                 with self.assertRaises(SystemExit):
-                    gate.sample(self.expected["images"])
+                    gate.sample(self.expected)
 
     def test_missing_seal_or_backup_never_executes_mutations(self):
         with tempfile.TemporaryDirectory() as root:
@@ -73,12 +90,12 @@ class GateTest(unittest.TestCase):
             state = folder / ".release-snapshots"
             state.mkdir()
             docker = folder / "docker"
-            docker.write_text('#!/bin/sh\necho "$@" >> actions\ncase "$*" in *--skip-column-names*) echo "$SEEDED";; esac\n')
-            (folder / ".env").write_text("YUZHUA_DEMO_ENABLED=false\n")
+            docker.write_text('#!/bin/sh\necho "$@" >> actions\ncase "$*" in *--skip-column-names*) read -r first; case "$first" in SELECT*) echo "1:admin";; *) echo "$SEEDED";; esac;; esac\n')
+            (folder / ".env").write_text("")
             docker.chmod(0o700)
             gate_script = folder / "deploy/upgrade/gate.py"
             gate_script.parent.mkdir(parents=True)
-            gate_script.write_text("")
+            gate_script.write_text("pass")
             migrations = folder / "sql/migrations"
             migrations.mkdir(parents=True)
             scripts = sorted((ROOT / "sql/migrations").glob("20261212_0[1-4]_add_*.sql"))
@@ -101,6 +118,11 @@ class GateTest(unittest.TestCase):
             self.assertFalse((state / "v5-migrating").exists())
             self.assertNotIn("stop backend", (folder / "actions").read_text())
             env["SEEDED"] = "0"
+            hq = state / f"v5-hq-{SHA}"
+            hq.write_text("1:admin\n2:service01")
+            self.assertNotEqual(execute().returncode, 0)
+            self.assertNotIn("stop backend", (folder / "actions").read_text())
+            hq.write_text("1:admin")
             self.assertEqual(execute().returncode, 0)
             self.assertEqual((state / "v5-live").read_text().strip(), SHA)
             self.assertEqual((folder / "actions").read_text().count("--default-character-set=utf8mb4"), 4)

@@ -117,7 +117,7 @@ INSERT INTO `sys_user`
 (3,'wangwu'  ,@pwd,'王五',NULL,'13700137003','wangwu@example.com'  ,1,'1988-11-25','杭州','滨江区江南大道 88 号'    ,1,'老客户'),
 (4,'zhaoliu' ,@pwd,'赵六',NULL,'13700137004','zhaoliu@example.com' ,2,'1998-01-09','杭州','余杭区文一西路 969 号'  ,1,''),
 (5,'sunqi'   ,@pwd,'孙七',NULL,'13700137005','sunqi@example.com'   ,1,'1990-05-30','杭州','萧山区市心路 189 号'    ,1,'养了兔子和龟'),
-(6,'zhouba'  ,@pwd,'周八',NULL,'13700137006','zhouba@example.com'  ,2,'1996-09-14','杭州','上城区庆春路 66 号'      ,0,'已禁用账号示例');
+(6,'zhouba'  ,@pwd,'周八',NULL,'13700137006','zhouba@example.com'  ,2,'1996-09-14','杭州','上城区庆春路 66 号'      ,0,'账号已停用');
 
 -- =====================================================================
 -- 5. 宠物档案
@@ -417,8 +417,8 @@ INSERT INTO `notice` (`title`,`cover`,`summary`,`content`,`type`,`top_flag`,`sta
  '春季温湿度上升，跳蚤、蜱虫及小孢子菌活跃。建议每月一次体外驱虫，环境每周吸尘，猫砂盆与卧具暴晒。若发现圆形脱毛、皮屑增多、伍德氏灯下发荧光，请及时就诊并隔离。',2,0,1,177,DATE_SUB(NOW(), INTERVAL 14 DAY)),
 ('院内开展超声洁治限时活动',NULL,'洁治项目 8.8 折，含术前血检',
  '本月口腔专科开展超声洁治限时活动，价格为原价 8.8 折并包含术前血常规与生化筛查。全麻前需禁食 8 小时、禁水 2 小时，老年犬猫额外增加心脏评估。',2,0,1,95,DATE_SUB(NOW(), INTERVAL 20 DAY)),
-('草稿：下半年会员体检套餐（未发布）',NULL,'仅管理员可见的草稿状态示例',
- '本条用于演示 status=0 草稿状态，不会出现在用户端列表中。',1,0,0,0,NULL);
+('下半年会员体检套餐',NULL,'会员体检预约安排及到院须知',
+ '会员体检需提前预约。请在预约前核对体检项目和接诊院区，到院时携带宠物既往体检报告。',1,0,0,0,NULL);
 
 -- 已发布的公告补上发布人（苏幼薇 admin_user.id=1）；草稿保持 NULL——从未发布就还没有发布人
 UPDATE `notice` SET `publish_by` = 1 WHERE `status` = 1 AND `publish_by` IS NULL;
@@ -484,8 +484,8 @@ DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_userpet`;
 -- 仅首次初始化样例医院。存量库升级不重排医生、不迁移原订单的院区。
 INSERT INTO clinic (id,workspace_id,name,area,address,latitude,longitude,phone) VALUES
- (2,1,'城东分院','城东区','示例地址 · 城东区康宁路 18 号',31.238,121.636,'演示专用'),
- (3,1,'城南分院','城南区','示例地址 · 城南区海棠路 28 号',31.076,121.45,'演示专用');
+ (2,1,'城东分院','城东区','城东区康宁路 18 号',31.238,121.636,''),
+ (3,1,'城南分院','城南区','城南区海棠路 28 号',31.076,121.45,'');
 INSERT INTO clinic_service_item (workspace_id,clinic_id,service_item_id)
  SELECT 1, c.id, s.id FROM clinic c JOIN service_item s ON s.workspace_id=c.workspace_id
  WHERE c.workspace_id=1 AND c.id IN (2,3)
