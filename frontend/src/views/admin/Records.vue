@@ -83,10 +83,10 @@ onMounted(() => {
     <LoadFailure v-if="phase === 'failed'" @retry="load" />
 
     <div v-else ref="container" class="pc-card pc-scroll-x" tabindex="0" role="region" aria-labelledby="admin-records-summary" :aria-busy="loading">
-      <div id="admin-records-summary" class="admin-list-summary"><b>病历列表</b><span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
+      <div id="admin-records-summary" class="admin-list-summary"><b>病历列表</b><el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" /><span v-else>共 {{ total }} 条</span></div>
       <el-table :data="rows" :class="{ 'pc-refreshing': phase === 'refreshing' }">
         <template #empty>
-          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><span v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
+          <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true"><div v-for="i in 7" :key="i" class="sk-table-row"><el-skeleton-item v-for="c in 4" :key="c" class="sk sk-line" /></div></div>
           <span v-else-if="phase === 'empty'">还没有病历记录</span>
         </template>
         <el-table-column v-if="visible.has('病历号')" label="病历号" min-width="170">

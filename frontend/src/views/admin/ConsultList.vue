@@ -70,7 +70,7 @@ onBeforeUnmount(() => clearInterval(timer))
     <div class="pc-card filter">
       <el-segmented v-model="tab" :options="tabOptions" @change="pageNum = 1; load()" />
       <div class="sp" />
-      <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+      <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
       <span v-else-if="phase !== 'failed'" class="pc-muted tip">共 {{ total }} 场 · 本页未读 {{ unreadTotal }} 条</span>
       <el-button :loading="loader.loading.value" @click="load">刷新</el-button>
     </div>
@@ -82,7 +82,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <el-table :data="rows" :empty-text="phase === 'empty' ? '还没有患者发起问诊' : ''">
           <template #empty>
             <div v-if="phase === 'initial'" class="sk-table" aria-hidden="true">
-              <div v-for="i in 6" :key="i" class="sk sk-table-row" />
+              <el-skeleton-item v-for="i in 6" :key="i" class="sk sk-table-row" />
             </div>
             <span v-else-if="phase === 'empty'">还没有患者发起问诊</span>
           </template>

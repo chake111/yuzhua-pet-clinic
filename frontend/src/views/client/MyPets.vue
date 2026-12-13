@@ -76,7 +76,7 @@ onMounted(() => {
     <header class="head">
       <div class="heading">
         <h1 class="pc-title">宠物档案</h1>
-        <span v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
+        <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="loader.loadedOnce.value" class="pc-muted">{{ rows.length }} 只宠物</span>
       </div>
       <el-button v-if="phase !== 'empty'" type="primary" size="small" @click="add">
@@ -89,20 +89,20 @@ onMounted(() => {
       <template v-else-if="phase === 'initial'">
         <div v-for="i in 3" :key="i" class="pc-card sk-card sk-pet" aria-hidden="true">
           <div class="sk-row">
-            <span class="sk sk-pet-ava" />
+            <el-skeleton-item class="sk sk-pet-ava" />
             <div class="sk-pet-meta">
-              <span class="sk sk-line sk-w-35" />
-              <span class="sk sk-line-sm sk-w-50" />
+              <el-skeleton-item class="sk sk-line sk-w-35" />
+              <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-50" />
             </div>
           </div>
           <div class="sk-facts">
-            <span class="sk sk-line" />
-            <span class="sk sk-line" />
-            <span class="sk sk-line" />
+            <el-skeleton-item class="sk sk-line" />
+            <el-skeleton-item class="sk sk-line" />
+            <el-skeleton-item class="sk sk-line" />
           </div>
           <div class="sk-row">
-            <span class="sk sk-pill sk-w-25" />
-            <span class="sk sk-pill sk-w-25" />
+            <el-skeleton-item class="sk sk-pill sk-w-25" />
+            <el-skeleton-item class="sk sk-pill sk-w-25" />
           </div>
         </div>
       </template>

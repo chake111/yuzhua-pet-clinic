@@ -100,7 +100,7 @@ async function verifyClientMenuPopover(page, base) {
   await page.waitForURL('**/doctors?keyword=%E9%99%88%E6%98%8E%E8%BF%9C')
   await page.goto(`${base}/`)
   const trigger = page.locator('header.top button.me')
-  const menu = page.locator('#client-user-menu')
+  const menu = page.getByRole('menu')
   await trigger.waitFor()
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
   await trigger.click()
@@ -111,14 +111,14 @@ async function verifyClientMenuPopover(page, base) {
   await page.waitForFunction(() => document.querySelector('header.top button.me')?.getAttribute('aria-expanded') === 'false')
   await trigger.click()
   await menu.waitFor({ state: 'visible' })
-  await menu.getByRole('link', { name: '我的预约', exact: true }).click()
+  await menu.getByRole('menuitem', { name: '我的预约', exact: true }).click()
   await page.waitForURL('**/me/orders')
   await menu.waitFor({ state: 'hidden' })
 }
 
 async function runAppointmentFlow({ u, d, base, api, petName, scheduleId }) {
   await u.goto(`${base}/book/1?scheduleId=${scheduleId}`)
-  await u.locator('label.pet').filter({ has: u.getByRole('radio', { name: petName, exact: true }) }).click()
+  await u.locator('label.pet').filter({ has: u.getByText(petName, { exact: true }) }).click()
   await u.getByRole('textbox', { name: '症状描述' }).fill('浏览器主流程：食欲下降两天')
   const created = u.waitForResponse((r) => r.url().endsWith('/api/client/appointment') && r.request().method() === 'POST')
   await u.getByRole('button', { name: '提交挂号' }).click()
@@ -153,7 +153,7 @@ async function runAppointmentFlow({ u, d, base, api, petName, scheduleId }) {
 
 async function runConsultFlow({ u, d, base, api, petName }) {
   await u.goto(`${base}/consult/new/1`)
-  await u.locator('label.pet').filter({ has: u.getByRole('radio', { name: petName, exact: true }) }).click()
+  await u.locator('label.pet').filter({ has: u.getByText(petName, { exact: true }) }).click()
   await u.getByRole('textbox', { name: '症状描述' }).fill('浏览器双端问诊')
   const consultation = u.waitForResponse((r) => r.url().endsWith('/api/client/consult/sessions') && r.request().method() === 'POST')
   await u.getByRole('button', { name: '发起问诊', exact: true }).click()

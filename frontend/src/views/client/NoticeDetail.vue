@@ -39,15 +39,15 @@ onMounted(() => {
     <div class="content" :aria-busy="loader.loading.value">
       <LoadFailure v-if="phase === 'failed'" @retry="load" />
       <div v-else-if="phase === 'initial'" class="pc-card art sk-card sk-art" aria-hidden="true">
-        <span class="sk sk-line-lg sk-w-85" />
-        <span class="sk sk-line-lg sk-w-50" />
+        <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-85" />
+        <el-skeleton-item variant="h3" class="sk sk-line-lg sk-w-50" />
         <div class="sk-row">
-          <span class="sk sk-pill sk-meta-chip" />
-          <span class="sk sk-line-sm sk-w-35" />
+          <el-skeleton-item class="sk sk-pill sk-meta-chip" />
+          <el-skeleton-item variant="caption" class="sk sk-line-sm sk-w-35" />
         </div>
-        <span class="sk sk-cover" />
+        <el-skeleton-item class="sk sk-cover" />
         <div class="sk-stack sk-body">
-          <span v-for="(w, idx) in bodySkeletons" :key="idx" class="sk sk-line" :class="w" />
+          <el-skeleton-item v-for="(w, idx) in bodySkeletons" :key="idx" class="sk sk-line" :class="w" />
         </div>
       </div>
       <template v-else-if="row">
@@ -58,10 +58,10 @@ onMounted(() => {
             <span>{{ toDateTime(row.publishTime || row.createTime) }}</span>
             <span class="vc"><el-icon><View /></el-icon>{{ row.viewCount || 0 }} 次阅读</span>
           </div>
-          <button v-if="row.cover" type="button" class="cover-btn" :aria-label="`放大查看封面：${row.title}`"
+          <el-button v-if="row.cover" class="cover-btn pc-control" :aria-label="`放大查看封面：${row.title}`"
                   @click="openImageViewer(row.cover, 0, { title: row.title })">
             <el-image :src="$imageUrl(row.cover)" fit="cover" class="cover" alt="" />
-          </button>
+          </el-button>
           <p v-if="row.summary" class="sum">{{ row.summary }}</p>
           <div class="body">{{ row.content }}</div>
           <p class="pc-muted foot">内容仅作养宠参考，不能替代面诊。宠物出现急重症状请立即到院。</p>

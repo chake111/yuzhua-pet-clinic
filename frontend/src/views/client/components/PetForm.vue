@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { confirmation } from '@/utils/confirmation'
 import { onBeforeRouteLeave } from 'vue-router'
 import { clinicToday } from '@/utils/clinicTime'
 import { reactive, ref, watch } from 'vue'
@@ -48,13 +49,20 @@ const busy = ref(false)
 const uploading = ref(false)
 const expanded = ref(false)
 let original = ''
-function allowClose() {
+let confirming = false
+async function allowClose() {
   if (!props.modelValue) return true
-  if (busy.value) return false
-  return (!uploading.value && original === JSON.stringify(buildPayload())) ||
-    window.confirm('宠物档案有未保存的修改，确定放弃？')
+  if (busy.value || confirming) return false
+  const target = props.pet
+  const current = JSON.stringify(buildPayload())
+  if (!uploading.value && original === current) return true
+  confirming = true
+  try {
+    const accepted = await confirmation.ask('宠物档案有未保存的修改，确定放弃？', '放弃修改')
+    return !!accepted && !busy.value && target === props.pet && current === JSON.stringify(buildPayload())
+  } finally { confirming = false }
 }
-function cancel() { if (allowClose()) emit('update:modelValue', false) }
+async function cancel() { if (await allowClose()) emit('update:modelValue', false) }
 function future(date: Date) {
   return date.getTime() > new Date(clinicToday() + 'T23:59:59+08:00').getTime()
 }
