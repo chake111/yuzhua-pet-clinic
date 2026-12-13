@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAdminStore } from '@/stores/admin'
-import { catalogClinics } from '@/api/demo'
+import { catalogClinics } from '@/api/catalog'
 import ImageUpload from '@/components/ImageUpload.vue'
 const avatarBusy = ref(false)
 import { useDialogDirtyGuard } from '@/composables/useDialogDirtyGuard'

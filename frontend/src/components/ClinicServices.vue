@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { catalogClinics, catalogServices, updateServices } from '@/api/demo'
+import { catalogClinics, catalogServices, updateServices } from '@/api/catalog'
 import type { Schema } from '@/api/types'
 import { useAdminStore } from '@/stores/admin'
 
