@@ -20,6 +20,10 @@ on:
       - '.trivyignore.yaml'
   workflow_dispatch:
     inputs:
+      archive_recipient:
+        description: Only for the approved initial sample cutover. Base64 DER public certificate for the legacy archive.
+        required: false
+        type: string
       preflight_only:
         description: Check rollback images, backup tools and proxy routes without switching traffic
         required: false
@@ -234,7 +238,12 @@ jobs:
         if: ${{ !inputs.preflight_only }}
         env:
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          ARCHIVE_RECIPIENT: ${{ inputs.archive_recipient }}
+          SAMPLE_HASHES: ${{ inputs.archive_recipient != '' && secrets.CLINIC_SAMPLE_HASHES || '' }}
         run: |
+          if [[ -n $ARCHIVE_RECIPIENT ]]; then
+            test "$GITHUB_ACTOR" = "$GITHUB_REPOSITORY_OWNER" || exit 1
+          fi
           status=0
           report="$RUNNER_TEMP/yuzhua-image-sync.json"
           bash .github/scripts/ssh-release.sh activate > "$report" || status=$?
@@ -242,8 +251,20 @@ jobs:
           exit "$status"
 
 
+      - name: Transfer encrypted recovery copy
+        if: ${{ !inputs.preflight_only && inputs.archive_recipient != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: encrypted-archive-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup.cms
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Smoke-test the live site
         if: ${{ !inputs.preflight_only }}
+        env:
+          CHECK_SAMPLE: ${{ inputs.archive_recipient != '' }}
         run: |
           set -euo pipefail
           smoke_check() {
@@ -266,6 +287,15 @@ jobs:
             code=$(curl -sS -o /dev/null -w '%{http_code}' https://yuzhua-petclinic.top/demo-preload.json) || return 1
             [ "$code" = "200" ] || return 1
 
+            if [[ $CHECK_SAMPLE == true ]]; then
+              origin=https://yuzhua-petclinic.top
+              curl -fsS "$origin/api/client/catalog/clinics" | jq -e '
+                .code == 200 and ([.data[].id] | sort) == [1,2,3]' >/dev/null || return 1
+              code=$(curl -sS -o /dev/null -w '%{http_code}:%{content_type}' "$origin/pay-mock/checkout/") || return 1
+              [[ $code == 404:application/json* ]] || return 1
+              code=$(curl -sS -o /dev/null -w '%{http_code}' "$origin/storage/") || return 1
+              [[ $code == 404 ]] || return 1
+            fi
             root_html=$(gzip -dc "$root_gz") || return 1
             entry_js=$(printf '%s' "$root_html" | grep -oE '/assets/index-[^"'"'"'<>[:space:]]+\.js' | head -n 1 || true)
             [ -n "$entry_js" ] || return 1

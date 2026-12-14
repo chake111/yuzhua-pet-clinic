@@ -255,6 +255,11 @@ rollback() {
         rm -f -- "$marker"
         return
     fi
+    if [[ -f $saved/old-ids ]]; then
+        source "$saved/sample-release.sh"
+        restore_sample "$saved" "${pending[0]}" >&2
+        return
+    fi
     local candidate_manifest="$saved/candidate-manifest.json"
     if [[ -f .release-snapshots/v5-migrating ]]; then
         echo 'Database migration started. Keep maintenance and payment callbacks active. Restore verified snapshots only before any new writes.' >&2
@@ -298,7 +303,17 @@ rollback() {
 
 case "$phase" in
 activate)
-    require_database "$incoming/manifest.json"
+    sample=false
+    if [[ -s "$incoming/recipient.pem" ]]; then
+        # This one-time conversion preserves the stopped legacy stack for rollback.
+        [[ ! -e $marker && -L .last-good && $(database_version) == 4 ]]
+        ! compgen -G '.release-snapshots/v5-*' >/dev/null || exit 1
+        sample=true
+        project="yz-sample-$release_id"
+        source "$incoming/sample-release.sh"
+    else
+        require_database "$incoming/manifest.json"
+    fi
     if [[ -f $marker ]]; then
         read_marker
         rollback
@@ -322,13 +337,19 @@ activate)
     manifest_paths "$incoming/manifest.json" > "$switch/candidate-paths"
     cmp "$switch/candidate-paths" "$incoming/paths"
     cp "$incoming/manifest.json" "$switch/candidate-manifest.json"
+    if $sample; then
+        cp "$incoming/sample-release.sh" "$switch/"
+        prepare_sample >&2
+    fi
     printf '%s\n%s\n' "$release_id" "$baseline" > "$switch/pending"
     mv -Tf -- "$switch/pending" "$marker"
+    if $sample; then archive_sample >&2; fi
     bash "$incoming/deploy-sync.sh" "$incoming/bundle.tgz" "$incoming/paths" \
         "$incoming/compose.sha256" "$incoming/manifest.json" "$IMAGE_TAG" >&2
     verify_manifest . .deploy-manifest.json
     cp "$incoming/refs" .release.env.next
     mv -Tf -- .release.env.next .release.env
+    if $sample; then start_sample >&2; fi
     if infrastructure_enabled; then
         bash deploy/upgrade/activate.sh "$IMAGE_TAG" "$current_db" >&2
         [[ $(database_version) == 5 ]]

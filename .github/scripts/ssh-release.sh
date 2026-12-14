@@ -23,6 +23,18 @@ if [[ $phase == activate ]]; then
     scp "${options[@]}" \
         "$RUNNER_TEMP/yuzhua-release"/{bundle.tgz,paths,compose.sha256,manifest.json,refs} \
         .github/scripts/{deploy-release.sh,deploy-sync.sh} "$target:$incoming/"
+    if [[ -n ${ARCHIVE_RECIPIENT:-} ]]; then
+        umask 077
+        assets=.github/sample-release
+        test -n "${SAMPLE_HASHES:?}"
+        printf '%s' "$ARCHIVE_RECIPIENT" | base64 -d | openssl x509 -inform DER -out "$RUNNER_TEMP/recipient.pem"
+        (cd "$RUNNER_TEMP" && sha256sum -c -) < "$assets/recipient.sha256"
+        printf '%s\n' "$SAMPLE_HASHES" > "$RUNNER_TEMP/hashes"
+        unset SAMPLE_HASHES
+        scp "${options[@]}" "$RUNNER_TEMP"/{recipient.pem,hashes} "$assets"/{proof.json,rollback-images} \
+            .github/scripts/{sample-release.sh,sample-settings.py} "$target:$incoming/"
+        rm -f -- "$RUNNER_TEMP/hashes"
+    fi
     printf '%s\n' "$GHCR_PULL_TOKEN" |
         "${ssh_command[@]}" "$remote_env; docker login ghcr.io -u chake111 --password-stdin"
 fi >&2
@@ -36,4 +48,8 @@ elif [[ $phase != rollback || -f $key ]]; then
     "${ssh_command[@]}" "if test -f '$incoming/deploy-release.sh'; then \
         $remote_env; bash '$incoming/deploy-release.sh' '$phase' '$incoming' '$release_id'; \
         else test '$phase' = rollback; fi"
+    if [[ $phase == activate && -n ${ARCHIVE_RECIPIENT:-} ]]; then
+        scp "${options[@]}" "$target:$incoming/backup.cms" "$RUNNER_TEMP/backup.cms"
+        openssl cms -inform DER -in "$RUNNER_TEMP/backup.cms" -cmsout -noout
+    fi
 fi

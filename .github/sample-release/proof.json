@@ -1,0 +1,49 @@
+{
+  "candidate": {
+    "commit": "dd2ed8e039b540e202dca9eaad72eeb156c31e7b",
+    "images": {
+      "db": "mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902",
+      "backend": "ghcr.io/chake111/yuzhua-backend@sha256:82aa06f63fdb57761daba7eaefe64029d7f76afd97d2e4ffd44fafcbb88d907f",
+      "rabbitmq": "rabbitmq@sha256:2a9fb5a6f038b482dda21de3adb25c250db2dcfbfdc489832071cf62309f93d6",
+      "seaweedfs": "chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f",
+      "redis": "redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "mock-pay-gateway": "ghcr.io/chake111/yuzhua-mock-gateway@sha256:41d8c9f2c192518ee7768fcbfcb00a5d5514481fb55bf3ca72cd52f2492fde71",
+      "web": "ghcr.io/chake111/yuzhua-web@sha256:ab75932ecf75c035e6596d51f916c1a5d0004aed7e69360cfc85e67b9ec74838"
+    },
+    "limitsMiB": {
+      "db": 420,
+      "backend": 560,
+      "rabbitmq": 240,
+      "seaweedfs": 200,
+      "redis": 96,
+      "mock-pay-gateway": 64,
+      "web": 64
+    },
+    "sha256": {
+      "compose.yaml": "961db4f8230c0c2cafb19bc53541d41784cb60cb5907a69524b474f9b6dc2630",
+      "compose.infrastructure.yaml": "3d02131b59204e7301fe2548409a987fa2d0fd41afb5ed9126826f685376adf1",
+      "compose.budget.yaml": "20d6d1402d8c888e1fb907d5e9401a46f0f5b7ea42a861dabcaa7b5aece27d22",
+      "sql/migrations/20261212_01_add_clinic_workspace.sql": "300cf0615111dd5de559475dc2f684c6198bbd017c74a354fd65c67fdebbb5e9",
+      "sql/migrations/20261212_02_add_checkin_payments.sql": "63e2af3a2be922273a9fbd7fb9d19817457520ccfa3564b1e72eb25b0fa89c2a",
+      "sql/migrations/20261212_03_add_consult_referrals.sql": "0c1a1e0c02cacd9c8af258797dde573cca1cbf70832425709f0c8ddf538b3551",
+      "sql/migrations/20261212_04_add_file_objects.sql": "902e9857ba7a638b88323b156bad6427d516819682b5778d48929cb03748daab"
+    },
+    "runtime": {
+      "YUZHUA_BOOKING_PREDEDUCT": "false",
+      "YUZHUA_PAYMENT_ENABLED": "true",
+      "YUZHUA_RATE_LIMIT_ENABLED": "true",
+      "YUZHUA_REDIS_ENABLED": "true",
+      "YUZHUA_MQ_ENABLED": "true",
+      "YUZHUA_STORAGE_ENABLED": "true",
+      "YUZHUA_PAYMENT_CHANNEL": "MOCK",
+      "alipayReady": false,
+      "jitTier": "1"
+    }
+  },
+  "elapsed": 332,
+  "samples": 10,
+  "maxGapSeconds": 46.12637206699992,
+  "cpuCount": 2,
+  "memoryBytes": 1723858944,
+  "limitSource": "cgroups"
+}
