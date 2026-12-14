@@ -291,7 +291,7 @@ jobs:
         run: bash .github/scripts/ssh-release.sh commit
 
       - name: Restore previous release after failure
-        if: always() && !inputs.preflight_only && (failure() || cancelled()) && hashFiles('.github/scripts/ssh-release.sh') != ''
+        if: always() && (failure() || cancelled()) && !inputs.preflight_only && hashFiles('.github/scripts/ssh-release.sh') != ''
         run: bash .github/scripts/ssh-release.sh rollback
 
       - name: Clean up private registry credentials and SSH keys
