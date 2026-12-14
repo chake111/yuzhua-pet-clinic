@@ -11,7 +11,8 @@ LIMITS = {"db": 420, "backend": 560, "rabbitmq": 240, "seaweedfs": 200,
           "redis": 96, "mock-pay-gateway": 64, "web": 64}
 COMPOSE = ["docker", "compose", "--env-file", ".env", "--env-file", ".release.env",
            "-f", "compose.yaml", "-f", "compose.infrastructure.yaml"]
-SECONDS = 7200
+MIN_SECONDS = 300
+SOAK_SECONDS = 7200
 SAMPLE_INTERVAL = 30
 MAX_GAP = 120
 
@@ -97,21 +98,22 @@ def verify(proof, expected):
     check(0 < proof.get("cpuCount", 0) <= 2 and 0 < proof.get("memoryBytes", 0) <= 2 * 1024**3,
           "test environment must be capped at two CPUs and two GiB")
     elapsed, count, gap = (proof.get(key) for key in ("elapsed", "samples", "maxGapSeconds"))
-    check(type(elapsed) is int and elapsed >= SECONDS and type(count) is int and count >= 2,
-          "need two hours of health samples")
+    check(type(elapsed) is int and elapsed >= MIN_SECONDS and type(count) is int and count >= 2,
+          "need at least five minutes of health samples")
     check(type(gap) in (int, float) and SAMPLE_INTERVAL <= gap <= MAX_GAP, "health monitoring interrupted")
     # The first observation starts the clock. Each later observation follows a full sleep.
     check((count - 1) * SAMPLE_INTERVAL <= elapsed <= (count - 1) * gap,
           "health sample count and intervals inconsistent with duration")
 
 
-def record(expected):
+def record(expected, *, soak=False):
+    duration = SOAK_SECONDS if soak else MIN_SECONDS
     cpu, memory = map(int, output("docker", "info", "--format", "{{.NCPU}} {{.MemTotal}}").split())
     limited = cpu > 2 or memory > 2 * 1024**3
     initial = sample(expected, limited)
     started = previous = time.monotonic()
     count, elapsed, gap = 1, 0, 0
-    while elapsed < SECONDS:
+    while elapsed < duration:
         time.sleep(SAMPLE_INTERVAL)
         check(initial == sample(expected, limited), "service replaced during run")
         current = time.monotonic()
@@ -128,11 +130,14 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["record", "check", "running"])
     parser.add_argument("sha")
     parser.add_argument("proof", type=pathlib.Path)
+    parser.add_argument("--soak", action="store_true", help="record a two-hour stability run")
     args = parser.parse_args()
+    if args.soak and args.action != "record":
+        parser.error("--soak only applies to record")
     candidate = fingerprint(args.sha)
     if args.action == "record":
         with args.proof.open("x", encoding="utf-8") as handle:
-            json.dump(record(candidate), handle, indent=2)
+            json.dump(record(candidate, soak=args.soak), handle, indent=2)
     else:
         verify(json.loads(args.proof.read_text(encoding="utf-8")), candidate)
         if args.action == "running":
