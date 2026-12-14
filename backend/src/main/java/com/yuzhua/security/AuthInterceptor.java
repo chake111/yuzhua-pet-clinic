@@ -33,7 +33,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     // 按 MVC 解析后的路由模板放行。新增写入口默认对公开体验关闭。
     private static final Set<String> SHOWCASE_POSTS = Set.of(
             "/client/appointment", "/client/appointment/resolve", "/client/appointment/{id}/cancel",
-            "/client/payments", "/client/consult/sessions", "/client/consult/{id}/close",
+            "/client/payments", "/client/review", "/client/consult/sessions", "/client/consult/{id}/close",
             "/admin/appointment/{id}/check-in", "/admin/appointment/{id}/accept",
             "/admin/appointment/{id}/finish", "/admin/appointment/{id}/cancel",
             "/admin/appointment/{id}/follow-up", "/admin/schedule/{id}/cancel-clinic",

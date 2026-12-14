@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { currentDemo, endDemo } from '@/utils/demoPreset'
+
 import CheckoutReturn from './components/CheckoutReturn.vue'
 import { computed, markRaw, onMounted, type Component } from 'vue'
 import { toast } from '@/utils/toast'
@@ -16,6 +18,7 @@ interface MineNavItem {
 const store = useUserStore()
 const router = useRouter()
 function logout() {
+  if (currentDemo()) return endDemo()
   store.logout()
   toast.info('已退出登录')
   void router.replace('/')
@@ -30,7 +33,7 @@ const nav: MineNavItem[] = [
   { to: '/me/pets', label: '宠物档案', icon: markRaw(Sunny) },
   { to: '/me/records', label: '病历处方', icon: markRaw(Notebook) },
   { to: '/me/profile', label: '账号设置', icon: markRaw(Setting) }
-]
+].filter(item => !currentDemo() || item.to !== '/me/profile')
 
 onMounted(() => {
   // 原因: 首屏先渲染本地缓存资料避免阻塞，再静默刷新最新用户信息
@@ -59,7 +62,7 @@ const on = (to: string): boolean => route.path === to
     </nav>
 
     <router-view />
-    <el-button class="sign-out" @click="logout">退出登录</el-button>
+    <el-button class="sign-out" @click="logout">{{ currentDemo() ? '结束体验' : '退出登录' }}</el-button>
   </div>
 </template>
 

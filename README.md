@@ -6,9 +6,9 @@
 
 [业务规则与架构](docs/architecture/README.md) · [基线审查](docs/reviews/现有系统业务审查报告.md) · [验收证据](docs/test-evidence/20261212-integration/验收记录.md) · [部署与回退](docs/operations/部署备份与回退.md) · [文档索引](docs/README.md)
 
-[本地体验](#本地体验) · [多院区复验与源码定位](docs/test-evidence/20261213-clinic-operations/README.md)
+[在线体验四个角色](https://yuzhua-petclinic.top/demo/) · [本地体验](#本地体验) · [多院区复验与源码定位](docs/test-evidence/20261213-clinic-operations/README.md)
 
-[连锁医院运营指南](docs/operations/连锁医院运营.md)介绍各角色的权限与交接。浏览时请勿填写真实个人信息，收银台不会扣款。
+[连锁医院运营指南](docs/operations/连锁医院运营.md)介绍各角色的权限与交接。在线体验无需注册或密码。先以宠主身份挂号并模拟付款，再从「切换」菜单进入前台报到、医生接诊和总部看板。同一天的访客共用样本，请只填虚构资料。
 
 宠主端与后台共用 Vue 3 和 TypeScript 工程。Spring Boot 4.1 提供 REST 和 WebSocket 接口，前端类型由 OpenAPI 3.1 契约生成。MySQL 8 保存业务数据。
 
@@ -129,7 +129,7 @@ YUZHUA_MYSQL_VOLUME=clinic_hospital_db YUZHUA_UPLOADS_VOLUME=clinic_hospital_fil
   docker compose -p clinic-hospital -f compose.yaml -f compose.infrastructure.yaml up -d --build --wait --wait-timeout 360
 ```
 
-打开[项目介绍页](http://127.0.0.1:8088/demo/)选择角色。入口预填样本账号，需要输入[本地密码](#本地开发账号)登录。多角色联调请分别使用独立的浏览器配置文件。
+普通登录请使用[本地开发账号](#本地开发账号)。要在本机开放[免密体验](http://127.0.0.1:8088/demo/)，请在七服务启动前设置 `YUZHUA_SHOWCASE_ENABLED=true` 和 `YUZHUA_PAYMENT_CHANNEL=MOCK`，保持限流开启。详见[体验数据与权限](docs/operations/公开体验隔离方案.md)。
 
 七服务自动验收需要 Node.js 和 Playwright Chromium。仅在专用样本库执行 `CLINIC_TEST_URL=http://127.0.0.1:8088 node tools/hospital-check.mjs`。脚本会注册宠主、上传图片、完成付款与退款，并取消一场空闲门诊。开诊后且仍可挂号时可设置 `REQUIRE_VISIT=true` 强制验证完诊与评价。
 

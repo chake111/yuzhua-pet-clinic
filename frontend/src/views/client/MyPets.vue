@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { currentDemo } from '@/utils/demoPreset'
+
 import EmptyState from '@/components/EmptyState.vue'
 import { loadWithSavedScroll } from '@/utils/listScroll'
 import LoadFailure from '@/components/LoadFailure.vue'
@@ -79,7 +81,7 @@ onMounted(() => {
         <el-skeleton-item v-if="phase === 'initial'" class="sk sk-inline" aria-hidden="true" />
         <span v-else-if="loader.loadedOnce.value" class="pc-muted">{{ rows.length }} 只宠物</span>
       </div>
-      <el-button v-if="phase !== 'empty'" type="primary" size="small" @click="add">
+      <el-button v-if="!currentDemo() && phase !== 'empty'" type="primary" size="small" @click="add">
         <el-icon><Plus /></el-icon><span>添加宠物</span>
       </el-button>
     </header>
@@ -139,16 +141,16 @@ onMounted(() => {
           <footer class="footer">
             <span class="pc-muted born">建档于 {{ toDate(p.createTime) }}</span>
             <div class="ops">
-              <el-button class="delete" text type="danger" :aria-label="`删除：${p.name}`" :loading="deleting === p.id" @click="del(p)">删除</el-button>
+              <el-button v-if="!currentDemo()" class="delete" text type="danger" :aria-label="`删除：${p.name}`" :loading="deleting === p.id" @click="del(p)">删除</el-button>
               <router-link :to="{ path: '/me/orders', query: { petId: p.id } }">预约记录</router-link>
               <router-link :to="{ path: '/me/records', query: { petId: p.id } }">查看病历</router-link>
-              <el-button plain :aria-label="`编辑档案：${p.name}`" @click="edit(p)">编辑档案</el-button>
+              <el-button v-if="!currentDemo()" plain :aria-label="`编辑档案：${p.name}`" @click="edit(p)">编辑档案</el-button>
             </div>
           </footer>
         </article>
 
         <EmptyState v-if="phase === 'empty'" description="还没有宠物档案">
-          <el-button type="primary" @click="add">添加第一只宠物</el-button>
+          <el-button v-if="!currentDemo()" type="primary" @click="add">添加第一只宠物</el-button>
         </EmptyState>
       </template>
     </div>

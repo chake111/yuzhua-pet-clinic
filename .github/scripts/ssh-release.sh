@@ -23,6 +23,14 @@ if [[ $phase == activate ]]; then
     scp "${options[@]}" \
         "$RUNNER_TEMP/yuzhua-release"/{bundle.tgz,paths,compose.sha256,manifest.json,refs} \
         .github/scripts/{deploy-release.sh,deploy-sync.sh} "$target:$incoming/"
+    if [[ -n ${SHOWCASE_EVIDENCE:-} ]]; then
+        test -z "${ARCHIVE_RECIPIENT:-}"
+        jq -e --arg sha "$IMAGE_TAG" '.candidate.commit == $sha and .candidate.runtime.YUZHUA_SHOWCASE_ENABLED == "true"
+            and .candidate.runtime.YUZHUA_PAYMENT_CHANNEL == "MOCK" and .hq == ["1:admin"]
+            and (.rollbackCommit | test("^[0-9a-f]{40}$"))' <<< "$SHOWCASE_EVIDENCE" >/dev/null
+        printf '%s\n' "$SHOWCASE_EVIDENCE" > "$RUNNER_TEMP/showcase.json"
+        scp "${options[@]}" "$RUNNER_TEMP/showcase.json" "$target:$incoming/"
+    fi
     if [[ -n ${ARCHIVE_RECIPIENT:-} ]]; then
         umask 077
         assets=.github/sample-release

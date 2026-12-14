@@ -301,6 +301,53 @@ rollback() {
     printf 'Restored healthy release %s\n' "$baseline" >&2
 }
 
+# Existing three-clinic sample site. No migration or volume replacement is allowed here.
+prepare_showcase() {
+    local stage="$incoming/check" state=.release-snapshots previous
+    [[ $current_db == 5 && -s $state/v5-live && ! -e $state/v5-migrating ]]
+    infrastructure_enabled
+    grep -qxF 'YUZHUA_PAYMENT_CHANNEL=MOCK' .env
+    cmp "$baseline/.deploy-manifest.json" .deploy-manifest.json
+    cmp "$baseline/refs" .release.env
+    previous=$(python3 - "$incoming/showcase.json" <<'PY'
+import json, re, sys
+evidence = json.load(open(sys.argv[1]))
+previous = json.load(open(".deploy-manifest.json"))["commit"]
+assert re.fullmatch("[0-9a-f]{40}", previous) and previous == evidence["rollbackCommit"]
+assert evidence["hq"] == ["1:admin"] and evidence["candidate"]["runtime"]["YUZHUA_SHOWCASE_ENABLED"] == "true"
+print(previous)
+PY
+)
+    match_images "$baseline/refs" ''
+    python3 deploy/upgrade/gate.py running "$previous" "$state/v5-$previous.json"
+    mkdir "$stage"
+    tar -xzf "$incoming/bundle.tgz" -C "$stage"
+    cmp "$baseline/sql/01_schema.sql" "$stage/sql/01_schema.sql"
+    diff -qr "$baseline/sql/migrations" "$stage/sql/migrations"
+    printf 'YUZHUA_SHOWCASE_ENABLED=true\n' >> "$incoming/refs"
+    ln -s "$PWD/.env" "$stage/.env"
+    cp "$incoming/refs" "$stage/.release.env"
+    (cd "$stage" && python3 deploy/upgrade/gate.py check "$IMAGE_TAG" "$incoming/showcase.json")
+    cp "$incoming/showcase.json" "$state/v5-$IMAGE_TAG.json"
+    printf '1:admin\n' > "$state/v5-hq-$IMAGE_TAG"
+    printf '%s\n' "$baseline" >> "$state/v5-compatible"
+}
+
+seal_showcase() {
+    local backend
+    backend=$(compose_for .release.env '' ps -q backend)
+    [[ $backend =~ ^[0-9a-f]{64}$ ]]
+    compose_for .release.env '' stop web backend
+    compose_for .release.env '' exec -T db sh -ec \
+        'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --set-gtid-purged=OFF --no-tablespaces --hex-blob yuzhua' \
+        | gzip > "$switch/clinic.sql.gz"
+    gzip -t "$switch/clinic.sql.gz"
+    docker cp "$backend:/app/uploads/." - > "$switch/uploads.tar"
+    tar tf "$switch/uploads.tar" >/dev/null
+    sha256sum "$switch"/{clinic.sql.gz,uploads.tar} > "$switch/v5-backup.sha256"
+    printf '%s\n' "$IMAGE_TAG" > "$switch/v5-sealed"
+}
+
 case "$phase" in
 activate)
     sample=false
@@ -337,6 +384,11 @@ activate)
     manifest_paths "$incoming/manifest.json" > "$switch/candidate-paths"
     cmp "$switch/candidate-paths" "$incoming/paths"
     cp "$incoming/manifest.json" "$switch/candidate-manifest.json"
+    seal=.release-snapshots
+    if [[ -s $incoming/showcase.json ]]; then
+        prepare_showcase >&2
+        seal="$switch"
+    fi
     if $sample; then
         cp "$incoming/sample-release.sh" "$switch/"
         prepare_sample >&2
@@ -344,6 +396,7 @@ activate)
     printf '%s\n%s\n' "$release_id" "$baseline" > "$switch/pending"
     mv -Tf -- "$switch/pending" "$marker"
     if $sample; then archive_sample >&2; fi
+    if [[ -s $incoming/showcase.json ]]; then seal_showcase >&2; fi
     bash "$incoming/deploy-sync.sh" "$incoming/bundle.tgz" "$incoming/paths" \
         "$incoming/compose.sha256" "$incoming/manifest.json" "$IMAGE_TAG" >&2
     verify_manifest . .deploy-manifest.json
@@ -351,7 +404,7 @@ activate)
     mv -Tf -- .release.env.next .release.env
     if $sample; then start_sample >&2; fi
     if infrastructure_enabled; then
-        bash deploy/upgrade/activate.sh "$IMAGE_TAG" "$current_db" >&2
+        bash deploy/upgrade/activate.sh "$IMAGE_TAG" "$current_db" "$seal" >&2
         [[ $(database_version) == 5 ]]
     fi
     compose_for .release.env '' up -d --no-build --wait --wait-timeout 360 >&2

@@ -6,11 +6,12 @@ current=${2:?database version required}
 [[ $current == 4 || $current == 5 ]]
 [[ $commit =~ ^[0-9a-f]{40}$ ]]
 state=.release-snapshots
+seal=${3:-$state}
 compose=(docker compose --env-file .env --env-file .release.env -f compose.yaml -f compose.infrastructure.yaml)
 proof="$state/v5-$commit.json"
 python3 deploy/upgrade/gate.py check "$commit" "$proof"
-grep -qxF "$commit" "$state/v5-sealed"
-sha256sum --quiet --check "$state/v5-backup.sha256"
+grep -qxF "$commit" "$seal/v5-sealed"
+sha256sum --quiet --check "$seal/v5-backup.sha256"
 test ! -f "$state/v5-migrating"
 # 封写期只读核对。初次升级在写入迁移标记前拦截，避免样本账号进入共享医院。
 seeded=$("${compose[@]}" exec -T db sh -ec \
