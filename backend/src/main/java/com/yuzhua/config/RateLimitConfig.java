@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** 三种入口独立计数。认证后使用账号，游客使用容器解析的来源地址。 */
+/** 各入口独立计数。认证后使用账号，游客使用容器解析的来源地址。 */
 @Configuration
 @RequiredArgsConstructor
 public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
@@ -32,7 +32,7 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
             return n
             """;
     private enum Bucket {
-        LOGIN(30), UPLOAD(60), BOOK(40);
+        LOGIN(30), UPLOAD(60), BOOK(40), SHOWCASE(60);
         private final int limit;
         Bucket(int limit) {
             this.limit = limit;
@@ -48,8 +48,8 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
     public void addInterceptors(InterceptorRegistry registry) {
         if (enabled) {
             registry.addInterceptor(this).order(ORDER).addPathPatterns(
-                    "/client/auth/login", "/admin/auth/login", "/common/upload", "/common/upload/presign",
-                    "/client/appointment");
+                    "/common/demo/{role}/login", "/common/upload", "/common/upload/presign",
+                    "/admin/**", "/client/**");
         }
     }
 
@@ -59,6 +59,12 @@ public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {
             return true;
         }
         String path = request.getRequestURI();
+        if (ClinicContext.workspaceId() > 1) {
+            check(ClinicContext.workspaceId(), Bucket.SHOWCASE, request.getRemoteAddr());
+        }
+        if (!path.endsWith("/login") && !path.contains("/common/upload") && !path.endsWith("/client/appointment")) {
+            return true;
+        }
         Bucket bucket = path.endsWith("/login") ? Bucket.LOGIN
                 : path.contains("/common/upload") ? Bucket.UPLOAD : Bucket.BOOK;
         LoginUser user = UserContext.get();

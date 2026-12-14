@@ -8,6 +8,9 @@ import org.jspecify.annotations.Nullable;
 
 public interface AdminUserMapper extends BaseMapper<AdminUser> {
 
+    @Select("SELECT COUNT(*) FROM demo_workspace WHERE id=#{id} AND id>1 AND state='SHOWCASE' AND expires_at>NOW()")
+    boolean activeShowcase(@Param("id") long id);
+
     String ACTIVE_ACCOUNT = """
             u.workspace_id=d.workspace_id AND u.clinic_id=d.clinic_id AND u.doctor_id=d.id
             AND u.role='DOCTOR' AND u.status=1 AND u.deleted=0

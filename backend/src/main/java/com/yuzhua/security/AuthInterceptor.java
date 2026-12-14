@@ -17,6 +17,8 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import org.springframework.web.servlet.HandlerMapping;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -27,6 +29,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @RequiredArgsConstructor
 public class AuthInterceptor implements HandlerInterceptor {
+
+    // 按 MVC 解析后的路由模板放行。新增写入口默认对公开体验关闭。
+    private static final Set<String> SHOWCASE_POSTS = Set.of(
+            "/client/appointment", "/client/appointment/resolve", "/client/appointment/{id}/cancel",
+            "/client/payments", "/client/consult/sessions", "/client/consult/{id}/close",
+            "/admin/appointment/{id}/check-in", "/admin/appointment/{id}/accept",
+            "/admin/appointment/{id}/finish", "/admin/appointment/{id}/cancel",
+            "/admin/appointment/{id}/follow-up", "/admin/schedule/{id}/cancel-clinic",
+            "/admin/record/appointment/{appointmentId}", "/admin/consult/{id}/accept", "/admin/consult/{id}/close");
 
     private final JwtUtils jwtUtils;
     private final AppProperties props;
@@ -48,7 +59,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         boolean signedFile = signedFileRequest(request);
         if (isPublic(publicEndpoint, signedFile)) {
             if ("GET".equals(method) || "HEAD".equals(method) || allowsWrite(publicEndpoint)) {
-                return true;
+                return catalogScope(request, response);
             }
             reject(response, 403, "当前请求方式无权匿名访问");
             return false;
@@ -56,8 +67,6 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         // 原因: getRequestURI() 含 contextPath（/api），剥离前缀后才能按 /admin/ /client/ 判定
         String path = request.getRequestURI().substring(request.getContextPath().length());
-
-        boolean needAdmin = path.startsWith("/admin/");
 
         // 原因: REST 仅认请求头 token，避免 ?token= 落入访问日志与浏览器历史
         String token = jwtUtils.strip(request.getHeader(props.getJwt().getHeader()));
@@ -72,13 +81,20 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        return authorize(request, response, user, hm, path);
+    }
+
+    private boolean authorize(HttpServletRequest request, HttpServletResponse response, LoginUser user,
+                              HandlerMethod hm, String path) throws Exception {
+        String method = request.getMethod();
+        boolean needAdmin = path.startsWith("/admin/");
         String scopeDeny = checkTokenScope(path, user);
         if (scopeDeny != null) {
             reject(response, 403, scopeDeny);
             return false;
         }
 
-        if (user.getWorkspaceId() != ClinicContext.workspaceId()) {
+        if (ClinicContext.workspaceId() != 1L && user.getWorkspaceId() != ClinicContext.workspaceId()) {
             reject(response, 401, "登录已失效，请重新登录");
             return false;
         }
@@ -93,12 +109,37 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        if (user.getWorkspaceId() > 1 && !showcaseAllowed(request, user, method)) {
+            reject(response, 403, "共享体验已关闭此操作，请使用样本资料");
+            return false;
+        }
         if (restrictedWrite(user, path, method)) {
             reject(response, 403, "请由总部管理共享档案及科室");
             return false;
         }
         ClinicContext.set(user.getWorkspaceId(), user.getClinicId());
         UserContext.set(user);
+        return true;
+    }
+
+    private static boolean showcaseAllowed(HttpServletRequest request, LoginUser user, String method) {
+        if ("GET".equals(method) || "HEAD".equals(method)) return true;
+        Object route = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        return !user.isPlatformAdmin() && "POST".equals(method) && route != null && SHOWCASE_POSTS.contains(route.toString());
+    }
+
+    private boolean catalogScope(HttpServletRequest request, HttpServletResponse response) throws Exception {
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        if (pattern == null || !pattern.toString().startsWith("/client/catalog/")) return true;
+        String header = request.getHeader(props.getJwt().getHeader());
+        LoginUser user = jwtUtils.parse(jwtUtils.strip(header));
+        if (user == null || user.getWorkspaceId() == 1L) return true;
+        if (!accountGuard.active(user)) {
+            reject(response, 401, "体验已结束，请重新进入");
+            return false;
+        }
+        response.setHeader("Cache-Control", "private, no-store");
+        ClinicContext.set(user.getWorkspaceId(), null);
         return true;
     }
 
