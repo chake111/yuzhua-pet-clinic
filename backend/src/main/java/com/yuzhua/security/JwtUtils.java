@@ -34,6 +34,7 @@ public class JwtUtils {
     private static final String CLAIM_AVATAR = "avatar";
     private static final String CLAIM_DOCTOR_ID = "doctorId";
     private static final String CLAIM_VER = "ver";
+    private static final long SHOWCASE_SECONDS = 1800;
     private static final int MIN_SECRET_BYTES = 32;
 
     // 原因: 历史示例密钥已公开，配置命中时在启动自检阶段直接失败阻断启动
@@ -84,7 +85,8 @@ public class JwtUtils {
                 .claim(CLAIM_ROLE, u.getRole() == null ? null : u.getRole().code())
                 .claim(CLAIM_NAME, u.getName())
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(props.getJwt().getExpireSeconds())))
+                .expiration(Date.from(now.plusSeconds(u.getWorkspaceId() == 1L ? props.getJwt().getExpireSeconds()
+                        : Math.min(SHOWCASE_SECONDS, props.getJwt().getExpireSeconds()))))
                 .signWith(key());
         if (u.getAvatar() != null) {
             builder.claim(CLAIM_AVATAR, u.getAvatar());

@@ -29,13 +29,16 @@ public class AccountGuard {
     private final SysUserMapper sysUserMapper;
     private final AdminUserMapper adminUserMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${YUZHUA_SHOWCASE_ENABLED:false}")
+    private boolean showcaseEnabled;
+
     /** 校验令牌未过期、账号启用、后台角色与医生绑定未变化，且令牌版本与库中当前版本一致。 */
     public boolean active(LoginUser u) {
         if (u.getTyp() == null || u.getId() == null || u.getExpiresAt() == null
                 || !Instant.now().isBefore(u.getExpiresAt())) {
             return false;
         }
-        if (u.getWorkspaceId() != 1L) {
+        if (u.getWorkspaceId() != 1L && (!showcaseEnabled || !adminUserMapper.activeShowcase(u.getWorkspaceId()))) {
             return false;
         }
         long workspace = ClinicContext.workspaceId();

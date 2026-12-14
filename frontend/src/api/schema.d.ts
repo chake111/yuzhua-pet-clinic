@@ -1634,6 +1634,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/common/demo/{role}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 进入共享样本医院 */
+        post: operations["showcaseLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/common/files/{id}/access": {
         parameters: {
             query?: never;
@@ -5825,6 +5842,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultReviewVo"];
+                };
+            };
+        };
+    };
+    showcaseLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: "USER" | "DOCTOR" | "RECEPTION" | "ADMIN";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultLoginVo"];
                 };
             };
         };

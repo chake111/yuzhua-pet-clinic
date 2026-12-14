@@ -24,7 +24,8 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
                   JOIN doctor d ON s.workspace_id=d.workspace_id AND s.clinic_id=d.clinic_id AND d.id=s.doctor_id
                   JOIN clinic c ON s.workspace_id=c.workspace_id AND s.clinic_id=c.id
                   WHERE s.workspace_id=a.workspace_id AND s.id=a.schedule_id AND s.doctor_id=a.doctor_id AND s.clinic_id=a.clinic_id
-                    AND s.workspace_id=1
+                    AND (s.workspace_id=1 OR EXISTS (SELECT 1 FROM demo_workspace w
+                        WHERE w.id=s.workspace_id AND w.state='SHOWCASE' AND w.expires_at>NOW()))
                     AND s.clinic_cancelled_at IS NULL AND d.status=1 AND d.deleted=0 AND c.status=1
                     AND (
                 """ + AdminUserMapper.DOCTOR_ACCOUNT + """

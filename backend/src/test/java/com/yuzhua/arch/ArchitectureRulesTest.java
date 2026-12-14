@@ -285,6 +285,7 @@ class ArchitectureRulesTest {
         Set<String> allowed = Set.of(
                 "com.yuzhua.controller.client.AuthController.register",
                 "com.yuzhua.controller.client.AuthController.login",
+                "com.yuzhua.controller.common.ShowcaseController.login",
                 "com.yuzhua.controller.admin.AdminAuthController.login",
                 "com.yuzhua.controller.PaymentCallbackController.callback");
         return new ArchCondition<>("limit public writes to account entry and verified callbacks") {

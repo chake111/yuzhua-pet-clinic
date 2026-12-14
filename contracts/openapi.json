@@ -7769,6 +7769,34 @@
         "tags" : [ "用户端-医生评价" ]
       }
     },
+    "/common/demo/{role}/login" : {
+      "post" : {
+        "operationId" : "showcaseLogin",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "role",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "USER", "DOCTOR", "RECEPTION", "ADMIN" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResultLoginVo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "进入共享样本医院",
+        "tags" : [ "showcase-controller" ]
+      }
+    },
     "/common/files/{id}/access" : {
       "get" : {
         "operationId" : "commonFileAccess",

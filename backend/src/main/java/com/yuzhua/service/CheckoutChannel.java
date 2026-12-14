@@ -30,6 +30,9 @@ public final class CheckoutChannel {
     }
 
     public @Nullable String forOrder(boolean enabled) {
+        if (com.yuzhua.security.ClinicContext.workspaceId() != 1 && !"MOCK".equals(channel)) {
+            return null;
+        }
         return enabled ? channel : null;
     }
 }

@@ -75,6 +75,15 @@ public class AdminUserService extends ServiceImpl<AdminUserMapper, AdminUser> {
                 .eq(AdminUser::getId, a.getId()));
     }
 
+    LoginVo showcase(String username) {
+        AdminUser account = baseMapper.selectForLogin(username);
+        if (com.yuzhua.security.ClinicContext.workspaceId() <= 1 || account == null
+                || !"!".equals(account.getPassword()) || account.getStatus() != EnableStatus.ENABLED) {
+            throw BizException.forbidden("体验账号暂不可用");
+        }
+        return issueToken(account);
+    }
+
     private LoginVo issueToken(AdminUser a) {
         Doctor d = doctorOf(a);
         LoginUser lu = new LoginUser();

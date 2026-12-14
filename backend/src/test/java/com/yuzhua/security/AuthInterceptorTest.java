@@ -124,7 +124,9 @@ class AuthInterceptorTest {
         assertRejected(signed("GET", "/admin/user/1", token(UserRole.DOCTOR, 8, 12L)), handler("admin"), 403);
         assertRejected(signed("GET", "/admin/user/1", token(UserRole.ADMIN)), handler("admin"), 401);
         assertRejected(signed("GET", "/client/test", clinicAdmin), handler("protectedHandler"), 403);
-        assertPermitted(signed("PUT", "/admin/user/1", token(UserRole.ADMIN, 8, null)), "admin", null);
+        assertRejected(signed("PUT", "/admin/user/1", token(UserRole.ADMIN, 8, null)), handler("admin"), 403);
+        ClinicContext.clear();
+        assertPermitted(signed("PUT", "/admin/user/1", token(UserRole.ADMIN)), "admin", null);
     }
 
     @Test
@@ -135,7 +137,10 @@ class AuthInterceptorTest {
             assertPermitted(signed(method, "/admin/user/1", clinicAdmin), "admin", 12L);
         }
         ClinicContext.set(8, null);
-        assertPermitted(signed("POST", "/admin/appointment/1/check-in", clinicAdmin), "admin", 12L);
+        var checkIn = signed("POST", "/admin/appointment/1/check-in", clinicAdmin);
+        checkIn.setAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE,
+                "/admin/appointment/{id}/check-in");
+        assertPermitted(checkIn, "admin", 12L);
     }
 
     @Test
