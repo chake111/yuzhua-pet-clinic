@@ -8,7 +8,11 @@
     <title>%BRAND_TITLE%</title>
     <meta name="description" content="%BRAND_DESCRIPTION%" />
     <script>
-      if (window.location.pathname === '/') {
+      let prefetchHome = false
+      try {
+        prefetchHome = window.location.pathname === '/' && !window.sessionStorage?.getItem('yuzhua_showcase')
+      } catch { /* 浏览器禁用存储时，交给页面正常请求。 */ }
+      if (prefetchHome) {
         window.__YUZHUA_HOME_PREFETCH__ = {
           ts: Date.now(),
           promise: fetch('/api/client/catalog/home', { credentials: 'same-origin' })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { currentDemo } from '@/utils/demoPreset'
 import { ElMessage } from 'element-plus'
 import { Close, Loading, PictureFilled, Plus } from '@element-plus/icons-vue'
 import { prepareImage, imageError } from '@/utils/imagePreprocess'
@@ -101,7 +102,8 @@ const preview = (index: number) => openImageViewer(urls.value, index, { title: p
 </script>
 
 <template>
-  <div class="img-up" @dragover.prevent @drop.prevent="add($event.dataTransfer?.files)">
+  <small v-if="currentDemo()" class="upload-note pc-muted">共享体验仅支持文字描述</small>
+  <div v-else class="img-up" @dragover.prevent @drop.prevent="add($event.dataTransfer?.files)">
     <div v-for="(row, i) in items" :key="urls[i]" class="thumb" :data-state="row.state">
       <el-button class="thumb-btn pc-control" aria-label="放大查看已上传的照片" @click="preview(i)">
         <el-image :src="$imageUrl(urls[i])" fit="cover" class="pic" alt="" loading="lazy">

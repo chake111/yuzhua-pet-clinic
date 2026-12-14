@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LoginVo } from '@/api/types'
 import { useAdminStore } from '@/stores/admin'
-import { resolveDemoPreset } from '@/utils/demoPreset'
 import { resolveSafeRedirect } from '@/utils/redirect'
 import { toast } from '@/utils/toast'
 import LoginForm from '@/components/LoginForm.vue'
@@ -12,7 +11,6 @@ const store = useAdminStore()
 const route = useRoute()
 const router = useRouter()
 const doctorEntry = computed(() => route.name === 'doctor-login')
-const preset = computed(() => resolveDemoPreset('admin', route.query.demo))
 
 function onLoginSuccess(vo: LoginVo): void {
   toast.success(`欢迎，${vo.name || vo.username || ''}`)
@@ -29,7 +27,6 @@ function onLoginSuccess(vo: LoginVo): void {
     :heading="doctorEntry ? '医生工作台登录' : '院务管理登录'"
     :login="form => store.login(form, doctorEntry)"
     :on-success="onLoginSuccess"
-    :initial-username="preset?.username || ''"
   >
     <template #switch>
       <router-link to="/" class="lnk">返回首页</router-link>

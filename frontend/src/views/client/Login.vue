@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/client'
-import { resolveDemoPreset } from '@/utils/demoPreset'
 import { resolveSafeRedirect } from '@/utils/redirect'
 import { toast } from '@/utils/toast'
 import LoginForm from '@/components/LoginForm.vue'
@@ -10,8 +8,6 @@ import LoginForm from '@/components/LoginForm.vue'
 const store = useUserStore()
 const route = useRoute()
 const router = useRouter()
-const demoPreset = computed(() => resolveDemoPreset('client', route.query.demo))
-const initialUsername = computed(() => demoPreset.value?.username || '')
 
 function onLoginSuccess(): void {
   toast.success('欢迎回来')
@@ -24,7 +20,6 @@ function onLoginSuccess(): void {
   <LoginForm
     :login="store.login"
     :on-success="onLoginSuccess"
-    :initial-username="initialUsername"
   >
     <span>还没有账号？<router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }"  class="lnk">注册一个</router-link></span>
     <router-link to="/doctors" class="lnk">先浏览医生</router-link>

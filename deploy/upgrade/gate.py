@@ -33,6 +33,10 @@ def runtime_settings(env):
                 "YUZHUA_RATE_LIMIT_ENABLED", "YUZHUA_REDIS_ENABLED", "YUZHUA_MQ_ENABLED", "YUZHUA_STORAGE_ENABLED"):
         check(env.get(key) in ("true", "false"), f"invalid {key}")
         settings[key] = env[key]
+    if env.get("YUZHUA_SHOWCASE_ENABLED") == "true":
+        settings["YUZHUA_SHOWCASE_ENABLED"] = "true"
+        check(env.get("YUZHUA_PAYMENT_CHANNEL") == "MOCK" and settings["YUZHUA_RATE_LIMIT_ENABLED"] == "true",
+              "public demo requires simulated payments and rate limits")
     channel = env.get("YUZHUA_PAYMENT_CHANNEL")
     check(channel in ("AUTO", "MOCK", "ALIPAY"), "invalid payment channel")
     settings["YUZHUA_PAYMENT_CHANNEL"] = channel
