@@ -88,9 +88,14 @@ public class ShowcaseService {
 
     private void seed(long workspace) {
         long user = insert("INSERT INTO sys_user(workspace_id,username,password,nickname) VALUES(?,'owner','!','林小满')", workspace);
-        db.update("INSERT INTO pet(workspace_id,user_id,name,species,avatar) "
-                + "VALUES(?,?,'奶糖','猫','/api/uploads/seed/pet-01.jpg'),(?,?,'豆包','狗','/api/uploads/seed/pet-02.jpg')",
-                workspace, user, workspace, user);
+        db.update("""
+                INSERT INTO pet(workspace_id,user_id,name,species,breed,gender,age_month,weight,avatar)
+                VALUES(?,?,'奶糖','猫','中华田园猫',2,28,3.6,'/api/uploads/seed/pet-02.jpg'),
+                      (?,?,'豆包','狗','柯基',1,50,12.4,'/api/uploads/seed/pet-03.jpg'),
+                      (?,?,'布丁','猫','英国短毛猫',1,36,5.8,'/api/uploads/seed/pet-01.jpg'),
+                      (?,?,'团子','狗','萨摩耶',2,39,21,'/api/uploads/seed/pet-04.jpg'),
+                      (?,?,'阿黄','狗','金毛寻回犬',1,72,31.5,'/api/uploads/seed/pet-05.jpg')
+                """, workspace, user, workspace, user, workspace, user, workspace, user, workspace, user);
         db.update("INSERT INTO admin_user(workspace_id,username,password,real_name,role) "
                 + "VALUES(?,'hq','!','总部管理员','ADMIN')", workspace);
         db.update("INSERT INTO notice(workspace_id,clinic_id,title,content,status,publish_time) "
@@ -112,8 +117,9 @@ public class ShowcaseService {
         db.update("INSERT INTO clinic_service_item SELECT ?,?,id FROM service_item WHERE workspace_id=?",
                 workspace, clinic, workspace);
         long doctor = insert("""
-                INSERT INTO doctor(workspace_id,clinic_id,name,department_id,title,specialty,consultation_fee,work_years,avatar)
-                VALUES(?,?,'赵启铭',?,'主治医师','猫犬常见病与日常健康管理',50,12,'/api/uploads/seed/doctor-03.jpg')
+                INSERT INTO doctor(workspace_id,clinic_id,name,department_id,title,specialty,consultation_fee,work_years,avatar,introduction)
+                VALUES(?,?,'赵启铭',?,'主治医师','猫犬常见病与日常健康管理',50,12,'/api/uploads/seed/doctor-03.jpg',
+                    '负责城东分院综合门诊，日常接诊猫犬消化、皮肤问题，提供疫苗接种和体检服务。')
                 """, workspace, clinic, dept);
         db.update("""
                 INSERT INTO admin_user(workspace_id,clinic_id,username,password,real_name,role,doctor_id)

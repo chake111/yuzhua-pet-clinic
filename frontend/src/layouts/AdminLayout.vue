@@ -38,7 +38,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 const menus = computed(() => adminMenus.filter(m => {
   if (demo && ['/admin/doctors', '/admin/users', '/admin/pets', '/admin/departments', '/admin/notices'].includes(m.to)) return false
-  if (demo && store.isAdmin && !store.isClinicAdmin) return m.to !== '/admin/schedule'
+  if (demo && store.isAdmin && !store.isClinicAdmin && m.to === '/admin/schedule') return false
   if (store.isClinicAdmin && ['/admin/records', '/admin/consult-records'].includes(m.to)) return false
   return !m.roles || m.roles.includes(store.role)
 }))
