@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { currentDemo } from '@/utils/demoPreset'
+
 import { hasRealAllergy } from '@/domain/allergy'
 import EmptyState from '@/components/EmptyState.vue'
 import { Plus, Select } from '@element-plus/icons-vue'
@@ -43,7 +45,8 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
 <template>
   <header class="bh">
     <h2>{{ title }}</h2>
-    <el-button v-if="pets.length" link @click="$emit('add')">
+    <span v-if="currentDemo()" class="pc-muted">请选择样本宠物</span>
+    <el-button v-else-if="pets.length" link @click="$emit('add')">
       <el-icon><Plus /></el-icon>&nbsp;添加宠物
     </el-button>
   </header>
@@ -64,6 +67,7 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
       </span>
     </el-radio>
   </el-radio-group>
+  <p v-else-if="currentDemo()" role="status">暂无样本宠物，请重新进入体验。</p>
   <EmptyState v-else size="compact" description="还没有宠物档案，先添加一只">
     <el-button type="primary" plain @click="$emit('add')">添加宠物</el-button>
   </EmptyState>

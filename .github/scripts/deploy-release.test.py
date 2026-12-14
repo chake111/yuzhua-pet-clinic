@@ -184,6 +184,44 @@ class ReleaseTest(unittest.TestCase):
         self.phase("activate", self.stage(3, "b"))
         self.assertEqual((self.deploy / "deploy/settings").read_text(), "b")
 
+    def test_showcase_validates_previous_release_before_stopping_services(self):
+        script = (SCRIPTS / "deploy-release.sh").read_text(encoding="utf8")
+        functions = script[script.index("prepare_showcase()"):script.index("seal_showcase()")]
+        baseline = self.deploy / ".release-snapshots/12-1"
+        baseline.mkdir(parents=True)
+        (baseline.parent / "v5-live").write_text(COMMIT)
+        (self.deploy / ".env").write_text("YUZHUA_PAYMENT_CHANNEL=MOCK\n")
+        shutil.copyfile(self.deploy / ".deploy-manifest.json", baseline / ".deploy-manifest.json")
+        for target in (self.deploy / ".release.env", baseline / "refs"):
+            target.write_text("old\n")
+        (baseline / "sql/migrations").mkdir(parents=True)
+        (baseline / "sql/01_schema.sql").write_text("schema")
+        upgrade = self.deploy / "deploy/upgrade"
+        upgrade.mkdir()
+        (upgrade / "gate.py").write_text("import sys\nassert sys.argv[1] in ('running','check')")
+        evidence = {"rollbackCommit": COMMIT, "hq": ["1:admin"],
+                    "candidate": {"runtime": {"YUZHUA_SHOWCASE_ENABLED": "true"}}}
+        for attempt, (previous, schema) in enumerate([("b" * 40, "schema"), (COMMIT, "changed"), (COMMIT, "schema")], 1):
+            incoming, _ = self.stage(attempt, "b")
+            (incoming / "showcase.json").write_text(json.dumps({**evidence, "rollbackCommit": previous}))
+            (baseline / "sql/01_schema.sql").write_text(schema)
+            with tarfile.open(incoming / "bundle.tgz", "w:gz") as bundle:
+                bundle.add(baseline / "sql", arcname="sql")
+                bundle.add(upgrade, arcname="deploy/upgrade")
+            (baseline / "sql/01_schema.sql").write_text("schema")
+            result = subprocess.run(["bash", "-euc", functions + """
+                current_db=5
+                incoming=$1
+                baseline=.release-snapshots/12-1
+                infrastructure_enabled() { return 0; }
+                match_images() { return 0; }
+                prepare_showcase
+            """, "test", incoming], cwd=self.deploy, env=self.env, text=True, capture_output=True)
+            self.assertEqual(result.returncode == 0, attempt == 3, result.stderr)
+            self.assertEqual((baseline.parent / "v5-compatible").exists(), attempt == 3)
+            self.assertEqual((self.deploy / ".release.env").read_text(), "old\n")
+        self.assertIn("YUZHUA_SHOWCASE_ENABLED=true", (incoming / "refs").read_text())
+
     def test_rollback_uses_only_the_overlay_declared_by_the_snapshot(self):
         script = (SCRIPTS / "deploy-release.sh").read_text(encoding="utf8")
         functions = script[script.index("infrastructure_file()"):script.index("smoke() {")]

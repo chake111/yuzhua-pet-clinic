@@ -248,6 +248,10 @@ function validateBeforeSubmit(): ErrorField | undefined {
   return (['scheduleId', 'petId', 'symptom'] as const).find((field) => Boolean(errors[field]))
 }
 
+function duplicateBooking(error: unknown) {
+  return error instanceof Error && error.message.includes('已预约此时段')
+}
+
 function isSlotError(error: unknown): error is Error {
   return error instanceof Error && /变化|变更|调整|过期|停诊|号源|已满|约满|时段|条件/.test(error.message)
 }
@@ -255,7 +259,7 @@ function isSlotError(error: unknown): error is Error {
 function conditions() {
   const where = clinic.value ? clinic.value.name + ' ' + clinicAddress(clinic.value.address) : '待核对院区'
   return [where, doctor.value?.name, serviceName.value, picked.value?.workDate, slotLabel.value, money(amount.value),
-    picked.value?.bookingCutoff ? '截止 ' + picked.value.bookingCutoff : undefined].filter(Boolean).join(' · ')
+    picked.value?.bookingCutoff ? '挂号截止 ' + picked.value.bookingCutoff : undefined].filter(Boolean).join(' · ')
 }
 
 async function refreshConditions(message: string, previous: string) {
@@ -316,7 +320,11 @@ async function submit(): Promise<void> {
       serviceItemId, conditionVersion: version, shareHistory: shareHistory.value, referralId: referralId.value,
       shareSummary: Boolean(referralId.value && shareSummary.value) }, previous)
   } catch (error) {
-    if (isSlotError(error)) {
+    if (duplicateBooking(error)) {
+      changed.value = ''
+      errors.scheduleId = '该宠物已预约此时段，请改选时段或更换宠物。'
+      await focusError('scheduleId')
+    } else if (isSlotError(error)) {
       await refreshConditions(error.message, previous)
     }
   } finally {
@@ -336,6 +344,7 @@ function goBack(): void {
 
 function onPetChange(value: unknown): void {
   if (busy.value) return
+  if (errors.scheduleId.includes('已预约此时段')) errors.scheduleId = ''
   form.petId = typeof value === 'number' ? value : null
 }
 
@@ -484,7 +493,10 @@ async function load(): Promise<void> {
           <el-button tag="a" :href="href" @click="navigate">换一位医生</el-button>
         </router-link>
       </EmptyState>
-      <p v-if="errors.scheduleId" id="booking-slot-error" class="field-error" role="alert">{{ errors.scheduleId }}</p>
+      <p v-if="errors.scheduleId" id="booking-slot-error" class="field-error" role="alert">
+        {{ errors.scheduleId }}
+        <router-link v-if="errors.scheduleId.includes('已预约此时段')" to="/me/orders">查看已有预约</router-link>
+      </p>
     </section>
 
     <section ref="petSection" class="pc-card blk" :class="{ invalid: errors.petId }" tabindex="-1">

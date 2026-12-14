@@ -40,6 +40,12 @@ class GateTest(unittest.TestCase):
                "YUZHUA_BOOKING_PREDEDUCT": "false", "YUZHUA_PAYMENT_ENABLED": "true",
                "YUZHUA_RATE_LIMIT_ENABLED": "true", "YUZHUA_REDIS_ENABLED": "true", "YUZHUA_MQ_ENABLED": "true",
                "YUZHUA_STORAGE_ENABLED": "true", "ALIPAY_PRIVATE_KEY": "private-key-value"}
+        with self.assertRaises(SystemExit):
+            gate.runtime_settings({**env, "YUZHUA_SHOWCASE_ENABLED": "true"})
+        public = {**env, "YUZHUA_SHOWCASE_ENABLED": "true", "YUZHUA_PAYMENT_CHANNEL": "MOCK"}
+        self.assertEqual(gate.runtime_settings(public)["YUZHUA_SHOWCASE_ENABLED"], "true")
+        with self.assertRaises(SystemExit):
+            gate.runtime_settings({**public, "YUZHUA_RATE_LIMIT_ENABLED": "false"})
         settings = gate.runtime_settings(env)
         self.assertNotIn("private-key-value", json.dumps(settings))
         self.assertEqual(settings, gate.runtime_settings({**env, "ALIPAY_PRIVATE_KEY": "changed"}))

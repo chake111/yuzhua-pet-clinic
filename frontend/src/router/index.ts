@@ -90,10 +90,16 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  if (currentDemo() && to.name === 'my-profile') return '/me/orders'
+  if (currentDemo() && to.name === 'admin-profile') return '/admin/dashboard'
   if (currentDemo() && (to.name === 'register' || (['login', 'doctor-login', 'admin-login'].includes(String(to.name)) && !demoRole(to.path, to.query.demo)))) {
     location.replace('/demo/')
     return false
   }
+  return true
+})
+
+router.beforeEach((to) => {
   if (to.meta.admin) {
     const store = useAdminStore()
     if (!store.logged) return { path: '/admin/login', query: { redirect: to.fullPath } }

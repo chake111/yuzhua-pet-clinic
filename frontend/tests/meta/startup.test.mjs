@@ -30,6 +30,18 @@ test('Home prefetch starts in the head only on root and handles failed HTTP, app
   }
 })
 
+test('Home waits for authenticated requests in demo tabs or when storage access is denied', () => {
+  const script = html.split('</head>')[0].match(/<script>([^]*?)<\/script>/)[1]
+  for (const sessionStorage of [
+    { getItem: key => key === 'yuzhua_showcase' ? 'active' : null },
+    { getItem() { throw new Error('storage disabled') } }
+  ]) {
+    const window = { location: { pathname: '/' }, sessionStorage }
+    runInNewContext(script, { window })
+    assert.equal(window.__YUZHUA_HOME_PREFETCH__, undefined)
+  }
+})
+
 test('Boot shell is noninteractive without page headings or client navigation', () => {
   const shell = html.split('<div id="app">')[1].split('<script')[0]
   assert.match(shell, /class="boot-shell"/)

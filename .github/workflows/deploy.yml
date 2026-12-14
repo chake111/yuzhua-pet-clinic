@@ -20,6 +20,10 @@ on:
       - '.trivyignore.yaml'
   workflow_dispatch:
     inputs:
+      showcase_evidence:
+        description: Verified sample-site release proof JSON with rollbackCommit and approved HQ accounts
+        required: false
+        type: string
       archive_recipient:
         description: Only for the approved initial sample cutover. Base64 DER public certificate for the legacy archive.
         required: false
@@ -238,10 +242,11 @@ jobs:
         if: ${{ !inputs.preflight_only }}
         env:
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          SHOWCASE_EVIDENCE: ${{ inputs.showcase_evidence }}
           ARCHIVE_RECIPIENT: ${{ inputs.archive_recipient }}
           SAMPLE_HASHES: ${{ inputs.archive_recipient != '' && secrets.CLINIC_SAMPLE_HASHES || '' }}
         run: |
-          if [[ -n $ARCHIVE_RECIPIENT ]]; then
+          if [[ -n $ARCHIVE_RECIPIENT || -n $SHOWCASE_EVIDENCE ]]; then
             test "$GITHUB_ACTOR" = "$GITHUB_REPOSITORY_OWNER" || exit 1
           fi
           status=0
@@ -264,7 +269,8 @@ jobs:
       - name: Smoke-test the live site
         if: ${{ !inputs.preflight_only }}
         env:
-          CHECK_SAMPLE: ${{ inputs.archive_recipient != '' }}
+          CHECK_SAMPLE: ${{ inputs.archive_recipient != '' || inputs.showcase_evidence != '' }}
+          CHECK_SHOWCASE: ${{ inputs.showcase_evidence != '' }}
         run: |
           set -euo pipefail
           smoke_check() {
@@ -278,6 +284,11 @@ jobs:
             grep -q '"status":"UP"' < <(curl -fsS https://yuzhua-petclinic.top/api/actuator/health/readiness) || return 1
             curl -fsS -o /dev/null https://yuzhua-petclinic.top/healthz || return 1
             curl -fsS -o /dev/null https://yuzhua-petclinic.top/demo || return 1
+
+            if [[ $CHECK_SHOWCASE == true ]]; then
+              curl -fsS -X POST https://yuzhua-petclinic.top/api/common/demo/USER/login |
+                jq -e '.code == 200 and .data.typ == "CLIENT" and (.data.token | length > 0)' >/dev/null || return 1
+            fi
 
             code=$(curl -sS -H 'Accept-Encoding: gzip' -D "$root_hdr" -o "$root_gz" -w '%{http_code}' https://yuzhua-petclinic.top/) || return 1
             [ "$code" = "200" ] || return 1
