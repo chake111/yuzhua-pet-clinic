@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { demoRole, roles, saveDemo } from '@/utils/demoPreset'
+import { demoLogin } from '@/api/common'
 import { Lock, User } from '@element-plus/icons-vue'
 import type { InputInstance } from 'element-plus'
 import LoginScene from '@/components/LoginScene.vue'
@@ -14,25 +17,21 @@ const props = withDefaults(defineProps<{
   login: (form: LoginCredentials) => Promise<LoginVo>
   onSuccess: (vo: LoginVo) => void
   staff?: boolean
-  initialUsername?: string
   heading?: string
 }>(), {
-  staff: false,
-  initialUsername: ''
+  staff: false
 })
 
 const form = ref<LoginCredentials>({
-  username: props.initialUsername || '',
+  username: '',
   password: ''
 })
-let usernameEdited = false
 const errors = reactive({ username: '', password: '' })
 const usernameEl = ref<InputInstance>()
 const passwordEl = ref<InputInstance>()
 const busy = ref(false)
 const failure = ref('')
 function onUsernameInput() {
-  usernameEdited = true
   if (errors.username) validateField('username')
 }
 
@@ -44,12 +43,31 @@ function accountEnter(event: Event | KeyboardEvent) {
   }
 }
 
-watch(() => props.initialUsername, (value) => {
-  if (!usernameEdited) {
-    form.value.username = value || ''
-    if (form.value.username) errors.username = ''
-  }
+const route = useRoute()
+const selected = computed(() => demoRole(route.path, route.query.demo))
+const choices = computed(() => {
+  if (selected.value) return [selected.value]
+  if (!props.staff) return ['USER'] as const
+  return route.name === 'doctor-login' ? ['DOCTOR'] as const : ['RECEPTION', 'ADMIN'] as const
 })
+
+async function enter(role: keyof typeof roles) {
+  if (busy.value) return
+  failure.value = ''
+  busy.value = true
+  try {
+    const user = await demoLogin(role)
+    if (route.path !== roles[role].entry) return
+    saveDemo(role, user)
+    location.replace(roles[role].home)
+  } catch (error) {
+    failure.value = error instanceof Error ? error.message : '体验暂时不可用，请稍后重试'
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(() => { if (selected.value) void enter(selected.value) })
 
 function validateField(field: 'username' | 'password'): boolean {
   if (field === 'username') {
@@ -92,8 +110,8 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <LoginScene :staff="staff" :heading="heading">
-    <el-form :model="form" size="large" label-position="top" novalidate @submit.prevent="submit">
+  <LoginScene :staff="staff" :heading="selected ? roles[selected].label + '体验' : heading">
+    <el-form v-if="!selected" :model="form" size="large" label-position="top" novalidate @submit.prevent="submit">
       <el-form-item label="账号" for="login-username" required :error="errors.username">
         <el-input id="login-username" ref="usernameEl" v-model.trim="form.username"
                   name="username" autocomplete="username" enterkeyhint="next" required
@@ -117,13 +135,25 @@ async function submit(): Promise<void> {
       <el-button native-type="submit" type="primary" class="go" :loading="busy">
         {{ busy ? '登录中…' : '登录' }}
       </el-button>
-      <p v-if="failure" role="alert">{{ failure }}</p>
     </el-form>
-    <div v-if="$slots.default" class="foot"><slot /></div>
-    <template #switch><slot name="switch" /></template>
+    <section class="demo-options" aria-label="免密体验">
+      <el-button v-for="role in choices" :key="role" plain :disabled="busy" @click="enter(role)">
+        {{ selected && busy ? '正在进入…' : '一键体验' + roles[role].label + '端' }}
+      </el-button>
+    </section>
+    <p class="demo-note">样本每日重置，操作对其他体验者可见。请勿填写真实资料。</p>
+    <p v-if="failure" role="alert">{{ failure }}</p>
+    <div v-if="!selected && $slots.default" class="foot"><slot /></div>
+    <template #switch>
+      <a v-if="selected" class="lnk" href="/demo/">返回角色选择</a>
+      <slot v-else name="switch" />
+    </template>
   </LoginScene>
 </template>
 
 <style scoped>
+.demo-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.demo-options .el-button { flex: 1; margin: 0; min-height: 44px; }
+.demo-note { margin: 10px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.6; }
 .field-error { color: var(--color-danger-text); font-size: var(--font-label); line-height: 1.5; padding-top: 4px; }
 </style>

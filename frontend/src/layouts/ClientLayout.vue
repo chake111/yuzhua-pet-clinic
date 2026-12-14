@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import 'element-plus/es/components/message/style/css'
+import { currentDemo } from '@/utils/demoPreset'
 import brandLogo from '@/assets/logo.svg'
 import { BRAND } from '@/brand.ts'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -15,6 +16,8 @@ interface NavTab {
   badge?: boolean
 }
 
+const demo = currentDemo()
+const DemoMenu = defineAsyncComponent(() => import('@/components/DemoMenu.vue'))
 const store = useUserStore()
 const route = useRoute()
 const ClientAccountMenu = defineAsyncComponent(() => import('./ClientAccountMenu.vue'))
@@ -106,8 +109,10 @@ watch([unread, () => route.fullPath], () => {
         </span>
       </router-link>
       <div class="who">
-        <ClientAccountMenu v-if="store.logged" />
-        <router-link v-else :to="{ path: '/login', query: { redirect: route.path === '/' ? undefined : route.fullPath } }"
+        <DemoMenu v-if="demo" />
+        <ClientAccountMenu v-else-if="store.logged" />
+        <a v-if="!demo && !store.logged" class="entry" href="/demo/">体验系统</a>
+        <router-link v-if="!demo && !store.logged" :to="{ path: '/login', query: { redirect: route.path === '/' ? undefined : route.fullPath } }"
                      custom v-slot="{ href, navigate }">
           <el-button tag="a" type="primary" size="small" :href="href" @click="navigate">登录</el-button>
         </router-link>
@@ -162,6 +167,10 @@ watch([unread, () => route.fullPath], () => {
   background: var(--color-canvas);
   border-bottom: 1px solid var(--color-hairline);
 }
+
+.who { display: flex; flex-shrink: 0; align-items: center; gap: 14px; }
+.entry { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--color-ink); }
+.entry:hover { text-decoration: underline; }
 
 .brand {
   display: flex;

@@ -1,7 +1,11 @@
 import { post, upload } from './http.ts'
-import type { AuthKind, Schema } from './types.ts'
+import type { AuthKind, PathParams, Schema } from './types.ts'
 import { getToken } from '../utils/token.ts'
 import { imageError } from '../utils/imagePreprocess.ts'
+
+export function demoLogin(role: PathParams<'/common/demo/{role}/login', 'post'>['role']) {
+  return post('/common/demo/{role}/login', undefined, { path: { role }, silent: true })
+}
 
 export type Purpose = 'BOOKING' | 'CONSULT' | 'MESSAGE' | 'PET' | 'PROFILE' | 'DOCTOR' | 'NOTICE' | 'REVIEW' | 'RECORD'
 

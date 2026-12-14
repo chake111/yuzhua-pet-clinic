@@ -1,4 +1,6 @@
 // 原因: 独立于 Pinia store 存储，避免请求层与状态层之间形成循环依赖
+import { currentDemo } from './demoPreset.ts'
+
 const KEYS = { client: 'yuzhua_client_token', admin: 'yuzhua_admin_token' } as const
 
 type AuthKind = keyof typeof KEYS
@@ -9,6 +11,8 @@ type AuthKind = keyof typeof KEYS
  * 两套身份键名隔离存放，同一浏览器可同时保持用户端与后台登录态。
  */
 export function getToken(kind: AuthKind = 'client'): string {
+  const demo = currentDemo()
+  if (demo) return demo.kind === kind ? demo.user.token || '' : ''
   return localStorage.getItem(KEYS[kind]) || ''
 }
 

@@ -1,3 +1,4 @@
+import { currentDemo, endDemo } from '../utils/demoPreset.ts'
 import { toast } from '../utils/toast.ts'
 import { clearToken, getToken } from '../utils/token.ts'
 import { httpFailureAction } from './httpError.ts'
@@ -73,6 +74,7 @@ function buildUrl(urlTemplate: string, pathParams: unknown, queryParams: unknown
 
 function resolveKind(url: string, cfg: HttpCallConfig): AuthKind {
   // 原因: /common/upload 跨端共用，需支持由 cfg.kind 显式指定携带用户端或后台 token
+  if (url.startsWith('/client/catalog/')) return currentDemo()?.kind ?? 'client'
   return cfg.kind ?? (url.startsWith('/admin') ? 'admin' : 'client')
 }
 
@@ -191,6 +193,10 @@ function rejectBusinessError(code: number, msg: string | undefined, kind: AuthKi
   const action = httpFailureAction({ business: true, code, msg, silent })
   if (action.type === 'reauth') {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('yuzhua:expired', { detail: kind }))
+    if (currentDemo()) {
+      endDemo()
+      throw new Error('体验已结束，请重新选择角色')
+    }
     clearToken(kind)
     localStorage.removeItem('yuzhua_' + kind + '_user')
     const target = kind === 'admin' ? '/admin/login' : '/login'

@@ -112,8 +112,8 @@ public class ShowcaseService {
         db.update("INSERT INTO clinic_service_item SELECT ?,?,id FROM service_item WHERE workspace_id=?",
                 workspace, clinic, workspace);
         long doctor = insert("""
-                INSERT INTO doctor(workspace_id,clinic_id,name,department_id,title,specialty,consultation_fee,avatar)
-                VALUES(?,?,'赵启铭',?,'主治医师','猫犬常见病与日常健康管理',50,'/api/uploads/seed/doctor-03.jpg')
+                INSERT INTO doctor(workspace_id,clinic_id,name,department_id,title,specialty,consultation_fee,work_years,avatar)
+                VALUES(?,?,'赵启铭',?,'主治医师','猫犬常见病与日常健康管理',50,12,'/api/uploads/seed/doctor-03.jpg')
                 """, workspace, clinic, dept);
         db.update("""
                 INSERT INTO admin_user(workspace_id,clinic_id,username,password,real_name,role,doctor_id)
@@ -138,7 +138,7 @@ public class ShowcaseService {
                     schedule_id,consult_type,appointment_date,period,start_time,end_time,queue_no,symptom,amount,
                     pay_status,pay_type,pay_time,payment_state,checked_in_at,checkin_open_at,checkin_deadline,
                     pet_name_snapshot,address_snapshot)
-                SELECT s.workspace_id,s.clinic_id,CONCAT('DEMO',s.id),?,p.id,d.id,d.department_id,
+                SELECT s.workspace_id,s.clinic_id,CONCAT('YZ',DATE_FORMAT(s.work_date,'%Y%m%d'),LPAD(s.id,10,'0')),?,p.id,d.id,d.department_id,
                     s.id,2,s.work_date,s.period,s.start_time,s.end_time,1,'近两天食欲下降，想检查一下',50,
                     1,'MOCK',NOW(),'LEGACY_MOCK',NOW(),s.checkin_open_at,s.checkin_deadline,p.name,c.address
                 FROM doctor_schedule s JOIN doctor d ON d.id=s.doctor_id JOIN clinic c ON c.id=s.clinic_id

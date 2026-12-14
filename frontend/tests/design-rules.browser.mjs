@@ -1164,12 +1164,13 @@ async function verifyGuestForm() {
   })
   try {
     await page.evaluate(() => sessionStorage.setItem('guest', '1'))
-    await page.goto(address + '/login?demo=user')
+    await page.goto(address + '/login')
     const password = page.locator('input[name=password]')
     await password.waitFor()
     assert.equal(await password.getAttribute('type'), 'password')
     assert.equal(await password.evaluate(el => getComputedStyle(el).fontSize), '16px')
-    assert.equal(await page.locator('input[autocomplete=username]').inputValue(), 'zhangsan')
+    assert.equal(await page.locator('input[autocomplete=username]').inputValue(), '')
+    assert.equal(await page.getByRole('button', { name: '一键体验宠主端' }).count(), 1)
     await password.fill('example')
     await page.locator('.el-input__password').click()
     assert.equal(await password.getAttribute('type'), 'text')
@@ -1181,7 +1182,7 @@ async function verifyGuestForm() {
     await page.unroute(login)
     await page.evaluate(() => sessionStorage.removeItem('guest'))
   }
-  console.log('PASS guest form: prefill does not submit, mobile password can be revealed and validated')
+  console.log('PASS guest form: ordinary login stays manual, mobile password can be revealed and validated')
 }
 
 async function verifyChartFailure() {

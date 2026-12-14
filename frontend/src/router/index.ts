@@ -1,4 +1,5 @@
 import { nextTick } from 'vue'
+import { currentDemo, demoRole } from '@/utils/demoPreset'
 import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
 import { BRAND } from '@/brand.ts'
 import { useAdminStore } from '@/stores/admin'
@@ -89,6 +90,10 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  if (currentDemo() && (to.name === 'register' || (['login', 'doctor-login', 'admin-login'].includes(String(to.name)) && !demoRole(to.path, to.query.demo)))) {
+    location.replace('/demo/')
+    return false
+  }
   if (to.meta.admin) {
     const store = useAdminStore()
     if (!store.logged) return { path: '/admin/login', query: { redirect: to.fullPath } }

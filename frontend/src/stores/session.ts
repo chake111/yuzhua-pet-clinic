@@ -1,3 +1,4 @@
+import { currentDemo, endDemo, saveDemo } from '../utils/demoPreset.ts'
 import { clearDrafts } from '../utils/drafts.ts'
 import { ref, shallowRef, onScopeDispose } from 'vue'
 import { clearToken, getToken, setToken } from '../utils/token.ts'
@@ -26,7 +27,8 @@ function readStoredUser<T>(userKey: string): T | null {
  */
 export function createSession<T extends LoginVo>({ kind, userKey, fetchProfile }: CreateSessionOptions<T>) {
   const token = ref(getToken(kind))
-  const user = shallowRef<T | null>(readStoredUser<T>(userKey))
+  const demo = currentDemo()
+  const user = shallowRef<T | null>(demo ? (demo.kind === kind ? demo.user as T : null) : readStoredUser<T>(userKey))
 
   function apply(vo: T): void {
     const nextToken = vo.token ?? ''
@@ -44,11 +46,13 @@ export function createSession<T extends LoginVo>({ kind, userKey, fetchProfile }
     if (token.value !== started || getToken(kind) !== started) return null
     const merged = { ...(user.value ?? {}), ...p } as T
     user.value = merged
-    localStorage.setItem(userKey, JSON.stringify(merged))
+    if (demo) saveDemo(demo.role, merged)
+    else localStorage.setItem(userKey, JSON.stringify(merged))
     return merged
   }
 
   function logout(): void {
+    if (demo) return endDemo()
     clearDrafts(kind)
     localStorage.setItem(userKey + '_logout', String(Date.now()))
     token.value = ''
@@ -58,6 +62,7 @@ export function createSession<T extends LoginVo>({ kind, userKey, fetchProfile }
   }
 
   function sync(event: StorageEvent) {
+    if (demo) return
     if (event.key === userKey + '_logout' || !event.key) clearDrafts(kind)
     const current = getToken(kind)
     if (current === token.value && event.key !== userKey) return

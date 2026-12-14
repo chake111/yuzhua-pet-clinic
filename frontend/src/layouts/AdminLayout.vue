@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import 'element-plus/es/components/message/style/css'
+import { currentDemo } from '@/utils/demoPreset'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Expand, Fold } from '@element-plus/icons-vue'
@@ -11,6 +12,8 @@ import { useAdminStore } from '@/stores/admin'
 import StatusChip from '@/components/StatusChip.vue'
 
 const CommandPalette = defineAsyncComponent(() => import('@/components/AdminCommandPalette.vue'))
+const demo = currentDemo()
+const DemoMenu = defineAsyncComponent(() => import('@/components/DemoMenu.vue'))
 const store = useAdminStore()
 const route = useRoute()
 const router = useRouter()
@@ -34,6 +37,8 @@ watch(() => route.fullPath, () => { drawer.value = false })
 let timer: ReturnType<typeof setInterval> | undefined
 
 const menus = computed(() => adminMenus.filter(m => {
+  if (demo && ['/admin/doctors', '/admin/users', '/admin/pets', '/admin/departments', '/admin/notices'].includes(m.to)) return false
+  if (demo && store.isAdmin && !store.isClinicAdmin) return m.to !== '/admin/schedule'
   if (store.isClinicAdmin && ['/admin/records', '/admin/consult-records'].includes(m.to)) return false
   return !m.roles || m.roles.includes(store.role)
 }))
@@ -129,7 +134,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           <el-breadcrumb-item v-if="detail?.parent" :to="detail.parent">{{ parentLabel }}</el-breadcrumb-item>
           <el-breadcrumb-item><b>{{ crumb }}</b></el-breadcrumb-item>
         </el-breadcrumb>
-        <el-dropdown trigger="click">
+        <DemoMenu v-if="demo" />
+        <el-dropdown v-else trigger="click">
           <el-button class="me pc-control">
             <el-avatar :size="28" :src="$imageUrl(store.user?.avatar)">{{ store.name.slice(0, 1) }}</el-avatar>
             <span>
