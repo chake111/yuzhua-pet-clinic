@@ -87,6 +87,43 @@ class GateTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     gate.sample(self.expected)
 
+    def test_sample_account_rotation_requires_the_exact_roster_and_distinct_hashes(self):
+        spec = importlib.util.spec_from_file_location("sample", Path(__file__).with_name("sample-settings.py"))
+        sample = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sample)
+        roster = "admin_user\tadmin\nsys_user\towner"
+        rows = "admin_user\tadmin\t$2a$10$" + "a" * 53 + "\nsys_user\towner\t$2a$10$" + "b" * 53
+        result = sample.rotate(rows + "\n\n", roster)
+        self.assertEqual(result.count("UPDATE "), 2)
+        self.assertTrue(result.endswith("COMMIT;"))
+        for bad in (rows + "\n" + rows, rows.splitlines()[0], rows.replace("owner", "other"), rows.replace("owner", "'"),
+                    rows.replace("b" * 53, "a" * 53), rows[:-1]):
+            with self.assertRaises(ValueError):
+                sample.rotate(bad, roster)
+
+    def test_restore_sample_restarts_only_original_instances(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            (directory / "old").mkdir()
+            (directory / "old/.env").write_text("prior")
+            (directory / ".env").write_text("sample")
+            (directory / "pending").touch()
+            old = [letter * 64 for letter in "abc"]
+            (directory / "old-ids").write_text("\n".join(old))
+            command = """set -eu
+source "$1"
+marker=pending
+docker() { if [[ $1 == ps ]]; then echo staging; else echo "$@" >> actions; fi; }
+wait_healthy() { :; }
+retry_smoke() { test "$(cat .env)" == prior; }
+restore_sample . 123-1
+"""
+            subprocess.run(["bash", "-c", command, "test", ROOT / ".github/scripts/sample-release.sh"],
+                           cwd=directory, check=True, timeout=5)
+            self.assertFalse((directory / "pending").exists())
+            self.assertEqual((directory / "actions").read_text().splitlines(),
+                             ["stop staging"] + ["start " + item for item in old])
+
     def test_release_preflight_never_activates_or_restores(self):
         workflow = (ROOT / ".github/workflows/deploy.yml").read_text()
         for step in workflow.split("      - name: ")[1:]:
