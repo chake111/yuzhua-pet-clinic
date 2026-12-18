@@ -6,7 +6,6 @@ import {
   weekdayLabel
 } from './clinicTime.ts'
 
-// 原因: 旧预约保存了院址标签，展示和比较时忽略标签可避免误报迁址。
 export function clinicAddress(value?: string | null): string {
   return value?.replace(/^示例地址 · /, '') ?? ''
 }
@@ -38,7 +37,6 @@ export function today(): string {
   return clinicToday()
 }
 
-// 原因: 需由调用方注入响应式时钟触发更新；同医院时区零填充字符串按字典序比较可避开 Date 解析差异
 export function slotEnded(
   s: { workDate?: string; endTime?: string } | null | undefined,
   todayStr: string,

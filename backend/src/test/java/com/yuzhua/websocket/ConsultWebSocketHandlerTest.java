@@ -568,8 +568,7 @@ class ConsultWebSocketHandlerTest {
         Thread authThread = new Thread(() -> {
             try {
                 handler.handleTextMessage(raceWs, new TextMessage("{\"type\":\"AUTH\",\"token\":\"" + raceToken + "\"}"));
-            } catch (Exception ignored) {
-                // 原因: 测试线程仅驱动阻塞鉴权流程
+            } catch (Exception expected) {
             }
         });
         authThread.start();
@@ -602,8 +601,7 @@ class ConsultWebSocketHandlerTest {
         Thread authThread2 = new Thread(() -> {
             try {
                 handler.handleTextMessage(closedOpenWs, new TextMessage("{\"type\":\"AUTH\",\"token\":\"" + closedToken + "\"}"));
-            } catch (Exception ignored) {
-                // 原因: 测试线程仅驱动阻塞鉴权流程
+            } catch (Exception expected) {
             }
         });
         authThread2.start();

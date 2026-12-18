@@ -69,7 +69,6 @@ const routes: RouteRecordRaw[] = [
       { path: 'pets', name: 'admin-pets', component: () => import('@/views/admin/Pets.vue'), meta: { roles: ['ADMIN'], title: '宠物管理' } },
       { path: 'records', name: 'admin-records', component: () => import('@/views/admin/Records.vue'), meta: { title: '病历管理' } },
       { path: 'record/:id', name: 'admin-record-detail', component: () => import('@/views/admin/RecordDetail.vue'), meta: { title: '病历详情' } },
-      // 原因: 接诊工作台整页为临床动作，仅对医生开放入口；实际鉴权仍以后端为准
       { path: 'workbench/:orderId', name: 'admin-workbench', component: () => import('@/views/admin/Workbench.vue'), meta: { roles: ['DOCTOR'], title: '接诊工作台' } },
       { path: 'reviews', name: 'admin-reviews', component: () => import('@/views/admin/Reviews.vue'), meta: { title: '评价管理' } },
       { path: 'notices', name: 'admin-notices', component: () => import('@/views/admin/Notices.vue'), meta: { roles: ['ADMIN'], title: '公告管理' } },
@@ -106,7 +105,6 @@ router.beforeEach((to) => {
     if (store.isClinicAdmin && /^\/admin\/(record|consult)/.test(to.path)) return '/admin/appointments'
     const roles = to.meta.roles
     if (roles && (!store.role || !roles.includes(store.role))) {
-      // 原因: 管理端角色不匹配或缺失时统一退回 /admin/dashboard（该页对受限角色开放，避免重定向环）
       return { path: '/admin/dashboard' }
     }
     return true
@@ -121,7 +119,6 @@ router.beforeEach((_to, from) => {
   if (from !== START_LOCATION) startRouteProgress()
 })
 
-// 原因: Element Plus 弹窗挂载在 body 上且登录/注册不在布局内，需挂 body 级作用域类覆盖全局样式
 router.afterEach((to) => {
   const staff = to.path.startsWith('/admin') || to.name === 'doctor-login'
   document.body.classList.toggle('client-mode', !staff)

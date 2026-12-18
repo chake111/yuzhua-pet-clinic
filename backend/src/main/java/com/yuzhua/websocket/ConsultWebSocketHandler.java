@@ -41,16 +41,6 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * 图文问诊的 WebSocket 端点。
- *
- * 协议统一使用 {@code {type: ...}} JSON 密封帧信封（五类上行 / 十一类下行）：
- *   上行（本端点处理）：AUTH / SUBSCRIBE / CHAT / READ / PING；
- *   本端点下发下行：READY / HISTORY / MSG / ACK / READ / PRESENCE / ERROR / PONG；
- *   经 {@link ConsultPush} 下发下行：SESSION / MESSAGE_VISIBILITY / MODERATION。
- * 建连后须在超时窗口内通过首帧 {@code AUTH} 完成鉴权，鉴权通过前不登记连接表亦不标医生在线。
- * 消息先落库再推送，且 SUBSCRIBE 只补历史不标已读，已读仅由显式 READ 帧触发。
- */
 @Slf4j
 @Component
 public class ConsultWebSocketHandler extends TextWebSocketHandler implements DisposableBean {
@@ -117,10 +107,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         private @Nullable ScheduledFuture<?> timeoutTask;
     }
 
-    /**
-     * 建连初始化：以全局 256 未鉴权连接上限和默认 10s 超时窗口登记待鉴权门控，
-     * 超限立即以 {@code POLICY_VIOLATION} 关闭；鉴权通过前不注册在线连接表亦不标医生上线。
-     */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         TraceIdFilter.runWithTraceId(() -> registerPendingAuth(session));
@@ -142,9 +128,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         });
     }
 
-    /**
-     * 每次入站处理使用独立追踪号，使验活、解析与业务日志可以关联。回调退出时还原线程的追踪上下文。
-     */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         TraceIdFilter.runWithTraceId(() -> processMessage(session, message.getPayload()));
@@ -174,10 +157,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         runAs(conn, () -> dispatch(conn, frame));
     }
 
-    /**
-     * 停机时持待鉴权对象的锁写入 CLOSED，让随后取得同一把锁的超时任务直接退出。
-     * 清空待鉴权映射后重置对应计数，再关闭调度线程池。已鉴权连接由 WebSocket 的关闭回调清理。
-     */
     @Override
     public void destroy() {
         for (PendingAuth pending : pendingAuths.values()) {
@@ -229,7 +208,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         }
         boolean activated = false;
         synchronized (pending) {
-            // 原因: accountGuard.active 可能阻塞，返回后必须在锁内复核未断连关闭再登记在线状态
             if (pending.state == AuthState.AUTHENTICATING && session.isOpen()) {
                 pending.state = AuthState.AUTHENTICATED;
                 activated = true;
@@ -269,7 +247,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
 
     private void activateSession(WebSocketSession session, LoginUser user, @Nullable Long sessionId) {
         session.getAttributes().put(WsHandshakeInterceptor.ATTR_USER, user);
-        // 原因: 同账号可能同时收到广播与回执写帧，用串行化包装避免 WebSocket 并发写异常
         Conn conn = new Conn(ConsultSocketRegistry.keyOf(user), user,
                 new ConcurrentWebSocketSessionDecorator(session, WS_SEND_TIME_LIMIT_MS, WS_BUFFER_SIZE_BYTES));
         session.getAttributes().put(ATTR_CONN, conn);
@@ -394,7 +371,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
                 } catch (BizException e) {
                     chatFailed(conn, e.getMessage(), reqId);
                 } catch (RuntimeException e) {
-                    // 原因: 非预期异常同样须按 requestId 回执，防止前端一直等到发送超时
                     log.error("问诊消息保存失败 key={}", conn.getKey(), e);
                     chatFailed(conn, "消息未保存，请稍后重试", reqId);
                 }
@@ -404,11 +380,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         }
     }
 
-    /**
-     * 原子条件注销当前连接（未鉴权连接仅清理待鉴权计数并直接返回，已被顶号替换则不触碰新连接）；
-     * 医生连接注销后向其原订阅房间广播 {@code PRESENCE(doctorOnline=false)}，
-     * 并仅当该医生已无其余活动连接（{@code !registry.doctorConnected}）时才将库内在线状态置为离线。
-     */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         TraceIdFilter.runWithTraceId(() -> unregister(session));
@@ -434,7 +405,6 @@ public class ConsultWebSocketHandler extends TextWebSocketHandler implements Dis
         if (conn == null) {
             return;
         }
-        // 原因: 顶号时旧连接晚到关闭回调，条件删除避免误删刚登记的新连接或误改医生在线态
         if (registry.close(conn.getKey(), conn) == null) {
             return;
         }

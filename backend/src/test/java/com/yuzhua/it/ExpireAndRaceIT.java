@@ -21,9 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 支付超时清扫与用户取消的相容性：清扫幂等、退号只退一次、并发下两者只有一个胜出。
- */
 class ExpireAndRaceIT extends MySqlITSupport {
 
     @Autowired
@@ -79,7 +76,6 @@ class ExpireAndRaceIT extends MySqlITSupport {
                 appointmentService.cancelByUser(id, "IT 并发取消");
                 return true;
             } catch (BizException e) {
-                // VisitOverdueException 继承 BizException，过期未支付单也走这里
                 return false;
             } finally {
                 UserContext.clear();
@@ -105,7 +101,6 @@ class ExpireAndRaceIT extends MySqlITSupport {
                 "号源只能退回一次，remain_num 不能变成 21");
     }
 
-    /** 走服务层建单，UserContext 按用户端身份设置 */
     private long createOrder(long petId) {
         UserContext.set(clientUser());
         try {
@@ -116,10 +111,6 @@ class ExpireAndRaceIT extends MySqlITSupport {
         }
     }
 
-    /**
-     * 把 create_time 回拨到超时线之外。用 JVM 的 LocalDateTime 作为绑定参数，
-     * 不依赖容器的 NOW()（容器默认 UTC，JVM 是 Asia/Shanghai）。
-     */
     private void backdate(long appointmentId) {
         LocalDateTime stale = LocalDateTime.now().minusMinutes(31);
         jdbc.update("UPDATE appointment SET create_time = ?, expires_at = ?, update_time = ? WHERE id = ?",

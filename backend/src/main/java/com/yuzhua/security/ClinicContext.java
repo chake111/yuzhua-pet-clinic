@@ -2,7 +2,6 @@ package com.yuzhua.security;
 
 import org.jspecify.annotations.Nullable;
 
-/** Server-resolved scope. Unscoped jobs use the hospital workspace. */
 public final class ClinicContext {
     private static final ThreadLocal<Scope> CURRENT = new ThreadLocal<>();
     private record Scope(long workspace, @Nullable Long clinic) {}

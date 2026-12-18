@@ -31,7 +31,6 @@ const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<PetFilterState>({ pageNum: 1, pageSize: 20, keyword: '' })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: PetFilterState = { ...q }
 
 const open = ref(false)
@@ -67,7 +66,6 @@ function search(): void {
 
 function openEdit(row: PetVo): void {
   editing.value = row
-  // 原因: 仅回填可编辑档案字段，避免将主人信息、id 与系统维护时间带入提交体
   form.value = {
     name: row.name ?? '',
     species: row.species ?? '',
@@ -102,7 +100,6 @@ async function submit(): Promise<void> {
   const payload: PetForm = {
     ...form.value,
     name: form.value.name.trim(),
-    // 原因: 后端约定显式 null 表示清空字段，省略键才表示保持原值
     birthday: form.value.birthday || null,
     weight: form.value.weight ?? null
   }

@@ -1,12 +1,3 @@
-/**
- * 片尾落地页 + 红章闪动 + 大字 CTA 模板（S08）：
- * - 前段（0 ~ flashT）：展示 record.mjs 实录的脱敏 /demo 落地页（已隐藏账号/密码/即将上线），
- *   镜头聚焦红章位置并触发一次利落的 #d92549 红章闪动转场；
- * - 后段（flashT ~ end，确保停留 ≥ 2.4s 满足 HyperFrames 结尾阅读时长）：
- *   呈现墨色纸面风格 CTA 卡片（复用 品牌标志与团团插画 + brand.ts 文案），
- *   突出大字 URL「yuzhua-petclinic.top/demo」与下一行「免注册 · 三端直接进入 · 链接在简介」；
- * - 零账号名、零密码、零二维码、零个人信息；全部核心排版位于 80% 标题安全区内。
- */
 import { computeSafeZoomTransform, escHtml, FONT_FACE_CSS } from './motion-helpers.mjs'
 
 const LANDING_VP_W = 1344
@@ -21,14 +12,12 @@ export function renderEndingSceneHtml(shot, renderPlan) {
   const ctaSubline = shot.ending?.ctaSubline || '免注册 · 三端直接进入 · 链接在简介'
   const stampLabel = shot.ending?.stampLabel || '在线演示'
 
-  // 确保后段 CTA 卡片至少停留 minOutroHoldSec（与 overlay-captions 共享 flashSec）
   const flashT = Number.isFinite(shot.ending?.flashSec)
     ? shot.ending.flashSec
     : hasVideo
       ? Math.round(Math.max(1.6, Math.min(2.4, shot.durationSec - 2.65)) * 1000) / 1000
       : 0.25
 
-  // 从 timeline.json 事件中寻找红章坐标，否则默认取 agent-draft.html 首纸红章区域
   const stampEv = (shot.events || []).find((e) => e.target)
   const stampNx = stampEv?.target?.nx ?? 0.34
   const stampNy = stampEv?.target?.ny ?? 0.62
@@ -63,9 +52,7 @@ export function renderEndingSceneHtml(shot, renderPlan) {
   const phase1Script = hasVideo
     ? `tl.set("#${id}-landing", { opacity: 1, scale: 1 }, 0);
     tl.set("#${id}-landing-cam", { scale: 1, x: 0, y: 0 }, 0);
-    // 前 1.2s 完整展示含团团全头与红章的 /demo 落地页，再轻推向红章并闪切 CTA
     tl.to("#${id}-landing-cam", { scale: ${stampZoom.scale}, x: ${stampZoom.x}, y: ${stampZoom.y}, duration: 0.65, ease: "power2.inOut" }, ${pushStart});
-    // 红章闪一下
     tl.fromTo("#${id}-stamp-pulse", { scale: 0.45, opacity: 0.95 }, { scale: 2.5, opacity: 0, duration: 0.38, ease: "power2.out" }, ${Math.round((flashT - 0.38) * 1000) / 1000});
     tl.to("#${id}-landing", { opacity: 0, duration: 0.16, ease: "power2.in" }, ${Math.round((flashT - 0.16) * 1000) / 1000});`
     : ''
@@ -83,7 +70,6 @@ export function renderEndingSceneHtml(shot, renderPlan) {
       font-family: "YuzhuaSC", sans-serif;
     }
 
-    /* 前段：脱敏后的真实 /demo 落地页居中展示（S08 无底字幕条，上下 160px 对称留白） */
     .landing-stage {
       position: absolute;
       left: 286px;
@@ -134,7 +120,6 @@ export function renderEndingSceneHtml(shot, renderPlan) {
       pointer-events: none;
     }
 
-    /* 红章转场闪光层 */
     .red-flash {
       position: absolute;
       inset: 0;
@@ -144,7 +129,6 @@ export function renderEndingSceneHtml(shot, renderPlan) {
       z-index: 25;
     }
 
-    /* 后段：纸面墨线大字 CTA 卡片（严格位于 80% 标题安全区 x∈[192,1728], y∈[108,972]） */
     .end-wrap {
       position: absolute;
       inset: 0;
@@ -268,7 +252,6 @@ ${landingBlock}
   <script>
     const tl = gsap.timeline({ paused: true });
     ${phase1Script}
-    // 红章利落闪一下切入大字 CTA
     tl.set("#${id}-flash", { opacity: 0 }, 0);
     tl.to("#${id}-flash", { opacity: 0.28, duration: 0.12, ease: "power2.in" }, ${flashStart});
     tl.to("#${id}-flash", { opacity: 0, duration: 0.22, ease: "power2.out" }, ${Math.round((flashStart + 0.12) * 1000) / 1000});
@@ -276,7 +259,6 @@ ${landingBlock}
     tl.set("#${id}-cta", { opacity: 0, y: 18 }, 0);
     tl.to("#${id}-cta", { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, ${cardEnter});
 
-    // 红章到位后再轻闪一拍吸引视线
     tl.fromTo("#${id}-stamp", { scale: 1 }, { scale: 1.09, duration: 0.14, ease: "power2.out" }, ${Math.round((cardEnter + 0.28) * 1000) / 1000});
     tl.to("#${id}-stamp", { scale: 1, duration: 0.18, ease: "power2.inOut" }, ${Math.round((cardEnter + 0.42) * 1000) / 1000});
 

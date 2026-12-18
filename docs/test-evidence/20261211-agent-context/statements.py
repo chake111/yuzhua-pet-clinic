@@ -134,7 +134,6 @@ def assign(ids):
     for i,c,m in zip(ids,labels,methods,strict=True): rows[i][5]=c; provenance[i]=m
 
 def grouped():
-    # Counted, fixed-size groups reduce alignment errors on long repetitive lists.
     batch=[]
     chars=0
     for i in pending:

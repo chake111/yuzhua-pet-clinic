@@ -10,18 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 出站帧发送前的准入校验。
- *
- * 入站帧和握手已有校验，但推送是按连接登记表里的旧房间订阅广播的：
- * 账号被停用、令牌到期、角色/医生绑定变化后，静默保持的旧连接仍会收到业务内容。
- * 所以在真正写帧之前按接收方再查一次数据库。
- *
- * 推送在 afterCommit 时仍可能绑定已提交的事务资源。临时挂起资源，
- * 用独立的短查询读取提交后的账号和会话状态。
- * 依赖方向固定为 ConsultService → ConsultPush → ConsultDeliveryGuard → AccountGuard/Mapper，
- * 本类不反向依赖 Service，避免与 ConsultService 形成循环。
- */
 @Component
 @RequiredArgsConstructor
 public class ConsultDeliveryGuard {
@@ -35,10 +23,6 @@ public class ConsultDeliveryGuard {
     private final AccountGuard accountGuard;
     private final ConsultSessionMapper sessionMapper;
 
-    /**
-     * 业务帧：账号有效、会话存在、接收方仍是会话当事人、会话未被处置。
-     * 正常结束（{@code ConsultSessionStatus.CLOSED}）的会话仍放行，历史查询与收尾通知不受影响。
-     */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkBusiness(LoginUser receiver, Long sessionId) {
         if (!accountGuard.active(receiver)) {
@@ -57,10 +41,6 @@ public class ConsultDeliveryGuard {
         return Decision.OK;
     }
 
-    /**
-     * 处置通知：只要求账号有效且仍是原参与方。
-     * 处置刚提交时会话已是非正常态，不能套用 {@link #checkBusiness}，否则通知本身发不出去。
-     */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkParticipant(LoginUser receiver, Long sessionId) {
         if (!accountGuard.active(receiver)) {
@@ -73,7 +53,6 @@ public class ConsultDeliveryGuard {
         return s != null && isMember(receiver, s) ? Decision.OK : Decision.SESSION_DENIED;
     }
 
-    /** 控制帧没有会话目标。按连接绑定的身份回查账号状态和版本，并检查令牌有效期。 */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Decision checkAccount(LoginUser receiver) {
         return accountGuard.active(receiver) ? Decision.OK : Decision.ACCOUNT_INVALID;

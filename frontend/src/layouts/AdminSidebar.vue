@@ -75,7 +75,6 @@ const groups = computed(() => [
   overflow: hidden;
 }
 
-/* 导航以中性色为主，品牌色标记当前位置。 */
 .side :deep(.el-menu) {
   --el-menu-bg-color: #ffffff;
   --el-menu-text-color: #555555;

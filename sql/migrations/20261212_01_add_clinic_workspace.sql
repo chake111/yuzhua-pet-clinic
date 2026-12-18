@@ -1,4 +1,3 @@
--- Existing rows belong to the original site. Run once, before V5 B/C/D, with writes paused.
 CREATE TABLE demo_workspace (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  key_hash BINARY(32) UNIQUE,

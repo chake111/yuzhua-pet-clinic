@@ -1,7 +1,3 @@
-/**
- * 由 renderPlan + 本机字体 + 只读品牌素材，在 output/demo-video/<date>/hf-project/
- * 物化一套完整、纯离线可渲染的 HyperFrames 工程，并做敏感词静态审计。
- */
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { renderIndexHtml } from './templates/index.html.mjs'
@@ -28,18 +24,12 @@ function renderSceneByLayout(shot, renderPlan) {
   }
 }
 
-/**
- * 静态检查生成的 HTML 中是否出现任何 storyboard.forbiddenVisibleText。
- */
 function auditGeneratedHtml(writtenFiles, forbiddenList) {
   const hits = []
   for (const { relPath, content } of writtenFiles) {
-    // 剔除 <style> 与 <script> 标签外仅检查全文（含属性/注释也一并拦截，防意外泄露）
     for (const term of forbiddenList || []) {
       if (!term) continue
-      // 跳过纯 CSS 类名/路由无关项时的精确敏感词检查（如账号名/密码/待上线文案）
       if (term === 'admin') {
-        // admin 可能出现在代码注释或非可见文本，仅检查可见文本节点
         const visibleOnly = content
           .replace(/<style[\s\S]*?<\/style>/gi, '')
           .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -70,13 +60,11 @@ export function generateHyperFramesProject({
   mkdirSync(fontsDir, { recursive: true })
   mkdirSync(brandDir, { recursive: true })
 
-  // 1. 拷贝中文字体（SIL OFL 1.1 NotoSansSC-VF.ttf，不入 Git 仓库）
   if (!existsSync(fontPath)) {
     throw new Error(`找不到中文字体文件: ${fontPath}（可通过 YUZHUA_FONT_PATH 指定）`)
   }
   copyFileSync(fontPath, join(fontsDir, 'NotoSansSC-VF.ttf'))
 
-  // 2. 只读拷贝品牌 SVG 标志与团团吉祥物（严禁修改 deploy/demo/ 源文件）
   const logoSrc = resolve(repoRoot, storyboard?.visualTheme?.assets?.logo || 'frontend/src/assets/logo.svg')
   const mascotSrc = resolve(repoRoot, storyboard?.visualTheme?.assets?.mascot || 'deploy/demo/agent-assets/tuantuan.webp')
   if (!existsSync(logoSrc)) throw new Error(`找不到品牌图标: ${logoSrc}`)
@@ -84,7 +72,6 @@ export function generateHyperFramesProject({
   copyFileSync(logoSrc, join(brandDir, 'logo.svg'))
   copyFileSync(mascotSrc, join(brandDir, 'tuantuan.webp'))
 
-  // 3. 写入 HyperFrames 工程配置文件
   const hfConfig = {
     $schema: 'https://hyperframes.heygen.com/schema/hyperframes.json',
     registry: 'https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry',
@@ -117,7 +104,6 @@ export function generateHyperFramesProject({
     'utf8',
   )
 
-  // 4. 生成根 index.html、双叠层（进度轨 + 字幕轨）与 8 个镜头子合成
   const writtenFiles = []
   const writeHtml = (relPath, content) => {
     const absPath = join(hfProjectDir, relPath)
@@ -134,7 +120,6 @@ export function generateHyperFramesProject({
     writeHtml(`compositions/${shot.shotId}.html`, html)
   }
 
-  // 5. 静态审计：严禁出现任何禁用账号名/密码/待上线提示
   const forbidden = storyboard?.forbiddenVisibleText || [
     'doctor13',
     'zhangsan',

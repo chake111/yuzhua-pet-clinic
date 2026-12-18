@@ -101,7 +101,6 @@ const shortcuts = [
 
 const q = reactive<ScheduleFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, status: null })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: ScheduleFilterState = { ...q }
 const appliedRange = reactive<string[]>([...range.value])
 
@@ -110,11 +109,9 @@ const batchOpen = ref(false)
 const editing = ref<ScheduleVo | null>(null)
 const busy = ref(false)
 
-// 原因: 新建时带入 form.status，编辑态停诊/恢复只走列表行专用接口，避免陈旧弹窗覆盖状态
 const blank = (): ScheduleDraft => ({ doctorId: null, workDate: today(), period: 1, startTime: '08:30:00', endTime: '12:00:00', totalNum: 20, status: 1 })
 const form = reactive<ScheduleDraft>(blank())
 
-// 原因: refNum>0 表示已有预约引用过该排班，前端置灰仅作提示，实际归属冻结由服务端强制校验
 const frozen = computed(() => (editing.value?.refNum || 0) > 0)
 const doctorStopped = computed(() => isDoctorStoppedForSchedule(form.doctorId, editing.value, doctors.value))
 
@@ -200,7 +197,6 @@ function openCreate(): void {
 
 function openEdit(row: ScheduleVo): void {
   editing.value = row
-  // 原因: 编辑不回填也不修改 status，停诊状态由列表行专用接口控制
   Object.assign(form, {
     doctorId: row.doctorId ?? null,
     workDate: row.workDate ?? today(),
@@ -529,7 +525,6 @@ const closeBatchOpen = useDialogDirtyGuard(batchOpen, () => batch)
         <el-form-item label="号源总数" required>
           <el-input-number v-model="form.totalNum" :min="computeMinTotalNum(editing)" :max="200" />
         </el-form-item>
-        <!-- 原因: 编辑弹窗不提供状态开关，停诊与恢复须走列表行的 /stop 与 /resume 接口 -->
         <el-form-item v-if="!editing" label="状态">
           <el-radio-group v-model="form.status">
             <el-radio v-for="o in options(WORK_STATUS)" :key="o.value" :value="o.value"

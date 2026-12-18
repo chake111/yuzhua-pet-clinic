@@ -1,4 +1,3 @@
--- 可选的预置资料更新。仅匹配原始值，保留所有预约及其地址快照。
 START TRANSACTION;
 
 UPDATE clinic

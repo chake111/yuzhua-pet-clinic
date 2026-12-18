@@ -1,18 +1,3 @@
-// k6 压测脚本: 同排班并发下单
-//
-// 两个场景通过 SCENARIO 选择:
-//   race     schedule 9001, 100 个号 / 100 VU, 期望全部成功
-//   oversell schedule 9002, 20 个号 / 100 VU, 期望 20 成功 + 80 "号源已约满"
-//
-// 业务失败与鉴权失败在 HTTP 层仍是 200, 真实结果看响应体 code:
-//   code=200 -> 成功
-//   code=400 且 msg 含 "号源已约满" -> 正常拒绝
-//   其他 (400 数据已存在 / 500 / HTTP 非 200) -> unexpected, 必须为 0
-//
-// 环境变量:
-//   BASE_URL  默认 http://127.0.0.1:8081/api
-//   SCENARIO  默认 race, 可选 race / oversell
-
 import http from 'k6/http';
 import { Counter } from 'k6/metrics';
 
@@ -47,11 +32,6 @@ export const options = {
     [`booking_success{scenario:${SCENARIO}}`]: [`count==${cfg.expectedSuccess}`],
     [`booking_rejected{scenario:${SCENARIO}}`]: [`count==${cfg.expectedRejected}`],
     [`booking_unexpected{scenario:${SCENARIO}}`]: ['count==0'],
-    // 100 VU 同时抢同一排班行, MySQL 行锁把写事务串行化, 最后一个请求要等前面
-    // 99 个提交完, 所以 p95 近似整批串行写入的总耗时。Docker Desktop 实测冷启动
-    // 2.09s / 2.41s / 3.08s / 4.17s, 热态连续两次 1.32s / 1.39s; 原先 1s 是尚未
-    // 实跑时的估计, 对串行写场景不现实。5s 只作为数量级退化护栏, 实测 p95 仍原样
-    // 记录, 成功/拒绝/异常三个功能断言维持严格。
     'http_req_duration{phase:booking}': ['p(95)<5000'],
   },
 };

@@ -5,7 +5,6 @@ import com.yuzhua.entity.Pet;
 import com.yuzhua.entity.SysUser;
 import com.yuzhua.security.ClinicContext;
 
-/** Only non-cancelled appointments or visible consultations establish a local relationship. */
 final class ServiceRelationships {
     private static final String USERS = """
             id IN (SELECT user_id FROM appointment WHERE deleted=0 AND status IN (0,1,2)

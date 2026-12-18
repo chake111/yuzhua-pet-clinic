@@ -23,7 +23,6 @@ public final class ConsultPolicy {
         if (!member) {
             throw BizException.forbidden("只有患者本人和接诊医生能进入这个会话");
         }
-        // 原因: 被处置的会话对参与方视同不存在，与列表过滤口径一致；管理员审计走 historyForViewer
         if (moderation != null && moderation != ConsultModerationStatus.NORMAL) {
             throw BizException.notFound("问诊会话");
         }
@@ -66,7 +65,6 @@ public final class ConsultPolicy {
 
     public static String validateMessageContent(ConsultMsgType type, @Nullable String content) {
         String text = content == null ? "" : content.trim();
-        // 原因: 到院建议卡片本身已表达就医意图，允许附言为空；其余类型不允许空消息
         if (text.isEmpty() && type != ConsultMsgType.SUGGEST) {
             throw new BizException("消息内容不能为空");
         }

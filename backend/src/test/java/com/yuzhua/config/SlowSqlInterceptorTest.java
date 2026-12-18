@@ -30,10 +30,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 慢 SQL 拦截器单测：用固定纳秒序列代替真实时钟，不启动 Spring 上下文，也不 sleep。
- * 断言只覆盖日志字段和阈值语义；traceId 由运行期 logging.pattern 带出，这里不做断言。
- */
 @ExtendWith(OutputCaptureExtension.class)
 class SlowSqlInterceptorTest {
 
@@ -45,7 +41,6 @@ class SlowSqlInterceptorTest {
         return new SlowSqlInterceptor(props, clock);
     }
 
-    /** 按调用顺序返回固定纳秒值，最后一次重复使用，避免任何 sleep */
     private static LongSupplier fixedNanos(long... values) {
         AtomicInteger cursor = new AtomicInteger();
         return () -> values[Math.min(cursor.getAndIncrement(), values.length - 1)];
@@ -79,7 +74,6 @@ class SlowSqlInterceptorTest {
 
     @Test
     void atThresholdLogsOneWarnWithFields(CapturedOutput output) throws Throwable {
-        // 正好 200ms，验证阈值语义是“达到或超过”
         SlowSqlInterceptor interceptor = interceptor(200, fixedNanos(0L, 200_000_000L));
         Invocation invocation = invocation(mappedStatement(), null, "ok");
 
@@ -97,7 +91,6 @@ class SlowSqlInterceptorTest {
 
     @Test
     void querySignatureIsRegisteredInPluginChain(CapturedOutput output) throws Throwable {
-        // 直接走 MyBatis Plugin 链，确认 SELECT 也会被拦；运行期只打 update 通常意味着 query 签名写错
         SlowSqlInterceptor interceptor = interceptor(200, fixedNanos(0L, 250_000_000L));
         MappedStatement mappedStatement = mappedStatement();
         when(mappedStatement.getSqlCommandType()).thenReturn(SqlCommandType.SELECT);
@@ -123,7 +116,6 @@ class SlowSqlInterceptorTest {
 
     @Test
     void sixArgQuerySignatureIsRegisteredInPluginChain(CapturedOutput output) throws Throwable {
-        // MyBatis-Plus 会把 4 参 query 改写成 6 参调用内层 Executor；漏了这条签名就看不到 SELECT
         SlowSqlInterceptor interceptor = interceptor(200, fixedNanos(0L, 250_000_000L));
         MappedStatement mappedStatement = mappedStatement();
         when(mappedStatement.getSqlCommandType()).thenReturn(SqlCommandType.SELECT);
@@ -177,7 +169,6 @@ class SlowSqlInterceptorTest {
         assertThat(output.getAll())
                 .contains("elapsed=300ms")
                 .contains("failed=true")
-                // 异常消息也不允许进日志
                 .doesNotContain("boom-secret");
     }
 
@@ -197,8 +188,6 @@ class SlowSqlInterceptorTest {
 
     @Test
     void mybatisPlusQueryRewriteLogsOnlyOnce(CapturedOutput output) throws Throwable {
-        // 模拟实际插件顺序：SlowSql 在内层，MybatisPlusInterceptor 把 4 参 query 改写成 6 参调用。
-        // 如果两层都被计时，这里会出现两条 WARN；只应有一条。
         SlowSqlInterceptor interceptor = interceptor(200, fixedNanos(0L, 250_000_000L));
         MappedStatement mappedStatement = mappedStatement();
         when(mappedStatement.getSqlCommandType()).thenReturn(SqlCommandType.SELECT);
@@ -220,7 +209,6 @@ class SlowSqlInterceptorTest {
         assertThat(output.getAll()).containsOnlyOnce("慢 SQL").contains("type=SELECT");
     }
 
-    /** 复刻 MybatisPlusInterceptor 的行为：4 参 query 改为 6 参 query 调内层 Executor */
     @Intercepts(@Signature(type = Executor.class, method = "query",
             args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}))
     private static class QueryRewritingInterceptor implements Interceptor {

@@ -32,7 +32,6 @@ export function expireDrafts() {
     }
     if (next < Infinity) scheduleCleanup(next)
   } catch {
-    // 原因: 部分浏览器会禁用本地暂存
   }
 }
 
@@ -42,7 +41,6 @@ export function clearDrafts(kind: AuthKind, keep?: number) {
       if (key.startsWith(prefix(kind)) && !key.startsWith(prefix(kind) + keep + ':')) sessionStorage.removeItem(key)
     }
   } catch {
-      // 原因: 隐私模式下仅保留页面内输入
     }
 }
 
@@ -51,7 +49,6 @@ export function draftStore(kind: AuthKind, account: number | undefined, subject:
   let last: { data: string; baseline: string } | undefined
   const erase = () => {
     try { sessionStorage.removeItem(key) } catch {
-      // 原因: 存储不可用
     }
   }
   const remove = () => { last = undefined; erase() }
@@ -63,7 +60,6 @@ export function draftStore(kind: AuthKind, account: number | undefined, subject:
         return value
       }
     } catch {
-      // 原因: 损坏的缓存会在下方清理
     }
     erase()
     return null
@@ -76,7 +72,6 @@ export function draftStore(kind: AuthKind, account: number | undefined, subject:
       last = { data, baseline }
       scheduleCleanup(ttl)
     } catch {
-      // 原因: 配额不足时保留表单的离开保护
     }
   }
   return { read, save, remove }

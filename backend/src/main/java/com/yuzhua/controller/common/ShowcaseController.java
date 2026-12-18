@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class ShowcaseController {
     private final ShowcaseService showcase;
 
-    /** 只接受角色，体验空间和样本账号由服务端选择。 */
     @Operation(operationId = "showcaseLogin", summary = "进入共享样本医院")
     @PublicEndpoint(allowMutation = true)
     @PostMapping("/common/demo/{role}/login")

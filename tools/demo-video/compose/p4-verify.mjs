@@ -1,11 +1,3 @@
-/**
- * P4 成片自动验收模块：
- * 1. ffprobe 硬指标校验（1920×1080 / 30fps / H.264 yuv420p / ≤60s / 与 data-duration 一致 / 纯静音单轨 / moov faststart）；
- * 2. 真实浏览器排版 80% 标题安全区校验（x ∈ [192, 1728], y ∈ [108, 972]），测量全部字幕、功能标签与片尾 CTA 的真实 DOM 包围盒；
- * 3. 导出 640×360 预览成片 yuzhua-demo-360p.mp4 并 ffprobe 复核；
- * 4. 分别从最终 1080p 与 360p 成片直接解码抽帧并生成对比拼图，供目检确认零黑屏、零花屏、360p 字幕清晰可读；
- * 5. 汇总写入 output/demo-video/<date>/p4-check.json。
- */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
@@ -39,9 +31,6 @@ function runFfmpeg(args, { cwd, label }) {
   }
 }
 
-/**
- * 检查 MP4 顶层 box 顺序，确认 moov 位于 mdat 之前（+faststart）。
- */
 export function checkMp4Faststart(filePath) {
   const size = statSync(filePath).size
   const fd = openSync(filePath, 'r')
@@ -76,9 +65,6 @@ export function checkMp4Faststart(filePath) {
   }
 }
 
-/**
- * 无损快速重封装加 +faststart（若原成片 moov 不在前面）。
- */
 export function ensureFaststart(inputPath, outputPath) {
   const tmpPath = `${outputPath}.faststart.mp4`
   runFfmpeg(
@@ -90,9 +76,6 @@ export function ensureFaststart(inputPath, outputPath) {
   fs.renameSync(tmpPath, outputPath)
 }
 
-/**
- * 在真实无头 Chromium 中加载已生成的字形与 HTML 模板，实测全部字幕/标签/CTA 的 DOM 包围盒是否完全落在 80% 标题安全区。
- */
 export async function verifyTitleSafeBoxes({ hfProjectDir, renderPlan }) {
   const require = createRequire(import.meta.url)
   let playwright
@@ -111,7 +94,6 @@ export async function verifyTitleSafeBoxes({ hfProjectDir, renderPlan }) {
     throw new Error('找不到 Playwright Chromium 以执行 80% 标题安全区真实 DOM 校验')
   }
 
-  // 起本地只读临时静态服务指向 hf-project/，保证 @font-face 与素材正常加载
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent((req.url || '/').split('?')[0])
     if (urlPath === '/__measure__.html') {
@@ -123,7 +105,6 @@ export async function verifyTitleSafeBoxes({ hfProjectDir, renderPlan }) {
         return
       }
       const raw = readFileSync(abs, 'utf8')
-      // 剥离 <template> 包裹与 <script>（直接测量稳态布局盒），对字幕组与 CTA 强制可见
       const inner = raw
         .replace(/^\s*<template>\s*/i, '')
         .replace(/\s*<\/template>\s*$/i, '')
@@ -212,7 +193,6 @@ export async function verifyTitleSafeBoxes({ hfProjectDir, renderPlan }) {
       }
     }
 
-    // 1. 宽幅字幕轨 overlay-captions.html：全部 .cap-group 按真实绝对定位叠于 subtitle-zone(y=880..960) 逐一测量
     await page.goto(`${base}/__measure__.html?src=${encodeURIComponent('compositions/overlay-captions.html')}`, {
       waitUntil: 'load',
     })
@@ -265,7 +245,6 @@ export async function verifyTitleSafeBoxes({ hfProjectDir, renderPlan }) {
       if (!inside) violations.push(entry)
     }
 
-    // 2. 手机镜头右侧故事字幕卡（S01 / S02 / S05）
     for (const s of renderPlan.shots.filter((sh) => sh.layout === 'phone')) {
       await measureSelectors(`compositions/${s.shotId}.html`, [
         { label: `${s.shotId}:story-card`, selector: '.story-card' },
@@ -274,7 +253,6 @@ export async function verifyTitleSafeBoxes({ hfProjectDir, renderPlan }) {
       ])
     }
 
-    // 3. 片尾 CTA 核心排版（S08）
     for (const s of renderPlan.shots.filter((sh) => sh.layout === 'ending')) {
       await measureSelectors(`compositions/${s.shotId}.html`, [
         { label: `${s.shotId}:end-paper`, selector: '.end-paper' },
@@ -309,9 +287,6 @@ function buildGridLayout(count, cols, cellW, cellH) {
   return coords.join('|')
 }
 
-/**
- * 从已编码的 MP4 成片直接解码抽帧 + 拼图，并做非黑帧均值检测。
- */
 function decodeFramesAndSheet({ videoPath, outDir, sheetName, samples, cellW, cellH, cols, withLabel, hfProjectDir }) {
   if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true })
   mkdirSync(outDir, { recursive: true })
@@ -359,9 +334,6 @@ function decodeFramesAndSheet({ videoPath, outDir, sheetName, samples, cellW, ce
   return { sheetPath, frames: decoded }
 }
 
-/**
- * 执行完整 P4 自动校验并生成 p4-check.json。
- */
 export async function runP4Verification({
   finalVideoPath,
   preview360Path,
@@ -370,7 +342,6 @@ export async function runP4Verification({
   renderPlan,
   maxDurationSec = 60.0,
 }) {
-  // 1. 确保最终 1080p 成片为 +faststart
   let fsCheck = checkMp4Faststart(finalVideoPath)
   if (!fsCheck.faststart) {
     ensureFaststart(finalVideoPath, finalVideoPath)
@@ -378,7 +349,6 @@ export async function runP4Verification({
   }
   const probe1080 = probeVideo(finalVideoPath)
 
-  // 2. 导出 640×360 预览成片（用于小窗清晰度实测）
   runFfmpeg(
     [
       '-y',
@@ -404,10 +374,8 @@ export async function runP4Verification({
   const probe360 = probeVideo(preview360Path)
   const fs360 = checkMp4Faststart(preview360Path)
 
-  // 3. 80% 标题安全区真实 DOM 校验
   const titleSafe = await verifyTitleSafeBoxes({ hfProjectDir, renderPlan })
 
-  // 4. 从最终 1080p 与 360p 成片分别解码抽取代表帧（首帧 + S01–S08 全部关键帧 + S08 红章闪瞬间）
   const baseSamples = planKeyframeSamples(renderPlan)
   const s08 = renderPlan.shots.find((s) => s.layout === 'ending')
   const decodeSamples = [...baseSamples]
@@ -437,7 +405,6 @@ export async function runP4Verification({
     hfProjectDir,
   })
 
-  // 360p 解码拼图：取首帧 + 8 镜头 hero + S03 前段字幕 + S08 落地页（10 张 1:1 640×360 原像素）
   const preview360Samples = decodeSamples.filter(
     (s) => s.role === 'first_frame' || s.isHero || s.key === 'S03-02-detail' || s.key === 'S08-01-landing',
   )
@@ -453,7 +420,6 @@ export async function runP4Verification({
     hfProjectDir,
   })
 
-  // 5. 汇总硬校验结果
   const durationDeltaSec = r3(Math.abs(probe1080.durationSec - renderPlan.totalDurationSec))
   const checks1080 = {
     nonEmpty: probe1080.sizeBytes > 0,

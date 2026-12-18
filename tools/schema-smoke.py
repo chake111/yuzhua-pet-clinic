@@ -20,12 +20,9 @@ def test():
     if [item.name.split("_")[1] for item in migrations] != ["01", "02", "03", "04"]:
         raise RuntimeError("incomplete clinic migrations")
     parts = [item.read_text(encoding="utf-8") for item in migrations]
-    init = (ROOT / "sql/01_schema.sql").read_text(encoding="utf-8").split("-- Consolidated clinic migrations\n", 1)
-    # Consolidated headings may differ. Compare the SQL in its original order.
-    def statements(source):
-        return "\n".join(line for line in source.splitlines() if not line.startswith("-- ")).strip()
-
-    if len(init) != 2 or statements(init[1]) != statements("\n".join(parts)):
+    init = (ROOT / "sql/01_schema.sql").read_text(encoding="utf-8").rstrip()
+    combined = "\n".join(parts).strip()
+    if not combined or not init.endswith("\n" + combined):
         raise RuntimeError("fresh schema and incremental migrations have diverged")
     password = secrets.token_hex(20)
     container = run("docker", "run", "--rm", "--network", "none", "--detach",

@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * 演示视频 Playwright 录制与断言脚本（P2）。
- *
- * 规矩与约束：
- * - 规矩一：动态加载 frontend/src/brand.ts，脚本与分镜均不硬编码品牌名。
- * - 规矩二：所有录屏与 timeline.json 输出到 output/demo-video/<日期>/（不入库）。
- * - 规矩三：零 pageerror / console.error、逐镜头 assertText、零账号密码泄露断言、
- *           DPR 2 分辨率与 0 灰边自动校验、北京时间 21:30 门禁。
- * - 时钟校准：每路录屏片头注入 0.45s 绿→蓝数字打板器，录完由 FFmpeg 定位跳变帧 k，
- *             反推 recordedStartEpochMs（误差 ≤±20ms），所有 tSec/trim/gap 统一以原始
- *             WebM 第 0 帧为原点，双路分屏用 leftMinusRightSec = leftAnchorSec - rightAnchorSec 对齐。
- *
- * 用法：
- *   node tools/demo-video/record.mjs --dry-run
- *   node tools/demo-video/record.mjs [--base http://127.0.0.1:8088] [--date 2026-11-21] [--out output/demo-video/2026-11-21]
- */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -150,7 +134,6 @@ function validateStoryboard(storyboard, brand) {
   const maxTargetBudget = storyboard.videoSpec?.targetDurationSec ?? 58
   const maxHardBudget = storyboard.videoSpec?.maxDurationSec ?? 60
 
-  // 1. 规矩一：严禁硬编码品牌名
   const brandHits = scanHardcodedBrand(storyboard, brand.name)
   if (brandHits.length) {
     issues.push(`发现硬编码品牌名（应改用 {{brand.name}}）：\n  - ${brandHits.join('\n  - ')}`)
@@ -162,7 +145,6 @@ function validateStoryboard(storyboard, brand) {
     issues.push('videoSpec.silent 必须为 true（全片静音）')
   }
 
-  // 2. 视口与 DPR 2 / recordSize = 2x 门禁
   const viewports = storyboard.viewports || {}
   for (const key of ['phone', 'desktop', 'fullscreen', 'landing']) {
     const vp = viewports[key]
@@ -178,7 +160,6 @@ function validateStoryboard(storyboard, brand) {
     }
   }
 
-  // 3. 逐镜头校验：数量、预算、字幕 ≤14 字、assertText 占位符、actionId 与 zoomTargets 闭环
   const shots = Array.isArray(storyboard.shots) ? storyboard.shots : []
   if (shots.length !== 8) {
     issues.push(`镜头数应为 8，实际 ${shots.length}`)
@@ -237,7 +218,6 @@ function validateStoryboard(storyboard, brand) {
       }
     }
     if (subtitle && !subtitleSegments.length && [...subtitle].length > maxSubtitleChars) {
-      // 已在上面循环校验，此处仅作语义保留
     } else if (subtitle && subtitleSegments.length) {
       const compatLen = [...subtitle].length
       if (compatLen > maxSubtitleChars) {
@@ -291,7 +271,6 @@ function validateStoryboard(storyboard, brand) {
     issues.push(`总预算 ${round3(totalSec)}s 超过硬上限 ${maxHardBudget}s`)
   }
 
-  // 4. 校验 S08 landingCapture 静态源文件存在
   const s8 = shots[7]
   if (s8?.landingCapture?.sourceFile) {
     const absLanding = resolve(ROOT, s8.landingCapture.sourceFile)
@@ -322,13 +301,13 @@ function loadPlaywright() {
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim()
     if (globalRoot) candidates.push(join(globalRoot, 'playwright'))
-  } catch { /* ignore */ }
+  } catch {   }
 
   for (const candidate of candidates) {
     try {
       const mod = require(candidate)
       return { mod, source: candidate }
-    } catch { /* next */ }
+    } catch {   }
   }
   throw new Error('无法加载 Playwright，请设置 PLAYWRIGHT_PACKAGE 指向已安装的 playwright 目录')
 }
@@ -414,10 +393,6 @@ function probeVideo(videoPath) {
   }
 }
 
-/**
- * 扫描视频前 3.5s（4×4 RGB），定位非蓝→纯蓝(#0000ff)跳变帧 k（主基准）及
- * 纯蓝结束后的首个业务帧 firstContentFrame（同时可作极端冷启动的备选锚点）。
- */
 function detectClapperboard(videoPath, fps) {
   const buf = execFileSync('ffmpeg', [
     '-v', 'error',
@@ -475,7 +450,6 @@ function detectClapperboard(videoPath, fps) {
       firstContentSec: round3(firstContentFrame / fps)
     }
   }
-  // 冷启动极端情况：帧 0 已是纯蓝，则用纯蓝结束帧回推
   if (firstBlueFrame === 0) {
     let blueEndFrame = -1
     for (let i = 1; i < count; i += 1) {
@@ -834,7 +808,6 @@ async function runRecording(args, storyboard, brand) {
   const rawDir = join(outDir, 'raw')
   mkdirSync(rawDir, { recursive: true })
 
-  // 预检前端服务健康
   try {
     const res = await fetch(`${base}/healthz`, { signal: AbortSignal.timeout(5000) })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -866,14 +839,10 @@ async function runRecording(args, storyboard, brand) {
   const clipMetas = new Map()
 
   try {
-    // 0. 预登录三角色（独立临时 context，绝不录屏，杜绝登录页与账号名入镜）
     const ownerState = await loginRole(browser, base, ownerActor, tz, locale)
     const doctorState = await loginRole(browser, base, doctorActor, tz, locale)
     const adminState = await loginRole(browser, base, adminActor, tz, locale)
 
-    // =========================================================================
-    // Clip 1: owner-main (S01 -> S02 -> S03 left -> S04 left -> S05)
-    // =========================================================================
     console.log('\n[phase] Clip 1: owner-main (S01–S05) + Clip 2: doctor-consult (S03–S04)')
     const ownerClip = new ClipSession({
       clipId: 'owner-main',
@@ -889,7 +858,6 @@ async function runRecording(args, storyboard, brand) {
     ownerClip.attachErrors(assertions)
     await ownerClip.runClapperboard()
 
-    // --- S01: 宠主首页搜「耳」 ---
     const s1LoadStart = Date.now()
     await ownerPage.goto(`${base}${s1.routes.owner}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
     await ownerPage.waitForSelector('.doctors article.doctor', { state: 'visible', timeout: 20000 })
@@ -935,7 +903,6 @@ async function runRecording(args, storyboard, brand) {
       refs: [{ clipId: 'owner-main', role: 'owner', startEpochMs: s1StartMs, endEpochMs: s1EndMs, playbackRate: 1.0 }]
     })
 
-    // --- S02: 医生列表选苏晚晴 → 医生详情 → 发起图文问诊 ---
     const s2StartMs = s1EndMs
     await assertPageState(ownerPage, 'S02-ownerList', s2.assertText.ownerList, brand, forbiddenMatchers, assertions)
     await ownerPage.waitForTimeout(1250)
@@ -991,9 +958,6 @@ async function runRecording(args, storyboard, brand) {
     })
     console.log(`  [consult] sessionId=${sessionId} created`)
 
-    // =========================================================================
-    // Clip 2: doctor-consult (S03 right -> S04 right，与 owner-main 并行录屏)
-    // =========================================================================
     const ownerWaitDoctorStart = Date.now()
     const doctorConsultClip = new ClipSession({
       clipId: 'doctor-consult',
@@ -1018,7 +982,6 @@ async function runRecording(args, storyboard, brand) {
     doctorConsultClip.addGap(s3.shotId, 'page_load', docLoadStart, docReadyMs, 0)
     ownerClip.addGap(s3.shotId, 'ws_wait', ownerWaitDoctorStart, docReadyMs, 0.2)
 
-    // --- S03: 双端实时图文问诊 + 已读回执 ---
     const s3StartMs = Date.now()
     ownerClip.addEvent(s3.shotId, 'navigate', '进入双端问诊同步起点（宠主端）', { epochMs: s3StartMs })
     doctorConsultClip.addEvent(s3.shotId, 'navigate', '进入医生问诊会话', { actionId: 's03-doc-open', epochMs: s3StartMs })
@@ -1096,7 +1059,6 @@ async function runRecording(args, storyboard, brand) {
       ]
     })
 
-    // --- S04: 医生发「建议到院」卡 → 宠主点击「去预约挂号」 ---
     const s4StartMs = s3EndMs
     const actSuggestOpen = actionById(s4, 's04-doc-suggest-open')
     const actSuggestNote = actionById(s4, 's04-doc-suggest-note')
@@ -1164,7 +1126,6 @@ async function runRecording(args, storyboard, brand) {
     await docConsultPage.waitForTimeout(300)
     clipMetas.set('doctor-consult', await doctorConsultClip.closeAndFinalize(outDir))
 
-    // --- S05: 挂号页选今天时段 + 团团 + 提交 + 确认支付 + 查看预约 ---
     const s5LoadStart = Date.now()
     await ownerPage.waitForSelector('h1:has-text("确认挂号")', { state: 'visible' })
     await ownerPage.locator('.date-option').first().waitFor({ state: 'visible', timeout: 15000 })
@@ -1253,9 +1214,6 @@ async function runRecording(args, storyboard, brand) {
     await ownerPage.waitForTimeout(300)
     clipMetas.set('owner-main', await ownerClip.closeAndFinalize(outDir))
 
-    // =========================================================================
-    // Clip 3: doctor-workbench (S06: 今日接诊清单 -> 接诊 -> 写病历 -> 结束就诊)
-    // =========================================================================
     console.log('\n[phase] Clip 3: doctor-workbench (S06)')
     const docWorkClip = new ClipSession({
       clipId: 'doctor-workbench',
@@ -1341,9 +1299,6 @@ async function runRecording(args, storyboard, brand) {
     })
     clipMetas.set('doctor-workbench', await docWorkClip.closeAndFinalize(outDir))
 
-    // =========================================================================
-    // Clip 4: admin-dashboard (S07: 管理端全院看板 16:9)
-    // =========================================================================
     console.log('\n[phase] Clip 4: admin-dashboard (S07)')
     const adminClip = new ClipSession({
       clipId: 'admin-dashboard',
@@ -1394,9 +1349,6 @@ async function runRecording(args, storyboard, brand) {
     })
     clipMetas.set('admin-dashboard', await adminClip.closeAndFinalize(outDir))
 
-    // =========================================================================
-    // Clip 5: landing-demo (S08: 本地只读静态服 + 首帧前样式净化 deploy/demo/index.html)
-    // =========================================================================
     console.log('\n[phase] Clip 5: landing-demo (S08)')
     const landingClip = new ClipSession({
       clipId: 'landing-demo',
@@ -1410,7 +1362,6 @@ async function runRecording(args, storyboard, brand) {
     })
     const landingPage = await landingClip.open(browser)
     const landingCss = buildLandingCss(s8.landingCapture)
-    // 通过 addInitScript 在首帧绘制前注入净化样式，确保零帧闪烁账号密码或待上线提示
     await landingClip.context.addInitScript((cssText) => {
       const inject = () => {
         if (document.getElementById('yuzhua-demo-sanitize')) return
@@ -1455,9 +1406,6 @@ async function runRecording(args, storyboard, brand) {
     })
     clipMetas.set('landing-demo', await landingClip.closeAndFinalize(outDir))
 
-    // =========================================================================
-    // 门禁复核 + 生成 timeline.json v1（全部秒数以原始 WebM 第 0 帧为原点）
-    // =========================================================================
     if (assertions.pageErrors.length || assertions.consoleErrors.length) {
       throw new Error(
         `录制过程检测到前端报错：\n` +

@@ -42,7 +42,6 @@ import java.util.concurrent.ThreadLocalRandom;
 @RequiredArgsConstructor
 public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, MedicalRecord> {
 
-    // 原因: 并发首次建档会撞 uk_record_no，秒级时间戳精度不足须到毫秒加随机
     private static final DateTimeFormatter NO_STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
     private static final int RECORD_NO_RANDOM_BOUND = 10_000;
 
@@ -52,12 +51,9 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
     private final DepartmentMapper departmentMapper;
     private final FileStorageService fileStorage;
 
-    /** 先锁预约行再查改病历，仅接诊医生可写且仅允许已接诊/已完成状态（R7），防止并发双写或未到院开方。 */
     @Transactional
     public MedicalRecordVo saveOrUpdateForAppointment(Long appointmentId, MedicalRecordForm req) {
-        // 原因: 查空后插入必须在预约行锁内串行化，避免并发首次保存写出同预约双份病历
         Appointment a = requireStaffAppointmentLocked(appointmentId);
-        // 原因: R7 状态用白名单仅放行已接诊与已完成，避免黑名单漏态导致未就诊开处方
         if (a.getStatus() != AppointmentStatus.ACCEPTED
                 && a.getStatus() != AppointmentStatus.FINISHED) {
             throw new BizException("仅已接诊或已完成的预约可填写病历");
@@ -148,7 +144,6 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
     }
 
     private List<MedicalRecordVo> fillNames(List<MedicalRecord> rows) {
-        // 原因: 宠物档案逻辑删除后历史病历仍须展示宠物信息，故走历史查询而非普通 selectBatchIds
         Map<Long, PetDisplayVo> pets = BatchLookup.mapByIds(petMapper::selectHistoryDisplay,
                 BatchLookup.ids(rows, MedicalRecord::getPetId), PetDisplayVo::id);
         Map<Long, Doctor> doctors = BatchLookup.mapByIds(doctorMapper::selectBatchIds,
@@ -189,7 +184,6 @@ public class MedicalRecordService extends ServiceImpl<MedicalRecordMapper, Medic
     }
 
     private MedicalRecordVo fillSingle(MedicalRecord r) {
-        // 原因: 复用 selectHistoryDisplay 查询已软删宠物以完整展示历史病历，并借 BatchLookup 复用批量映射签名
         PetDisplayVo pet = r.getPetId() == null ? null : BatchLookup.mapByIds(petMapper::selectHistoryDisplay,
                 BatchLookup.ids(List.of(r), MedicalRecord::getPetId), PetDisplayVo::id).get(r.getPetId());
         Doctor d = r.getDoctorId() == null ? null : doctorMapper.selectById(r.getDoctorId());

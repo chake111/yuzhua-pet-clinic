@@ -52,7 +52,6 @@ class VisitInterleavingIT extends MySqlITSupport {
         String owner = loginToken(mockMvc, "ituser");
         long id = createAppointment(mockMvc, owner, FIRST_PET_ID, IT_DOCTOR_ID, IT_SCHEDULE_ID, "已占用")
                 .path("data").path("id").asLong();
-        // A second owner and their pet contest the final slot.
         jdbc.update("INSERT INTO sys_user(id,username,password,nickname) VALUES(9401,'visitor9401',?,'新访客')",
                 SEED_PASSWORD_HASH);
         jdbc.update("UPDATE pet SET user_id=9401 WHERE id=?", FIRST_PET_ID + 1);

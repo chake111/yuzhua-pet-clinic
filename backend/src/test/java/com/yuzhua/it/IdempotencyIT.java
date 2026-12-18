@@ -31,10 +31,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 下单幂等键：同键重放、并发同键、跨用户隔离、换时段与取消后的重放、非法键。
- * 关键不变量始终是"只落一单、只扣一次号"。
- */
 class IdempotencyIT extends MySqlITSupport {
 
     private static final long SECOND_USER_ID = 9002L;
@@ -233,7 +229,6 @@ class IdempotencyIT extends MySqlITSupport {
         assertEquals(19, queryInt("SELECT remain_num FROM doctor_schedule WHERE id = ?", IT_SCHEDULE_ID));
     }
 
-    // ---------------------------------------------------------------- fixtures
 
     private void seedSecondUserAndPet() {
         jdbc.update("INSERT INTO sys_user (id, username, password, nickname, phone, status, token_version) "

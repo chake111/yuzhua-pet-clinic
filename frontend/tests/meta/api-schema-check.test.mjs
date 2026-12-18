@@ -58,6 +58,7 @@ test('api-schema.mjs --write 生成 LF 文件且 --check 一致通过、漂移�
   assert.equal(writeRes.status, 0, writeRes.stderr)
   const generated = readFileSync(schemaPath, 'utf8')
   assert.ok(generated.includes('"/client/ping"'))
+  assert.doesNotMatch(generated, /\/\*|^\s*\/\//m)
   assert.equal(generated.includes('\r\n'), false, '派生 schema.d.ts 必须保持 LF 换行')
 
   const checkOk = spawnSync(

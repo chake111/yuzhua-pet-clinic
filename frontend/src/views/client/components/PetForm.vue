@@ -85,7 +85,6 @@ watch(() => props.modelValue, (open) => {
 })
 
 function buildPayload(): PetFormPayload {
-  // 原因: 仅提交可编辑档案字段，不回传 id、userId 与系统维护时间；显式 null 表示清空字段
   return {
     name: form.name,
     species: form.species,
@@ -121,7 +120,6 @@ async function submit(): Promise<void> {
     emit('saved', created)
     emit('update:modelValue', false)
   } catch {
-    // 原因: 请求层已提示失败原因，保留表单输入供重试
   } finally {
     busy.value = false
   }

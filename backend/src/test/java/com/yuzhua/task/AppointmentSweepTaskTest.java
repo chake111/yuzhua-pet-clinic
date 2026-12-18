@@ -27,10 +27,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 清扫任务的租约语义：抢不到就整轮跳过，抢到才扫描，异常不能阻止释放。
- * 纯 Mockito，不启 Spring，也不碰真实数据库。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AppointmentSweepTaskTest {

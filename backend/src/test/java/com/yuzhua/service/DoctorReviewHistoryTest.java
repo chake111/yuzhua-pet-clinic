@@ -35,11 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 后台评价的宠物展示必须与预约、病历、问诊同口径：宠物档案逻辑删除后，
- * 评价仍能显示当时的宠物名与种类。这里用代理 mapper 断言调用的是历史展示查询，
- * 而不是会过滤 deleted=1 的普通批量查询。
- */
 class DoctorReviewHistoryTest {
 
     @BeforeAll
@@ -59,7 +54,6 @@ class DoctorReviewHistoryTest {
                 (proxy, method, args) -> result.apply(method.getName(), args));
     }
 
-    /** 代理 mapper 的调用痕迹放在独立 holder 里：super(...) 之前不能引用 this 的实例字段 */
     static class Holder {
         Collection<Long> historyIds;
         boolean petBatchCalled;

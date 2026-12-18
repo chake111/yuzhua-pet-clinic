@@ -9,7 +9,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** 新订单的收银台入口。旧交易的查询、回调和退款始终沿用原渠道。 */
 @Component
 public final class CheckoutChannel {
     private final String channel;

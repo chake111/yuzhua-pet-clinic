@@ -19,10 +19,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.Set;
 
-/**
- * JWT 签发与解析。HMAC-SHA（jjwt 按密钥长度自动选 HS256/384/512），
- * claims 携带签发时的身份；AccountGuard 再核对账号状态、后台角色和医生绑定。
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -37,7 +33,6 @@ public class JwtUtils {
     private static final long SHOWCASE_SECONDS = 1800;
     private static final int MIN_SECRET_BYTES = 32;
 
-    // 原因: 历史示例密钥已公开，配置命中时在启动自检阶段直接失败阻断启动
     private static final Set<String> RETIRED_DEFAULTS = Set.of(
             "pet-clinic-hs256-secret-please-change-in-production-2026",
             "pet-clinic-default-dev-secret-key-change-me");
@@ -74,7 +69,6 @@ public class JwtUtils {
         return Keys.hmacShaKeyFor(raw);
     }
 
-    /** 按账号身份与令牌版本签发 HMAC-SHA JWT；过期时间取自 yuzhua.jwt.expire-seconds。 */
     public String create(LoginUser u) {
         Instant now = Instant.now();
         var builder = Jwts.builder()
@@ -94,18 +88,12 @@ public class JwtUtils {
         if (u.getDoctorId() != null) {
             builder.claim(CLAIM_DOCTOR_ID, u.getDoctorId());
         }
-        // 原因: 缺版本的令牌无法证明未被撤销，AccountGuard 一律按失效拒绝
         if (u.getTokenVersion() != null) {
             builder.claim(CLAIM_VER, u.getTokenVersion());
         }
         return builder.compact();
     }
 
-    /**
-     * 解析并校验 HMAC-SHA JWT 签名与过期时间：入参为 {@code null}/空白、缺 {@code exp} 声明，
-     * 或抛出 {@code JwtException}/{@code IllegalArgumentException}（含非数字 {@code sub}）时均返回 {@code null}；
-     * 本方法仅随载荷提取 {@code ver} 等字段，不校验令牌撤销或账号停用（交由 {@link AccountGuard} 核验）。
-     */
     public @Nullable LoginUser parse(@Nullable String token) {
         if (token == null || token.isBlank()) {
             return null;
@@ -140,11 +128,6 @@ public class JwtUtils {
         }
     }
 
-    /**
-     * 剥离请求头中的令牌前缀（取值自 {@code yuzhua.jwt.prefix}）并返回去首尾空白的裸 token：
-     * 入参为 {@code null} 或全空白时返回 {@code null}；未匹配该前缀时不报错，原样返回 {@code header.trim()}，
-     * 本方法不做签名或过期校验。
-     */
     public @Nullable String strip(@Nullable String header) {
         if (header == null || header.isBlank()) {
             return null;

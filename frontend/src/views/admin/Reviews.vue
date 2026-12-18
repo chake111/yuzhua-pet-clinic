@@ -38,7 +38,6 @@ const unanswered = ref(route.query.replied === 'false')
 const defaults: ReviewFilterState = { pageNum: 1, pageSize: 20, doctorId: null, status: null }
 const q = reactive({ ...defaults })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: ReviewFilterState = { ...q }
 
 const open = ref(false)
@@ -313,7 +312,6 @@ footer { display: flex; gap: 10px; margin-top: 12px; }
   border-radius: 0 8px 8px 0; font-size: 13px; line-height: 1.7;
 }
 
-/* 评分块随卡片宽度让位：宽屏跟在标题行右侧，窄屏独占一行三等分。 */
 @media (max-width: 900px) {
   .rev header {
     grid-template-areas:

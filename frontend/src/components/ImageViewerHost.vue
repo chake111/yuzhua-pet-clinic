@@ -12,7 +12,6 @@ const hint = computed(() =>
 )
 const fileName = (src: unknown): string => (typeof src === 'string' ? src.split('/').pop() || '未知文件' : '未知文件')
 
-// 原因: el-image-viewer 的 img 不支持透传 alt 属性，打开与切图后需手动补写语义 alt
 const altText = computed(() => {
   const name = caption.value || imageViewer.title || '图片'
   return multi.value ? `${name}（第 ${imageViewer.index + 1} 张，共 ${imageViewer.urls.length} 张）` : name
@@ -127,7 +126,6 @@ watch([active, viewerKey, () => imageViewer.index], async () => {
 
 <style scoped>
 :global(.el-image-viewer__canvas) { touch-action: none; }
-/* 顶栏留给关闭按钮，说明放左上角；pointer-events 关掉，别挡住拖图 */
 .cap {
   position: absolute; top: 28px; left: 32px; max-width: 58%;
   display: flex; flex-direction: column; gap: 2px; pointer-events: none;
@@ -139,7 +137,7 @@ watch([active, viewerKey, () => imageViewer.index], async () => {
 .failed {
   max-width: 420px; margin: 0 24px; padding: 26px 28px; text-align: center;
   display: flex; flex-direction: column; gap: 8px; align-items: center;
-  background: rgb(0 0 0 / 72%); color: #fff; border-radius: var(--radius-lg); /* 失败卡：夹在 scrim-strong 与 scrim 之间的一档，暂留字面值 */
+  background: rgb(0 0 0 / 72%); color: #fff; border-radius: var(--radius-lg);
 }
 .failed b { font-size: 16px; font-weight: 600; }
 .failed .file {

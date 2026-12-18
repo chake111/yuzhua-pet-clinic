@@ -1,7 +1,3 @@
-/**
- * HyperFrames 模板共享工具：转义、镜头推近坐标换算、合成光标与 #d92549 点击波纹脚本生成。
- */
-
 export const FONT_FACE_CSS = `
 @font-face {
   font-family: "YuzhuaSC";
@@ -24,10 +20,6 @@ export function escHtml(str) {
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const r3 = (v) => Math.round(v * 1000) / 1000
 
-/**
- * 计算将归一化点击点 (nx, ny) 推近至 scale 倍时，既柔和偏向目标又保留四周完整文字的安全平移量 (tx, ty)。
- * 通过水平/垂直平移阻尼避免贴边硬裁（如宽票据弹窗、表单左侧标签、聊天气泡右沿），基于 GSAP 默认 50% 50% 原点。
- */
 export function computeSafeZoomTransform(
   vpW,
   vpH,
@@ -47,10 +39,6 @@ export function computeSafeZoomTransform(
   }
 }
 
-/**
- * 从某一路（slot）的映射事件中筛选适合做光标+推近的高光点击事件，
- * 强制保持事件间隔 ≥ minGapSec，避免镜头频繁抖动。
- */
 export function pickHighlightClicks(
   events,
   slot,
@@ -66,7 +54,6 @@ export function pickHighlightClicks(
       e.sceneSec <= durationSec - 0.55,
   )
 
-  // 若 storyboard 显式指定了 zoomTargets（含 actionId 与专属 scale），优先按 actionId 精准匹配
   const ztMap = new Map()
   if (Array.isArray(zoomTargets)) {
     for (const zt of zoomTargets) {
@@ -90,9 +77,6 @@ export function pickHighlightClicks(
   return picked.sort((a, b) => a.sceneSec - b.sceneSec)
 }
 
-/**
- * 合成光标 + 点击波纹所需公共 CSS（配合 data-layout-ignore）。
- */
 export const CURSOR_AND_RIPPLE_CSS = `
 .camera-ripple {
   position: absolute;
@@ -143,9 +127,6 @@ export function cursorSvgMarkup(id) {
 </svg>`
 }
 
-/**
- * 生成针对单个视口（camera + cursor + ripple）的单调无冲突 GSAP 脚本片段。
- */
 export function buildViewportActionScript({
   cameraSelector,
   cursorSelector,
@@ -168,7 +149,6 @@ export function buildViewportActionScript({
   lines.push(`tl.set(${JSON.stringify(rippleOuterSelector)}, { opacity: 0, scale: 0.25 }, 0);`)
 
   if (!clicks || clicks.length === 0) {
-    // 即使没有显式 click 目标，也给轻微的平稳呼吸推进（0.025x）保证画面有呼吸感且不触发 static
     return lines.join('\n    ')
   }
 
@@ -184,23 +164,19 @@ export function buildViewportActionScript({
     const approachStart = r3(Math.max(camFreeAt, clickT - 0.42))
     const approachDur = r3(Math.max(0.18, clickT - approachStart))
 
-    // 1. 光标滑入目标中心
     lines.push(
       `tl.fromTo(${JSON.stringify(cursorSelector)}, { x: ${entryX}, y: ${entryY}, opacity: 0, scale: 1 }, { x: ${px}, y: ${py}, opacity: 1, scale: 1, duration: ${approachDur}, ease: "power3.out" }, ${approachStart});`,
     )
-    // 2. 点击按压反馈
     lines.push(
       `tl.to(${JSON.stringify(cursorSelector)}, { scale: 0.84, duration: 0.08, ease: "power2.in" }, ${clickT});`,
     )
     lines.push(
       `tl.to(${JSON.stringify(cursorSelector)}, { scale: 1, duration: 0.1, ease: "power2.out" }, ${r3(clickT + 0.08)});`,
     )
-    // 3. 点击后轻淡出光标，不遮挡后续推近可读性
     lines.push(
       `tl.to(${JSON.stringify(cursorSelector)}, { opacity: 0, duration: 0.22, ease: "power2.in" }, ${r3(clickT + 0.28)});`,
     )
 
-    // 4. 红色点击双波纹（在 .camera 内部，推近时与点击点严格锁死）
     lines.push(
       `tl.set([${JSON.stringify(rippleInnerSelector)}, ${JSON.stringify(rippleOuterSelector)}], { left: ${px}, top: ${py} }, ${r3(Math.max(0, clickT - 0.02))});`,
     )
@@ -211,7 +187,6 @@ export function buildViewportActionScript({
       `tl.fromTo(${JSON.stringify(rippleOuterSelector)}, { scale: 0.35, opacity: 0.65 }, { scale: 2.55, opacity: 0, duration: 0.56, ease: "power2.out" }, ${r3(clickT + 0.06)});`,
     )
 
-    // 5. 跟随点击推近镜头（利落推入、短停顿即拉回 1.0x，不裁切跳转后的新页面）
     const zoomStart = r3(Math.max(camFreeAt, clickT + 0.04))
     const zoomInDur = 0.36
     const nextEventT = clicks[i + 1] ? clicks[i + 1].sceneSec - 0.45 : durationSec - 0.12

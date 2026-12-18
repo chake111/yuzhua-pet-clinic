@@ -61,7 +61,6 @@ function applyFilters(changes?: Partial<DoctorFilters>) {
   void load()
 }
 
-// 原因: 相同的院区排序在定位失败或刷新目录后仍应保留当前页码
 if (!search.online) {
   watch([() => clinicId.value, () => clinicOrder.value.join(',')], () => applyFilters())
 }

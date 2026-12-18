@@ -44,18 +44,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 集成测试共用底座：真实 MySQL（Testcontainers）+ 每个用例前重建干净夹具。
- *
- * <p>类名刻意不以 IT 结尾，避免被 Failsafe 当成测试类执行（本类没有 @Test）。
- * 容器与 schema 在静态初始化时一次性建好，各实现类共享同一个 Spring 上下文，
- * 数据库状态由 {@link #resetDatabase()} 在每个用例前重置。
- */
-// 用真实 Servlet 容器：WebSocketConfig 需要 ServerContainer 属性，MOCK 环境下没有
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        // yuzhua 前缀；JWT_SECRET 默认为空，这里必须显式给 >=32 字节的密钥
         "yuzhua.jwt.secret=it-integration-test-jwt-secret-0123456789abcdef",
         "spring.datasource.hikari.maximum-pool-size=50",
         "spring.datasource.hikari.connection-timeout=30000",
@@ -63,14 +54,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 public abstract class MySqlITSupport {
 
-    /** 与 sql/02_data.sql 的种子账号密码一致（明文 123456） */
     protected static final String SEED_PASSWORD = "123456";
 
-    /** sql/02_data.sql 里 123456 的 BCrypt 哈希（强度 10）；子类插第二个账号时可直接复用 */
     protected static final String SEED_PASSWORD_HASH =
             "$2a$10$0yzLXUNo8OV8t9fBdTlYFumqcM4IBAsInS.neeSzPwQvEtLKjvIGm";
 
-    /** 每轮需要重置的业务表；外键检查关闭后按任意顺序清空 */
     private static final String[] ALL_TABLES = {
             "appointment_action_log", "payment_order", "refund_order", "outbox_event", "mq_consumed_event",
             "dead_letter_event", "file_object", "clinical_access_log", "clinical_access_grant", "consult_referral",
@@ -99,14 +87,11 @@ public abstract class MySqlITSupport {
             MYSQL.withTmpFs(Map.of("/var/lib/mysql", "rw"));
         }
         MYSQL.start();
-        // Ryuk 也会清理；这个 hook 让本地直接 STOP 掉的 JVM 也尽量立刻释放容器
         Runtime.getRuntime().addShutdownHook(new Thread(MYSQL::stop, "it-mysql-shutdown"));
         loadSchema();
     }
 
     private static void loadSchema() {
-        // 01_schema.sql 第一句是 DROP DATABASE，必须用“无默认库”的 root 连接执行；
-        // 脚本是 UTF-8，而本机平台编码是 GBK，中文 COMMENT 必须显式按 UTF-8 解码。
         String rootUrl = "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306)
                 + "/?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai";
         try (Connection conn = DriverManager.getConnection(rootUrl, "root", MYSQL.getPassword())) {
@@ -124,7 +109,6 @@ public abstract class MySqlITSupport {
         registry.add("spring.datasource.password", MYSQL::getPassword);
     }
 
-    /** @EnableScheduling 已开启；停掉 60s 清扫，避免后台定时器干扰过期相关断言 */
     @MockitoBean
     protected AppointmentSweepTask appointmentSweepTask;
 
@@ -171,12 +155,10 @@ public abstract class MySqlITSupport {
                 9001L, 9001L, LocalDate.now().plusDays(1), 3,
                 LocalTime.of(18, 0), LocalTime.of(21, 30), 20, 20, 0);
 
-        // phone 是生成列 active_phone 的来源列，只插 phone；生成列由 MySQL 自己算
         jdbc.update("INSERT INTO sys_user (id, username, password, nickname, phone, status, token_version) "
                         + "VALUES (?, ?, ?, ?, ?, 1, 1)",
                 9001L, "ituser", SEED_PASSWORD_HASH, "IT用户", "13900009001");
 
-        // admin_user.role 默认 DOCTOR，管理员必须显式写 ADMIN
         jdbc.update("INSERT INTO admin_user (id, username, password, real_name, role, status, token_version) "
                         + "VALUES (?, ?, ?, ?, ?, 1, 1)",
                 9001L, "itadmin", SEED_PASSWORD_HASH, "IT管理员", "ADMIN");
@@ -189,7 +171,6 @@ public abstract class MySqlITSupport {
         jdbc.batchUpdate("INSERT INTO pet (id, user_id, name, species, deleted) VALUES (?, ?, ?, ?, 0)", pets);
     }
 
-    // ---------------------------------------------------------------- 辅助
 
     protected void seedDoctorAccount(long doctorId) {
         jdbc.update("""
@@ -210,7 +191,6 @@ public abstract class MySqlITSupport {
         return new AppointmentForm(petId, doctorId, scheduleId, symptom, null);
     }
 
-    /** 用户端登录，断言 HTTP 200 + body.code=200，返回 data.token */
     protected String loginToken(MockMvc mvc, String username) throws Exception {
         return tokenOf(mvc.perform(post("/client/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -220,7 +200,6 @@ public abstract class MySqlITSupport {
                 .andReturn());
     }
 
-    /** 后台登录（管理员 / 医生共用入口） */
     protected String loginAdminToken(MockMvc mvc, String username) throws Exception {
         return tokenOf(mvc.perform(post("/admin/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -230,7 +209,6 @@ public abstract class MySqlITSupport {
                 .andReturn());
     }
 
-    /** 下单并断言成功，返回完整响应 JSON（调用方从 data.id 取单号） */
     protected JsonNode createAppointment(MockMvc mvc, String token, long petId,
                                          long doctorId, long scheduleId, String symptom) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -248,7 +226,6 @@ public abstract class MySqlITSupport {
         return responseJson(result);
     }
 
-    /** 与 5 参版本相同，但带上 Idempotency-Key（null 表示不发该头） */
     protected JsonNode createAppointment(MockMvc mvc, String token, long petId,
                                          long doctorId, long scheduleId, String symptom,
                                          String idemKey) throws Exception {

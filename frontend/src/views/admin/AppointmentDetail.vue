@@ -25,7 +25,6 @@ const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({
   loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: row.value !== null
 }))
-// 原因: 允许从评价管理页进入并优先回退来源页；returnTo 仅采纳 /admin/appointments 或 /admin/reviews 白名单以防开放重定向，非法值回落预约列表
 const returnTo = computed(() => typeof route.query.returnTo === 'string' && /^\/admin\/(?:appointments|reviews)(?:\?|$)/.test(route.query.returnTo) ? route.query.returnTo : '/admin/appointments')
 const backLabel = computed(() => returnTo.value.startsWith('/admin/reviews') ? '返回评价管理' : '返回预约列表')
 
@@ -221,8 +220,6 @@ h2 { margin: 0 0 16px; font-size: 16px; }
 .foot .sp { flex: 1; }
 .foot-note { font-size: 13px; color: var(--color-muted); }
 .foot .el-button { margin: 0; min-height: 40px; }
-/* 后台不挂 body.client-mode，实心主按钮的深浅必须在这里自己绑；
-   色值走全局动作色令牌，与用户端同一组，hover 接受 #c71e40 的色相微调。 */
 .appointment-sheet :deep(.el-button--primary) { --el-button-bg-color: var(--color-action); --el-button-border-color: var(--color-action); --el-button-hover-bg-color: var(--color-action-hover); --el-button-hover-border-color: var(--color-action-hover); }
 @media (max-width: 1100px) {
   .appointment-sheet { padding: 20px 24px 0; }

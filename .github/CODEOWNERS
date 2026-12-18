@@ -1,4 +1,3 @@
-# 1. 安全、错误信封、配置与运行资源
 /backend/Dockerfile @chake111
 /backend/lombok.config @chake111
 /backend/config/** @chake111
@@ -11,11 +10,9 @@
 /frontend/index.html @chake111
 /frontend/src/api/http.ts @chake111
 
-# 2. 对外契约与表结构
 /contracts/openapi.json @chake111
 /sql/** @chake111
 
-# 3. 核心测试、前端元测试、门禁与构建依赖
 /backend/pom.xml @chake111
 /backend/src/test/java/com/yuzhua/security/** @chake111
 /backend/src/test/java/com/yuzhua/arch/** @chake111
@@ -40,7 +37,6 @@
 /frontend/tests/mutation-policy.test.mjs @chake111
 /frontend/tests/payment-ticket.browser.mjs @chake111
 
-# 4. 编排与发布
 /compose.yaml @chake111
 /docker-bake.hcl @chake111
 /deploy/** @chake111

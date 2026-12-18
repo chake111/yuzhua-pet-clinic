@@ -11,7 +11,7 @@
       let prefetchHome = false
       try {
         prefetchHome = window.location.pathname === '/' && !window.sessionStorage?.getItem('yuzhua_showcase')
-      } catch { /* 浏览器禁用存储时，交给页面正常请求。 */ }
+      } catch {   }
       if (prefetchHome) {
         window.__YUZHUA_HOME_PREFETCH__ = {
           ts: Date.now(),

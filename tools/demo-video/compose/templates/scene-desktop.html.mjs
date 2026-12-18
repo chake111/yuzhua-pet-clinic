@@ -1,8 +1,3 @@
-/**
- * 桌面单屏 / 管理端全屏场景模板：
- * - desktop（S06 医生接诊工作台 1280×800）：1184×740 精确 1.6:1 + 42px 墨色标题栏（居中舞台）；
- * - fullscreen（S07 管理端看板 1280×720）：1344×756 精确 16:9 满幅无遮挡展示（避开左进度轨与底字幕留白）。
- */
 import {
   buildViewportActionScript,
   CURSOR_AND_RIPPLE_CSS,
@@ -23,7 +18,6 @@ export function renderDesktopSceneHtml(shot, renderPlan) {
   const barH = isFullscreen ? 0 : 46
   const shellW = vpW + 4
   const shellH = vpH + barH + 4
-  // 舞台可用横轴 x ∈ [264, 1808]（中心 1036），纵轴 y ∈ [64, 858]（中心 461）
   const shellLeft = Math.round(1036 - shellW / 2)
   const shellTop = Math.round(461 - shellH / 2)
 
@@ -35,9 +29,6 @@ export function renderDesktopSceneHtml(shot, renderPlan) {
         zoomTargets: shot.zoomTargets,
       })
 
-  // 桌面端（S06 工作台 / S07 全院看板）均含 200px 左侧导航栏：
-  // 保持 1.0x 满幅展示，S06 通过合成光标与 #d92549 点击双波纹聚焦「接诊 / 保存病历 / 结束就诊」，
-  // 彻底消除左缘切出半个侧栏字（如「约/诊/历」）的风险。
   const maxScale = 1.0
   const zoomScale = 1.0
   const barTitle = id === 'S06' ? '医生端 · 门诊接诊工作台' : shot.title

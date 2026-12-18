@@ -234,7 +234,6 @@ header .st { margin-left: auto; }
 footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .money { display: flex; align-items: center; gap: 8px; }
 .money b { color: var(--color-ink); font-size: 16px; font-weight: 700; }
-/* 倒计时是"待办"不是"错误"，用 warning 而不是危险色 */
 .cd { font-size: var(--font-label); color: var(--color-warning); }
 .ops { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ct { margin: 10px 0 0; font-size: var(--font-meta); }

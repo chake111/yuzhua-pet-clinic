@@ -11,15 +11,9 @@ import java.time.LocalDateTime;
 
 public interface ConsultSessionMapper extends BaseMapper<ConsultSession> {
 
-    /**
-     * 锁定一条会话行。问诊的写操作（发送/接诊/结束/已读/处置）都必须先拿到这把锁，
-     * 锁内再读状态、写消息、更摘要，保证同一会话内的提交顺序与摘要顺序一致。
-     * 必须在事务内调用。
-     */
     @Select("SELECT * FROM consult_session WHERE id = #{sessionId} FOR UPDATE")
     @Nullable ConsultSession selectByIdForUpdate(@Param("sessionId") Long sessionId);
 
-    // 原因: 仅参与方消息增加角标，已读和处置路径在同一会话锁内重算。
     @Update("""
             UPDATE consult_session SET
               last_message = #{preview},
@@ -34,7 +28,6 @@ public interface ConsultSessionMapper extends BaseMapper<ConsultSession> {
                        @Param("byDoctor") boolean byDoctor,
                        @Param("countUnread") boolean countUnread);
 
-    // 原因: MyBatis Wrapper 无法在子查询中过滤 hidden=0，屏蔽/恢复消息后需手写重算未读数
     @Update("""
             UPDATE consult_session SET
               user_unread = (SELECT COUNT(*) FROM consult_message m

@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * 按 manifest 重拍 docs/screenshots/ 的品牌截图。
- *
- * 采集模式：
- *   viewport  manifest 基线视口大小，fullPage=false，只截首屏
- *   table     定位表格/主卡片元素，按基线 CSS 高度裁切，宽度随元素自然宽
- *   full      fullPage 截图，整页高度必须与基线一致，上限 2500 CSS
- *
- * 前置：临时 MySQL 3307 + 后端 8081 + 前端 5197，演示数据已就绪。
- * Playwright 默认取 'playwright'，可用 PLAYWRIGHT_PACKAGE 指向全局安装；
- * 浏览器默认 msedge，失败回退 chromium。
- */
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { launchBrowser } from './lib/playwright-launch.mjs'
@@ -357,7 +345,6 @@ async function main() {
         }
         tableBox = { width: finalBox.width, height: finalBox.height, clipWidth: clip.width, clipHeight: clip.height, selector: shot.tableSelector }
         await page.screenshot({ path: tempFile, fullPage: true, clip, animations: 'disabled' })
-        // 保留一次宽度复核，实际宽度以 PNG 为准
         void box
       } else {
         await fitFullPage(page, shot)

@@ -1,11 +1,3 @@
-/**
- * 常驻左侧进度轨子合成（宠主 → 医生 → 管理）：
- * - 位于 x = 112px（严格在 90% 动作安全区 x ≥ 96 内，不贴边）；
- * - 字号 28px（满足 HyperFrames 28px 文本下限 + 640×360 清晰可见）；
- * - 100% 纯 GSAP 属性补间（零 tl.call 副作用，支持任意前后随机 seek）；
- * - 支持双端分屏镜头（S03/S04）同时高亮「宠主」与「医生」并点亮连接脊线；
- * - 进入片尾（S08）时干净淡出，不抢占片尾视觉。
- */
 import { escHtml, FONT_FACE_CSS } from './motion-helpers.mjs'
 
 const NODES = [
@@ -32,7 +24,6 @@ export function renderOverlayRailHtml(renderPlan) {
     const isFirst = shot.index === 1
     const dur = isFirst ? 0 : 0.22
 
-    // 进度脊线高度：仅 owner=4%, 含 doctor=50%, 含 admin=100%
     const spineScaleY = activeSet.has('admin') ? 1 : activeSet.has('doctor') ? 0.5 : 0.04
 
     if (isFirst) {
@@ -84,7 +75,6 @@ export function renderOverlayRailHtml(renderPlan) {
       font-family: "YuzhuaSC", sans-serif;
     }
 
-    /* 左侧常驻进度轨：x = 112..232（严格位于 90% 动作安全区 x >= 96 内，不贴边） */
     .rail-panel {
       position: absolute;
       left: 112px;

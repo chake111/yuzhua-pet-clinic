@@ -1,35 +1,8 @@
--- =====================================================================
---  愈爪|宠物医院预约与在线问诊平台 (连锁宠物医院)  yuzhua
---  02 种子数据脚本   依赖先执行 01_schema.sql
---  执行: mysql -u root -p yuzhua < 02_data.sql
---
---  演示账号 (密码统一 123456, BCrypt 强度10):
---    用户端   zhangsan / lisi / wangwu / zhaoliu / sunqi   (zhouba 为已禁用示例)
---    管理后台 admin        总部管理员
---    院区前台 service01 / service02 / service03  分别负责总院、城东、城南
---    管理后台 doctorNN     医生登录位, 与 doctor 表按 id 对应 (doctor01 -> 陈明远)
---
---  数据自洽约定 (重要, 改动本文件时请保持):
---    1) 号源 remain_num 不写死, 由第 12 节按"实际有效订单数"反算,
---       保证 已约数 + 剩余数 == 号源总数, 点开后台不会出现凭空占号.
---    2) 医生 rating / review_count / appointment_count 由真实评价与订单聚合,
---       不手写假分数.
---    3) 全部日期相对 CURDATE() 生成, 任何时候导入当天都有号可约.
---    4) 演示图片(医生/宠物头像、症状照)在 backend/uploads/seed/ 下随仓库跟踪;
---       只导 SQL 没放图时, 页面自动回退首字/占位, 不影响功能.
---    5) 10.3 的"待支付"单在导入约 25 分钟后会被支付超时清扫自动取消 ——
---       此文件仅用于首次填充空库，后续排班由医院人员维护。
--- =====================================================================
-
 USE `yuzhua`;
 SET NAMES utf8mb4;
 
--- 明文 123456 -> BCrypt 哈希, 已通过 BCrypt.checkpw 验证
 SET @pwd = '$2a$10$0yzLXUNo8OV8t9fBdTlYFumqcM4IBAsInS.neeSzPwQvEtLKjvIGm';
 
--- =====================================================================
--- 0. 数字辅助表 (0..99), 供排班与历史数据展开使用
--- =====================================================================
 DROP TEMPORARY TABLE IF EXISTS `tmp_num`;
 CREATE TEMPORARY TABLE `tmp_num` (`n` INT PRIMARY KEY);
 INSERT INTO `tmp_num` (`n`)
@@ -43,27 +16,21 @@ SELECT x.v FROM (
 ) x
 WHERE x.v <= 99;
 
--- 相对今天的日偏移: -45(过去) … +13(未来), 共 59 天
 DROP TEMPORARY TABLE IF EXISTS `tmp_days`;
 CREATE TEMPORARY TABLE `tmp_days` (`off` INT PRIMARY KEY, `d` DATE);
 INSERT INTO `tmp_days` (`off`, `d`)
 SELECT n - 45, DATE_ADD(CURDATE(), INTERVAL (n - 45) DAY) FROM `tmp_num` WHERE n <= 58;
 
--- 三个时段号源模板
 DROP TEMPORARY TABLE IF EXISTS `tmp_period`;
 CREATE TEMPORARY TABLE `tmp_period` (`p` TINYINT PRIMARY KEY, `s` TIME, `e` TIME, `num` INT);
 INSERT INTO `tmp_period` VALUES (1,'08:30:00','12:00:00',20),(2,'13:30:00','17:30:00',20),(3,'18:00:00','21:30:00',12);
 
--- 医生排班偏好: pref 1=只上午 2=只下午 3=全天三班; off_weekday 1=周一休 … 7=周日休, 0=不休
 DROP TEMPORARY TABLE IF EXISTS `tmp_pref`;
 CREATE TEMPORARY TABLE `tmp_pref` (`doctor_id` BIGINT PRIMARY KEY, `pref` TINYINT, `off_weekday` INT);
 INSERT INTO `tmp_pref` VALUES
 (1 ,3,1),(2 ,1,3),(3 ,2,0),(4 ,1,2),(5 ,3,4),(6 ,1,1),
 (7 ,2,5),(8 ,1,6),(9 ,3,3),(10,2,0),(11,1,2),(12,3,6),(13,3,0);
 
--- =====================================================================
--- 1. 科室
--- =====================================================================
 INSERT INTO `department` (`id`,`name`,`code`,`icon`,`description`,`sort`,`status`) VALUES
 (1,'宠物内科','NK','stethoscope','发热、呕吐、腹泻、食欲不振、泌尿及呼吸消化系统疾病诊治',10,1),
 (2,'宠物外科','WK','surgery','软组织手术、骨科手术、绝育去势、外伤缝合及肿物切除',20,1),
@@ -76,10 +43,6 @@ INSERT INTO `department` (`id`,`name`,`code`,`icon`,`description`,`sort`,`status
 (9,'急诊重症科','JZ','emergency','中毒、车祸、呼吸困难、休克等急重症抢救',90,1),
 (10,'异宠专科','YC','exotic','兔子、仓鼠、龙猫、龟类及鸟类诊疗',100,1);
 
--- =====================================================================
--- 2. 医生 (院内员工花名册, 非入驻制)
---    统计字段先给 0, 第 11 节聚合回填; 唐婉如 status=0 为"停诊"示例
--- =====================================================================
 INSERT INTO `doctor`
 (`id`,`name`,`avatar`,`gender`,`phone`,`title`,`department_id`,`specialty`,`introduction`,`work_years`,`consultation_fee`,`rating`,`review_count`,`appointment_count`,`status`,`sort`) VALUES
 (1 ,'陈明远','/api/uploads/seed/doctor-01.jpg',1,'13800138001','主任医师'  ,1 ,'猫犬肠胃炎,胰腺炎,慢性肾病,内分泌疾病','从事宠物临床诊疗18年，曾任连锁宠物医院医疗总监，擅长疑难内科病例会诊。',18,80.00,5.0,0,0,1,10),
@@ -96,9 +59,6 @@ INSERT INTO `doctor`
 (12,'唐婉如','/api/uploads/seed/doctor-12.jpg',2,'13800138012','住院医师'  ,8 ,'处方粮搭配,肥胖干预,行为问题咨询','营养与行为咨询岗，负责术后康复期的喂养方案制定。',3 ,30.00,5.0,0,0,0,120),
 (13,'苏晚晴','/api/uploads/seed/doctor-13.jpg',2,'13800138013','主治医师'  ,3 ,'犬猫外耳炎,耳螨,过敏性皮炎,瘙痒管理','皮肤科与耳科方向主治医师，专注犬猫瘙痒、外耳炎与过敏性皮肤病的长期管理。',8 ,60.00,5.0,0,0,1,115);
 
--- =====================================================================
--- 3. 后台账号 (管理员 + 医生登录位)
--- =====================================================================
 INSERT INTO `admin_user` (`id`,`username`,`password`,`real_name`,`avatar`,`phone`,`email`,`role`,`doctor_id`,`status`) VALUES
 (1,'admin'    ,@pwd,'苏幼薇',NULL,'13900139000','admin@yuzhua.cn'  ,'ADMIN',NULL,1),
 (2,'service01',@pwd,'前台客服',NULL,'13900139001','service@yuzhua.cn','ADMIN',NULL,1);
@@ -107,9 +67,6 @@ INSERT INTO `admin_user` (`username`,`password`,`real_name`,`phone`,`role`,`doct
 SELECT CONCAT('doctor', LPAD(d.id, 2, '0')), @pwd, d.name, d.phone, 'DOCTOR', d.id, 1
 FROM `doctor` d WHERE d.deleted = 0;
 
--- =====================================================================
--- 4. 注册用户 (宠物主人)
--- =====================================================================
 INSERT INTO `sys_user`
 (`id`,`username`,`password`,`nickname`,`avatar`,`phone`,`email`,`gender`,`birthday`,`city`,`address`,`status`,`remark`) VALUES
 (1,'zhangsan',@pwd,'张三',NULL,'13700137001','zhangsan@example.com',1,'1995-03-18','杭州','西湖区文三路 100 号'    ,1,'猫奴一枚'),
@@ -119,10 +76,6 @@ INSERT INTO `sys_user`
 (5,'sunqi'   ,@pwd,'孙七',NULL,'13700137005','sunqi@example.com'   ,1,'1990-05-30','杭州','萧山区市心路 189 号'    ,1,'养了兔子和龟'),
 (6,'zhouba'  ,@pwd,'周八',NULL,'13700137006','zhouba@example.com'  ,2,'1996-09-14','杭州','上城区庆春路 66 号'      ,0,'账号已停用');
 
--- =====================================================================
--- 5. 宠物档案
---    归属: 张三->1,2  李四->3,4  王五->5,6  赵六->7,8  孙七->9,10
--- =====================================================================
 INSERT INTO `pet`
 (`id`,`user_id`,`name`,`species`,`breed`,`gender`,`birthday`,`age_month`,`weight`,`color`,`is_neutered`,`vaccine_status`,`deworm_flag`,`avatar`,`allergy`,`medical_history`,`remark`) VALUES
 (1 ,1,'布丁','猫'  ,'英国短毛猫',1,'2023-05-20',39,5.80 ,'蓝白'  ,1,2,1,'/api/uploads/seed/pet-01.jpg','无'        ,'2024年曾患胃肠炎'      ,'性格温顺,怕吹风机'),
@@ -137,10 +90,6 @@ INSERT INTO `pet`
 (10,5,'绿豆','龟'  ,'巴西龟'    ,0,'2020-05-01',76,0.85 ,'绿色'  ,0,0,0,'/api/uploads/seed/pet-10.jpg','无'        ,'软壳症病史'            ,'异宠门诊'),
 (11,1,'团团','狗'  ,'比格混血'  ,1,'2024-05-20',30,8.20 ,'奶油白',1,2,1,'/api/uploads/seed/pet-11.jpg','无'        ,'左耳偶有瘙痒，未用药'  ,'喜欢趴在沙发边');
 
--- =====================================================================
--- 6. 排班号源: 过去 45 天 + 未来 14 天
---    remain_num 先等于 total_num, 第 12 节按实际订单反算
--- =====================================================================
 INSERT INTO `doctor_schedule`
 (`doctor_id`,`work_date`,`period`,`start_time`,`end_time`,`total_num`,`remain_num`,`status`)
 SELECT d.id, t.d, tp.p, tp.s, tp.e, tp.num, tp.num, 1
@@ -151,10 +100,6 @@ JOIN `tmp_period` tp ON tp.p = (CASE WHEN pf.pref = 3 THEN tp.p ELSE pf.pref END
 WHERE d.status = 1
   AND (pf.off_weekday = 0 OR DAYOFWEEK(t.d) <> pf.off_weekday + 1);
 
--- =====================================================================
--- 7. 历史预约 (过去 45 天, 挂到真实号源上, 供后台看板曲线与工作台)
---    条数 = tmp_num 上限 99; 状态分布: 大部分已完成, 少量未到诊/已取消(取消不占号)
--- =====================================================================
 DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 CREATE TEMPORARY TABLE `tmp_hist_sch` (`rn` INT PRIMARY KEY AUTO_INCREMENT, `sid` BIGINT, `doc` BIGINT, `wd` DATE, `pd` TINYINT, `st` TIME, `et` TIME);
 INSERT INTO `tmp_hist_sch` (`sid`,`doc`,`wd`,`pd`,`st`,`et`)
@@ -182,7 +127,7 @@ INSERT INTO `appointment`
 SELECT
   CONCAT('H', DATE_FORMAT(hs.wd, '%Y%m%d'), LPAD(k.n, 4, '0')),
   up.user_id, up.pet_id, hs.doc, doc.department_id, hs.sid,
-  2,                                   -- 全部到院门诊：图文问诊不建订单
+  2,
   hs.wd, hs.pd, hs.st, hs.et,
   ELT(1 + (k.n % 6),
       '呕吐腹泻两天，食欲明显下降，精神略差',
@@ -195,9 +140,9 @@ SELECT
   CASE WHEN (k.n % 11) = 5 THEN 0 ELSE 1 END,
   CONCAT(hs.wd, ' 08:00:00'),
   ELT(1 + (k.n % 2), 'ALIPAY', 'WECHAT'),
-  CASE WHEN (k.n % 11) = 5 THEN 3      -- 已取消
-       WHEN (k.n % 17) = 3 THEN 4      -- 未到诊
-       ELSE 2 END                      -- 已完成
+  CASE WHEN (k.n % 11) = 5 THEN 3
+       WHEN (k.n % 17) = 3 THEN 4
+       ELSE 2 END
   ,
   CASE WHEN (k.n % 11) = 5 THEN NULL ELSE CONCAT(hs.wd, ' 09:10:00') END,
   CASE WHEN (k.n % 11) = 5 THEN NULL ELSE CONCAT(hs.wd, ' 10:20:00') END,
@@ -214,9 +159,6 @@ JOIN `tmp_userpet`  up ON up.rn = 1 + ((k.n * 7) % @upc)
 JOIN `doctor`       doc ON doc.id = hs.doc
 WHERE k.n BETWEEN 1 AND 150;
 
--- =====================================================================
--- 8. 历史病历 (每条已完成/未到诊订单一份, 取消的不生成)
--- =====================================================================
 INSERT INTO `medical_record`
 (`record_no`,`appointment_id`,`user_id`,`pet_id`,`doctor_id`,`department_id`,`visit_date`,
  `chief_complaint`,`physical_exam`,`diagnosis`,`prescription`,`treatment`,`advice`,`next_visit_date`,`create_time`)
@@ -245,9 +187,6 @@ SELECT
 FROM `appointment` a
 WHERE a.deleted = 0 AND a.status IN (2, 4) AND a.order_no LIKE 'H%';
 
--- =====================================================================
--- 9. 历史评价 (仅 is_reviewed=1 的订单, 一单一评)
--- =====================================================================
 INSERT INTO `doctor_review`
 (`appointment_id`,`user_id`,`doctor_id`,`department_id`,`rating`,`attitude_score`,`effect_score`,
  `content`,`is_anonymous`,`reply`,`reply_time`,`status`,`create_time`)
@@ -268,19 +207,10 @@ JOIN (
 ) r ON r.idx = 1 + (a.id % 6)
 WHERE a.deleted = 0 AND a.status = 2 AND a.is_reviewed = 1;
 
--- =====================================================================
--- 10. 演示中的会话与订单 (今天 / 明天) —— 端到端流程演示用
---     覆盖: 图文会话进行中 / 图文会话待接诊 / 图文会话已结束带小结
---           到院待接诊已付 / 到院待支付 / 已完成带病历评价 / 已取消
--- =====================================================================
 
--- 刘恋(doctor 11)今起最近的号源做"待接诊"演示单; 她当天休诊时顺延到有号的最近一天
 SET @s2 = (SELECT id FROM `doctor_schedule` WHERE doctor_id = 11 AND work_date >= CURDATE() AND status = 1 ORDER BY work_date, period LIMIT 1);
--- 别人名下的一张今日号源做"待支付"演示单
 SET @s3 = (SELECT id FROM `doctor_schedule` WHERE work_date = CURDATE() AND status = 1 AND doctor_id <> 11 ORDER BY id LIMIT 1);
 
--- 10.1 图文问诊 医生已接诊 会话进行中  (主演示会话, 张三 & 布丁 & 刘恋)
---      不建订单：会话独立存在。id=1 是固定演示会话
 SET @doc1 = 11;
 SET @docname = (SELECT name FROM `doctor` WHERE id = @doc1);
 
@@ -307,7 +237,6 @@ INSERT INTO `consult_message`
 (@sess1, @doc1,'DOCTOR',@docname,NULL,'TEXT','好的，按我说的先处理，明天复诊见。',0,DATE_SUB(NOW(), INTERVAL 25 MINUTE)),
 (@sess1, @doc1,'DOCTOR',@docname,NULL,'SUGGEST','建议明天到院复诊，空腹来做个腹部检查，点卡片挂号选时段。',0,DATE_SUB(NOW(), INTERVAL 24 MINUTE));
 
--- 10.2 到院门诊 已支付待接诊  (孙七 & 绿豆 & 刘恋, 异宠复查)
 INSERT INTO `appointment`
 (`order_no`,`user_id`,`pet_id`,`doctor_id`,`department_id`,`schedule_id`,`consult_type`,`appointment_date`,`period`,
  `start_time`,`end_time`,`symptom`,`amount`,`pay_status`,`pay_time`,`pay_type`,`status`,`is_reviewed`,`create_time`)
@@ -317,7 +246,6 @@ SELECT CONCAT('PC', DATE_FORMAT(CURDATE(),'%Y%m%d'), '0002'), 5, 10, s.doctor_id
        d.consultation_fee, 1, NOW(), 'WECHAT', 0, 0, DATE_SUB(NOW(), INTERVAL 20 MINUTE)
 FROM `doctor_schedule` s JOIN `doctor` d ON d.id = s.doctor_id WHERE s.id = @s2;
 
--- 10.3 到院门诊 待支付  (王五 & 小灰)
 INSERT INTO `appointment`
 (`order_no`,`user_id`,`pet_id`,`doctor_id`,`department_id`,`schedule_id`,`consult_type`,`appointment_date`,`period`,
  `start_time`,`end_time`,`symptom`,`amount`,`pay_status`,`status`,`is_reviewed`,`create_time`)
@@ -327,8 +255,6 @@ SELECT CONCAT('PC', DATE_FORMAT(CURDATE(),'%Y%m%d'), '0003'), 3, 6, s.doctor_id,
        d.consultation_fee, 0, 0, 0, DATE_SUB(NOW(), INTERVAL 5 MINUTE)
 FROM `doctor_schedule` s JOIN `doctor` d ON d.id = s.doctor_id WHERE s.id = @s3;
 
--- 10.4 最近一次门诊已完成 带病历与评价  (赵六 & 球球, 异宠专科)
---      挂到刘恋最近一张过去的号源上(她当天休诊时自动前移), 时间戳全部按就诊日推导
 SET @s4 = (SELECT id FROM `doctor_schedule` WHERE doctor_id = 11 AND work_date < CURDATE() ORDER BY work_date DESC, period DESC LIMIT 1);
 SET @d4 = (SELECT work_date FROM `doctor_schedule` WHERE id = @s4);
 
@@ -367,7 +293,6 @@ VALUES
  0, '很高兴球球好转了，干草请继续保持无限量供应，三天后带回来复查一下体重。',
  CONCAT(@d4, ' 13:10:00'), 1, CONCAT(@d4, ' 11:10:00'));
 
--- 10.5 已取消示例  (孙七 & 旺旺) —— 取消不占号, 第 12 节反算时会自动排除
 INSERT INTO `appointment`
 (`order_no`,`user_id`,`pet_id`,`doctor_id`,`department_id`,`schedule_id`,`consult_type`,`appointment_date`,`period`,
  `start_time`,`end_time`,`symptom`,`amount`,`pay_status`,`status`,`cancel_reason`,`cancel_time`,`cancel_by`,`is_reviewed`,`create_time`)
@@ -376,14 +301,12 @@ SELECT CONCAT('PC', DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 DAY),'%Y%m%d'), '
        '旺旺右后爪走路有点瘸，想约个时间拍个片。',
        100.00, 0, 3, '临时出差，改约下周', DATE_SUB(NOW(), INTERVAL 2 HOUR), 'USER', 0, DATE_SUB(NOW(), INTERVAL 3 HOUR);
 
--- 10.6 图文问诊 待接诊  (王五 & 小灰, 医生侧"接诊"演示用)
 INSERT INTO `consult_session`
 (`appointment_id`,`user_id`,`doctor_id`,`pet_id`,`symptom`,`images`,`status`,`user_unread`,`doctor_unread`,`create_time`)
 VALUES (NULL, 3, 11, 6,
         '小灰右眼流泪有分泌物大约一周，偶尔用爪子挠眼，想先发照片请您判断一下是否要立刻到院。',
         '/api/uploads/seed/sym-1.jpg', 0, 0, 0, DATE_SUB(NOW(), INTERVAL 12 MINUTE));
 
--- 10.7 图文问诊 已结束 带问诊小结  (张三 & 奶糖, 两天前)
 INSERT INTO `consult_session`
 (`appointment_id`,`user_id`,`doctor_id`,`pet_id`,`symptom`,`images`,`summary`,`status`,`last_message`,`last_message_time`,`user_unread`,`doctor_unread`,`start_time`,`end_time`,`create_time`)
 VALUES (NULL, 1, 11, 2,
@@ -403,9 +326,6 @@ INSERT INTO `consult_message`
 (@sess2, 11,'DOCTOR',@docname,NULL,'TEXT','两周后到院复查耳道镜检；若出现歪头、转圈请尽快来院。',1,DATE_SUB(NOW(), INTERVAL 2 DAY) - INTERVAL 35 MINUTE),
 (@sess2, 1,'USER'  ,'张三',NULL,'TEXT','好的，谢谢医生！',1,DATE_SUB(NOW(), INTERVAL 2 DAY));
 
--- =====================================================================
--- 11. 公告与养宠科普
--- =====================================================================
 INSERT INTO `notice` (`title`,`cover`,`summary`,`content`,`type`,`top_flag`,`status`,`view_count`,`publish_time`) VALUES
 ('在线问诊开放时间调整公告',NULL,'工作日晚间在线问诊延长至 21:30',
  '自本月起，本院在线图文问诊服务开放时间调整为：每日上午 08:30-12:00、下午 13:30-17:30、夜间 18:00-21:30。急重症请直接到院或拨打 24 小时急诊电话。',1,1,1,126,DATE_SUB(NOW(), INTERVAL 2 DAY)),
@@ -420,15 +340,9 @@ INSERT INTO `notice` (`title`,`cover`,`summary`,`content`,`type`,`top_flag`,`sta
 ('下半年会员体检套餐',NULL,'会员体检预约安排及到院须知',
  '会员体检需提前预约。请在预约前核对体检项目和接诊院区，到院时携带宠物既往体检报告。',1,0,0,0,NULL);
 
--- 已发布的公告补上发布人（苏幼薇 admin_user.id=1）；草稿保持 NULL——从未发布就还没有发布人
 UPDATE `notice` SET `publish_by` = 1 WHERE `status` = 1 AND `publish_by` IS NULL;
 
--- =====================================================================
--- 12. 一致性回填 (前面任何增删订单都会自动反映到这里)
--- =====================================================================
 
--- 12.1 排队序号: 同一号源内按下单先后编号, 已取消的跳过
---      MySQL 不允许 UPDATE 目标表同时出现在子查询 FROM 中, 故先物化成派生表再 JOIN
 UPDATE `appointment` a
 JOIN (
   SELECT a1.id, COUNT(b.id) AS qno
@@ -443,7 +357,6 @@ JOIN (
 ) q ON q.id = a.id
 SET a.queue_no = q.qno;
 
--- 12.2 号源剩余数 = 总数 - 有效占用数 (已取消不占号)
 UPDATE `doctor_schedule` s SET s.remain_num = s.total_num - (
   SELECT COUNT(*) FROM `appointment` a
   WHERE a.schedule_id = s.id AND a.deleted = 0 AND a.status <> 3
@@ -453,7 +366,6 @@ WHERE (s.remain_num <> s.total_num - (
   WHERE a.schedule_id = s.id AND a.deleted = 0 AND a.status <> 3
 ));
 
--- 12.3 医生统计聚合
 UPDATE `doctor` d SET
   d.review_count = (SELECT COUNT(*) FROM `doctor_review` r
                     WHERE r.doctor_id = d.id AND r.deleted = 0 AND r.status = 1),
@@ -462,11 +374,6 @@ UPDATE `doctor` d SET
   d.appointment_count = (SELECT COUNT(*) FROM `appointment` a
                          WHERE a.doctor_id = d.id AND a.deleted = 0 AND a.status = 2);
 
--- 12.4 排班的发号计数器对齐到该排班历史上发过的最大序号（必须排在 12.1 之后）
---      缺这一步会怎样：DDL 里 last_queue_no 默认 0，而种子里多数号源已有 queue_no=1..n，
---      下一次下单递增进 1 就正好撞上 12.1 已经发给历史预约的号，重号从建库那一刻就存在。
---      与已有库的增量迁移 sql/migrations/20260922_add_schedule_queue_counter.sql 口径一致：
---      含已取消与逻辑删除的预约，只看发过的最大号，绝不改写任何历史 queue_no。
 UPDATE `doctor_schedule` s
 LEFT JOIN (
   SELECT `schedule_id`, MAX(`queue_no`) AS max_no
@@ -482,7 +389,6 @@ DROP TEMPORARY TABLE IF EXISTS `tmp_period`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_pref`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_hist_sch`;
 DROP TEMPORARY TABLE IF EXISTS `tmp_userpet`;
--- 仅首次初始化样例医院。存量库升级不重排医生、不迁移原订单的院区。
 UPDATE clinic SET address='中心路 1 号',phone=''
  WHERE workspace_id=1 AND id=1 AND address='示例地址 · 中心路 1 号' AND phone='演示专用';
 INSERT INTO clinic (id,workspace_id,name,area,address,latitude,longitude,phone) VALUES

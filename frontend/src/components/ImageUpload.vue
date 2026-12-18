@@ -13,7 +13,6 @@ const props = withDefaults(defineProps<{
   modelValue?: string
   max?: number
   label?: string
-  // 原因: /common/upload 不在 /admin 前缀下且同时接受双端 token，后台必须显式传入 'admin'
   kind?: AuthKind
   purpose?: Purpose
   clinicId?: number | null
@@ -140,8 +139,6 @@ const preview = (index: number) => openImageViewer(urls.value, index, { title: p
   width: 100%; height: 100%; border-radius: var(--radius-sm); display: grid; place-items: center;
   background: var(--color-surface-soft); color: var(--color-muted);
 }
-/* 28px 是本组件的通用尺寸，两端一致。此前 main.css 用 body.client-mode .img-up .del
-   把用户端顶到 28px、后台留在 20px，同一个组件两种外观；尺寸本来就该归组件所有。 */
 .del {
   position: absolute; top: 0; right: 0; width: 28px; height: 28px; padding: 0;
   border: none; border-radius: 50%; background: var(--color-ink); color: #fff;

@@ -88,7 +88,6 @@ public class FileStorageService {
         String subDir = LocalDate.now().format(DIR_FMT);
         Path base = Paths.get(props.getUpload().getDir()).toAbsolutePath().normalize();
         Path targetDir = base.resolve(subDir).normalize();
-        // 原因: 纵深防御路径穿越，即便扩展名已通过白名单仍确认目标目录位于 base 之内
         if (!targetDir.startsWith(base)) {
             log.warn("上传路径越界，已拒绝: {}", targetDir);
             throw new BizException("文件上传失败，请稍后重试");

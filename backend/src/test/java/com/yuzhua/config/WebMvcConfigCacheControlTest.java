@@ -28,13 +28,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 上传图片静态资源的分层缓存头校验（免 Docker 轻量 MockMvc）。
- *
- * <p>验证 {@link WebMvcConfig#addResourceHandlers} 按特异度先后注册的两条映射：
- * 种子图 {@code /api/uploads/seed/**} 返回 24 小时公开缓存且不带 {@code immutable}，
- * UUID 用户上传图 {@code /api/uploads/**} 返回 1 年公开强缓存并带 {@code immutable}。
- */
 class WebMvcConfigCacheControlTest {
 
     @TempDir

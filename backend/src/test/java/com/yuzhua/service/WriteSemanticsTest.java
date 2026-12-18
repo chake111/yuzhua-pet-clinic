@@ -50,12 +50,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 
-/**
- * 表单写语义：显式 null 清空 vs 省略保留、生日推导月龄、公告首次发布时间与归属派生。
- *
- * <p>逐字段赋值断言已按单测准入原则移除；这里只锁会静默丢数据或越权的写语义不变量：
- * 显式 null 必须进 SET 才能清空，省略字段不得进 SET，归属与系统字段不来自请求体。
- */
 class WriteSemanticsTest {
 
     @BeforeAll
@@ -102,7 +96,6 @@ class WriteSemanticsTest {
                 (proxy, method, args) -> result.apply(method.getName()));
     }
 
-    // ---------------------------------------------------------------- 公告
 
     static class NoticeSvc extends NoticeService {
         Notice current;
@@ -205,7 +198,6 @@ class WriteSemanticsTest {
         assertTrue(s.saved.getPublishTime() != null);
     }
 
-    // ---------------------------------------------------------------- 宠物
 
     static class PetSvc extends PetService {
         Pet current;
@@ -281,7 +273,7 @@ class WriteSemanticsTest {
         s.current.setWeight(new BigDecimal("3.00"));
 
         PetForm form = petForm();
-        form.setBirthday(null);   // 显式清空
+        form.setBirthday(null);
         form.setWeight(null);
         form.setAgeMonth(null);
         s.update(9L, form);
@@ -322,7 +314,6 @@ class WriteSemanticsTest {
                 "省略字段不应进入 SET");
     }
 
-    // ---------------------------------------------------------------- 病历
 
     static class ApptService extends AppointmentService {
         Appointment appointment;

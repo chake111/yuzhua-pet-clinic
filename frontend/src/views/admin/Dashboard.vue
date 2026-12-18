@@ -76,7 +76,6 @@ function disposeCharts(): void {
 }
 
 function mount(echarts: EChartsModule, el: HTMLElement | null, option: EChartsCoreOption): void {
-  // 原因: 空数据时图表容器隐藏，待节点可见且宽高非零后再创建画布
   if (!el?.isConnected || !el.clientWidth || !el.clientHeight) return
   const c = echarts.getInstanceByDom(el) || echarts.init(el)
   c.setOption(option, true)
@@ -87,7 +86,6 @@ function mount(echarts: EChartsModule, el: HTMLElement | null, option: EChartsCo
   }
 }
 
-// 原因: 图表渲染在 canvas 上无法读取 CSS 变量，且语义色板需避开仅表动作的品牌红
 const ONGOING = '#1d63c8'
 const SUCCESS = '#1f7a4d'
 const WARNING = '#b3541e'
@@ -118,7 +116,6 @@ function buildStatusOption(statusDist: readonly Schema<'StatusCountVo'>[]): ECha
     series: [{
       type: 'pie', radius: ['46%', '68%'], center: ['50%', '44%'], avoidLabelOverlap: true,
       label: { formatter: '{b}\n{c}' },
-      // 原因: statusDist 按 GROUP BY 返回，缺失状态不会占位，须按字典 tag 映射颜色防错位
       data: statusDist.map((x) => ({
         name: text(APPT_STATUS, x.status),
         value: x.cnt,
@@ -170,7 +167,6 @@ async function load(): Promise<void> {
   const current = ++chartRunId
   vo.value = result
   if (!echartsLib) chartsLoading.value = true
-  // 原因: 图表容器位于 v-else-if="vo" 内部，须等一帧 DOM 挂载后 ref 才非空
   await nextTick()
   if (current !== chartRunId || !vo.value) {
     if (current === chartRunId) chartsLoading.value = false
@@ -404,7 +400,6 @@ a.kpi { cursor: pointer; }
 a.kpi:hover { border-color: var(--color-primary); }
 .kpi .lb { font-size: 13px; color: var(--color-muted); }
 .kpi b { font-size: 30px; line-height: 1.2; color: var(--color-ink); font-variant-numeric: tabular-nums; }
-/* 金额用 ink：warning 橙在别处表示"待处理"，借给营收会读成告警（design.md 色彩约定） */
 .kpi .money { color: var(--color-ink); }
 .kpi i { font-style: normal; font-size: 12px; }
 .kpi .unknown { font-size: 18px; color: var(--color-muted); }

@@ -1,11 +1,3 @@
-/**
- * 手机框单路场景模板（S01 / S02 / S05）：
- * - 左侧 9:19.5 手机框（372×800 匹配 390×844 DPR 2 实录），支持克制的跟随点击推近 + 光标 + #d92549 波纹；
- * - 右侧留白诊单纸卡（位于 80% 标题安全区中段，避开 B 站底栏与顶弹幕）：
- *   直接以大号 54px 墨色粗体呈现宠主口吻故事字幕 + 可选 #d92549 小标签（空则不画）+ 品牌小标；
- *   不输出任何内部开发规格文案，也不再底部重复叠黑字幕条，640×360 下极其清晰；
- * - 第 1 镜（index === 1）t=0.0s 即展示完整产品首页与首句故事字幕，零黑屏零空帧。
- */
 import {
   buildViewportActionScript,
   CURSOR_AND_RIPPLE_CSS,
@@ -69,7 +61,6 @@ export function renderPhoneSceneHtml(shot, renderPlan) {
       font-family: "YuzhuaSC", sans-serif;
     }
 
-    /* 手机框居中偏左：x = 324..712, y = 132..948（90% 动作安全区内，避开 B 站底栏） */
     .phone-shell {
       position: absolute;
       left: 324px;
@@ -107,7 +98,6 @@ export function renderPhoneSceneHtml(shot, renderPlan) {
       display: block;
     }
 
-    /* 右侧留白故事字幕卡：x = 796..1696, y = 386..680（严格位于 80% 标题安全区中段，与手机垂直居中） */
     .story-card {
       position: absolute;
       left: 796px;

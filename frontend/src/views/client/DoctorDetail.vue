@@ -98,7 +98,6 @@ function visitPath(scheduleId?: number) {
 
 async function goBook(s: ScheduleVo) {
   if (!bookable(s)) return
-  // 原因: 返回详情时按原排班重新核对余号，保留搜索和转诊条件。
   const path = route.path
   await router.replace({ query: { ...route.query, date: s.workDate, scheduleId: s.id } })
   if (route.path !== path) return
@@ -336,7 +335,6 @@ async function load(): Promise<void> {
 .day-range { width: 126px; }
 .doctor-detail { padding: 20px var(--page-margin) calc(var(--cta-bar-height) + 24px); }
 
-/* —— 医生身份：头像、姓名和评分沿同一条左对齐基线，比居中的模板式资料卡好扫 —— */
 .profile { padding: 20px; }
 .profile-main { display: flex; align-items: center; gap: 16px; }
 .profile-main .ava { flex-shrink: 0; font-size: 28px; }
@@ -350,7 +348,6 @@ async function load(): Promise<void> {
   padding: 2px 8px; border-radius: var(--radius-full);
   background: var(--color-success-soft); color: var(--color-success);
 }
-/* 靠间距分开三项资质：句点分隔在窄屏换行时会落到行首 */
 .cred {
   display: flex; flex-wrap: wrap; gap: 2px 14px;
   margin: 6px 0 0; color: var(--color-muted); font-size: var(--font-label); line-height: 1.6;
@@ -369,7 +366,6 @@ async function load(): Promise<void> {
 }
 .specialty .lab { font-size: var(--font-label); color: var(--color-muted); }
 
-/* —— 区块标题：与首页的 A 方向一致，19px 靠字号分层，不再加装饰条 —— */
 .sec {
   display: flex; align-items: baseline; justify-content: space-between;
   gap: 8px 12px; flex-wrap: wrap; margin: 24px 0 12px;
@@ -381,8 +377,6 @@ async function load(): Promise<void> {
   white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty;
 }
 
-/* —— 号源：日期条与挂号页同一语法，避免把七天铺成七段。
-   外壳与选中态走公共 .pc-date-strip / .pc-date-option，这里只留本页的间距 —— */
 .sched { padding: 12px 16px 14px; }
 .date-strip {
   overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px 8px;
@@ -403,10 +397,8 @@ async function load(): Promise<void> {
 .slot .pd { font-size: var(--font-label); font-weight: 600; }
 .slot .tm { font-size: var(--font-meta); color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .slot .rm { font-size: var(--font-meta); color: var(--color-body); white-space: nowrap; }
-/* 不可约的时段不用虚线自创编码：实线 + 浅底 + 状态文字，和挂号页一致 */
 .slot.off { cursor: not-allowed; background: var(--color-surface-soft); }
 .slot.off .pd, .slot.off .tm, .slot.off .rm { color: var(--color-muted); }
-/* 最近可约的一条描 ink：底部「立即挂号」点下去带的就是这个号 */
 .slot.next { border-color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
 .slot.next .rm { color: var(--color-ink); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
@@ -415,7 +407,6 @@ async function load(): Promise<void> {
 .day-switch-enter-active, .day-switch-leave-active { transition: opacity .12s var(--ease), transform .12s var(--ease); }
 .day-switch-enter-from, .day-switch-leave-to { opacity: 0; transform: translateY(3px); }
 
-/* —— 评价：直接排在画布上，靠分隔线分组，不再套一层大卡片 —— */
 .revs { display: flex; flex-direction: column; }
 .rev { padding: 16px 0; border-bottom: 1px solid var(--color-hairline-soft); }
 .rev:first-child { padding-top: 4px; }
@@ -440,19 +431,14 @@ async function load(): Promise<void> {
 .reply b { margin-right: 6px; font-weight: 600; color: var(--color-ink); }
 .pager { justify-content: center; margin-top: 12px; }
 
-/* sticky CTA 条要坐在 tab bar 之上，不是屏幕底部；
-   照抄 Airbnb 的自贴底会把「立即挂号」压在 tab bar 后面，全面屏还会被 home indicator 再吃掉一截。
-   位置、宽度上限与白底投影走公共 .pc-cta-bar，这里只留高度与内部排布。 */
 .cta-bar {
   height: var(--cta-bar-height);
-  /* 和正文的 20px 页边距共线：按钮右缘与卡片右缘对齐 */
   display: flex; align-items: center; gap: 10px; padding: 0 20px;
 }
 .fee { display: flex; flex-direction: column; line-height: 1.25; margin: 0 auto 0 0; min-width: 0; }
 .fee span { font-size: var(--font-meta); color: var(--color-muted); white-space: nowrap; }
 .fee b { font-size: 18px; font-weight: 700; color: var(--color-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cta-bar .el-button { margin: 0; }
-/* 次按钮回到中性描边：Element 默认的 #dcdfe6 偏蓝，和卡片的纯灰 hairline 不是一套 */
 .cta-bar .consult {
   flex: 0 0 auto;
   --el-button-border-color: var(--color-hairline);
@@ -464,8 +450,6 @@ async function load(): Promise<void> {
 }
 .cta-bar .go { flex: 1 1 0; min-width: 0; }
 
-/* 320px 一档：操作条压回单行，资料卡与日期条收紧，
-   让首屏能完整看到第一条时段 */
 @media (max-width: 359px) {
   .doctor-detail { padding: 16px 16px calc(var(--cta-bar-height) + 24px); --cta-bar-height: 72px; }
   .profile { padding: 12px 14px; }
@@ -485,8 +469,6 @@ async function load(): Promise<void> {
   .cta-bar .consult, .cta-bar .go { flex: 1 1 0; padding-inline: 8px; }
 }
 
-/* 200% 放大阅读（390px 设备上约 195px 可用宽）：头像与姓名改上下排，
-   操作条改单列网格，否则按钮并排会把文字压扁、姓名一字一行 */
 @media (max-width: 279px) {
   .profile-main { flex-wrap: wrap; }
   .who { flex-basis: 100%; }
@@ -508,7 +490,6 @@ async function load(): Promise<void> {
   .slot { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 84px; padding: 12px 14px; }
 }
 
-/* 宽屏资料卡改成左右两栏：身份在左，评分与擅长在右，别让右半边空着 */
 @media (min-width: 640px) {
   .profile {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

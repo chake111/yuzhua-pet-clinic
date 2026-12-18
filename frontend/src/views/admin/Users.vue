@@ -28,7 +28,6 @@ const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<UserFilterState>({ pageNum: 1, pageSize: 20, keyword: '', status: null })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: UserFilterState = { ...q }
 
 const open = ref(false)

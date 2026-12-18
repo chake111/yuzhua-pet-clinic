@@ -29,7 +29,6 @@ const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOn
 const doctors = ref<DoctorOption[]>([])
 const q = reactive<RecordFilterState>({ pageNum: 1, pageSize: 20, doctorId: null, keyword: '' })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: RecordFilterState = { ...q }
 
 async function load(): Promise<void> {

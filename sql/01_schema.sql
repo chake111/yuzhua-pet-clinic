@@ -1,25 +1,9 @@
--- =====================================================================
---  愈爪|宠物医院预约与在线问诊平台 (新库与本地测试专用，执行时重建数据库)  yuzhua
---  01 建表脚本   MySQL 8.0 / InnoDB / utf8mb4
---  执行: mysql -u root -p < 01_schema.sql
---
---  实体关系概览:
---    sys_user 1─N pet; department 1─N doctor 1─N doctor_schedule
---    到院门诊主线: sys_user / pet / doctor / doctor_schedule 各 1─N appointment
---      appointment 1─0..1 medical_record、1─0..1 doctor_review（一单至多一份有效病历、至多一条评价）
---    图文问诊另成一线，不经过预约单: sys_user / pet / doctor 各 1─N consult_session 1─N consult_message
---    admin_user: role=DOCTOR 时 1─1 doctor；1─N notice（发布留痕 publish_by）
--- =====================================================================
-
 DROP DATABASE IF EXISTS `yuzhua`;
 CREATE DATABASE `yuzhua` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE `yuzhua`;
 
 SET NAMES utf8mb4;
 
--- ---------------------------------------------------------------------
--- 1. sys_user  注册用户（宠物主人）
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `sys_user`;
 CREATE TABLE `sys_user` (
   `id`              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -47,9 +31,6 @@ CREATE TABLE `sys_user` (
   KEY `idx_phone` (`phone`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '注册用户(宠物主人)';
 
--- ---------------------------------------------------------------------
--- 2. pet  宠物档案
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `pet`;
 CREATE TABLE `pet` (
   `id`              BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -76,9 +57,6 @@ CREATE TABLE `pet` (
   KEY `idx_user_id` (`user_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '宠物档案';
 
--- ---------------------------------------------------------------------
--- 3. department  科室
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `department`;
 CREATE TABLE `department` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -95,9 +73,6 @@ CREATE TABLE `department` (
   UNIQUE KEY `uk_code` (`code`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '科室';
 
--- ---------------------------------------------------------------------
--- 4. doctor  医生(院内员工花名册, 非入驻制)
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `doctor`;
 CREATE TABLE `doctor` (
   `id`               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -125,10 +100,6 @@ CREATE TABLE `doctor` (
   KEY `idx_status` (`status`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '医生(院内员工)';
 
--- ---------------------------------------------------------------------
--- 5. admin_user  后台账号(管理员 / 医生)
---    医生用 role=DOCTOR + doctor_id 绑定到 doctor 表, 登录后进接诊工作台
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `admin_user`;
 CREATE TABLE `admin_user` (
   `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -151,12 +122,6 @@ CREATE TABLE `admin_user` (
   KEY `idx_doctor_id` (`doctor_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '后台账号';
 
--- ---------------------------------------------------------------------
--- 6. doctor_schedule  医生排班 + 号源池
---    防超卖: UPDATE doctor_schedule SET remain_num = remain_num - 1
---            WHERE id = ? AND remain_num > 0
---    以影响行数 == 1 判定抢号成功(依赖数据库行锁, 无需 Redis)
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `doctor_schedule`;
 CREATE TABLE `doctor_schedule` (
   `id`          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -176,13 +141,6 @@ CREATE TABLE `doctor_schedule` (
   KEY `idx_work_date` (`work_date`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '医生排班与号源';
 
--- ---------------------------------------------------------------------
--- 7. appointment  预约订单
---    状态机  0待接诊 ──支付──> 0待接诊 ──医生接诊──> 1已接诊 ──结束──> 2已完成
---            0 ──用户、责任医生或管理员取消──> 3已取消(退号；已支付则标记退款)
---            0 且未支付 ──支付超时──> 3已取消(退号)
---            0 且已支付、已过就诊日期 ──每日00:30清扫──> 4未到诊(不退号、不退款)
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `appointment`;
 CREATE TABLE `appointment` (
   `id`               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -217,22 +175,14 @@ CREATE TABLE `appointment` (
   `deleted`          TINYINT       NOT NULL DEFAULT 0      COMMENT '逻辑删除',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_order_no` (`order_no`),
-  -- 幂等键按用户维度唯一；MySQL 唯一索引允许多个 NULL，未带键的历史单与普通单不受影响
   UNIQUE KEY `uk_user_idem` (`user_id`, `idem_key`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_doctor_date` (`doctor_id`, `appointment_date`),
   KEY `idx_schedule` (`schedule_id`),
   KEY `idx_status` (`status`),
-  -- 看板按就诊日期取数（今日卡片、趋势、状态/科室分布）：全院口径没有 doctor_id 过滤，
-  -- 上面两条索引的前导列都用不上。已有库执行 migrations/20261114_add_appointment_visit_date_index.sql
   KEY `idx_visit_date` (`appointment_date`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '预约订单(到院门诊)';
 
--- ---------------------------------------------------------------------
--- 8. consult_session  问诊会话(图文问诊免费发起, 不建订单)
---    管理员处置(无效关闭/违规屏蔽)走 moderate_* 四列, 与 status 的诊疗生命周期正交;
---    moderate_status 非 0 时参与方视同会话不存在(管理员审计视图仍可见)
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `consult_session`;
 CREATE TABLE `consult_session` (
   `id`                BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -262,10 +212,6 @@ CREATE TABLE `consult_session` (
   KEY `idx_doctor_status` (`doctor_id`, `status`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '问诊会话';
 
--- ---------------------------------------------------------------------
--- 9. consult_message  问诊聊天消息(只追加, 不删除; 管理员屏蔽会更新 hidden 三列)
---    屏蔽用显式业务列而不是 deleted: 全局逻辑删除会让管理员审计视图也读不到被屏蔽行
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `consult_message`;
 CREATE TABLE `consult_message` (
   `id`            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -287,9 +233,6 @@ CREATE TABLE `consult_message` (
   KEY `idx_session_read` (`session_id`, `is_read`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '问诊聊天消息';
 
--- ---------------------------------------------------------------------
--- 10. medical_record  病历 / 处方
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `medical_record`;
 CREATE TABLE `medical_record` (
   `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -318,9 +261,6 @@ CREATE TABLE `medical_record` (
   UNIQUE KEY `uk_medical_record_appointment` (`appointment_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '病历处方';
 
--- ---------------------------------------------------------------------
--- 11. doctor_review  医生评价
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `doctor_review`;
 CREATE TABLE `doctor_review` (
   `id`             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -345,9 +285,6 @@ CREATE TABLE `doctor_review` (
   KEY `idx_doctor_id` (`doctor_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '医生评价';
 
--- ---------------------------------------------------------------------
--- 12. notice  公告 / 养宠科普
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `notice`;
 CREATE TABLE `notice` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -368,11 +305,6 @@ CREATE TABLE `notice` (
   KEY `idx_status_type` (`status`, `type`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '公告科普';
 
--- ---------------------------------------------------------------------
--- 13. scheduler_lease  定时任务多实例租约
---     清扫任务每分钟跑一轮，多实例部署时同一轮只让一个实例执行；
---     租期一律用数据库时钟 NOW(3)，避免多机时钟漂移导致提前或重复接管
--- ---------------------------------------------------------------------
 DROP TABLE IF EXISTS `scheduler_lease`;
 CREATE TABLE `scheduler_lease` (
   `name`         VARCHAR(64)  NOT NULL COMMENT '任务名',
@@ -382,8 +314,6 @@ CREATE TABLE `scheduler_lease` (
   PRIMARY KEY (`name`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务多实例租约';
 
--- Consolidated clinic migrations
--- 原有数据归入旗舰总院，后续按院区隔离业务。
 CREATE TABLE demo_workspace (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  key_hash BINARY(32) UNIQUE,
@@ -453,7 +383,6 @@ CREATE TABLE clinical_access_log (
 ALTER TABLE medical_record ADD pet_name_snapshot VARCHAR(50);
 UPDATE medical_record r JOIN appointment a ON a.id=r.appointment_id SET r.pet_name_snapshot=a.pet_name_snapshot;
 
--- 支付与报到时间沿用业务库 Asia/Shanghai 时区。
 ALTER TABLE doctor_schedule
     ADD booking_cutoff DATETIME NULL,
     ADD checkin_open_at DATETIME NULL,
@@ -539,13 +468,11 @@ CREATE TABLE dead_letter_event (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 问诊转诊关联院区与服务项目。
 ALTER TABLE consult_message
   ADD COLUMN client_message_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
   ADD COLUMN service_item_id BIGINT NULL,
   ADD UNIQUE KEY uk_consult_sender_message (workspace_id, session_id, sender_role, sender_id, client_message_id);
 
--- 以建议消息 ID 作为转诊 ID。预约取消后可重新绑定，撤销仅作用于当前绑定。
 CREATE TABLE consult_referral (
   id BIGINT NOT NULL COMMENT '到院建议消息 ID',
   workspace_id BIGINT NOT NULL DEFAULT 1,

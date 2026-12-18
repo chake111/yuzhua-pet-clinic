@@ -13,12 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 批量装载工具的空集合、去重与入参传递。
- *
- * <p>空集合直接返回空 Map 是关键：MyBatis-Plus 的 selectBatchIds 收到空集合会拼出 IN ()，
- * 所以调用方不应该靠"先判空"来兜底，工具本身必须挡掉。
- */
 class BatchLookupTest {
 
     record Row(Long ref) {

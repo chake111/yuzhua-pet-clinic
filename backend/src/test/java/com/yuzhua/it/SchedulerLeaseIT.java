@@ -10,10 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 定时任务租约的 DB 语义：首次抢到、未到期不可重入、过期可接管、只有持有者能释放。
- * 所有时间比较都交给数据库 NOW(3)，不依赖 JVM 时钟。
- */
 class SchedulerLeaseIT extends MySqlITSupport {
 
     @Autowired
@@ -43,7 +39,6 @@ class SchedulerLeaseIT extends MySqlITSupport {
         assertEquals(1, queryInt("SELECT COUNT(*) FROM scheduler_lease WHERE name = ? "
                 + "AND locked_until <= NOW(3)", name), "释放后到期时刻应已到");
 
-        // 第二个实例（holder 不同）随后可以抢到
         SchedulerLease otherNode = new SchedulerLease(leaseMapper);
         assertTrue(otherNode.tryAcquire(name, 60), "释放后另一个实例应能获得租约");
         assertEquals(1, queryInt("SELECT COUNT(*) FROM scheduler_lease WHERE name = ? "
@@ -56,7 +51,6 @@ class SchedulerLeaseIT extends MySqlITSupport {
         assertTrue(schedulerLease.tryAcquire(name, 60));
         String holder = queryString("SELECT holder FROM scheduler_lease WHERE name = ?", name);
 
-        // 模拟持有者失联：holder 换成别的实例，到期时刻回拨到过去
         jdbc.update("UPDATE scheduler_lease SET holder = 'other-node', "
                 + "locked_until = DATE_SUB(NOW(3), INTERVAL 1 SECOND) WHERE name = ?", name);
 
@@ -73,7 +67,6 @@ class SchedulerLeaseIT extends MySqlITSupport {
         String name = "it.lease.foreign";
         assertTrue(schedulerLease.tryAcquire(name, 300));
 
-        // 租约已被其他实例接管，且仍在有效期内：旧实例的释放必须无效
         jdbc.update("UPDATE scheduler_lease SET holder = 'other-node', "
                 + "locked_until = DATE_ADD(NOW(3), INTERVAL 60 SECOND) WHERE name = ?", name);
 

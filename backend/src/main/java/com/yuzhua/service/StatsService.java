@@ -45,7 +45,6 @@ public class StatsService {
 
     public DashboardVo dashboard(@Nullable Integer days) {
         LoginUser u = UserContext.require();
-        // 原因: 仅医生账号按本人 doctorId 收窄统计口径，管理员即便绑定 doctorId 也看全院
         Long doctorId = u.isDoctor() ? UserContext.requireDoctorId() : null;
         int win = days == null ? DEFAULT_DAYS : Math.min(Math.max(days, 1), MAX_DAYS);
 
@@ -95,7 +94,6 @@ public class StatsService {
                 appointmentMapper.statDaily(win, doctorId),
                 appointmentMapper.statStatus(win, doctorId),
                 appointmentMapper.statDepartment(win, doctorId),
-                // 原因: 接诊排行用于全院横向比较，医生视角保持全院口径
                 appointmentMapper.statTopDoctors(win, TOP_DOCTORS),
                 appointmentMapper.settlement(doctorId)
         );

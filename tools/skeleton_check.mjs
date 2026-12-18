@@ -282,7 +282,6 @@ async function installClsObserver(page) {
       })
       observer.observe({ type: 'layout-shift', buffered: true })
     } catch {
-      // 原因: 不支持 layout-shift 的环境下保持零值读数不中断主流程
     }
   })
 }
@@ -439,7 +438,6 @@ async function attachConsultWsDelay(page, wsDelayMs) {
         try {
           ws.send(msg)
         } catch {
-          // 原因: 页面在延迟窗口内关闭时 WebSocket 已断开，忽略发送异常
         }
       }, wsDelayMs)
       timers.add(timer)

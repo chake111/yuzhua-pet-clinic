@@ -15,7 +15,6 @@ export interface NoticeDraftForm {
 
 export function validateNoticeDraft(form: NoticeDraftForm): string | null {
   if (!form.title?.trim()) return '请填写标题'
-  // 原因: 草稿允许空正文，仅发布态要求正文以对齐 NoticeService.validate
   if (form.status === 1 && !form.content?.trim()) return '请填写正文'
   return null
 }

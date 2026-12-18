@@ -21,7 +21,6 @@ watch(() => user.userId, (id, _, cleanup) => {
         changes.value = page.records ?? []
       }
     } catch {
-      // 原因: 保留上次同步的停诊通知，切回页面或下一次轮询时重试
     } finally {
       loading = false
     }

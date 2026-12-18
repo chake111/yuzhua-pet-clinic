@@ -212,7 +212,6 @@ public class OpenApiConfig {
             oneOfRefs.add(new Schema<>().$ref(ref));
             mapping.put(typeName, ref);
         }
-        // 原因: openapi-typescript@7.13.0 依赖显式 discriminator.mapping 才能保留字面量 type 判别字段
         Schema<?> unionSchema = new Schema<>()
                 .oneOf(oneOfRefs)
                 .discriminator(new Discriminator().propertyName("type").mapping(mapping));

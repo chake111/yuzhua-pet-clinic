@@ -23,7 +23,6 @@ const el = ref<FormInstance | null>(null)
 const busy = ref(false)
 const form = ref<RegisterFormState>({ username: '', password: '', confirm: '', nickname: '', phone: '', gender: 1 })
 
-// 原因: 校验正则与后端 AuthDto.Register 对齐，避免提交后才返回格式错误
 const rules: FormRules<RegisterFormState> = {
   username: [
     { required: true, message: '请输入账号', trigger: 'blur' },
@@ -67,7 +66,6 @@ async function submit(): Promise<void> {
     ElMessage.success('注册成功，已自动登录')
     void router.replace(resolveSafeRedirect(route.query.redirect, 'client', '/me/pets'))
   } catch {
-    // 原因: 请求层已提示失败原因，此处保留表单内容供修改重试
   } finally {
     busy.value = false
   }
@@ -124,7 +122,6 @@ async function submit(): Promise<void> {
   color: var(--color-muted);
 }
 
-/* 文字链接是 ink：这个系统里红字表示错误，不表示可点 */
 .lnk {
   color: var(--color-ink);
   font-weight: 500;

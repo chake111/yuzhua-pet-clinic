@@ -1,13 +1,3 @@
-/**
- * P5 可再生 B 站封面生成器（1920×1080 16:9 + 居中 1440×1080 4:3 裁切安全区）：
- * - 遵守规矩一：品牌文案全部从 frontend/src/brand.ts 动态读取，严禁硬编码；
- * - 遵守规矩二：由 node tools/demo-video/build.mjs --stage=cover（或 --stage=render）一键生成；
- * - 视觉规范：沿用 deploy/demo/agent-draft.html 墨色 #222222 + #f7f7f7/#ffffff + #d92549 体系，
- *   复用最新页面截图（宠主手机端建议到院卡 + 医生门诊病历 + 管理端全院看板）、
- *   logo.svg 与 tuantuan.webp；
- * - 安全区硬校验：在真实无头 Chromium 中测量全部核心元素的 DOM 包围盒，确保 100% 落在
- *   居中 4:3 安全区 x ∈ [240, 1680], y ∈ [0, 1080] 内，并同步导出 1440×1080 4:3 裁切预览图。
- */
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
@@ -80,9 +70,6 @@ function prepareCoverAssets(project, screenshots, storyboard) {
   ]) copyFileSync(join(screenshots, file), join(assets, 'cover', 'screen-' + name + '.png'))
 }
 
-/**
- * 构建 B 站封面 HTML（1920×1080，所有核心信息严格收敛在中心 1440×1080 [x: 276..1644] 内）。
- */
 function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
   return `<!doctype html>
 <html lang="zh-CN">
@@ -106,7 +93,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         -webkit-font-smoothing: antialiased;
       }
 
-      /* 左右 240px 安全留白区仅作纸面底纹，全部主体严格在 x ∈ [276, 1644]（中心 1368px < 1440px） */
       .cover-root {
         position: relative;
         width: 1920px;
@@ -116,7 +102,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
           #f7f7f7;
       }
 
-      /* 主诊单纸卡：x = 276..1644 (宽 1368px，距 4:3 裁切线 [240, 1680] 各留 36px 余量)，y = 142..982 */
       .cover-paper {
         position: absolute;
         left: 276px;
@@ -133,7 +118,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         padding: 54px 56px;
       }
 
-      /* 团团吉祥物趴在纸沿上方：x = 332..572, y = 52..172（完全在 4:3 安全区内） */
       .cover-dog {
         position: absolute;
         left: 332px;
@@ -144,7 +128,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         pointer-events: none;
       }
 
-      /* 左栏：大字标题与三端卖点（宽 544px，与右侧手机框留足 50px+ 纸面呼吸间距） */
       .cover-left {
         width: 544px;
         display: flex;
@@ -269,7 +252,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         letter-spacing: 0.01em;
       }
 
-      /* 右栏：三端真实产品界面叠层舞台（宽 664px，完全在纸卡内） */
       .cover-right {
         position: relative;
         width: 664px;
@@ -277,7 +259,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         flex: none;
       }
 
-      /* 顶右：管理端全院经营看板真机窗 */
       .shot-admin {
         position: absolute;
         right: 0;
@@ -323,7 +304,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         display: block;
       }
 
-      /* 底右：医生端门诊病历工作台真机窗（标题左移避开前景手机框右沿） */
       .shot-doctor {
         position: absolute;
         right: 0;
@@ -348,7 +328,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
         display: block;
       }
 
-      /* 左前前景：宠主手机端问诊转挂号真机框 */
       .shot-phone {
         position: absolute;
         left: 0;
@@ -446,10 +425,6 @@ function buildCoverHtml({ brand, ctaUrl = 'yuzhua-petclinic.top/demo' }) {
 `
 }
 
-/**
- * 渲染 B 站封面 PNG（1920×1080）+ 4:3 裁切预览（1440×1080）+ 信息流小图预览（480×270），
- * 并校验所有核心元素的真实 DOM 包围盒严格位于 4:3 安全区 x ∈ [240, 1680]。
- */
 export async function generateBilibiliCover({
   hfProjectDir,
   dateOutputDir,
@@ -463,7 +438,6 @@ export async function generateBilibiliCover({
   const ctaUrl = storyboard?.shots?.find((s) => s.cta?.url)?.cta?.url || 'yuzhua-petclinic.top/demo'
   const coverHtml = buildCoverHtml({ brand, ctaUrl })
 
-  // 敏感词静态审计
   const forbidden = storyboard?.forbiddenVisibleText || [
     'doctor13',
     'zhangsan',
@@ -538,7 +512,6 @@ export async function generateBilibiliCover({
       await Promise.all([...document.images].map(img => img.decode()))
     })
 
-    // 测量所有核心元素包围盒，校验 100% 落在中心 4:3 安全区 x ∈ [240, 1680] 且文案与手机框零遮挡
     const selectors = [
       '#cover-paper',
       '.cover-dog',
@@ -606,7 +579,6 @@ export async function generateBilibiliCover({
     const localCopyPath = join(dateOutputDir, 'cover-16x9.png')
     copyFileSync(coverOutputPath, localCopyPath)
 
-    // 导出居中 4:3 (1440×1080) 裁切预览图与信息流小图 (480×270)
     const preview4x3Path = join(dateOutputDir, 'cover-4x3-preview.png')
     const previewSmallPath = join(dateOutputDir, 'cover-small-preview.png')
     runFfmpeg(

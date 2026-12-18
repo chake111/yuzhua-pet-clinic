@@ -14,7 +14,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.UUID;
 
-/** 每次重建都先占用一个新版本，再读数据库。过期补偿和迟到初始化只能写原版本。 */
 @Component
 @RequiredArgsConstructor
 public class SlotLedger {

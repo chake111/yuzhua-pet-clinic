@@ -1,5 +1,3 @@
-// 仅用于本机独立的空库样本。创建虚构宠主、模拟收款与退款，取消一场空闲门诊。
-// REQUIRE_HANDOVER=true 另选一场当日空闲门诊，在完诊和第二次报到后整场停诊。
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { loadPlaywright } from './lib/playwright-launch.mjs'

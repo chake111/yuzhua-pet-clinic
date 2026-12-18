@@ -19,7 +19,6 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
-/** 所有 Redis 操作可短路。命令连接与订阅分离，重连期间不排队发送迟到的库存指令。 */
 @Slf4j
 @Component
 public final class RedisLink {

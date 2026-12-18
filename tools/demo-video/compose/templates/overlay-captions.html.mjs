@@ -1,18 +1,8 @@
-/**
- * 独立底部字幕轨子合成（data-track-kind="captions"）：
- * - 仅服务于宽幅分屏/桌面/全屏镜头（S03 / S04 / S06 / S07）：
- *   - 手机单路镜头（S01 / S02 / S05）已在右侧留白纸卡中呈现大号故事字幕，底部不再重复叠加；
- *   - 片尾落地页（S08）本身含真实落地页文案与大字 CTA，不叠加底部字幕条；
- * - 支持单句与多段切换（如 S03 前半「等不及？先在线问问」→ 后半「医生这边实时收到」）；
- * - 当 featureTag 为空时（如 S04 / S07）不画空红胶囊，改以 8px 红竖线维持品牌识别；
- * - 严格落在 80% 标题安全区底部留白（x ∈ [248, 1728], y = 880..960），避开 B 站底栏与顶弹幕。
- */
 import { escHtml, FONT_FACE_CSS } from './motion-helpers.mjs'
 
 export function renderOverlayCaptionsHtml(renderPlan) {
   const { width, height, shots } = renderPlan
 
-  // 仅宽幅舞台且有字幕内容的镜头走底部安全区字幕条
   const barEntries = []
   for (const s of shots) {
     if (s.layout === 'phone' || s.layout === 'ending') continue
@@ -73,7 +63,6 @@ export function renderOverlayCaptionsHtml(renderPlan) {
       font-family: "YuzhuaSC", sans-serif;
     }
 
-    /* 80% 标题安全区底部留白带：x ∈ [248, 1728], y ∈ [880, 960] */
     .subtitle-zone {
       position: absolute;
       left: 248px;

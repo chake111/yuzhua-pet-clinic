@@ -3,7 +3,6 @@ import { existsSync, statSync } from 'node:fs'
 import { launchBrowser } from '../../tools/lib/playwright-launch.mjs'
 import { withPreview } from '../../tools/lib/preview.mjs'
 
-// 在 frontend 下构建后运行 node tests/route-assets.browser.mjs。每条路由独立打开，汇总实际请求的 JS 和 CSS 预压缩体积。
 const pages = [
   ['/', '.doctor'],
   ['/login', '#login-username'],

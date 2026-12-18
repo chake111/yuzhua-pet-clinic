@@ -46,7 +46,6 @@ export function startGateway({file = '/data/gateway.sqlite', port = 8090, host =
           void flush()
         }
       }
-      // 付款后回到同一张凭据，刷新只查询状态。
       if (req.method === 'POST') return res.writeHead(303, {Location: checkout + row.ticket}).end()
       const nonce = token()
       return res.writeHead(200, {

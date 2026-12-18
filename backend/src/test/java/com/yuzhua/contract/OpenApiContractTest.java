@@ -328,7 +328,6 @@ public class OpenApiContractTest {
             return new BeanDefinitionRegistryPostProcessor() {
                 @Override
                 public void postProcessBeanDefinitionRegistry(BeanDefinitionRegistry registry) throws BeansException {
-                    // 原因: 离线导出仅需 MVC 元数据，自动为控制器构造依赖注册 Mockito stub
                 }
 
                 @Override
@@ -349,8 +348,7 @@ public class OpenApiContractTest {
                                     }
                                 }
                             }
-                        } catch (ClassNotFoundException ignored) {
-                            // 原因: 忽略无法解析的占位定义
+                        } catch (ClassNotFoundException expected) {
                         }
                     }
                 }

@@ -93,7 +93,6 @@ h1 { margin: 0 0 12px; font-size: 22px; font-weight: 700; line-height: 1.45; col
 .vc { display: flex; align-items: center; gap: 3px; }
 .cover-btn { display: block; width: 100%; padding: 0; border: 0; background: none; margin-top: 16px; border-radius: var(--radius-sm); cursor: zoom-in; }
 .cover { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); }
-/* 摘要用"灰底 + 墨黑竖条"代替品牌色竖条：装饰不该借动作色 */
 .sum {
   margin: 16px 0 0; padding: 8px 12px; background: var(--color-surface-soft); color: var(--color-ink);
   border-left: 3px solid var(--color-ink); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;

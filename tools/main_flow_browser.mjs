@@ -63,7 +63,6 @@ async function ensureSchedule(api) {
     s.checkinOpenAt <= shanghaiTime() && shanghaiTime(10) < s.bookingCutoff)
   if (open) return open
 
-  // 隔离库以当前时钟开放报到，优先使用当天足以完成支付、核实和到院的空班次。
   const occupied = new Set(slots.map(s => s.workDate + ':' + s.period))
   for (let offset = 0; offset < 30; offset++) {
     const workDate = shanghaiDate(offset)

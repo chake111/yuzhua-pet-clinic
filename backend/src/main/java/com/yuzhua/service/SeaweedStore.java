@@ -130,7 +130,6 @@ public class SeaweedStore {
         return new BizException(UNAVAILABLE, "图片存储暂时不可用，请稍后重试");
     }
 
-    // 原因: 对象路径由服务端生成，固定字符集使两层代理、浏览器与 S3 使用完全相同的规范路径。
     String sign(URI server, String method, String key, int seconds, Instant now) {
         if (!key.matches("(tmp|protected)/[1-9][0-9]*/[a-f0-9]{32}")) throw BizException.notFound("图片");
         String path = "/storage/" + key;

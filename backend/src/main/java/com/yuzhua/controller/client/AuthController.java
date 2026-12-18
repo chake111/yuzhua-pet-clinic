@@ -27,7 +27,6 @@ public class AuthController {
 
     private final SysUserService sysUserService;
 
-    /** 免鉴权用户注册写入口（{@code @PublicEndpoint(allowMutation = true)}）：校验账号与手机号唯一（并发冲突由库表唯一约束兜底）后创建账号并签发含 JWT 的登录响应。 */
     @Operation(operationId = "clientAuthRegister", summary = "注册（成功即登录，直接返回 token）")
     @PublicEndpoint(allowMutation = true)
     @PostMapping("/register")
@@ -35,7 +34,6 @@ public class AuthController {
         return Result.ok("注册成功", sysUserService.register(req));
     }
 
-    /** 免鉴权用户登录写入口（{@code @PublicEndpoint(allowMutation = true)}）：校验凭证与启用状态并签发用户端 JWT。 */
     @Operation(operationId = "clientAuthLogin", summary = "登录")
     @PublicEndpoint(allowMutation = true)
     @PostMapping("/login")

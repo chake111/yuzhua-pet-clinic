@@ -9,7 +9,6 @@ export default async function* report(events) {
       completed.add(data.file)
       if (data.counts.failed || data.counts.cancelled) testFailure = true
     } else if (type === 'test:pass' && data.file && resolve(data.name) === data.file) {
-      // 原因: 未注册用例的文件由 Node 父进程直接报告通过。
       completed.add(data.file)
     } else if (type === 'test:fail') {
       const error = data.details.error

@@ -42,7 +42,6 @@ class RateLimitConfigTest {
     private void enforce(String uri, int quota) {
         var request = new MockHttpServletRequest("POST", uri);
         request.setRemoteAddr("127.0.0.1");
-        // 最多跨一个真实窗口，始终验证至少完整获得一次额度。
         long start = System.currentTimeMillis() / 60_000;
         for (int i = 0; i <= 2 * quota; i++) {
             try {

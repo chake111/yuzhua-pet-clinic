@@ -1,5 +1,3 @@
--- Run on a read-only copy after migration and before admitting traffic.
--- Empty result means every check passed. No patient data leaves the database.
 SELECT issue, n FROM (
   SELECT 'appointment_scope' issue, COUNT(*) n FROM appointment a
     LEFT JOIN pet p ON p.id=a.pet_id AND p.workspace_id=a.workspace_id AND p.user_id=a.user_id

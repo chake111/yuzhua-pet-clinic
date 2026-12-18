@@ -19,16 +19,6 @@ import org.springframework.web.socket.WebSocketSession;
 
 import java.util.List;
 
-/**
- * 统一的出站发送入口。REST 侧（接诊/结束）与 WebSocket 处理器都从这里写帧。
- *
- * 契约动机: 避免广播未提交或回滚的状态——对端收到 SESSION 帧会立刻回查会话，提交前推送
- * 会让它读到尚未提交的旧状态，回滚后广播更是谎报"已结束"。所以有事务时注册 afterCommit，
- * 提交成功才真正发送；单个连接写失败只记 debug，通知失败不能推翻已完成的业务操作。
- *
- * 异步广播的每个接收方写出前都经过 {@link ConsultDeliveryGuard}：账号失效直接关闭连接（不先回错误帧，
- * 否则"写错误帧 → 校验失败 → 再写错误帧"会递归）；会话准入失败只丢当前帧并清退该房间。
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -40,7 +30,6 @@ public class ConsultPush implements ConsultPushGateway {
     @org.springframework.beans.factory.annotation.Autowired
     private @Nullable ConsultRelay relay;
 
-    /** 业务广播：事务提交后向会话房间内的当事人发送 */
     @Override
     public void push(Long sessionId, ConsultWsServerFrame payload) {
         afterCommit(() -> {
@@ -49,10 +38,6 @@ public class ConsultPush implements ConsultPushGateway {
         });
     }
 
-    /**
-     * 处置通知：事务提交后先向原订阅连接发送 MODERATION，随后无条件清退该房间订阅。
-     * 清退放在 finally，单条连接发送异常也要完成，否则处置后的正文仍可能被投递。
-     */
     @Override
     public void pushModeration(Long sessionId, ConsultWsServerFrame.ModerationFrame payload) {
         afterCommit(() -> {
@@ -61,10 +46,6 @@ public class ConsultPush implements ConsultPushGateway {
         });
     }
 
-    /**
-     * 向单条连接发送帧：{@code sessionId == null} 时转交 {@link #sendControl} 仅核验账号状态；
-     * 非空时经 {@code guard.checkBusiness} 核验账号、成员归属与未处置状态后再下发业务帧（HISTORY / MSG / ACK / READ / PRESENCE）。
-     */
     public void send(Conn conn, @Nullable Long sessionId, ConsultWsServerFrame payload) {
         if (sessionId == null) {
             sendControl(conn, payload);
@@ -73,7 +54,6 @@ public class ConsultPush implements ConsultPushGateway {
         deliver(conn, sessionId, payload, true);
     }
 
-    /** 单条连接的控制帧（READY / PONG / 普通 ERROR）：只核对账号与令牌 */
     public void sendControl(Conn conn, ConsultWsServerFrame payload) {
         if (conn.getWs() == null) {
             return;
@@ -85,7 +65,6 @@ public class ConsultPush implements ConsultPushGateway {
         write(conn, payload);
     }
 
-    // 原因: 仅用于同步回复当前已核验的入站连接。
     void sendVerified(Conn conn, ConsultWsServerFrame payload) {
         write(conn, payload);
     }

@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/** 关联预约仅传递建议和用户明确选择的小结，同一建议只允许有一笔未取消的挂号。 */
 @Service
 @RequiredArgsConstructor
 public class ConsultReferralService {

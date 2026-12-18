@@ -71,10 +71,8 @@ import java.util.concurrent.ThreadLocalRandom;
 @RequiredArgsConstructor
 public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointment> {
 
-    // 原因: "PC" 前缀 + 17 位毫秒时间戳 + 8 位零填充随机后缀（共 27 字符）生成订单号，并由 uk_order_no 唯一约束兜底
     private static final DateTimeFormatter NO_STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
 
-    // 原因: 限定幂等键为 8-64 位 [A-Za-z0-9._:-] 字符集，入口即拒超长或特殊字符避免落库截断及排序规则差异导致异常重放
     private static final long IDEM_RETRY_DELAY_MS = 20L;
     private static final int ORDER_NO_RANDOM_BOUND = 100_000_000;
 
@@ -103,7 +101,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
 
     public AppointmentVo create(AppointmentForm req, @Nullable String idemKey) {
         String key = AppointmentPolicy.validateIdempotencyKey(idemKey);
-        // 原因: 仅键非空时提前取当前用户，无键路径延续 petService.requireOwned 的 401/404 校验顺序
         Long userId = key == null ? null : UserContext.requireId();
         if (key != null && userId != null) {
             Appointment existing = baseMapper.selectByUserAndIdemKey(userId, key);
@@ -112,9 +109,7 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
             }
         }
 
-        // 原因: 须在事务外捕获唯一键冲突并回滚扣号后才能读到并发首单，不能在类内套 @Transactional
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        // 原因: READ_COMMITTED 使排班行锁串行化后能读到刚提交的同键预约与同宠物占座记录
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         try {
             return Objects.requireNonNull(tx.execute(status -> doCreate(req, key, userId)));
@@ -122,7 +117,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
             if (key == null || userId == null) {
                 throw e;
             }
-            // 原因: 事务已回滚扣号与计数，此时重读确认是同键并发冲突还是 uk_order_no 碰撞
             Appointment existing = readIdemRowWithRetry(userId, key);
             if (existing == null) {
                 throw e;
@@ -131,7 +125,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                     userId, key, existing.getId());
             return replayOf(existing, req);
         } catch (BizException e) {
-            // 原因: 参数校验失败也可能是并发首单尚未提交，再回读确认后决定重放或抛原异常
             if (key != null && userId != null) {
                 Appointment existing = readIdemRowWithRetry(userId, key);
                 if (existing != null) {
@@ -145,8 +138,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     private AppointmentVo doCreate(AppointmentForm req, @Nullable String key, @Nullable Long userId) {
-        // 原因: 同 scheduleId 并发时先锁排班再查幂等键以直接收敛（空或跨排班并发由外层唯一键冲突兜底）；
-        // 幂等回读置于参数校验前可避免参数微调触发误拒，且新建仅插新行而不锁既有预约，与取消路径不构成 AB-BA 死锁环
         DoctorSchedule sch = req.scheduleId() == null ? null : scheduleMapper.selectByIdForUpdate(req.scheduleId());
         if (key != null && userId != null) {
             Appointment existing = baseMapper.selectByUserAndIdemKey(userId, key);
@@ -164,11 +155,9 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Long schId = Objects.requireNonNull(validSch.getId());
         Appointment a = buildNewAppointment(req, key, pet, doctor, validSch);
         conditions.verify(req, validSch, doctor, a);
-        // 原因: 扣号放在写单之前，影响行数为 0 说明最后一个号已被抢走
         if (scheduleMapper.tryOccupy(schId) == 0) {
             throw new BizException("该时段号源已约满，请换个时间");
         }
-        // 原因: 队列序号取自占号时递增的当前读，避免 REPEATABLE READ 快照读到旧号
         Integer queueNo = scheduleMapper.selectLastQueueNoForUpdate(schId);
         if (queueNo == null) {
             throw new BizException("号源状态异常，请稍后重试");
@@ -254,7 +243,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         return a;
     }
 
-    /** 锁预约行并校验超时与状态后完成模拟支付，条件更新防重复扣款/写时间。 */
     @Transactional
     public AppointmentVo pay(Long id) {
         if (paymentEnabled) {
@@ -287,13 +275,11 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         return detailOf(a, false);
     }
 
-    /** 用户取消本人待接诊预约：先锁预约再条件更新并退号，已支付订单标记已退款（VisitOverdueException 不回滚）。 */
     @Transactional(noRollbackFor = VisitOverdueException.class)
     public void cancelByUser(Long id, @Nullable String reason) {
         cancelLocked(lockOwned(id), blankToNull(reason), CancelSource.USER);
     }
 
-    /** 医生或管理员取消待接诊预约：先锁预约校验权限再退号退款（VisitOverdueException 不回滚）。 */
     @Transactional(noRollbackFor = VisitOverdueException.class)
     public void cancelByStaff(Long id, @Nullable String reason) {
         Appointment a = lockForUpdate(id);
@@ -356,12 +342,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         ledger.action(a, "CANCEL_" + by.name(), reason, refundNo);
     }
 
-    /**
-     * 医生接诊：先 {@code lockForUpdate} 锁预约行并仅放行接诊医生本人（管理员或他人代操抛 403）；
-     * 若已支付待诊单过报到截止且未报到，{@code requireVisitNotOverdue} 会先落库 {@code MISSED}（不退号不退款）并抛出
-     * {@code VisitOverdueException}，因 {@code noRollbackFor} 该未到诊状态会提交保留；
-     * 校验已支付待接诊后通过条件更新推进至 {@code ACCEPTED}（0 行受影响抛异常防并发重入）。
-     */
     @Transactional(noRollbackFor = VisitOverdueException.class)
     public void accept(Long id) {
         Appointment a = lockForUpdate(id);
@@ -381,12 +361,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         }
     }
 
-    /**
-     * 医生结束本人已接诊预约：先 {@code lockForUpdate} 锁预约行（不存在抛 404），经 {@code requireDoctorMayTouch}
-     * 仅放行接诊医生本人（管理员或他人代操抛 403）并校验 {@code status == AppointmentStatus.ACCEPTED}；
-     * 通过条件更新（{@code WHERE status = AppointmentStatus.ACCEPTED}）推进至 {@code AppointmentStatus.FINISHED} 与 {@code finishTime}，
-     * 影响 0 行抛异常防并发重复完成，仅 CAS 成功后才递增医生接诊量；允许结束后补写病历，不强制病历已存在。
-     */
     @Transactional
     public void finish(Long id) {
         Appointment a = lockForUpdate(id);
@@ -464,7 +438,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         Appointment a = requireExists(id);
         LoginUser u = UserContext.require();
         if (u.isClient()) {
-            // 原因: 越权查他人预约返回 404 不存在，避免泄露可枚举的订单存在信号
             if (!Objects.equals(a.getUserId(), u.getId())) {
                 throw BizException.notFound("预约记录");
             }
@@ -500,10 +473,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         return a;
     }
 
-    /**
-     * 先锁预约行（不存在抛 404），供病历首次落库等下游写入在同一临界区内判空与插库（锁顺序：预约在前）；
-     * 必须加入调用方事务，保证预约行锁持续到首次落库或修订提交。
-     */
     @Transactional(propagation = Propagation.MANDATORY)
     public Appointment lockForWrite(Long id) {
         return lockForUpdate(id);
@@ -528,10 +497,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
                 currentTime().minusMinutes(props.getPayTimeoutMinutes()));
     }
 
-    /**
-     * 逐单独立事务取消超时未支付预约并退号（防整批共事务与用户取消锁顺序成环死锁）；
-     * 锁内复核状态与超时线，仅确实执行取消时返回 true。
-     */
     @Transactional
     public boolean expireOne(Long id) {
         Appointment a = baseMapper.selectByIdForUpdate(id);
@@ -555,10 +520,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
         return baseMapper.selectStaleVisitIds();
     }
 
-    /**
-     * 锁内检查报到截止、到院状态与院方履约能力后记录未到诊（R3，不退号不退款）。
-     * 仅本次实际改写状态时返回 true。
-     */
     @Transactional
     public boolean markMissedOne(Long id) {
         Appointment a = baseMapper.selectByIdForUpdate(id);
@@ -577,7 +538,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     private AppointmentVo replayOf(Appointment existing, AppointmentForm req) {
-        // 原因: 再校验归属防止未来复用此重放逻辑时越权返回他人订单
         if (!Objects.equals(existing.getUserId(), UserContext.requireId())) {
             throw BizException.notFound("预约记录");
         }
@@ -663,7 +623,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
 
 
     private LocalDateTime currentTime() {
-        // 模拟付款和异步交易都与数据库中的预约、报到和清扫截止时间比较。
         return ledger.now();
     }
 
@@ -727,7 +686,6 @@ public class AppointmentService extends ServiceImpl<AppointmentMapper, Appointme
     }
 
     private VoLookup loadVoLookup(List<Appointment> rows, boolean withPatient) {
-        // 原因: 宠物档案逻辑删除后旧单据仍需展示宠物信息，走历史查询而非普通 selectBatchIds
         Map<Long, PetDisplayVo> pets = BatchLookup.mapByIds(petMapper::selectHistoryDisplay,
                 BatchLookup.ids(rows, Appointment::getPetId), PetDisplayVo::id);
         Map<Long, Doctor> doctors = BatchLookup.mapByIds(doctorMapper::selectBatchIds,

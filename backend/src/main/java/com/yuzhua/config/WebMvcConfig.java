@@ -40,7 +40,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private final AccountGuard accountGuard;
     private final ObjectMapper objectMapper;
 
-    // 原因: Lombok 构造器注入不传递字段上的 @Value，须保留字段注入
     @Value("${server.servlet.context-path:}")
     private @Nullable String contextPath;
 
@@ -69,11 +68,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
-                // 原因: 显式传入空数组覆写 Spring 默认通配，空配置时仅同源可写且不再下发 allowCredentials
                 .allowedOrigins(props.getSecurity().getAllowedOrigins().toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
-                // 原因: 跨域直连调试时暴露追踪号给浏览器脚本，同源 nginx 代理不受此限制
                 .exposedHeaders("Authorization", "X-Trace-Id")
                 .maxAge(CORS_MAX_AGE_SECONDS);
     }
@@ -82,7 +79,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         Path uploadRoot = Paths.get(props.getUpload().getDir()).toAbsolutePath().normalize();
         String pattern = resourcePattern();
-        // 原因: 按路径特异度先后注册缓存策略，/seed/** 可覆盖更新故短缓存，UUID 上传图永久不可变
         registry.addResourceHandler(pattern + "/seed/**")
                 .addResourceLocations(toDirectoryLocation(uploadRoot.resolve("seed")))
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic());

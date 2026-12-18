@@ -22,9 +22,6 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 服务层并发抢号：100 个不同宠物同时抢同一排班的 20 个号，验证不超卖、不重复发号。
- */
 class BookingRaceIT extends MySqlITSupport {
 
     @Autowired

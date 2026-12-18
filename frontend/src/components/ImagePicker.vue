@@ -7,7 +7,6 @@ defineProps<{ multiple?: boolean; disabled?: boolean }>()
 const emit = defineEmits<{ pick: [file: File] }>()
 const uploader = ref<UploadInstance>()
 
-// 原因: 文件交给业务队列处理，避免组件保留第二份列表或发起额外请求。
 function pick(file: UploadFile) {
   uploader.value?.clearFiles()
   if (file.raw) emit('pick', file.raw)

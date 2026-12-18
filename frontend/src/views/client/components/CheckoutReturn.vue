@@ -10,7 +10,6 @@ const error = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 let stopped = false
 
-// 原因: 收银台回执可能早于医院入账，单号和归属由登录后的查单接口核实。
 async function resolveOrder(tries = 0): Promise<void> {
   error.value = ''
   try {

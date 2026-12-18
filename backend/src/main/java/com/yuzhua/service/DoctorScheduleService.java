@@ -98,10 +98,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         return PageResult.of(page, s -> toVo(s, doctors, depts, refs.getOrDefault(s.getId(), 0L), terms));
     }
 
-    /**
-     * 校验医生在诊、时段范围及应用层判重（{@code exists}，并发同排班由库表 {@code uk_doctor_date_period} 唯一约束兜底）后新建排班；
-     * 初始余量等于总量，{@code status} 为 {@code null} 时默认 {@code EnableStatus.ENABLED}。
-     */
     @Transactional
     public ScheduleVo create(ScheduleForm req) {
         requireSchedulable(req.doctorId());
@@ -129,11 +125,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         return toVo(s, doctors, departmentsOf(doctors.values()), null, new HashMap<>());
     }
 
-    /**
-     * 在排班行锁内更新排班（不修改 status，创建后仅由 stopClinic/resumeClinic 变更状态）；
-     * 经 {@code referencedById} 检出任何未软删预约（含已取消）时即禁止改动医生、日期、时段或起止时间，
-     * 而新总量下限与 {@code remainNum} 重算仅计非 {@code CANCELLED} 有效预约数。
-     */
     @Transactional
     public void update(Long id, ScheduleEditForm req) {
         DoctorSchedule cur = baseMapper.selectByIdForUpdate(id);
@@ -165,7 +156,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         s.setEndTime(req.endTime());
         s.setTotalNum(totalNum);
         s.setRemainNum(totalNum - booked);
-        // 原因: status 仅由 stopClinic/resumeClinic 写入，避免旧编辑弹窗提交覆盖停诊状态
         if (isTimeChanged(cur, req) || !isSameSlot(cur, req) || req.bookingCutoff() != null
                 || req.checkinOpenAt() != null || req.checkinDeadline() != null) {
             VisitTimes.set(s, req.bookingCutoff(), req.checkinOpenAt(), req.checkinDeadline(), travelMinutes);
@@ -175,7 +165,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
     }
 
     private void validateUpdateFields(Long id, DoctorSchedule cur, ScheduleEditForm req) {
-        // 原因: 仅在更换日期时校验不可早于今天，历史排班仍需支持调整容量
         if (!Objects.equals(cur.getWorkDate(), req.workDate())) {
             if (req.workDate() == null) {
                 throw new BizException("请选择排班日期");
@@ -201,7 +190,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
             throw new BizException("该时段已有 " + refs + " 条预约记录（含已取消），不能改医生、日期或时段，"
                     + "请另建时段；号源总数仍可调整");
         }
-        // 原因: 仅转移排班归属时要求医生在诊；改容量只需医生档案存在
         if (movesAttribution) {
             requireSchedulable(doctorId);
         } else {
@@ -228,13 +216,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 || !Objects.equals(cur.getEndTime(), req.endTime());
     }
 
-    /**
-     * 按星期模板批量生成排班，保留已有排班及其号源。
-     *
-     * @param req 批量模板；仅处理日期范围内今天及以后、且匹配 weekDays 的日期，
-     *            已存在的医生、日期、时段组合计入 skipped
-     * @return 新建条数与已有组合的跳过次数；日期筛选未命中的日期不计入 skipped
-     */
     @Transactional
     public ScheduleBatchSummaryVo batchCreate(ScheduleBatchForm req) {
         requireSchedulable(req.doctorId());
@@ -297,12 +278,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         return s;
     }
 
-    /**
-     * 删除排班前在排班行锁内通过 {@code referencedById} 统计未软删预约引用（由实体 {@code @TableLogic} 自动过滤 {@code deleted = 0}）；
-     * 与 {@link #update} 排除已取消预约不同，删除有意将 {@code CANCELLED} 订单视为历史引用，存在则拒绝物理删除并引导改用停诊。
-     *
-     * @param id 排班主键
-     */
     @Transactional
     public void remove(Long id) {
         if (baseMapper.selectByIdForUpdate(id) == null) {
@@ -321,11 +296,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
                 .eq(Appointment::getScheduleId, scheduleId));
     }
 
-    /**
-     * 停诊（R6）：仅将状态置为停诊而保留 {@code remain_num} 原值（余量与停诊开关解耦，已成交订单保持原样由前台改约）。
-     * 状态列创建后仅由本方法与 {@link #resumeClinic} 变更（{@link #create} 按表单初始化，{@link #update} 不接收 status 以防覆盖停诊态）；
-     * 先经 {@code require} 普通读判存，再靠条件 {@code UPDATE} 自身行锁互斥，影响 0 行（并发被删）时抛 404。
-     */
     @Transactional
     public void stopClinic(Long id) {
         require(id);
@@ -338,12 +308,6 @@ public class DoctorScheduleService extends ServiceImpl<DoctorScheduleMapper, Doc
         events.publishEvent(new SlotChanged(id));
     }
 
-    /**
-     * 恢复出诊（R6）：只把状态打开，余量原样保留。
-     * 停诊期间发生的取消会照常走 release 退回余量，所以这里不需要、也不允许重算。
-     *
-     * <p>同样靠 UPDATE 自身的行锁做互斥，改了 0 行（被并发删除）时抛 404。
-     */
     @Transactional
     public void resumeClinic(Long id) {
         DoctorSchedule s = require(id);

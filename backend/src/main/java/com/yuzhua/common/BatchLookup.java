@@ -10,9 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
- * 批量外键查询辅助：去重收拢 ID 后一次批量装载，空键集合直接短路避免 SQL IN () 语法错误。
- */
 public final class BatchLookup {
 
     private BatchLookup() {

@@ -77,10 +77,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 && !referrals.reachable(session.getDoctorId());
     }
 
-    /**
-     * 校验宠物归属、医生存在且在诊（{@code EnableStatus.ENABLED}）及症状非空白后创建免费图文问诊会话（初始待接诊，未读数归零）。
-     * 本接口无幂等键去重，重复提交会创建独立会话。
-     */
     @Transactional
     public ConsultSessionVo create(ConsultForm req) {
         if (req.petId() == null) {
@@ -120,15 +116,10 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             grants.grant(s);
         }
         fileStorage.bind(s.getImages(), "CONSULT", s.getId(), s.getClinicId());
-        // 原因: 新建时宠物档案必未删除，直接复用刚校验的实体构建展示摘要；历史列表再走含已删档案查询
         PetDisplayVo brief = new PetDisplayVo(Objects.requireNonNull(pet.getId()), Objects.requireNonNull(pet.getName()), Objects.requireNonNull(pet.getSpecies()), pet.getBreed(), pet.getAvatar());
         return toVo(s, false, brief, doctor, null);
     }
 
-    /**
-     * 医生接诊。先锁会话行再判断状态，和发送/结束/处置共用同一把锁；
-     * 条件更新仍保留，锁外被其他路径改动时不会误覆盖。
-     */
     @Transactional
     public void accept(Long sessionId) {
         ConsultSession s = lockMember(sessionId);
@@ -147,11 +138,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 sid, ConsultSessionStatus.ACTIVE, null, toMessageVo(sys)));
     }
 
-    /**
-     * 结束会话：持会话行锁校验状态（医生随时可结束并可附不超过 500 字小结；患者仅可关闭待接诊会话且忽略小结），
-     * 并经条件更新写入 {@code CLOSED}。结束系统消息仅通过 {@code consultPush.push} 注册 {@code afterCommit}
-     * 在事务提交后推送，确保对端仅在库内提交成功后收到终止帧。
-     */
     @Transactional
     public void close(Long sessionId, @Nullable String summary) {
         ConsultSession s = lockMember(sessionId);
@@ -217,12 +203,10 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         if (!u.isClient() && !u.isDoctor()) {
             throw BizException.forbidden("管理员账号不参与问诊会话");
         }
-        // 原因: 条件式 eq 第三参会在调用前求值，不能在患者分支触发 requireDoctorId() 抛 403
         Long mineAsDoctor = u.isDoctor() ? UserContext.requireDoctorId() : null;
         LambdaQueryWrapper<ConsultSession> qw = Wrappers.<ConsultSession>lambdaQuery()
                 .eq(u.isClient(), ConsultSession::getUserId, u.getId())
                 .eq(mineAsDoctor != null, ConsultSession::getDoctorId, mineAsDoctor)
-                // 原因: 被管理员处置的会话对参与方不可见，避免出现无法点开的未读红点
                 .eq(ConsultSession::getModerateStatus, ConsultModerationStatus.NORMAL)
                 .eq(q.getStatus() != null, ConsultSession::getStatus, q.getStatus())
                 .last("ORDER BY COALESCE(last_message_time, create_time) DESC, id DESC");
@@ -278,7 +262,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                         .eq(ConsultMessage::getSessionId, sessionId)
                         .lt(q.getBeforeId() != null, ConsultMessage::getId, q.getBeforeId())
                         .gt(q.getAfterId() != null, ConsultMessage::getId, q.getAfterId())
-                        // 原因: 管理员审计视图保留已屏蔽消息便于合规追溯，参与方视图过滤屏蔽行
                         .eq(!includeHidden, ConsultMessage::getHidden, ConsultMessage.HIDE_NO)
                         .orderBy(true, q.getAfterId() != null, ConsultMessage::getId));
         return PageResult.of(page, ConsultService::toMessageVo);
@@ -295,10 +278,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         return rows.stream().map(ConsultService::toMessageVo).toList();
     }
 
-    /**
-     * 在会话行锁内落库消息并累加对侧未读数与最后消息摘要。
-     * 清零仅由 {@link #markRead} 在同锁内完成，避免在线推送丢帧导致红点永久丢失。
-     */
     @Transactional
     public ConsultMessageVo send(Long sessionId, @Nullable ConsultMsgType msgType, @Nullable String content) {
         return send(sessionId, msgType, content, null, null);
@@ -370,7 +349,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     private ConsultMessage buildMessage(Long sessionId, LoginUser u, boolean byDoctor, ConsultMsgType type, String text) {
         ConsultMessage m = new ConsultMessage();
         m.setSessionId(sessionId);
-        // 原因: 后台账号 id 与医生 id 独立编号，消息发送者统一存医生侧业务 id 以对齐会话归属
         m.setSenderId(byDoctor ? u.getDoctorId() : u.getId());
         m.setSenderRole(byDoctor ? ConsultSenderRole.DOCTOR : ConsultSenderRole.USER);
         m.setSenderName(u.getName());
@@ -388,7 +366,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
     }
 
     public void markRead(Long sessionId, Consumer<List<Long>> afterBatch) {
-        // 原因: 每批提交后才能发回执，首批上界固定以保留并发到达的新消息。
         TransactionTemplate tx = new TransactionTemplate(txManager);
         tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         ReadBatch batch = Objects.requireNonNull(tx.execute(status -> readBatch(sessionId, 0, null)));
@@ -431,28 +408,21 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
         return count(Wrappers.<ConsultSession>lambdaQuery()
                 .eq(u.isClient(), ConsultSession::getUserId, u.getId())
                 .eq(mineAsDoctor != null, ConsultSession::getDoctorId, mineAsDoctor)
-                // 原因: 被处置的会话对参与方不可见，须同步从红点计数排除
                 .eq(ConsultSession::getModerateStatus, ConsultModerationStatus.NORMAL)
                 .gt(u.isClient(), ConsultSession::getUserUnread, 0)
                 .gt(u.isDoctor(), ConsultSession::getDoctorUnread, 0));
     }
 
-    /**
-     * 管理员屏蔽/恢复消息，仅改 hidden 标志并重算会话摘要与未读角标（锁顺序：会话行 -> 消息行）；
-     * 不修改会话诊疗状态与已读标志。
-     */
     @Transactional
     public void changeMessageHidden(Long messageId, @Nullable Integer hidden, @Nullable String reason) {
         if (hidden == null || (hidden != ConsultMessage.HIDE_NO && hidden != ConsultMessage.HIDE_YES)) {
             throw new BizException("无法完成消息操作，请刷新后重试");
         }
-        // 原因: 先用普通读定位所属会话，再严格按“会话行 -> 消息行”加锁防止与 send/markRead 成环
         ConsultMessage found = messageMapper.selectById(messageId);
         if (found == null) {
             throw BizException.notFound("问诊消息");
         }
         lockSession(Objects.requireNonNull(found.getSessionId()));
-        // 原因: 持会话锁后重新当前读消息行，防止并发管理员基于旧快照覆盖标志位
         ConsultMessage m = messageMapper.selectByIdForUpdate(messageId);
         if (m == null) {
             throw BizException.notFound("问诊消息");
@@ -472,7 +442,6 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 .set(ConsultMessage::getHiddenTime, hide ? LocalDateTime.now() : null)
                 .eq(ConsultMessage::getId, messageId));
         Long sid = Objects.requireNonNull(m.getSessionId());
-        // 原因: 被屏蔽或恢复的消息可能是最后一条或未读消息，须按剩余可见消息重算摘要与未读
         refreshSessionAggregates(sid);
         m.setHidden(hidden);
         m.setHiddenReason(null);
@@ -482,19 +451,13 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
                 sid, messageId, hidden, hidden == 0 ? toMessageVo(m) : null));
     }
 
-    /**
-     * 管理员处置会话（{@code ConsultModerationStatus.INVALID} 无效关闭 / {@code VIOLATION} 违规屏蔽 / {@code NORMAL} 撤销处置；{@code null} 抛业务异常），持会话行锁执行。
-     * 非 {@code NORMAL} 处置连带关闭未结束会话并由 {@link ConsultPush#pushModeration} 清退房间订阅；撤销不恢复关闭态。
-     */
     @Transactional
     public void moderate(Long sessionId, @Nullable ConsultModerationStatus moderateStatus, @Nullable String reason) {
         if (moderateStatus == null) {
             throw new BizException("无法完成会话处置，请刷新后重试");
         }
-        // 原因: 处置与发送/结束共用会话行锁，保证处置提交时无在途消息写入
         ConsultSession s = lockSession(sessionId);
         if (moderateStatus == ConsultModerationStatus.NORMAL) {
-            // 原因: 撤销处置仅清空处置标志，已连带关闭的会话保持关闭态
             update(Wrappers.<ConsultSession>lambdaUpdate()
                     .set(ConsultSession::getModerateStatus, ConsultModerationStatus.NORMAL)
                     .set(ConsultSession::getModerateReason, null)
@@ -526,16 +489,13 @@ public class ConsultService extends ServiceImpl<ConsultSessionMapper, ConsultSes
             throw new BizException("会话状态刚刚变化，请刷新后再试");
         }
         if (closeIt) {
-            // 原因: 处置关闭后的系统消息仅管理员审计视图可见，参与方已无法读取整个会话
             systemMessage(sessionId, s.getClinicId(), "该会话已由管理员处置关闭。");
         }
-        // 原因: pushModeration 内部注册 afterCommit，在事务提交后先发 MODERATION 帧再清退房间订阅，防旧连接续收正文
         consultPush.pushModeration(sessionId, new ConsultWsServerFrame.ModerationFrame(sessionId, moderateStatus));
     }
 
     private void refreshSessionAggregates(Long sessionId) {
         baseMapper.refreshUnread(sessionId);
-        // 原因: changeMessageHidden 锁会话前已执行普通 SELECT，此处须用 FOR UPDATE 当前读最新可见消息以重算末条摘要
         ConsultMessage last = messageMapper.selectLastVisibleForUpdate(sessionId);
         if (last == null) {
             baseMapper.setLastMessage(sessionId, null, null);

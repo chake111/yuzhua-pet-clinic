@@ -159,7 +159,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
     }
 
     private static void preferReviewed(QueryWrapper<Doctor> query) {
-        // 原因: 历史数据中零评价的默认值为 5.0，排名只使用公开评价。
         query.orderByDesc("CASE WHEN review_count > 0 THEN 1 ELSE 0 END");
     }
 
@@ -168,7 +167,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         if (order == null || order.isEmpty() || "ONLINE".equals(q.getServiceMode())) {
             return;
         }
-        // Only parsed Long values enter the expression. Apply this order before SQL pagination.
         StringBuilder priority = new StringBuilder("CASE clinic_id");
         int rank = 0;
         for (Long id : order) {
@@ -265,10 +263,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         return d;
     }
 
-    /**
-     * 在 READ_COMMITTED 下经 {@code requireDepartment}（持 {@code selectByIdForUpdate} 科室行锁）校验科室存在后创建医生，防止与删科并发形成悬空归属；
-     * 新档案在分配接诊账号后由管理员启用。
-     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoctorVo create(DoctorForm form) {
         requireName(form.name());
@@ -301,10 +295,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         return toVo(d, departmentNames(List.of(d)));
     }
 
-    /**
-     * 评分、接诊量、在线状态由评价、完成预约和 WebSocket 维护，请求体里也没有这些字段；
-     * 状态不在通用更新里写，停诊/恢复还要同步在线标志，统一走 applyStatus。
-     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void update(Long id, DoctorForm form) {
         require(id);
@@ -336,10 +326,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         }
     }
 
-    /**
-     * 医生停诊保留排班和预约。已报到或正在接诊的订单交给前台跟进，
-     * 恢复出诊后再次停诊需要重新登记联系结果。
-     */
     @Transactional
     public void changeStatus(Long id, @Nullable EnableStatus status) {
         require(id);
@@ -367,7 +353,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         }
     }
 
-    /** 锁定已停诊医生，确认无关联排班、业务记录与后台账号后删除。 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void remove(Long id) {
         Doctor doctor = baseMapper.selectByIdForUpdate(id);
@@ -388,7 +373,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         removeById(id);
     }
 
-    /** 用医生行锁串行化统计重算与评价写入，避免并发聚合交叉覆盖。 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void refreshStats(Long doctorId) {
         baseMapper.selectByIdForUpdate(doctorId);
@@ -418,7 +402,6 @@ public class DoctorService extends ServiceImpl<DoctorMapper, Doctor> {
         }
     }
 
-    // 原因: 与删科共用科室行锁串行化校验与写入；若将来需锁多科室须按 ID 升序加锁
     private void requireDepartment(@Nullable Long departmentId) {
         if (departmentId == null) {
             throw new BizException("请选择所属科室");

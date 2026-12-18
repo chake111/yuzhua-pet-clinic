@@ -1,22 +1,14 @@
-/* 全局样式：只放设计变量与通用壳子类，组件样式留在各自 .vue 里。
-   品牌电压是 Rausch，但只代表"做这件事"，永不代表状态；
-   中性面是纯灰；语义色（进行中/成功/待办/危险/终止）是另一套，靠处理方式与品牌红区分。
-   管理端复用基础变量，后台专用样式位于 admin.css。 */
 :root {
-  /* —— 品牌电压：只用于动作，永不用于状态 —— */
   --color-primary: #ff385c;
   --color-primary-active: #e00b41;
   --color-primary-disabled: #ffd1da;
   --color-primary-soft: #fff1f4;
   --color-on-primary: #ffffff;
 
-  /* —— 动作色：品牌色里承白字仍达 4.5:1 的深一档，只给"做这件事"的实心按钮 ——
-     #ff385c 白字只有 3.5:1，所以填充按钮不用 --color-primary；标识、图标仍用它。 */
   --color-action: #d92549;
   --color-action-hover: #c71e40;
   --color-action-active: #b51b39;
 
-  /* —— 中性面（纯灰，无绿调）—— */
   --color-ink: #222222;
   --color-body: #3f3f3f;
   --color-muted: #6a6a6a;
@@ -29,7 +21,6 @@
   --color-hairline-soft: #ebebeb;
   --color-border-strong: #c1c1c1;
 
-  /* —— 语义色：医疗状态专用 —— */
   --color-ongoing: #1d63c8;
   --color-ongoing-soft: #eaf1fb;
   --color-success: #1f7a4d;
@@ -41,12 +32,10 @@
   --color-terminated: #6a6a6a;
   --color-terminated-soft: #f2f2f2;
 
-  /* —— 覆盖层与评分 —— */
   --color-scrim-strong: rgb(0 0 0 / 92%);
   --color-overlay-soft: rgb(0 0 0 / 42%);
   --color-rating: var(--color-ink);
 
-  /* —— 圆角阶：6/9/10px 一律吸到 8 —— */
   --radius-xxs: 2px;
   --radius-xs: 4px;
   --radius-sm: 8px;
@@ -60,7 +49,6 @@
   --cta-bar-height: 72px;
   --ease: cubic-bezier(.2, 0, 0, 1);
 
-  /* —— elevation 只有两档：静息全平，一档给 hover 浮起与浮层 —— */
   --shadow-card: 0 0 0 1px rgb(0 0 0 / 2%), 0 2px 6px rgb(0 0 0 / 4%), 0 4px 8px rgb(0 0 0 / 10%);
   --shadow-bar: 0 -1px 0 var(--color-hairline), 0 -4px 12px rgb(0 0 0 / 6%);
 }
@@ -172,35 +160,26 @@ a.el-button.is-link:active {
   color: var(--el-button-active-color);
 }
 
-/* 无头像时的首字占位：Element 默认灰底白字在浅色卡片上几乎看不清，
-   改用浅灰底承深字——头像不是动作，不占品牌色 */
 .el-avatar {
   --el-avatar-bg-color: var(--color-surface-strong);
   --el-avatar-text-color: var(--color-body);
   font-weight: 600;
 }
 
-/* iOS Safari 聚焦时输入框小于 16px 会放大视口且失焦不复位，这是硬地板 */
 .el-input__inner,
 .el-textarea__inner {
   font-size: 16px;
 }
 
-/* Element 的日期选中态默认是品牌色，同样回到 ink（选中不是"动作"） */
 .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
   background-color: var(--color-ink);
 }
 
-/* 图片查看器遮罩：EP 写死 background:#000 + opacity:.5，页面文字会透上来抢走照片焦点。
-   全站查看器统一走 ImageViewerHost（el-image-viewer），故按类名直接覆写。
-   必须留在顶层：这条规则两个端都要生效，挂 body.client-mode 会让后台失去 92% 遮罩。
-   main.js 里 main.css 晚于 Element CSS 加载，同特异性下后加载者胜。 */
 .el-image-viewer__mask {
   opacity: 1;
   background: var(--color-scrim-strong);
 }
 
-/* 用户端刻意压窄：预约场景基本在手机完成，宽屏上居中比拉开三栏好读 */
 .pc-narrow {
   width: 100%;
   max-width: var(--content-width);
@@ -208,12 +187,10 @@ a.el-button.is-link:active {
   padding: 16px var(--page-margin) 40px;
 }
 
-/* 有 sticky 底部操作条的页面，给操作条留出避让高度 */
 .pc-narrow.has-cta {
   padding-bottom: calc(var(--cta-bar-height) + 24px);
 }
 
-/* base-card：静息无阴影 */
 .pc-card {
   background: var(--color-canvas);
   border: 1px solid var(--color-hairline);
@@ -221,7 +198,6 @@ a.el-button.is-link:active {
   padding: 16px;
 }
 
-/* section-header */
 .pc-title {
   display: flex;
   align-items: center;
@@ -245,7 +221,6 @@ a.el-button.is-link:active {
   font-size: 13px;
 }
 
-/* kv-row */
 .pc-kv {
   display: flex;
   justify-content: space-between;
@@ -263,7 +238,6 @@ a.el-button.is-link:active {
   text-align: right;
 }
 
-/* empty-state */
 .pc-empty {
   padding: 48px 0;
   text-align: center;
@@ -271,12 +245,10 @@ a.el-button.is-link:active {
   font-size: 13px;
 }
 
-/* 移动端把表格横向滚起来，比挤压列宽更可读 */
 .pc-scroll-x {
   overflow-x: auto;
 }
 
-/* 屏幕阅读器专用：页面主标题在有可见标题的页面里用 h1，没有的用这个保持语义完整 */
 .sr-only:where(:not(:focus-within, :active)) {
   position: absolute;
   width: 1px;
@@ -308,11 +280,6 @@ a.el-button.is-link:active {
   outline-offset: 2px;
 }
 
-/* —— 用户端作用域内的 Element 对齐：选中态与焦点一律 ink ——
-   Rausch 只留给填充式的动作按钮，否则每次选择都像点了主 CTA；
-   焦点用 ink 是为了不跟主 CTA 抢注意力。管理端不加这个类，保持 Element 默认。
-   作用域挂 body.client-mode（router afterEach 对非 /admin 路由挂载）而不是 .client-shell：
-   Element 会在组件自身类上声明同名变量压掉继承，且弹窗 teleport 到 body 后 .client-shell 够不到。 */
 body.client-mode .el-tabs__item {
   color: var(--color-muted);
 }
@@ -330,7 +297,6 @@ body.client-mode .el-tabs__nav-wrap::after {
   background-color: var(--color-hairline);
 }
 
-/* 变量必须声明在组件根自身类上，否则被 Element 的默认值就地压掉 */
 body.client-mode .el-switch {
   --el-switch-on-color: var(--color-ink);
 }
@@ -364,13 +330,11 @@ body.client-mode .el-checkbox__input.is-checked + .el-checkbox__label {
   color: var(--color-ink);
 }
 
-/* 评分星改 ink：EP 默认 #f7ba2a 是琥珀，会与 warning 撞语义（契约 rating 条目） */
 body.client-mode .el-rate {
   --el-rate-fill-color: var(--color-rating);
   --el-rate-text-color: var(--color-rating);
 }
 
-/* 输入描边用 border-strong，聚焦是契约的 2px ink 描边（forms.focus-stroke） */
 body.client-mode .el-input__wrapper,
 body.client-mode .el-select__wrapper {
   box-shadow: 0 0 0 1px var(--color-border-strong) inset;
@@ -402,7 +366,6 @@ body.client-mode .el-form-item.is-error .el-textarea__inner:focus {
   box-shadow: 0 0 0 2px var(--color-danger-text) inset;
 }
 
-/* 文字按钮回到 ink：这个系统里红字表示错误，不表示可点击 */
 body.client-mode .el-button.is-link:not(.el-button--danger),
 body.client-mode .el-link:not(.el-link--danger) {
   color: var(--color-ink);
@@ -415,7 +378,6 @@ body.client-mode .el-link:not(.el-link--danger):hover {
   text-decoration: underline;
 }
 
-/* button-secondary：白底 + ink 描边，替掉 plain 主色按钮的浅粉实心 */
 body.client-mode .el-button--primary.is-plain {
   --el-button-bg-color: var(--color-canvas);
   --el-button-border-color: var(--color-ink);
@@ -425,11 +387,6 @@ body.client-mode .el-button--primary.is-plain {
   --el-button-hover-text-color: var(--color-ink);
 }
 
-/* —— 控制件尺寸回到契约：手机形态下命中尺寸是硬指标 ——
-   large 48（button-primary）/ 其余 44（touch.min-target）；输入统一 52（input-height）。
-   字号按契约：large/默认 16（button-md）、small 14（button-sm）。
-   Element 只把 --el-button-size 声明在 default/small/large 变体上，基础类用 height 直给。 */
-/* 卡片、时段等复合按钮由所在布局指定尺寸和间距。 */
 :where(.el-button).pc-control {
   height: auto;
   margin-left: 0;
@@ -455,8 +412,6 @@ body.client-mode .el-button--small {
   font-size: 14px;
 }
 
-/* 文字链按钮不抬视觉高度（保住列表密度），只把命中区扩到触控下限；
-   字号跟它出现的位置走 14px（契约 button-sm），别继承默认按钮的 16 */
 body.client-mode .el-button.is-link {
   height: auto;
   padding: 0;
@@ -465,7 +420,6 @@ body.client-mode .el-button.is-link {
   font-size: 14px;
 }
 
-/* 8px 而不是 12px：列表里相邻行按钮的视觉间距只有 22px 左右，再大就互相抢点击 */
 body.client-mode .el-button.is-link::after {
   content: '';
   position: absolute;
@@ -484,7 +438,6 @@ body.client-mode .el-input--small {
   --el-input-height: 44px;
 }
 
-/* el-select 的高度是 wrapper 上的硬编码 min-height，不吃 --el-input-height */
 body.client-mode .el-select__wrapper {
   min-height: 52px;
 }
@@ -493,17 +446,12 @@ body.client-mode .el-select--small .el-select__wrapper {
   min-height: 44px;
 }
 
-/* 搜索框的追加格就是一格实心动作：底色、字色、去阴影收在公共层。
-   圆角拼接与 padding-inline 不在这里——Home / DoctorList 要把 append 贴住输入框，
-   NoticeList 不需要，带上会让公告页的按钮边缘变形。 */
 body.client-mode .el-input-group__append {
   background: var(--color-action);
   color: var(--color-on-primary);
   box-shadow: none;
 }
 
-/* 不可用的动作转中性，而不是淡粉：品牌红只表示"这件事现在能做"，
-   浅粉底白字只有 1.4:1，读不出按钮上的字 */
 body.client-mode .el-button--primary.is-disabled,
 body.client-mode .el-button--primary.is-disabled:hover {
   --el-button-disabled-bg-color: var(--color-surface-strong);
@@ -514,18 +462,11 @@ body.client-mode .el-button--primary.is-disabled:hover {
   color: var(--color-muted);
 }
 
-/* 用户端标题用字号区分层级，避免每个区块重复品牌装饰。
-   页级标题只有一档（--font-title）：找医生、我的预约、公告、问诊、病历处方共用 h1.pc-title。
-   实体名（医生姓名、公告标题）和封面（登录/注册）不属这一档。 */
 body.client-mode .pc-title::before { display: none; }
 body.client-mode h1.pc-title { margin: 8px 0 20px; font-size: var(--font-title); font-weight: 600; line-height: 1.35; }
-/* 区块标题（首页“就诊科室”“推荐医生”这类）是另一档，不要再借用 .pc-title。
-   display:flex 跟着从 .pc-title 基类继承下来：标题右侧的“全部科室 / 查看全部”靠
-   margin-left:auto 贴右边缘，丢掉 flex 会让它们挤回标题文字后面。 */
 body.client-mode .pc-section-title { display: flex; align-items: center; gap: 8px; margin: 20px 0 12px; font-size: var(--font-section); font-weight: 700; line-height: 1.5; }
 body.client-mode :is(a, button, [role="button"], [role="tab"], [tabindex="0"], select, input[type="radio"], input[type="checkbox"]):focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
 
-/* 标识仍用品牌红，承载白字的操作使用较深色阶（令牌在 :root，后台同样可达）。 */
 body.client-mode {
   --font-title: 24px;
   --font-section: 19px;
@@ -547,8 +488,6 @@ body.client-mode .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):
   --el-button-active-border-color: var(--color-action-active);
 }
 
-/* 提示条：Element 默认的 info 是 #909399 浅灰字，白底只有 2.8:1；
-   按语义色给深一档的文字，info 回到 ink，浮层复用 shadow-card */
 body.client-mode .el-message--info {
   --el-message-bg-color: var(--color-canvas);
   --el-message-border-color: var(--color-hairline);
@@ -580,7 +519,6 @@ body.client-mode .el-message {
   body.client-mode *, body.client-mode *::before, body.client-mode *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-/* 已确认的用户端密度：长内容自然换行，辅助信息不挤占主操作。 */
 body.client-mode .pc-kv { align-items: flex-start; }
 body.client-mode .pc-kv:not(:last-child) { border-bottom-style: solid; border-bottom-color: var(--color-hairline-soft); }
 body.client-mode .pc-kv > span:first-child { flex-shrink: 0; }
@@ -595,15 +533,11 @@ body.client-mode .el-dialog { max-height: calc(100dvh - var(--el-dialog-margin-t
 body.client-mode .el-dialog__body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 body.client-mode .el-dialog__header, body.client-mode .el-dialog__footer { flex-shrink: 0; }
 
-/* 聚焦/滚动到挂号表单时，为固定顶栏和底部提交区留出阅读空间。 */
 body.client-mode .has-cta :is(input, textarea) {
   scroll-margin-top: 80px;
   scroll-margin-bottom: calc(var(--tab-bar-height) + var(--cta-bar-height) + 16px);
 }
 
-/* 固定底部操作条的外壳：位置、宽度上限、白底与投影在此统一。
-   高度、内边距和内部排布留给各页——挂号页用 ResizeObserver 实测自身高度回写
-   --cta-bar-height，公共类若再声明 height 会形成「高度来自元素、元素高度来自该值」的自引用。 */
 body.client-mode .pc-cta-bar {
   position: fixed;
   left: 0;
@@ -611,17 +545,12 @@ body.client-mode .pc-cta-bar {
   bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
   z-index: 25;
   width: 100%;
-  /* 与底栏、正文卡片同宽：760 列减去两侧 --page-margin */
   max-width: calc(var(--content-width) - var(--page-margin) * 2);
   margin: 0 auto;
   background: var(--color-canvas);
   box-shadow: var(--shadow-bar);
 }
 
-/* 日期条：挂号页与医生详情共用同一套选择语法（横滑、一天一格、选中 ink 反白）。
-   公共类只收两页都不在断点里改写的属性——flex 基准、内边距、overflow-x 由页面保留，
-   因为医生详情在 560px 起拉伸、359px 起收紧，而公共类特异性高于 scoped 规则，
-   写在这里会把页内断点整条压掉。 */
 body.client-mode .pc-date-strip {
   display: flex;
   gap: 8px;
@@ -649,7 +578,6 @@ body.client-mode .pc-date-option.on { background: var(--color-ink); border-color
 body.client-mode .pc-date-option.on :where(.dt, .date-state) { color: var(--color-on-primary); opacity: .82; }
 body.client-mode .pc-date-option:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 
-/* 提示和标签参与阅读；日期、编号由各组件保持辅助层级。 */
 body.client-mode :is(.pc-muted, .pc-empty, .el-empty__description p, .el-form-item__label, .el-alert__title) {
   font-size: var(--font-label);
 }

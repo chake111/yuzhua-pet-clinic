@@ -85,7 +85,6 @@ async function chain(steps) {
   }
 }
 await mapLimit(checks, count, chain)
-// 两个变异引擎独占重任务阶段，避免进程争用改变超时判定。
 if (level === 'l2') await chain([mutation('java'), mutation('ts')])
 console.table(results)
 console.log(JSON.stringify({ level, workers: count, ms: Math.round(performance.now() - started), exit, results }))

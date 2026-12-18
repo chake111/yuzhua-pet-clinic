@@ -95,7 +95,6 @@ export function nextAvailablePeriod(periods: readonly { period: number }[]): num
 }
 
 export function buildScheduleUpdatePayload(form: ScheduleEditDraft): ScheduleEditDraft {
-  // 原因: 编辑契约不含 status，省略该字段避免误导调用方以为弹窗可改状态
   return {
     doctorId: form.doctorId,
     workDate: form.workDate,

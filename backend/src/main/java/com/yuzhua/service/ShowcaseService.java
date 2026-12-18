@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Objects;
 
-/** 体验身份由固定名单签发。使用独立的空间编号，轮换后旧凭证无法访问新样本。 */
 @Service
 @RequiredArgsConstructor
 public class ShowcaseService {
@@ -39,7 +38,6 @@ public class ShowcaseService {
         if (!enabled || !"MOCK".equals(checkout.forOrder(paymentsEnabled))) {
             throw BizException.forbidden("本环境暂未开放体验");
         }
-        // 多实例首次进入时只创建一组样本。1 号空间仅用作锁，始终保留。
         db.queryForObject("SELECT id FROM demo_workspace WHERE id=1 FOR UPDATE", Long.class);
         var current = db.queryForList("SELECT id FROM demo_workspace WHERE id>1 AND state='SHOWCASE' "
                 + "AND expires_at>NOW() FOR UPDATE", Long.class);
@@ -66,7 +64,6 @@ public class ShowcaseService {
     @Transactional
     public void purgeExpired() {
         if (!enabled) return;
-        // 留出在途请求的结束时间。仅清理本功能创建且已过期的模拟账目。
         var expired = db.queryForList("""
                 SELECT id FROM demo_workspace w WHERE id>1 AND state='SHOWCASE'
                 AND expires_at < NOW()-INTERVAL 5 MINUTE

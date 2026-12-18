@@ -1,9 +1,3 @@
-/**
- * 样式护栏的单元测试与集成测试。
- *
- * 单元部分用字符串喂纯函数，覆盖解析器的边界（多 style 块、@media 嵌套、弹窗内表格、缺属性）；
- * 集成部分直接扫真实的 src —— 护栏通过才说明当前代码没有重新引入这四类漂移。
- */
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -260,7 +254,6 @@ test('集成：医生表与病历表都在预算内，且状态列留有余量',
 })
 
 test('集成：医生表的密度阶梯在任意宽度下都放得下', () => {
-  // 扫 320–2400 每一像素：验证可见列与宽度单调非减，[450, 2400] 不溢出，[320, 449] 固定收至 450px。
   let prevWidth = 0
   let prevShownKeys = []
   for (let width = 320; width <= 2400; width++) {
@@ -287,7 +280,6 @@ test('集成：医生表的密度阶梯在任意宽度下都放得下', () => {
 })
 
 test('集成：密度阶梯里的列宽与 Doctors.vue 模板一致', () => {
-  // 一处改了另一处没跟上，阶梯的算术就是错的；这条把两边钉在一起
   const template = collectSources().find((s) => s.path === 'src/views/admin/Doctors.vue').text
   const [table] = extractTables(template)
   assert.equal(table.columns.length, DOCTOR_COLUMNS.length)
@@ -295,7 +287,6 @@ test('集成：密度阶梯里的列宽与 Doctors.vue 模板一致', () => {
     assert.equal(table.columns[index].label, column.label, `第 ${index + 1} 列应为 ${column.label}`)
     assert.equal(table.columns[index].minWidth || table.columns[index].width, column.width,
       `${column.label} 列宽在模板与 tableDensity.js 里不一致`)
-    // 条件也要对上：把「问诊费」写成 hidden.has('rating') 时算术照样成立，只有肉眼能发现
     const cond = table.columns[index].cond
     if (cond) {
       const key = /hidden\.has\('([^']+)'\)/.exec(cond)?.[1]

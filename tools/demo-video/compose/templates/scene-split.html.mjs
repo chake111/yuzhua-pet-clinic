@@ -1,10 +1,3 @@
-/**
- * 左右分屏双路同步模板（S03 双端实时图文问诊 + 已读回执、S04 医生发「建议到院」卡 → 宠主点「去预约挂号」）：
- * - 左：宠主端手机框（352×758 精确匹配 390×844 DPR 2）；
- * - 右：医生端桌面浏览器框（1128×705 精确匹配 1280×800 DPR 2 + 42px 墨色标题栏）；
- * - 左右两路经 FFmpeg 按 syncPairs[].leftMinusRightSec 锁死对齐并等长裁切，HyperFrames 原生播放零漂移；
- * - 左右两路独立支持点击光标、#d92549 波纹与局部推近，且操作侧自动点亮红框焦点。
- */
 import {
   buildViewportActionScript,
   CURSOR_AND_RIPPLE_CSS,
@@ -52,8 +45,6 @@ export function renderSplitSceneHtml(shot, renderPlan) {
     holdSec: 0.55,
   })
 
-  // 右侧医生桌面自带 200px 左侧栏：保持 1.0x 满幅展示 + 光标/#d92549 双波纹 + 红框焦点高亮，
-  // 杜绝推近时左缘切出半个侧栏字（如「台/会话」）
   const rightScript = buildViewportActionScript({
     cameraSelector: `#${id}-right-cam`,
     cursorSelector: `#${id}-right-cursor`,
@@ -70,7 +61,6 @@ export function renderSplitSceneHtml(shot, renderPlan) {
     holdSec: 0.5,
   })
 
-  // 按左右交互时间点动态高亮当前活跃端边框（墨色 ↔ #d92549）
   const focusTimeline = []
   const allHighlights = [
     ...leftClicks.map((c) => ({ side: 'left', t: Math.max(0, c.sceneSec - 0.2) })),
@@ -100,7 +90,6 @@ export function renderSplitSceneHtml(shot, renderPlan) {
       font-family: "YuzhuaSC", sans-serif;
     }
 
-    /* 左侧手机框：x = 264..632, y = 76..850 */
     .split-phone-shell {
       position: absolute;
       left: 264px;
@@ -123,7 +112,6 @@ export function renderSplitSceneHtml(shot, renderPlan) {
       background: #ffffff;
     }
 
-    /* 双端实时同步连接标：x = 640..666 */
     .split-bridge {
       position: absolute;
       left: 638px;
@@ -152,7 +140,6 @@ export function renderSplitSceneHtml(shot, renderPlan) {
       justify-content: center;
     }
 
-    /* 右侧桌面浏览器框：x = 672..1806, y = 94..851（90% 安全区 x <= 1824） */
     .split-desktop-shell {
       position: absolute;
       left: 672px;

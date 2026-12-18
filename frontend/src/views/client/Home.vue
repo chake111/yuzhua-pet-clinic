@@ -177,7 +177,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* A 方向：搜索、科室和医生沿同一阅读轴展开。 */
 .home { padding: 20px var(--page-margin) 32px; }
 .hero { color: var(--color-ink); animation: home-enter .3s var(--ease); }
 .hero-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 10px; }
@@ -197,7 +196,6 @@ onMounted(() => {
 .quick .el-icon { font-size: 21px; flex-shrink: 0; }
 .quick .arrow { margin-left: auto; font-size: 13px; color: var(--color-muted); }
 .dept:active { transform: scale(.96); }
-/* 焦点沿用 ink：聚焦不是动作，不能每次 Tab 都亮一次主 CTA 的红 */
 .dept:focus-visible, .quick a:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .dept:hover, .quick a:hover { background: var(--color-surface-strong); }

@@ -14,9 +14,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 用户端下单 → 支付 → 取消的完整链路，以及鉴权失败时“HTTP 200 + body.code”的约定。
- */
 class BookingFlowIT extends MySqlITSupport {
 
     @Test
@@ -34,7 +31,6 @@ class BookingFlowIT extends MySqlITSupport {
                 "下单后号源应减一");
         assertEquals(1, queryInt("SELECT queue_no FROM appointment WHERE id = ?", appointmentId));
 
-        // 第一次支付
         mockMvc.perform(post("/client/appointment/{id}/pay", appointmentId)
                         .header(authHeaderName(), bearer(token)))
                 .andExpect(status().isOk())
@@ -45,7 +41,6 @@ class BookingFlowIT extends MySqlITSupport {
         assertEquals(1, queryInt("SELECT pay_status FROM appointment WHERE id = ?", appointmentId));
         assertEquals("MOCK", queryString("SELECT pay_type FROM appointment WHERE id = ?", appointmentId));
 
-        // 第二次支付：幂等返回成功，pay_time 不被刷新
         mockMvc.perform(post("/client/appointment/{id}/pay", appointmentId)
                         .header(authHeaderName(), bearer(token)))
                 .andExpect(status().isOk())
@@ -55,7 +50,6 @@ class BookingFlowIT extends MySqlITSupport {
                 "重复支付不应重写 pay_time");
         assertEquals(1, queryInt("SELECT pay_status FROM appointment WHERE id = ?", appointmentId));
 
-        // 第一次取消：退号，已支付标记退款
         mockMvc.perform(post("/client/appointment/{id}/cancel", appointmentId)
                         .header(authHeaderName(), bearer(token))
                         .contentType("application/json")
@@ -63,7 +57,6 @@ class BookingFlowIT extends MySqlITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
-        // 第二次取消：业务异常仍是 HTTP 200，错误在 body.code
         mockMvc.perform(post("/client/appointment/{id}/cancel", appointmentId)
                         .header(authHeaderName(), bearer(token))
                         .contentType("application/json")
@@ -80,12 +73,10 @@ class BookingFlowIT extends MySqlITSupport {
 
     @Test
     void authFailuresUseBodyCodeWithHttp200() throws Exception {
-        // 无 token 访问用户端受保护接口：HTTP 200 + body.code 401
         mockMvc.perform(get("/client/auth/profile"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(401));
 
-        // 后台 token 访问用户端接口：HTTP 200 + body.code 403
         String adminToken = loginAdminToken(mockMvc, "itadmin");
         mockMvc.perform(get("/client/auth/profile")
                         .header(authHeaderName(), bearer(adminToken)))

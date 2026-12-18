@@ -10,7 +10,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** 问诊 WebSocket 服务端下行密封帧（11 类按 type 字段判别的强类型推送契约）。 */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ConsultWsServerFrame.ReadyFrame.class, name = "READY"),

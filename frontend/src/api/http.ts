@@ -17,11 +17,6 @@ import type { paths } from './schema.d.ts'
 const BASE_URL = '/api'
 const DEFAULT_TIMEOUT_MS = 20000
 
-/**
- * 每次 HTTP 请求的可选控制项（token 作用域、静默提示、超时与额外请求头）。
- *
- * 用于在不污染 OpenAPI 路径、查询或请求体契约的前提下传递 Idempotency-Key 等控制参数。
- */
 export interface HttpCallConfig {
   kind?: AuthKind
   silent?: boolean
@@ -30,11 +25,6 @@ export interface HttpCallConfig {
   headers?: Record<string, string>
 }
 
-/**
- * 强类型端点请求选项，依据 OpenAPI paths[P][M] 约束路径参数、查询参数与请求体。
- *
- * 路径模板变量由 path 字段替换，params 序列化为 URLSearchParams 查询串。
- */
 export interface RequestOptions<P extends keyof paths, M extends HttpMethod> extends HttpCallConfig {
   path?: PathParams<P, M>
   params?: QueryParams<P, M>
@@ -73,7 +63,6 @@ function buildUrl(urlTemplate: string, pathParams: unknown, queryParams: unknown
 }
 
 function resolveKind(url: string, cfg: HttpCallConfig): AuthKind {
-  // 原因: /common/upload 跨端共用，需支持由 cfg.kind 显式指定携带用户端或后台 token
   if (url.startsWith('/client/catalog/')) return currentDemo()?.kind ?? 'client'
   return cfg.kind ?? (url.startsWith('/admin') ? 'admin' : 'client')
 }
@@ -91,7 +80,6 @@ function buildRequestInit(
 
   let body: BodyInit | undefined
   if (data instanceof FormData) {
-    // 原因: FormData 需由浏览器自动生成 multipart boundary，保留 JSON Content-Type 会导致上传失败
     delete headers['Content-Type']
     delete headers['content-type']
     body = data
@@ -201,7 +189,6 @@ function rejectBusinessError(code: number, msg: string | undefined, kind: AuthKi
     localStorage.removeItem('yuzhua_' + kind + '_user')
     const target = kind === 'admin' ? '/admin/login' : '/login'
     if (location.pathname !== target) {
-      // 原因: 整页跳转清空内存登录态，替换历史记录使返回键绕开失效页面。
       location.replace(`${target}?redirect=${encodeURIComponent(location.pathname + location.search)}`)
     }
   } else if (action.type === 'notify') {
@@ -241,12 +228,6 @@ async function sendRequest<T>(
   throw Object.assign(new Error(message), { code: response.status })
 }
 
-/**
- * 发起强类型 HTTP 请求并按 ApiResult 三态契约解包 data。
- *
- * 按路径前缀或 cfg.kind 选择用户/后台 token，默认 20s 超时中止；
- * 业务 401 时无视 silent 清空 token 并整页跳转登录，其余失败按 silent 提示后抛错。
- */
 export function request<P extends PathsWithMethod<M>, M extends HttpMethod>(
   method: M,
   path: P,
@@ -256,11 +237,6 @@ export function request<P extends PathsWithMethod<M>, M extends HttpMethod>(
   return sendRequest<ResponseData<P, M>>(upper, String(path), options)
 }
 
-/**
- * 发起 GET 请求并解包 ApiResult.data。
- *
- * 参数与返回值直接由 OpenAPI paths[P]['get'] 推导，支持路径占位符与扁平查询对象。
- */
 export function get<P extends PathsWithMethod<'get'>>(
   path: P,
   params?: QueryParams<P, 'get'>,
@@ -269,11 +245,6 @@ export function get<P extends PathsWithMethod<'get'>>(
   return request('get', path, { ...cfg, params: params ?? undefined })
 }
 
-/**
- * 发起 POST 请求并解包 ApiResult.data。
- *
- * 非 FormData 且非字符串请求体默认按 JSON 序列化；遵循统一超时中止、401 强制重登与业务码异常抛出契约。
- */
 export function post<P extends PathsWithMethod<'post'>>(
   path: P,
   data?: RequestBody<P, 'post'>,
@@ -282,11 +253,6 @@ export function post<P extends PathsWithMethod<'post'>>(
   return request('post', path, { ...cfg, data })
 }
 
-/**
- * 发起 PUT 请求并解包 ApiResult.data。
- *
- * 非 FormData 且非字符串请求体默认按 JSON 序列化；遵循统一超时中止、401 强制重登与业务码异常抛出契约。
- */
 export function put<P extends PathsWithMethod<'put'>>(
   path: P,
   data?: RequestBody<P, 'put'>,
@@ -303,11 +269,6 @@ export function patch<P extends PathsWithMethod<'patch'>>(
   return request('patch', path, { ...cfg, data })
 }
 
-/**
- * 发起 DELETE 请求并解包 ApiResult.data。
- *
- * 遵循统一超时中止、401 强制重登与业务码异常抛出契约。
- */
 export function del<P extends PathsWithMethod<'delete'>>(
   path: P,
   cfg?: Omit<RequestOptions<P, 'delete'>, 'data'>
@@ -315,11 +276,6 @@ export function del<P extends PathsWithMethod<'delete'>>(
   return request('delete', path, cfg as RequestOptions<P, 'delete'>)
 }
 
-/**
- * 上传单个文件到 /common/upload 并解包 UploadVo。
- *
- * 表单字段固定为 file；由 kind（默认 client）指定携带用户端或后台 token，超时与 401 契约同 request。
- */
 export function upload(file: File, kind: AuthKind = 'client'): Promise<Schema<'UploadVo'>> {
   const fd = new FormData()
   fd.append('file', file)

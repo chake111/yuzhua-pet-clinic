@@ -43,13 +43,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 科室与医生写入入口的状态/编码校验。
- *
- * <p>拦截点必须落在任何写入之前：非法值不能先进库再靠事务回滚兜底，
- * 否则并发读与失败提示都会看到中间态。医生编辑与停诊/恢复共用同一把状态写入出口，
- * 这里一并验证在线标志的联动。
- */
 class StatusValidationTest {
 
     @BeforeAll
@@ -70,7 +63,6 @@ class StatusValidationTest {
         return new ArrayList<>(((AbstractWrapper<?, ?, ?>) wrapper).getParamNameValuePairs().values());
     }
 
-    // ---------------------------------------------------------------- 科室
 
     static class DeptService extends DepartmentService {
         Department current;
@@ -172,7 +164,6 @@ class StatusValidationTest {
         assertTrue(values(s.updated).contains(EnableStatus.ENABLED));
     }
 
-    // ---------------------------------------------------------------- 医生
 
     static class DocService extends DoctorService {
         Doctor current;
@@ -283,13 +274,11 @@ class StatusValidationTest {
         DocService s = new DocService(registry);
         s.current = doctorEntity(EnableStatus.ENABLED);
 
-        // 编辑里停诊：通用字段写入时不能带 status，状态与在线标志由 applyStatus 一次写清
         s.update(1L, doctor(EnableStatus.DISABLED));
         assertNull(s.saved.getStatus(), "updateById 不应写 status");
         assertEquals(1, s.writes);
         assertTrue(values(s.updated).contains(EnableStatus.DISABLED));
 
-        // 恢复出诊且医生仍有活动连接：onlineStatus 跟随为 1
         registry.open(new ConsultSocketRegistry.Conn(
                 ConsultSocketRegistry.keyOf(doctorUser(1L)), doctorUser(1L), null));
         s.changeStatus(1L, EnableStatus.ENABLED);
@@ -297,7 +286,6 @@ class StatusValidationTest {
         assertTrue(values(s.updated).contains(1), "onlineStatus 应为 1");
         assertEquals(2, s.writes);
 
-        // 没有活动连接时恢复出诊不能误报在线
         ConsultSocketRegistry offline = new ConsultSocketRegistry();
         DocService s2 = new DocService(offline);
         s2.current = doctorEntity(EnableStatus.DISABLED);
@@ -313,7 +301,6 @@ class StatusValidationTest {
         assertNoWrite(s);
     }
 
-    // ---------------------------------------------------------------- 公告
 
     static class NoticeSvc extends NoticeService {
         Notice current;

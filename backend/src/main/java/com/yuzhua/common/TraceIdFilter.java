@@ -14,10 +14,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.regex.Pattern;
 
-/**
- * 同步 MVC 请求的追踪号过滤器：按最高优先级置入 MDC，仅沿用 32 位小写 hex 的入站 X-Trace-Id，
- * 其余换新值防日志注入与日志合并，finally 内清理 MDC 避免线程复用串号（不跨异步/WS 线程传递）。
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TraceIdFilter extends OncePerRequestFilter {
@@ -32,7 +28,6 @@ public class TraceIdFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String traceId = resolve(request.getHeader(HEADER));
         MDC.put(MDC_KEY, traceId);
-        // 原因: 响应头先于后续链路写入，避免容器直接处理未捕获异常时丢失追踪号
         response.setHeader(HEADER, traceId);
         try {
             chain.doFilter(request, response);

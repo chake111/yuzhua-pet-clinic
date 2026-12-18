@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 
-// 仅供独立模拟容器和绑定回环地址的测试节点使用。
 export const ports = (process.env.TEST_PORTS ?? '18471,18472').split(',').map(Number)
 assert.equal(ports.length, 2)
 assert.ok(ports.every(p => Number.isInteger(p) && p >= 1024 && p <= 65535))
