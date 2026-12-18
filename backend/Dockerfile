@@ -21,14 +21,14 @@ COPY --from=build /src/target/yuzhua-server.jar application.jar
 RUN java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 FROM eclipse-temurin:25-jre
-RUN groupadd --system app \
- && useradd --system --gid app --home-dir /app --no-create-home --shell /usr/sbin/nologin app \
- && apt-get update \
+RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
       -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
  && apt-get install -y --no-install-recommends curl \
  && rm -rf /var/lib/apt/lists/* \
  && java -version
+RUN groupadd --system app \
+ && useradd --system --gid app --home-dir /app --no-create-home --shell /usr/sbin/nologin app
 RUN rm -f /usr/bin/pebble /usr/bin/pebble-challtestsrv \
  && test ! -e /usr/bin/pebble
 WORKDIR /app
