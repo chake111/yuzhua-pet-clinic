@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { historyViolations } from './check-repository-history.mjs'
+import { approvedCommentRemoval, historyViolations } from './check-repository-history.mjs'
 
 const old = ['docs/test-evidence/20260101-run/nested/result.log', 'docs/test-evidence/README.md']
 
@@ -38,4 +38,14 @@ test('独立克隆可用本地基线，旧目录的未跟踪文件也会触发�
   const invalid = check()
   assert.equal(invalid.status, 1)
   assert.match(invalid.stderr, /more\.txt/)
+})
+
+test('归档注释删除仅接受指定文件和方向一致的两个版本', () => {
+  const file = 'docs/test-evidence/20261211-agent-context/evaluate.py'
+  const before = 'b97cb23d14f972c94528b0ed90c10cc7e2550ff6'
+  const after = 'f66d322d69657c63353a70c6d0025b0f6b5ce100'
+  assert.ok(approvedCommentRemoval(file, before, after))
+  assert.ok(!approvedCommentRemoval(file, after, before))
+  assert.ok(!approvedCommentRemoval(file, before, '0'.repeat(40)))
+  assert.ok(!approvedCommentRemoval(file + '.bak', before, after))
 })
