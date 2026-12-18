@@ -54,6 +54,18 @@ env:
   DIFF_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || 'HEAD~1') }}
 
 jobs:
+  no-new-comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m pip install --only-binary=:all: tree-sitter==0.23.2 tree-sitter-language-pack==0.9.0 tree-sitter-yaml==0.7.2 tree-sitter-c-sharp==0.25.0 tree-sitter-embedded-template==0.25.0
+      - run: python3 .github/scripts/test_no_new_comments.py
+      - run: python3 .github/scripts/no_new_comments.py "$DIFF_BASE"
+
   backend:
     name: backend
     runs-on: ubuntu-latest
