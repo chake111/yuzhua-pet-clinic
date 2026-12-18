@@ -62,7 +62,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: python3 -m pip install --only-binary=:all: tree-sitter==0.23.2 tree-sitter-language-pack==0.9.0 tree-sitter-yaml==0.7.2 tree-sitter-c-sharp==0.25.0 tree-sitter-embedded-template==0.25.0
+      - run: >-
+          python3 -m pip install --only-binary=:all: tree-sitter==0.23.2 tree-sitter-language-pack==0.9.0 tree-sitter-yaml==0.7.2 tree-sitter-c-sharp==0.25.0 tree-sitter-embedded-template==0.25.0
       - run: python3 .github/scripts/test_no_new_comments.py
       - run: python3 .github/scripts/no_new_comments.py "$DIFF_BASE"
 
