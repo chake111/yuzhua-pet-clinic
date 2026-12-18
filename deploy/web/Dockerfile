@@ -8,8 +8,8 @@ COPY deploy/demo/agent-assets/ /src/deploy/demo/agent-assets/
 RUN npm run build
 
 FROM nginx:1.30-alpine
-RUN apk upgrade --no-cache \
- && sed -i 's,^pid.*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
+RUN apk upgrade --no-cache
+RUN sed -i 's,^pid.*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
  && grep -q '^pid /tmp/nginx.pid;$' /etc/nginx/nginx.conf \
  && chown -R nginx:nginx /var/cache/nginx /var/log/nginx
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
