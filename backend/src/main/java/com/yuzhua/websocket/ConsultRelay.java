@@ -30,7 +30,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/** 只接收问诊事件。订阅恢复时让使用中的房间重新鉴权并通过原有 HISTORY 协议补查 MySQL。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

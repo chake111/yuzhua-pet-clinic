@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** 连接代次仅可由认证登记替换。心跳及注销须匹配代次，同一工作空间的在线医生按失效秒排序。 */
 @Component
 @RequiredArgsConstructor
 public class RedisPresence {

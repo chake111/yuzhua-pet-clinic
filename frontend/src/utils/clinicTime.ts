@@ -49,7 +49,6 @@ export function clinicNow(nowMs: number = Date.now()): { date: string; hhmm: str
   for (const part of CLINIC_PARTS_FMT.formatToParts(nowMs)) {
     map[part.type] = part.value
   }
-  // 原因: 部分 ICU 环境在 hourCycle h23 下午夜仍可能返回 24，归一为 00 避免时段误判
   const hour = map.hour === '24' ? '00' : (map.hour ?? '00')
   return {
     date: `${map.year ?? ''}-${map.month ?? ''}-${map.day ?? ''}`,

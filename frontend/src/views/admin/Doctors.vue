@@ -62,7 +62,6 @@ const phase = computed(() => resolveViewPhase({ loading: loading.value, loadedOn
 const depts = ref<DepartmentOption[]>([])
 const q = reactive<DoctorFilterState>({ pageNum: 1, pageSize: 20, keyword: '', departmentId: null, status: null, sort: '' })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: DoctorFilterState = { ...q }
 
 const open = ref(false)
@@ -131,13 +130,10 @@ async function openEdit(row: DoctorVo): Promise<void> {
   const seq = ++editSeq
   let detail: Schema<'AdminDoctorDetailVo'>
   try {
-    // 原因: 列表行 DoctorVo 手机号已脱敏，编辑前须拉取详情防止保存时把手机号覆写成空
     detail = await doctorDetail(row.id)
   } catch {
-    // 原因: 请求失败不打开空白可提交表单，避免误覆写医生档案
     return
   }
-  // 原因: 防止快速切换医生时旧异步响应覆盖当前编辑对象
   if (seq !== editSeq) return
   editing.value = row
   form.value = toDoctorDraft(detail)
@@ -230,18 +226,15 @@ async function del(row: DoctorVo): Promise<void> {
   void load()
 }
 
-// 原因: 侧栏自动折叠使可用宽与视口非单调，必须按容器实测宽度计算隐列（见 tableDensity.ts）
 const tableCard = ref<HTMLElement | null>(null)
 const cardWidth = ref(0)
 const hidden = computed(() => hiddenColumns(cardWidth.value))
-// 原因: 低于最窄档 450px 时取消固定操作列改整表横滚，避免固定列盖住左侧状态列
 const pinActions = computed(() => cardWidth.value >= 450)
 let observer: ResizeObserver | null = null
 
 function bindTableObserver(el: HTMLElement | null): void {
   observer?.disconnect()
   if (!el) return
-  // 原因: 挂载即同步测量一次内容宽度，防止首帧按 0 宽渲染再跳变造成闪烁
   const style = getComputedStyle(el)
   cardWidth.value = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   observer?.observe(el)

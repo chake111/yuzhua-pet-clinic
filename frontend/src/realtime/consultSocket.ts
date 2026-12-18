@@ -2,11 +2,6 @@ import { newIdempotencyKey } from '../utils/idempotencyKey.ts'
 import { getToken } from '../utils/token.ts'
 import type { AuthKind, ConsultWsClientFrame, ConsultWsServerFrame, Schema } from '../api/types.ts'
 
-/**
- * 问诊 WebSocket 连接与会话同步状态联合类型。
- *
- * 顶替与鉴权拒绝终止连接。网络故障采用有限退避，恢复联网或手动点击后可再尝试。
- */
 export type ConsultConnState =
   | 'connect'
   | 'open'
@@ -62,11 +57,9 @@ const FRAME_VALIDATORS = {
 } satisfies Record<FrameType, FrameValidator>
 
 function isFrameType(value: string): value is FrameType {
-  // 原因: 只认自有属性，避免 toString、constructor 等原型链键名被当成合法帧类型
   return Object.hasOwn(FRAME_VALIDATORS, value)
 }
 
-// 原因: 逐帧静态分派，不用载荷里的 type 做方法名索引调用；漏掉帧类型时返回值类型检查会失败
 function validateFrame(type: FrameType, r: Record<string, unknown>): boolean {
   switch (type) {
     case 'READY':
@@ -94,11 +87,6 @@ function validateFrame(type: FrameType, r: Record<string, unknown>): boolean {
   }
 }
 
-/**
- * 在运行期校验未知 JSON 载荷是否为合法的 ConsultWsServerFrame。
- *
- * 按 11 种服务端帧判别标签逐一校验必需字段类型，拦截残缺或未定义帧防止下游解包异常。
- */
 export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
   if (!isPlainRecord(raw) || typeof raw.type !== 'string') return false
   if (!isFrameType(raw.type)) return false
@@ -107,12 +95,6 @@ export function isServerFrame(raw: unknown): raw is ConsultWsServerFrame {
 
 const TERMINAL_CLOSE_REASONS = new Set(['unauthorized', 'forbidden', 'account disabled', 'unauthenticated'])
 
-/**
- * 图文问诊 WebSocket 客户端（用户端与医生工作台共用）。
- *
- * 握手 URL 不附带凭据，建连后立即发送首帧 {@code AUTH} 完成鉴权与可选进房；
- * 仅在收到 {@code READY} 后开放业务发送与心跳，遇鉴权/权限终态或顶替时停止退避重连。
- */
 export class ConsultSocket {
   private readonly kind: AuthKind
   private readonly onFrame: (frame: ConsultWsServerFrame) => void
@@ -242,7 +224,6 @@ export class ConsultSocket {
 
   startPing(): void {
     this.stopPing()
-    // 原因: 空闲连接会被代理中间层切断，需每 15 秒发送 PING 保活
     this.pingTimer = setInterval(() => {
       const peer = this.ws
       this.send({ type: 'PING' })

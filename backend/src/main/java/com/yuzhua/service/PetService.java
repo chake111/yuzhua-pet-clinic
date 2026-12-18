@@ -46,7 +46,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
                 .toList();
     }
 
-    /** 事务内校验并创建当前登录用户的宠物档案，有生日时按生日推算月龄。 */
     @Transactional
     public PetVo create(PetForm form) {
         validate(form);
@@ -73,16 +72,11 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         return toVo(pet, null);
     }
 
-    /** 校验本人归属后执行更新，支持生日与体重字段的三态显式清空。 */
     @Transactional
     public void update(Long id, PetForm form) {
         updateExisting(id, requireOwned(id), form);
     }
 
-    /**
-     * 逻辑删除本人宠物档案；历史预约、病历与问诊仍通过历史查询展示宠物末次信息，
-     * 档案列表与新建下单不再可见。
-     */
     @Transactional
     public void remove(Long id) {
         requireOwned(id);
@@ -129,7 +123,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         return PageResult.of(page, rows);
     }
 
-    /** 后台纠正宠物档案：不存在抛 404，跳过主人归属校验且保留原 {@code userId}，其余字段校验与三态清空同用户端。 */
     @Transactional
     public void updateByAdmin(Long id, PetForm form) {
         Pet own = getById(id);
@@ -163,7 +156,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         boolean clearManualAge = form.isAgeMonthSubmitted() && form.getAgeMonth() == null && own.getBirthday() == null;
         Integer fallback = form.getAgeMonth() != null || clearManualAge ? form.getAgeMonth() : own.getAgeMonth();
         row.setAgeMonth(deriveAgeMonth(birthday, fallback));
-        // 原因: 省略字段交由 MP NOT_NULL 策略保留，仅显式提交的字段才写进 SET 以支持清空为 null
         update(row, Wrappers.<Pet>lambdaUpdate().eq(Pet::getId, id)
                 .set(form.isBirthdaySubmitted(), Pet::getBirthday, form.getBirthday())
                 .set(clearManualAge && row.getAgeMonth() == null, Pet::getAgeMonth, null)
@@ -171,7 +163,6 @@ public class PetService extends ServiceImpl<PetMapper, Pet> {
         fileStorage.bind(row.getAvatar(), "PET", id, null);
     }
 
-    /** 后台逻辑删除宠物档案（不校验本人归属）；历史业务单仍保留末次宠物展示信息。 */
     @Transactional
     public void removeByAdmin(Long id) {
         if (baseMapper.lockPet(id) == null) {

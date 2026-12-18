@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** 各入口独立计数。认证后使用账号，游客使用容器解析的来源地址。 */
 @Configuration
 @RequiredArgsConstructor
 public class RateLimitConfig implements WebMvcConfigurer, HandlerInterceptor {

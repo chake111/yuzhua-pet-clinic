@@ -13,10 +13,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 配置项的启动期校验。租约有效期配成 0 或负数时必须在启动阶段失败，
- * 否则租约一到当前时刻就过期，多实例互斥会静默失效；慢 SQL 阈值同理不能为负数。
- */
 class AppPropertiesValidationTest {
 
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
@@ -61,7 +57,6 @@ class AppPropertiesValidationTest {
         assertThat(violations).extracting(v -> v.getMessage())
                 .contains("慢 SQL 阈值不能为负数");
 
-        // 0 表示关闭慢 SQL 日志，是合法值
         props.getObservability().setSlowSqlThresholdMs(0);
         assertThat(validator.validate(props)).isEmpty();
 

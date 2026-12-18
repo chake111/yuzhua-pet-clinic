@@ -74,10 +74,6 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         return PageResult.of(page, page.getRecords().stream().map(DepartmentService::toVo).toList());
     }
 
-    /**
-     * 校验名称与编码必填、应用层判重（{@code exists}，并发同编码由库表唯一约束兜底）后新建科室；
-     * 排序默认 {@code DEFAULT_SORT}，{@code status} 非空时校验合法性，为空默认 {@code EnableStatus.ENABLED}。
-     */
     @Transactional
     public DepartmentVo create(DepartmentForm form) {
         requireName(form.name());
@@ -100,10 +96,6 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         return toVo(d);
     }
 
-    /**
-     * 校验科室存在、{@code name} 与 {@code code} 必填，并在编码变更时排除自身 {@code id} 校验唯一性后更新；
-     * {@code status} 仅在非 {@code null} 时校验合法性。
-     */
     @Transactional
     public void update(Long id, DepartmentForm form) {
         Department d = require(id);
@@ -130,13 +122,8 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         changed();
     }
 
-    /**
-     * 在 READ_COMMITTED 与科室行锁内校验无医生挂靠及历史业务引用后逻辑删除科室。
-     * 与 DoctorService 写入共用科室行锁，防止删科与转科并发产生悬空归属。
-     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void remove(Long id) {
-        // 原因: 必须走锁定读校验存在并串行化 DoctorService 写入，避免快照读并发产生悬空医生
         if (baseMapper.selectByIdForUpdate(id) == null) {
             throw BizException.notFound("科室");
         }
@@ -154,7 +141,6 @@ public class DepartmentService extends ServiceImpl<DepartmentMapper, Department>
         changed();
     }
 
-    /** 停用科室从启用列表下架，关联医生和既有诊疗记录继续保留原科室归属。 */
     @Transactional
     public void changeStatus(Long id, @Nullable EnableStatus status) {
         requireStatus(status);

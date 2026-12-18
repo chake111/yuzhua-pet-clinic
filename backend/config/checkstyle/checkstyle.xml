@@ -22,8 +22,8 @@
 
     <module name="TreeWalker">
         <module name="MatchXpath">
-            <property name="query" value="//BLOCK_COMMENT_BEGIN/COMMENT_CONTENT[not(starts-with(@text, '*')) or count(tokenize(@text, '\\n')) &gt; 16]"/>
-            <message key="matchxpath.match" value="普通说明使用独立行注释；Javadoc 最多 16 行。"/>
+            <property name="query" value="//BLOCK_COMMENT_BEGIN | //SINGLE_LINE_COMMENT"/>
+            <message key="matchxpath.match" value="禁止代码注释，请将说明写入文档。"/>
         </module>
         <module name="AvoidStarImport"/>
         <module name="UnusedImports"/>

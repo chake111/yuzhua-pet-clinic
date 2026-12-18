@@ -19,18 +19,12 @@ import org.springframework.stereotype.Component;
 
 import java.util.function.LongSupplier;
 
-/**
- * MyBatis 慢 SQL 拦截器：按单条 Executor 语句计时，耗时达到阈值时仅记录 statement id、命令类型、耗时与失败标志。
- * 不记录 SQL 文本、入参与异常消息，避免手机号与病历隐私落盘。
- */
 @Slf4j
 @Component
-// 原因: 最高优先级使本拦截器位于 MybatisPlusInterceptor 内层，分别统计分页 count 与主查询耗时
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Intercepts({
         @Signature(type = Executor.class, method = "query",
                 args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}),
-        // 原因: MybatisPlusInterceptor 将 4 参 query 改写为 6 参调内层 Executor，需同时拦截才能统计 SELECT
         @Signature(type = Executor.class, method = "query",
                 args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class,
                         CacheKey.class, BoundSql.class}),
@@ -54,14 +48,9 @@ public class SlowSqlInterceptor implements Interceptor {
         this.nanoClock = nanoClock;
     }
 
-    /**
-     * 无状态可重入的只读观察者（不修改 SQL 返回值或异常）；配置阈值小于等于 0 时跳过监控，
-     * 开启后在 {@code finally} 中以单调时钟计时（SQL 抛异常亦记录 {@code failed=true}），耗时达阈值及以上时记 WARN。
-     */
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
         long thresholdMs = appProperties.getObservability().getSlowSqlThresholdMs();
-        // 原因: 阈值小于等于 0 视作关闭慢 SQL 监控，跳过计时以省去额外时钟读取与告警判断开销
         if (thresholdMs <= 0) {
             return invocation.proceed();
         }
@@ -76,7 +65,6 @@ public class SlowSqlInterceptor implements Interceptor {
             throw t;
         } finally {
             long elapsedMs = (nanoClock.getAsLong() - startNanos) / NANOS_PER_MILLI;
-            // 原因: 契约语义为达到或超过阈值即告警
             if (elapsedMs >= thresholdMs) {
                 log.warn("慢 SQL statement={} type={} elapsed={}ms failed={}",
                         mappedStatement.getId(), mappedStatement.getSqlCommandType(), elapsedMs, failed);

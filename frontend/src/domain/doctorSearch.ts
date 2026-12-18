@@ -39,7 +39,6 @@ interface ClinicPreference {
   byLocation: boolean
 }
 
-// 原因: 选择日期或时段就要求有余号，只有用户主动选的“近7天有号”才写入网址。
 function visitAvailability(filters: DoctorFilters, clinic: ClinicPreference) {
   const { sort, date, period, hasSlots } = filters
   return {

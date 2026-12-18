@@ -7,8 +7,6 @@ import vueParser from 'vue-eslint-parser'
 import brandRule from './tools/brand-rule.mjs'
 import commentForm from './tools/comment-form.mjs'
 
-// 禁止全量导入 Element Plus / 图标库，防止首屏关键路径包体回退。
-// 在 ESLint no-restricted-imports 中限制 importNames: ['default'] 会同时阻断默认导入与 `import * as` 命名空间导入。
 const BASE_PATHS = [
   {
     name: 'axios',
@@ -152,7 +150,7 @@ export default [
   {
     files: ['src/**/*.{vue,ts,js}'],
     plugins: { source: { rules: { 'comment-form': commentForm } } },
-    rules: { 'source/comment-form': 'error' }
+    rules: { 'source/comment-form': 'error', 'no-empty': ['error', { allowEmptyCatch: true }] }
   },
   {
     files: ['src/**/*.{vue,ts,js}'],
@@ -168,12 +166,8 @@ export default [
       globals: { ...globals.browser }
     },
     rules: {
-      // 页面组件按业务命名（Home、Booking），不强制多词
       'vue/multi-word-component-names': 'off',
-      // 允许为文档完整性保留未使用参数，但未使用变量仍是错误；
-      // ignoreRestSiblings 让 `const { confirm, ...payload } = form` 这类"剔除字段"的写法不必改名
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
-      // 与本项目既有写法一致：单文件组件允许 <style scoped>
       'vue/valid-v-slot': 'error',
       'no-restricted-imports': restrictImports([...BASE_PATHS, MSGBOX_PATH])
     }
@@ -222,7 +216,6 @@ export default [
     }
   },
   {
-    // 封装模块自身允许从 element-plus 导入原始 ElMessageBox，其余全量导入与工具层下沉限制照旧生效
     files: ['src/utils/messageBox.ts'],
     rules: {
       'no-restricted-imports': restrictImports(BASE_PATHS, UTILS_PATTERNS)
@@ -283,7 +276,6 @@ export default [
     }
   },
   {
-    // 工具脚本与测试跑在 Node 里，不是浏览器
     files: ['tools/**/*.mjs', 'tests/**/*.mjs', 'eslint.config.js', 'vite.config.ts'],
     languageOptions: { globals: { ...globals.node } }
   }

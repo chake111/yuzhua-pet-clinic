@@ -22,7 +22,6 @@ export function bookingIntent(account?: number) {
       const item = JSON.parse(sessionStorage.getItem(key) || 'null') as BookingIntent | null
       if (item && typeof item.key === 'string' && typeof item.summary === 'string') return item
     } catch {
-      // 原因: 隐私模式下仍需在页面内保存提交意图
     }
     return memory
   }
@@ -34,7 +33,6 @@ export function bookingIntent(account?: number) {
     memory = intent
     if (account) {
       try { sessionStorage.setItem(key, JSON.stringify(intent)) } catch {
-        // 原因: 页面内仍可用相同标识核对和恢复
       }
       payload.save(JSON.stringify({ key: intent.key, input }))
     }
@@ -51,7 +49,6 @@ export function bookingIntent(account?: number) {
     memory = null
     payload.remove()
     try { sessionStorage.removeItem(key) } catch {
-      // 原因: 隐私模式只需清除页面内记录
     }
   }
   return { read, start, retry, clear }

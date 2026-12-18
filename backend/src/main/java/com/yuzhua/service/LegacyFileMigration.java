@@ -19,7 +19,6 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
 
-/** 封写后由部署脚本单次调用，复用运行镜像内的签名器和 JDBC 驱动。 */
 @Slf4j
 public final class LegacyFileMigration {
     private static final String PREFIX = "/api/uploads/";

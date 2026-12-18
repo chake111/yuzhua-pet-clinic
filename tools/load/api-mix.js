@@ -1,27 +1,3 @@
-// k6 稳态读混合压测
-//
-// 场景: constant-arrival-rate, 默认按 30 req/s 持续 3 分钟. 到达速率是固定的,
-//       所以这里测的是该负载下的延迟与错误率, 不是系统上限; README 不要写成最大吞吐.
-//       只打读接口, 数据量固定, 3 分钟内不会因写入持续增长而改变口径.
-//
-// 环境变量:
-//   BASE_URL  默认 http://127.0.0.1:8081/api; docker 内运行用 http://backend:8081/api
-//   RATE      默认 30, 每秒迭代数 (Number 转换)
-//   DURATION  默认 3m, 如 30s / 3m
-//   PRE_VUS   默认 30, 同时作为 preAllocatedVUs (Number 转换); maxVUs 固定 100
-//
-// 请求组合与权重 (计划表格):
-//   home 1, doctors 2, doctors/9001/schedules 2, notices 1, pet 1, appointment/page 1
-//   pet 与 appointment/page 需要 setup() 登录返回的 Bearer token.
-//
-// 口径:
-//   http_req_failed 只看 HTTP 层; 本项目的业务失败在 HTTP 层仍是 200.
-//   响应不是 JSON、解析失败、body.code !== 200 或 HTTP 非 200 都计入 business_error,
-//   不静默忽略. dropped_iterations 不为 0 说明目标速率没打满, 本次数字不能按目标速率解读.
-//
-// 用法 (由 run-steady.sh 调用):
-//   k6 run --summary-export=summary-steady.json -e BASE_URL=... api-mix.js
-
 import http from 'k6/http';
 import { Counter } from 'k6/metrics';
 
@@ -51,7 +27,6 @@ export const options = {
     },
   },
   thresholds: {
-    // 引用这个子指标才能让 summary-export 生成它; README 的 QPS 直接取它的 rate
     'http_reqs{phase:steady}': ['count>0'],
     'http_req_failed{phase:steady}': ['rate<0.01'],
     business_error: ['count==0'],
@@ -60,7 +35,6 @@ export const options = {
   },
 };
 
-// 权重直接写在条目上, 选择时按累计权重随机; 改比例只改 weight, 不用维护重复数组
 const ENDPOINTS = [
   { name: 'home', weight: 1, path: '/client/catalog/home', auth: false },
   {

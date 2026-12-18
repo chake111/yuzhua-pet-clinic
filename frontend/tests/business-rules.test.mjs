@@ -234,7 +234,6 @@ test('问诊面板治理过滤与旧快照防回流', () => {
   assert.equal(panel.online.value, true)
   panel.onFrame({ type: 'MESSAGE_VISIBILITY', sessionId: 9, messageId: 1, hidden: 1 })
   assert.equal(panel.rows.value.length, 0)
-  // 原因: 治理事件先到、旧快照后到时，屏蔽内容仍不能回到页面
   panel.onFrame({ type: 'HISTORY', sessionId: 9, messages: [{ id: 1, content: '旧快照' }] })
   assert.equal(panel.rows.value.length, 0)
   panel.onFrame({ type: 'MESSAGE_VISIBILITY', sessionId: 9, messageId: 1, hidden: 0, message: { id: 1, sessionId: 9, content: '已恢复' } })

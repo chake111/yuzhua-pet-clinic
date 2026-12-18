@@ -76,7 +76,6 @@ export function closeImageViewerFor(owner: ImageViewerOwner): void {
   if (viewer.owner === owner) closeImageViewer()
 }
 
-// 原因: el-image-viewer 仅在挂载时读取 initial-index，此处回写索引不会反向触发重渲染
 export function onViewerSwitch(index: number): void {
   viewer.index = Number(index) || 0
 }

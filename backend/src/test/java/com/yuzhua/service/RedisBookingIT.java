@@ -208,7 +208,6 @@ class RedisBookingIT extends MySqlITSupport {
             redis.execute(cmd -> cmd.setex(prefix + window, 65, "39"));
         }
         assertThat(first.preHandle(request, response, this)).isTrue();
-        // 跨分钟时上一窗口与下一窗口均已使用完额度。
         redis.execute(cmd -> cmd.setex(prefix + (minute + 1), 65, "40"));
         assertThatThrownBy(() -> second.preHandle(request, response, this)).isInstanceOf(BizException.class);
         request.setRequestURI("/api/common/upload/presign");

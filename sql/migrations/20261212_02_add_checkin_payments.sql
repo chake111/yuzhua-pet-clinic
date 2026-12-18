@@ -1,4 +1,3 @@
--- 在 V5 空间与院区迁移后执行一次。支付与报到时间沿用业务库 Asia/Shanghai 时区。
 ALTER TABLE doctor_schedule
     ADD booking_cutoff DATETIME NULL,
     ADD checkin_open_at DATETIME NULL,

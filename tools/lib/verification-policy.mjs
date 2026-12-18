@@ -69,7 +69,7 @@ export async function httpChecks(origin, skipHeaders) {
   const results = await Promise.all(checks.map(async ([name, check]) => {
     try {
       if (await check()) return { name, status: name === 'doctors' && !doctors.length ? 'SKIPPED_NO_FIXTURE' : 'PASS' }
-    } catch { /* 只在报告中保留检查名，避免泄漏响应内容 */ }
+    } catch {   }
     return { name, status: 'FAIL' }
   }))
   return { results, doctors }

@@ -21,9 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 同一张单被 10 个线程同时支付：全部成功返回、只落一次支付时间。
- */
 class DuplicatePayIT extends MySqlITSupport {
 
     @Autowired

@@ -134,7 +134,6 @@ async function confirmPendingLocation(clinic: Clinic, scheduleId: number | null 
   const accepted = await confirmation.ask('定位中，取消可等待定位。确认手动选择' + clinic.name + '（' +
     clinicAddress(clinic.address) + '）？' + deadline, '确认院区')
   if (!accepted || !clinics.value.includes(clinic) || clinic.status !== 1) return false
-  // 原因: 定位先于弹窗确认返回时，按最新距离重新判断。
   if (point.value && request === stamp + 1) return confirmClinicDistance(clinic.id, scheduleId, deadline)
   if (request !== stamp) return false
   chooseArea(clinic.area, clinic.id)

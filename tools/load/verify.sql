@@ -1,15 +1,3 @@
--- =====================================================================
---  k6 压测后的一致性校验
---  对 schedule 9001/9002 检查号源守恒、排队号唯一、计数器一致。
---
---  PASS 条件 (四个同时成立):
---    1) remain_num >= 0
---    2) booked + remain_num = total_num
---    3) distinct_queue = booked            (没有重复发放的排队号)
---    4) max_queue = last_queue_no          (空集合时 max_queue 记 0)
---  booked 只统计未取消 (status <> 3) 的订单; last_queue_no 取消不回退。
--- =====================================================================
-
 USE `yuzhua`;
 SET NAMES utf8mb4;
 

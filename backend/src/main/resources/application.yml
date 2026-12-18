@@ -1,9 +1,6 @@
 server:
-  # 本机 8080 已被其他 Java 服务占用，固定用 8081；前端 vite.config.ts 的 proxy 需同步
   port: 8081
   forward-headers-strategy: native
-  # 后端自带 /api 前缀，Vite 代理只做转发、不做 rewrite，
-  # 保证浏览器 Network 里的路径和 curl / Swagger UI 看到的一致
   servlet:
     context-path: /api
   tomcat:
@@ -16,13 +13,12 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://127.0.0.1:3306/yuzhua?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}  # 开发默认值，生产必须通过环境变量覆盖
+    password: ${DB_PASSWORD:123456}
     hikari:
       minimum-idle: 5
       maximum-pool-size: 20
       connection-timeout: 10000
   jackson:
-    # LocalDateTime / LocalDate / LocalTime 的格式在 config/JacksonConfig.java 里统一配置
     time-zone: Asia/Shanghai
     default-property-inclusion: non_null
   servlet:
@@ -38,8 +34,6 @@ mybatis-plus:
     map-underscore-to-camel-case: true
     arg-name-based-constructor-auto-mapping: true
     default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
-    # 联调需要看 SQL 时取消下一行注释
-    #log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
   global-config:
     banner: false
     db-config:
@@ -62,33 +56,25 @@ management:
   endpoints:
     web:
       exposure:
-        # 只多放通指标端点；nginx 层仍会挡住 metrics/prometheus，不对外暴露
         include: health,metrics,prometheus
   endpoint:
     health:
       show-details: never
-      # Docker Compose 不满足 Kubernetes 环境的自动开启条件，必须显式打开 liveness/readiness
       probes:
         enabled: true
       group:
         readiness:
-          # readiness 显式带上 db：否则默认分组只看 readinessState，数据库挂了也会报 UP
           include: readinessState,db
   metrics:
     tags:
       application: ${spring.application.name}
     distribution:
-      # 只开 histogram：Prometheus 用 _bucket + histogram_quantile 算 p95。
-      # Boot 3.5 的 /actuator/metrics 只返回 count/total/max，percentiles 配置不会显示在那里，
-      # 分位数口径以 Prometheus 和 k6 summary 为准，不重复计算。
       percentiles-histogram:
         http.server.requests: true
 
 yuzhua:
   brand:
     full-name: "愈爪|宠物医院预约与在线问诊平台"
-  # 必填，没有默认值：HMAC-SHA 密钥（算法随长度自动选：32B→HS256、48B→HS384），长度 >= 32 字节。
-  # 启动时会拒绝空值、过短值和历史示例值；本地开发也要 export JWT_SECRET。
   jwt:
     secret: ${JWT_SECRET:}
     expire-seconds: 604800
@@ -96,21 +82,15 @@ yuzhua:
     prefix: "Bearer "
   upload:
     dir: ./uploads
-    # 库里存的是完整可访问路径：/api/uploads/...，前端 <img :src="url"> 直接用，不再拼 baseURL。
-    # 注册静态映射时要剥掉 context-path 那一段，见 WebMvcConfig#resourcePattern
     url-prefix: /api/uploads
     max-size-bytes: 5242880
     min-free-bytes: 536870912
-  # 未支付订单超过该分钟数自动取消并回滚号源
   pay-timeout-minutes: 30
   scheduler:
-    # 定时清扫任务的多实例租约（秒）。远大于一轮耗时；实例崩溃后最多等这么久由其他实例接管，必须大于 0
     lease-seconds: 300
   observability:
-    # 耗时达到或超过该毫秒数的 MyBatis 语句打 WARN；0 表示关闭。计时包住整个 Executor 调用，含行锁等待和结果映射
     slow-sql-threshold-ms: 200
   security:
-    # 默认空列表（Fail-Closed 仅放行同源）；需额外放行跨源时显式配置完整源（如 https://app.example.com）
     allowed-origins: ${YUZHUA_ALLOWED_ORIGINS:}
 
 logging:
@@ -118,6 +98,4 @@ logging:
     root: info
     com.yuzhua: info
   pattern:
-    # 追踪号紧跟在级别后面（TraceIdFilter 写入 MDC）：用户报障给的号能直接 grep 到那一行
-    # 与紧随其后的堆栈；定时任务、WebSocket 回调没有请求上下文，这里显示为空
     level: "%5p [%X{traceId:-}]"

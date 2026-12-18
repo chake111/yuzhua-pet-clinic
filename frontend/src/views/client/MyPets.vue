@@ -57,7 +57,6 @@ async function del(p: PetVo): Promise<void> {
     ElMessage.success('已删除')
     await load()
   } catch {
-    // 原因: 请求层提示错误，保留卡片以便重试
   } finally { deleting.value = undefined }
 }
 

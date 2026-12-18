@@ -21,10 +21,8 @@
         <jacoco.dataFile>${project.build.directory}/jacoco.exec</jacoco.dataFile>
         <java.version>25</java.version>
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
-        <!-- mybatis 3.5.19 传递依赖的 ognl 3.4.4 存在 CVE-2026-113730，显式提升到已修复版本 -->
         <ognl.version>3.4.13</ognl.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <!-- 在线接口文档（OpenAPI 3 / Swagger UI） -->
         <springdoc.version>3.2.0</springdoc.version>
         <lombok.version>1.18.48</lombok.version>
         <checkstyle.version>14.4.0</checkstyle.version>
@@ -64,7 +62,6 @@
             <groupId>io.lettuce</groupId>
             <artifactId>lettuce-core</artifactId>
         </dependency>
-        <!-- Prometheus 指标出口，版本由 Spring Boot BOM 管理，不写版本号 -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
@@ -75,7 +72,6 @@
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
             <version>${mybatis-plus.version}</version>
         </dependency>
-        <!-- MyBatis-Plus 3.5.9 起分页等依赖 JSqlParser 的插件被拆到此构件，starter 不再内置 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-jsqlparser</artifactId>
@@ -86,7 +82,6 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
-        <!-- mybatis 3.5.19 未升级 ognl，直接声明以覆盖其传递版本 -->
         <dependency>
             <groupId>ognl</groupId>
             <artifactId>ognl</artifactId>
@@ -105,7 +100,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- 仅取 BCrypt 实现, 不引入 spring-security 全家桶 -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
@@ -129,7 +123,6 @@
             <version>${jspecify.version}</version>
         </dependency>
 
-        <!-- 测试基础设施：JUnit 5 + AssertJ。Surefire 由 spring-boot-starter-parent 统一管理。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -145,7 +138,6 @@
             <artifactId>spring-boot-starter-actuator-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- 集成测试用真实 MySQL：版本由 Boot BOM 管理，容器在测试代码里手工 start() -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-mysql</artifactId>
@@ -330,7 +322,6 @@
                     </excludes>
                 </configuration>
             </plugin>
-            <!-- *IT 集成测试：绑定 integration-test/verify，缺了它 mvn verify 不会跑集成测试 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
@@ -343,7 +334,6 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- 覆盖率：prepare-agent 供 surefire 与 failsafe 共用，verify 阶段生成报告 -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -365,7 +355,6 @@
                             <formats>HTML,XML,CSV</formats>
                         </configuration>
                     </execution>
-                    <!-- 门禁只卡慢 SQL 拦截器：厚 Service 由 *IT 覆盖真实链路，全量报告仍生成但不卡构建 -->
                     <execution>
                         <id>check-core-coverage</id>
                         <phase>verify</phase>
@@ -373,7 +362,6 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
-                            <!-- 工作区单次采样时，核心门禁与 XML 报告读取同一份执行数据。 -->
                             <dataFile>${jacoco.dataFile}</dataFile>
                             <rules>
                                 <rule>

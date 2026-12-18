@@ -64,7 +64,6 @@ test('显示后计时，暂停、恢复和手动关闭不会重复移除', async
   assert.equal(messages[2].close.mock.callCount(), 1)
 })
 
-// Node 不加载样式和弹层。保留 Vue 的 VNode 以及生产代码的延迟导入。
 function stubDialogs(t) {
   const modules = {
     'element-plus': 'export const ElButton = {}, ElMessage = options => options',

@@ -86,10 +86,6 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         return n;
     }
 
-    /**
-     * 事务内新建公告：缺省 {@code status}/{@code type}/{@code topFlag} 分别回退 {@code DRAFT}/{@code NOTICE}/0，
-     * 仅当初始状态为 {@code PUBLISHED} 时记录发布人与发布时间。
-     */
     @Transactional
     public NoticeVo create(NoticeForm form) {
         requireTitle(form.title());
@@ -120,10 +116,6 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         return toVo(n);
     }
 
-    /**
-     * 事务内更新公告（不存在抛 404）：缺省 {@code status}/{@code type}/{@code topFlag} 沿用原记录值，
-     * 仅首次发布补写发布人与发布时间，{@code viewCount} 不写入以保留原阅读量。
-     */
     @Transactional
     public void update(Long id, NoticeForm form) {
         Notice cur = require(id);
@@ -141,7 +133,6 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         row.setTopFlag(form.topFlag() == null ? cur.getTopFlag() : form.topFlag());
         row.setStatus(status);
         validate(row);
-        // 原因: 仅首次发布写入发布人与发布时间，重新发布保持原有首次发布时间与累计阅读量
         if (status == NoticeStatus.PUBLISHED && cur.getPublishTime() == null) {
             row.setPublishTime(LocalDateTime.now());
             row.setPublishBy(UserContext.requireId());
@@ -150,7 +141,6 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
         fileStorage.bind(row.getCover(), "NOTICE", row.getId(), null);
     }
 
-    /** 首次发布写入发布时间和发布人，之后的上下架保留原发布信息。 */
     @Transactional
     public void changeStatus(Long id, @Nullable NoticeStatus status) {
         if (status == null) {
@@ -167,7 +157,6 @@ public class NoticeService extends ServiceImpl<NoticeMapper, Notice> {
                 .eq(Notice::getId, id));
     }
 
-    /** 逻辑删除保留公告的发布时间和发布人。后台删除已失效的公告时返回业务 404。 */
     @Transactional
     public void remove(Long id) {
         require(id);

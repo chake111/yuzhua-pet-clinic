@@ -115,7 +115,6 @@ async function synchronize() {
       ctrl.onFrame({ type: 'HISTORY', sessionId: props.sessionId, messages })
     }
   } catch {
-    // 原因: 网络失败时继续保留待核对提示
   } finally { checking.value = false }
 }
 
@@ -134,7 +133,6 @@ async function retrySync() {
     draft.value = text
     ctrl.suggestNote.value = note
   } catch {
-    // 原因: 核对会话失败时保留当前输入和重试入口
   } finally {
     restoring = false
     checking.value = false
@@ -145,7 +143,6 @@ async function retry(row: Pending) {
   if (row.state === '发送中' || !historyReady.value || roomClosed.value) return
   dismiss(row.key)
   try { await ctrl.retry(row.content, row.type, row.clientMessageId, row.serviceItemId) } catch {
-    // 原因: 失败原因和操作由新生成的消息气泡展示
   }
 }
 
@@ -245,7 +242,6 @@ function showDate(i: number): boolean {
 }
 
 function onSendKeydown(event: Event | KeyboardEvent): void {
-  // 原因: 输入法候选上屏同样触发 Enter，必须排除 isComposing 防误发半成品草稿
   if (!(event instanceof KeyboardEvent) || event.isComposing) return
   event.preventDefault()
   void send()
@@ -483,7 +479,6 @@ onBeforeUnmount(() => {
   max-width: 74%; background: var(--color-canvas); border: 1px solid var(--color-hairline);
   border-radius: var(--radius-md); padding: 10px 12px;
 }
-/* 基础消息样式由下方会话主题统一覆盖。 */
 .msg.mine .bubble {
   background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-primary);
 }
@@ -504,7 +499,6 @@ onBeforeUnmount(() => {
 }
 .tm { display: block; margin-top: 4px; font-size: 13px; opacity: .72; text-align: right; }
 .tm i { font-style: normal; margin-left: 4px; }
-/* 到院建议保留预约入口。 */
 .sg-t { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; }
 .sg-n { margin: 6px 0 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 .bubble .el-button { margin-top: 8px; }
@@ -512,7 +506,6 @@ onBeforeUnmount(() => {
 .over { margin: 8px 0; text-align: center; }
 .tools { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
 
-/* 两端共用阅读列、品牌气泡与回复区。 */
 .focus-room { min-width: 0; }
 .focus-room .state { flex-shrink: 0; padding: 8px 16px; }
 .focus-room .state :deep(.chip) { height: auto; white-space: normal; line-height: 1.6; }

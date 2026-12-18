@@ -33,16 +33,13 @@ public class MybatisPlusConfig {
         interceptor.addInnerInterceptor(new ScopeInterceptor(false));
         interceptor.addInnerInterceptor(new ScopeInterceptor(true));
         PaginationInnerInterceptor page = new PaginationInnerInterceptor(DbType.MYSQL);
-        // 原因: pageNum 超出总页数时不回查最后一页，避免额外无效查询
         page.setOverflow(false);
         page.setMaxLimit(200L);
         interceptor.addInnerInterceptor(page);
-        // 原因: 拦截无 WHERE 条件的 update/delete，防止误操作全表修改
         interceptor.addInnerInterceptor(new BlockAttackInnerInterceptor());
         return interceptor;
     }
 
-    // 只复用同一作用域内改写后的只读 SQL，参数绑定、权限校验和数据库读取仍逐次执行。
     private static final class ScopeInterceptor extends TenantLineInnerInterceptor {
         private static final int MAX_SQL_LENGTH = 4096;
         private final boolean clinic;
@@ -64,7 +61,6 @@ public class MybatisPlusConfig {
             }
             Long branch = ClinicContext.clinicId();
             if (clinic && branch == null) {
-                // 无院区上下文时 ScopeLine 对所有表均忽略院区条件，保留上一层的空间条件。
                 return sql;
             }
             return selects.get(new ScopedSql(ClinicContext.workspaceId(), branch, sql));

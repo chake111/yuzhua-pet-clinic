@@ -25,7 +25,6 @@ function collectCandidates() {
     }).trim()
     if (globalRoot) candidates.push(join(globalRoot, 'playwright'))
   } catch {
-    // 原因: 离线或精简环境可能缺少全局 npm，回退到已收集候选路径
   }
   return [...new Set(candidates.filter(Boolean))]
 }
@@ -37,7 +36,6 @@ export function loadPlaywright() {
       const mod = require(candidate)
       if (mod?.chromium) return { chromium: mod.chromium, source: candidate }
     } catch {
-      // 原因: 按优先级逐项探测本地或全局 Playwright 安装位置
     }
   }
   throw new Error('无法加载 Playwright，请设置 PLAYWRIGHT_PACKAGE 指向已安装的 playwright 目录')

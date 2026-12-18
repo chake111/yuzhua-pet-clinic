@@ -61,7 +61,6 @@ public class ScheduleController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate end,
             @RequestParam(required = false) @Nullable EnableStatus status,
             @RequestParam(defaultValue = "false") boolean ascending, PageQuery query) {
-        // 原因: 医生仅可查看本人排班，忽略传入 doctorId 防止越权查询他人班表
         Long scopedDoctorId = UserContext.require().isDoctor() ? UserContext.requireDoctorId() : doctorId;
         return Result.ok(scheduleService.pageAdmin(scopedDoctorId, start, end, status, query, ascending));
     }

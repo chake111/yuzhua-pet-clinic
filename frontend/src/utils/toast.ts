@@ -17,7 +17,6 @@ export interface ToastEntry extends ToastHandle {
 const DEFAULT_DURATION = 3000
 const types = new Set(['success', 'warning', 'error', 'info'])
 
-// 原因: 请求层同步返回关闭句柄，首次显示时再加载 Element Plus。
 export function createToast(render: (entry: ToastEntry) => Promise<ToastHandle>) {
   const queue: ToastEntry[] = []
 

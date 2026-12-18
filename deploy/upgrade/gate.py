@@ -27,7 +27,6 @@ def output(*args):
 
 
 def runtime_settings(env):
-    # Only publish allowlisted switches. AUTO also depends on sandbox credential readiness.
     settings = {}
     for key in ("YUZHUA_BOOKING_PREDEDUCT", "YUZHUA_PAYMENT_ENABLED",
                 "YUZHUA_RATE_LIMIT_ENABLED", "YUZHUA_REDIS_ENABLED", "YUZHUA_MQ_ENABLED", "YUZHUA_STORAGE_ENABLED"):
@@ -105,7 +104,6 @@ def verify(proof, expected):
     check(type(elapsed) is int and elapsed >= MIN_SECONDS and type(count) is int and count >= 2,
           "need at least five minutes of health samples")
     check(type(gap) in (int, float) and SAMPLE_INTERVAL <= gap <= MAX_GAP, "health monitoring interrupted")
-    # The first observation starts the clock. Each later observation follows a full sleep.
     check((count - 1) * SAMPLE_INTERVAL <= elapsed <= (count - 1) * gap,
           "health sample count and intervals inconsistent with duration")
 

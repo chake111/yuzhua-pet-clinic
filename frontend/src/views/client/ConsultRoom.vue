@@ -53,7 +53,6 @@ async function load(): Promise<void> {
   try {
     await revalidate()
   } catch {
-    // 原因: revalidate 已设置错误态，保留可重试入口
   } finally {
     loading.value = false
   }
@@ -73,7 +72,6 @@ async function closeSession(): Promise<void> {
 }
 
 function resizeViewport(): void {
-  // 原因: 软键盘会缩小 visualViewport，部分手机浏览器的 dvh 不会随之更新
   if (window.visualViewport?.scale === 1) viewportHeight.value = window.visualViewport.height
 }
 

@@ -35,7 +35,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
     private final JwtUtils jwtUtils;
     private final FileStorageService fileStorage;
 
-    /** 校验账号与手机号唯一后创建用户端账号（初始令牌版本为 1）并签发登录令牌。 */
     @Transactional
     public LoginVo register(AuthDto.Register req) {
         if (exists(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, req.username()))) {
@@ -63,7 +62,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         }
         SysUser u = baseMapper.selectForLogin(req.username());
         if (u == null || !passwordEncoder.matches(req.password(), u.getPassword())) {
-            // 原因: 不区分账号不存在与密码错误，避免登录接口被用于枚举注册账号
             throw new BizException("账号或密码错误");
         }
         if (u.getStatus() != EnableStatus.ENABLED) {
@@ -84,7 +82,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         return toVo(u);
     }
 
-    /** 用户归属取自登录态，头像使用本站上传目录的单图地址。保存原手机号时排除本人。 */
     @Transactional
     public void updateProfile(AuthDto.UpdateProfile req) {
         fileStorage.validateSingleUploadUrl(req.avatar());
@@ -105,10 +102,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
         fileStorage.bind(req.avatar(), "PROFILE", UserContext.requireId(), null);
     }
 
-    /**
-     * 改密即撤销该账号此前签发的所有令牌：密码与令牌版本在同一条 UPDATE 里提交，
-     * 版本递增后旧令牌在 AccountGuard 处版本不匹配，REST、握手和 WebSocket 收发一并失效。
-     */
     @Transactional
     public void changePassword(AuthDto.ChangePassword req) {
         SysUser u = baseMapper.selectWithPassword(UserContext.requireId());
@@ -121,7 +114,6 @@ public class SysUserService extends ServiceImpl<SysUserMapper, SysUser> {
                 .eq(SysUser::getId, u.getId()));
     }
 
-    /** 停用保留账号资料和业务归属，允许后台恢复原账号。鉴权守卫读取账号状态决定是否放行。 */
     @Transactional
     public void changeStatus(Long userId, EnableStatus status) {
         if (getById(userId) == null) {

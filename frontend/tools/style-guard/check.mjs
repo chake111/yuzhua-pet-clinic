@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * 样式护栏的命令行入口：读 frontend/src 下的 .css 与 .vue，跑 auditSources，按文件打印违规。
- *
- *   node tools/style-guard/check.mjs            正常检查，有违规则退出码 1
- *   node tools/style-guard/check.mjs --verbose  同时打印扫描到的文件数
- */
 import { auditSources, collectSources } from './index.mjs'
 
 const sources = collectSources()

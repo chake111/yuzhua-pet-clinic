@@ -53,7 +53,6 @@ async function pollUnread(): Promise<void> {
   try {
     unread.value = (await consultUnread()) || 0
   } catch {
-    // 原因: 401 重登由 http 请求层统一处理，轮询角标忽略异常避免打扰用户
   }
 }
 
@@ -68,7 +67,6 @@ watch(() => store.logged, on => {
   loop(on)
 }, { immediate: true })
 
-// 原因: 进入问诊或个人中心路由时主动拉取未读数，确保底栏角标与服务端状态一致
 watch(() => route.path, (p, previous) => {
   if (previous.startsWith('/consult/') || p.startsWith('/consult') || p.startsWith('/me')) void pollUnread()
 })
@@ -151,9 +149,6 @@ watch([unread, () => route.fullPath], () => {
   flex-direction: column;
 }
 
-/* 顶栏与正文共用一条内容栏：760 列再让出 --page-margin（16px），得到 728px 的内容盒。
-   之前这里写死 (100% - 720px)，正文却按 .pc-narrow 的 16px 留白排到 728，左边缘差 4px；
-   首页又用 20px 留白（720），三处各差一点。统一成一条公式后，顶栏、正文、底栏左边缘重合。 */
 .top {
   position: sticky;
   top: 0;
@@ -179,7 +174,6 @@ watch([unread, () => route.fullPath], () => {
   min-width: 0;
 }
 
-/* 品牌图形使用独立 SVG，文字保留原有排版。 */
 .logo {
   display: block;
   flex-shrink: 0;
@@ -212,7 +206,6 @@ watch([unread, () => route.fullPath], () => {
   text-overflow: ellipsis;
 }
 
-/* 为底栏和设备安全区预留空间。 */
 .body {
   flex: 1;
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 8px);
@@ -220,9 +213,6 @@ watch([unread, () => route.fullPath], () => {
 .focused-shell .body { --tab-bar-height: 0px; padding-bottom: 8px; }
 .chat-shell .body { padding-bottom: 0; }
 
-/* 指示块在四个等宽入口之间移动，业务路由无需等待动画。
-   底栏是浮动面板，宽度取内容盒（760 - 2 × 16 = 728），白底边缘与正文卡片对齐；
-   之前用满 --content-width，白底比卡片两边各宽 16px。 */
 .tabs {
   position: fixed;
   left: 0;
@@ -298,11 +288,9 @@ watch([unread, () => route.fullPath], () => {
 .tab:active .ico { transform: scale(.92); }
 .tab:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -4px; border-radius: var(--radius-sm); }
 @media (max-width: 359px) {
-  /* 留白已由 --page-margin 的下限接管，这里只剩挤不下时的间距收紧 */
   .top { gap: 8px; }
   .brand b { font-size: 14px; }
 }
-/* 200% 放大阅读下产品名与副标题会折行，顶栏只剩 logo（链接仍有可访问名称） */
 @media (max-width: 279px) {
   .brand .txt { display: none; }
 }

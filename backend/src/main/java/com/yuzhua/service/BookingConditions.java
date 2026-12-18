@@ -83,7 +83,6 @@ public class BookingConditions {
         if (form.serviceItemId() != null && !terms.services().contains(form.serviceItemId())) {
             throw new BizException("该院区暂不支持所选服务");
         }
-        // The caller holds the pet row lock under READ COMMITTED.
         if (!db.queryForList("""
                 SELECT id FROM appointment WHERE workspace_id=? AND pet_id=? AND appointment_date=?
                 AND deleted=0 AND status IN (0,1) AND start_time < ? AND end_time > ? LIMIT 1

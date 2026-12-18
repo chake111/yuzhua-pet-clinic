@@ -19,7 +19,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 
-/** 仅围绕完整的下单事务协调。重放仍走原服务核对宠物、医生和时段。 */
 @Service
 @RequiredArgsConstructor
 public class BookingCoordination {

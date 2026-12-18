@@ -1,5 +1,3 @@
--- 科室图标由 emoji 改为前端内置图标的键名，避免各系统 emoji 字形和颜色不一致。
--- 只处理种子科室且 icon 仍是 emoji 的情况，已上传图片或自定义图标的科室保持原值。
 UPDATE `department`
 SET `icon` = CASE `code`
   WHEN 'NK' THEN 'stethoscope'

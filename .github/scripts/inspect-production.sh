@@ -9,7 +9,6 @@ printf '%s\n' "${SSH_PRIVATE_KEY:?}" > "$tmp/key"
 printf '%s\n' "${SSH_KNOWN_HOSTS:?}" > "$tmp/hosts"
 unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
 
-# 在同一把共享锁内核对发布快照、运行镜像和数据库。远端原始输出只留在临时目录。
 probe() {
     cat tools/lib/read-release.sh
     cat <<'REMOTE'
@@ -17,7 +16,6 @@ probe() {
 df -Pk . | awk 'NR==2 {print int($4 / 1024)}'
 awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo
 compose=(docker compose --env-file .env --env-file .release.env -f compose.yaml)
-# bash -s 从 SSH 标准输入继续读取 SQL 和末尾的发布锁检查。
 "${compose[@]}" exec -T web grep -Eo '/assets/index-[A-Za-z0-9_-]+\.js' /usr/share/nginx/html/index.html </dev/null
 "${compose[@]}" exec -T db sh -ec \
     'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --batch --skip-column-names -u "$MYSQL_USER" "$MYSQL_DATABASE"' <<'SQL'
@@ -43,7 +41,6 @@ SELECT COUNT(*) FROM admin_user WHERE deleted=0 AND status=1 AND role='ADMIN'
 SELECT COUNT(*) FROM appointment WHERE deleted=0 AND status IN (0,1) AND pay_status=0;
 SELECT COUNT(*) FROM appointment WHERE deleted=0 AND status IN (0,1) AND pay_status=1;
 SELECT COUNT(*) FROM appointment WHERE deleted=0 AND status=3 AND pay_status=1;
--- 与升级脚本相同的已知样本值，仅统计需要停用或更新的启用账号总数。
 SELECT COUNT(*) FROM (
     SELECT password FROM admin_user WHERE deleted=0 AND status=1
     UNION ALL
@@ -85,7 +82,6 @@ printf '### 生产环境只读核对\n\n'
 printf -- '- 发布提交 `%s`\n- 容器首页入口 `%s`\n' "${row[0]}" "${row[9]}"
 printf -- '- 发布目录所在磁盘可用 %s MiB，主机可用内存 %s MiB\n' "${row[7]}" "${row[8]}"
 printf -- '- 数据库约 %s MiB，基础表 %s/3，多院区相关表 %s/4\n' "${row[12]}" "${row[10]}" "${row[11]}"
-# 标签可能缺失或被重用，使用运行镜像 ID 的短前缀辅助核对构建记录。
 for i in 0 1; do
     name=后端
     if (( i == 1 )); then name=前端; fi

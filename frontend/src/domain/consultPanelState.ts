@@ -183,7 +183,6 @@ interface InternalCtx {
 
 function readDocVisibility(deps: ConsultPanelDeps): boolean {
   const doc = deps.getDoc?.()
-  // 原因: 测试与 SSR 环境无 document 时按前台可见处理
   return doc ? doc.visibilityState !== 'hidden' : true
 }
 
@@ -305,7 +304,6 @@ function createFrameHandlers(ctx: InternalCtx) {
     },
     ERROR: (f: Schema<'ErrorFrame'>) => {
       if (!ctx.historyReady.value) {
-        // 原因: HISTORY 初始化失败后连接已不可用，进入终止态并停掉重连
         ctx.stop()
         ctx.state.value = 'sync-failed'
         ctx.deps.notify.error(f.msg || '会话同步失败，请刷新页面重试')
@@ -404,7 +402,6 @@ async function uploadSafely(ctx: InternalCtx, file: File): Promise<{ url: string
   try {
     return await ctx.deps.uploadFile(file, ctx.deps.getProps().kind)
   } catch {
-    // 原因: 上传失败的提示由请求层统一给出，这里直接中止避免重复弹窗
     return null
   }
 }
@@ -433,7 +430,6 @@ async function loadEarlierMessages(ctx: InternalCtx): Promise<void> {
     ctx.hasMore.value = records.length < page.total
     if (version === ctx.epoch) await ctx.deps.restoreScrollAnchor?.(metrics.height, metrics.top)
   } catch {
-    // 原因: 请求层已弹出失败提示；保留游标与 hasMore 以便用户重试
   } finally {
     if (version === ctx.epoch) ctx.loadingMore.value = false
   }
@@ -483,7 +479,6 @@ function createInitialCtx(deps: ConsultPanelDeps): InternalCtx {
     myRole: () => (deps.getProps().kind === 'admin' ? 'DOCTOR' : 'USER'),
     isRoomClosed: () => deps.getProps().closed || ctx.serverClosed.value,
     markReadIfSeen: () => {
-      // 原因: 后台标签页或断线重连 HISTORY 未渲染前不可发送 READ，避免替用户误标已读
       if (!ctx.pageVisible.value || !ctx.historyReady.value || deps.canRead?.() === false) return
       ctx.sock?.read()
     },
@@ -522,7 +517,6 @@ function createConnectionActions(ctx: InternalCtx) {
   }
 
   const onState = (nextState: ConsultConnState): void => {
-    // 原因: ws.onerror 可能无后续 close 而单独触发，连接仍可用；改写 state 或清 historyReady 会锁死已读发送
     if (nextState === 'error') {
       ctx.online.value = false
       return

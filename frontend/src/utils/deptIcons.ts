@@ -6,7 +6,6 @@ export interface DeptIconSpec {
   readonly svg: string
 }
 
-// 原因: viewBox 与 stroke-width 已离线按墨迹均值补偿归一，运行时不再测量以避免首帧抖动
 export const DEPT_ICONS: readonly DeptIconSpec[] = [
   {
     key: 'stethoscope',
@@ -83,7 +82,6 @@ export const DEPT_ICONS: readonly DeptIconSpec[] = [
 const byKey = new Map<string, DeptIconSpec>(DEPT_ICONS.map((item) => [item.key, item]))
 const FALLBACK = DEPT_ICONS[0]!
 
-// 原因: 历史数据存 emoji 且可能携带变体选择符 U+FE0F，需先剥离后再映射图标键名
 const LEGACY: Record<string, string> = {
   '🩺': 'stethoscope',
   '🔪': 'surgery',

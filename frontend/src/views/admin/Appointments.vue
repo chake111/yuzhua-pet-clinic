@@ -89,7 +89,6 @@ function applyQuery(query: LocationQueryRaw): void {
   else void router.push(location)
 }
 function navigate(page = 1): void {
-  // 原因: 地址中保存已应用查询条件，翻页不提交表单草稿
   applyQuery({ ...route.query, page: String(page) })
 }
 function search(): void {
@@ -108,7 +107,6 @@ function quickDate(offset: number, days = 1) {
 function reset(): void {
   keyword.value = ''
   Object.assign(q, { status: null, payStatus: null, doctorId: null })
-  // 原因: 医生默认视图为今日接诊清单，重置时回到今天而非全量日期
   range.value = store.isDoctor ? [today(), today()] : []
   search()
 }
@@ -168,7 +166,6 @@ function showWeek(): void {
   search()
 }
 
-// 原因: 接诊与结束为一次性状态迁移，单行执行期间加锁防连点触发状态冲突报错
 async function run(row: AppointmentVo, action: (id: number) => Promise<void>): Promise<void> {
   if (actingId.value || row.id == null) return
   actingId.value = row.id
@@ -223,7 +220,6 @@ onMounted(() => {
     void load()
     return
   }
-  // 原因: 默认未带日期参数时补齐今日筛选并写入地址栏，便于刷新与分享保留条件
   if (defaultToday) {
     void router.replace({
       path: '/admin/appointments',
@@ -298,7 +294,6 @@ onMounted(() => {
                 <b class="pet">{{ row.petName }}</b>
                 <span class="pc-muted">{{ row.petSpecies }}<template v-if="row.petBreed"> · {{ row.petBreed }}</template></span>
                 <StatusChip v-if="row.handoverPending" tone="warning">停诊待交接</StatusChip><StatusChip v-else :tone="tagType(APPT_STATUS, row.status)">{{ text(APPT_STATUS, row.status) }}</StatusChip>
-                <!-- 原因: 已支付是默认态，仅在未支付或已退款时渲染胶囊以突出异常状态 -->
                 <StatusChip v-if="row.refundStatus">{{ row.refundStatus === 'MANUAL' ? '退款待核实' : row.refundStatus === 'PENDING' ? '退款中' : '已退款' }}</StatusChip>
                 <StatusChip v-else-if="row.payStatus !== 1" :tone="tagType(PAY_STATUS, row.payStatus)">{{ text(PAY_STATUS, row.payStatus) }}</StatusChip>
               </div>
@@ -398,7 +393,6 @@ onMounted(() => {
 .queue { white-space: nowrap; }
 :deep(.el-table__empty-text:has(.sk-table)) { width: 100%; padding: 0 12px; line-height: normal; }
 
-/* —— 医生接诊清单 —— */
 .appt-card { padding: 20px 24px; container-type: inline-size; container-name: appt-card; }
 .list-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
 .list-head h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
@@ -437,10 +431,8 @@ onMounted(() => {
 .ops { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .ops .el-button + .el-button { margin-left: 0; }
 .ops .act { min-width: 84px; }
-/* 文字链单独撑出可点区域：详情与取消相邻，取消还是不可逆动作 */
 .ops .el-button.is-link { min-height: 32px; padding: 0 8px; }
 
-/* 卡片实际宽度受后台侧栏影响，用容器查询而不是视口宽度决定行内排布 */
 @container appt-card (max-width: 820px) {
   .appt-row { grid-template-columns: 80px minmax(0, 1fr); }
   .ops { grid-column: 1 / -1; justify-content: flex-start; padding-left: 100px; }
@@ -459,7 +451,6 @@ onMounted(() => {
 }
 @media (max-width: 800px) {
   .filter > .el-select { flex: 1 1 100%; width: 100%; min-width: 0; }
-  /* admin.css 给日期范围设了 flex-grow: 0，这里用深度选择器把窄屏整行布局压回去 */
   .filter > :deep(.el-date-editor) { flex: 1 1 100%; width: 100%; min-width: 0; }
   .filter > .el-button { flex: 1; margin-left: 0; }
 }

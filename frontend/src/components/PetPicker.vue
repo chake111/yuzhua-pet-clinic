@@ -77,8 +77,6 @@ export function pickAfterLoad(list: readonly PetItem[], currentId: number | null
 .bh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bh h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; }
 
-/* 单列列表 + 细分隔线：宠物选项是卡片里的内容，再给每行描边会读成卡中卡。
-   宽屏保持同一套行结构，不换成双列灰底小块——同一个组件不该随断点换容器语言。 */
 .pets { display: grid; grid-template-columns: minmax(0, 1fr); margin: 8px 0 0; }
 .pets .pet {
   margin: 0; height: auto; white-space: normal; font: inherit; color: var(--color-ink);

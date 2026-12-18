@@ -36,14 +36,12 @@ const nav: MineNavItem[] = [
 ].filter(item => !currentDemo() || item.to !== '/me/profile')
 
 onMounted(() => {
-  // 原因: 首屏先渲染本地缓存资料避免阻塞，再静默刷新最新用户信息
   if (route.name !== 'my-profile') void store.refresh().catch(() => {})
 })
 const on = (to: string): boolean => route.path === to
 </script>
 
 <template>
-  <!-- 原因: 个人中心子页共用此外壳容器，统一控制页面边距 -->
   <CheckoutReturn v-if="checkout" :key="route.hash" :pay-no="checkout[2]!" :receipt="checkout[1] === 'receipt'" />
   <div v-else class="pc-narrow">
     <section class="pc-card prof">
@@ -82,7 +80,6 @@ const on = (to: string): boolean => route.path === to
 @media (hover: hover) and (pointer: fine) {
   .tab:hover { border-color: var(--color-border-strong); }
 }
-/* 选中是"当前在哪"，不是"可以点"：用 ink 实心，不用品牌红 */
 .tab.on {
   border-color: var(--color-ink);
   background: var(--color-ink);

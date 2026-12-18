@@ -11,7 +11,6 @@ function detectEvents(content) {
   const events = new Set()
   for (const line of content.split(/\r?\n/)) {
     if (line.trimStart().startsWith('#')) continue
-    // 原因: 只识别 on: 下的顶层事件行（2 空格缩进），避免把 jobs 内同名键或注释当触发事件。
     const match = EVENT_LINE.exec(line)
     if (match) events.add(match[1])
   }

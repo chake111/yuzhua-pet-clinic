@@ -32,7 +32,6 @@ export function currentDemo(): DemoSession | null {
   }
 }
 
-// 原因: 体验登录只覆盖当前标签页，普通医院账号仍由原登录流程管理。
 export function saveDemo(role: Role, user: LoginVo) {
   const kind = role === 'USER' ? 'client' : 'admin'
   if (!user.token || user.typ !== kind.toUpperCase()) throw new Error('体验身份无效，请重新进入')

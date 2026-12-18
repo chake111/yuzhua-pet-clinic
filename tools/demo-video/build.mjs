@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * 常用命令：
- *   node tools/demo-video/build.mjs --dry-run
- *   node tools/demo-video/build.mjs --skip-record --stage=keyframes --date 2026-11-21
- *   node tools/demo-video/build.mjs --stage=render --quality delivery
- *   node tools/demo-video/build.mjs --synth-test --stage=keyframes   # 合成端独立自检（不触碰业务栈）
- */
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -130,10 +123,6 @@ function checkPreflight(storyboard) {
   return { hfCliPath, fontPath, logoPath, mascotPath }
 }
 
-/**
- * 同步镜像内最新种子图（含 doctor-13.jpg / pet-11.jpg）到 Compose 上传卷，
- * 避免存量卷里保留旧头像（docs/部署步骤.md#L168）。
- */
 function syncSeedUploadsVolume() {
   const dotEnv = readEnvFile(join(REPO_ROOT, '.env'))
   const volumeName = process.env.YUZHUA_UPLOADS_VOLUME || dotEnv.YUZHUA_UPLOADS_VOLUME || 'yuzhua_uploads_data'
@@ -217,9 +206,6 @@ function runHyperFramesCheck(hfCliPath, hfProjectDir, dateOutputDir) {
   return { report, reportPath }
 }
 
-/**
- * 独立自测模式（--synth-test）：生成模拟录屏与 timeline.json，验证全套合成与 check/snapshot 闭环。
- */
 function createSyntheticFixture(storyboard, dateOutputDir) {
   const rawDir = join(dateOutputDir, 'raw')
   if (existsSync(rawDir)) rmSync(rawDir, { recursive: true, force: true })
@@ -368,7 +354,6 @@ async function main() {
     return
   }
 
-  // 仅生成 B 站封面模式（--stage=cover）：读取品牌源文件和界面截图渲染 docs/demo-video/cover.png
   if (stage === 'cover') {
     log('运行 --stage=cover：渲染 B 站 16:9 封面与 4:3 安全区裁切预览...')
     const { report: cov, reportPath: covPath } = await generateBilibiliCover({
@@ -388,7 +373,6 @@ async function main() {
     return
   }
 
-  // 仅校验已有成片模式（--stage=verify）：直接复核已渲染的 yuzhua-demo-60s.mp4
   if (stage === 'verify') {
     const planPath = join(dateOutputDir, 'render-plan.json')
     if (!existsSync(finalVideoPath)) fail(`找不到待校验成片: ${finalVideoPath}`)
@@ -420,7 +404,6 @@ async function main() {
 
   mkdirSync(dateOutputDir, { recursive: true })
 
-  // 步骤 1 & 2：数据准备（卷内种子图同步 + prepare.sql）
   if (!skipPrepare) {
     syncSeedUploadsVolume()
     runPrepareSql()
@@ -428,7 +411,6 @@ async function main() {
     log('已跳过数据准备（--skip-prepare / --skip-record）。')
   }
 
-  // 步骤 3：录制或自测夹具
   let timelinePath = join(dateOutputDir, 'timeline.json')
   if (synthTest) {
     timelinePath = createSyntheticFixture(storyboard, dateOutputDir)
@@ -449,14 +431,12 @@ async function main() {
   }
   const timeline = JSON.parse(readFileSync(timelinePath, 'utf8'))
 
-  // 步骤 4：生成确定性合成计划 renderPlan
   const renderPlan = buildRenderPlan({ storyboard, timeline })
   writeFileSync(join(dateOutputDir, 'render-plan.json'), JSON.stringify(renderPlan, null, 2) + '\n', 'utf8')
   log(
     `合成计划就绪: ${renderPlan.shots.length} 镜头，总时长 ${renderPlan.totalDurationSec}s @ ${renderPlan.fps}fps`,
   )
 
-  // 步骤 5：FFmpeg 预处理（定帧 30fps, GOP=30, 按 gaps[] 裁空档并锁死双路同步）
   if (existsSync(hfProjectDir)) rmSync(hfProjectDir, { recursive: true, force: true })
   mkdirSync(hfProjectDir, { recursive: true })
   log('FFmpeg 预处理录屏片段（30fps CFR / -g 30 / 裁空档 / 纯静音）...')
@@ -467,7 +447,6 @@ async function main() {
     )
   }
 
-  // 步骤 6：生成 HyperFrames 工程 + 敏感词静态审计
   const gen = generateHyperFramesProject({
     repoRoot: REPO_ROOT,
     hfProjectDir,
@@ -477,7 +456,6 @@ async function main() {
   })
   log(`已生成 HyperFrames 工程（${gen.fileCount} 个 HTML 文件，敏感词审计 0 命中）: ${hfProjectDir}`)
 
-  // 步骤 7：HyperFrames check --json 零错误门禁
   runHyperFramesCheck(hfCliPath, hfProjectDir, dateOutputDir)
 
   if (stage === 'check') {
@@ -485,7 +463,6 @@ async function main() {
     return
   }
 
-  // 步骤 8：按镜头截取关键帧 + 生成拼图 & 640×360 可读性预览
   log('截取分镜头关键帧并生成验收拼图...')
   const sheetManifest = captureKeyframesAndSheets({
     hfCliPath,
@@ -501,7 +478,6 @@ async function main() {
     return
   }
 
-  // 步骤 9：最终成片渲染（仅在 --stage=render 时执行）
   log(`开始渲染最终成片（quality=${quality}, workers=${workers}）-> ${finalVideoPath}`)
   runSync(
     process.execPath,
@@ -519,7 +495,6 @@ async function main() {
     { cwd: hfProjectDir, env: hfEnv(), label: 'hyperframes render' },
   )
 
-  // 步骤 10：P4 自动验收（faststart + ffprobe 硬指标 + 80% 标题安全区真实 DOM 校验 + 360p 预览导出 + 双码率解码抽帧拼图）
   log('执行 P4 成片自动验收（ffprobe / faststart / 80% 安全区 / 360p 预览 / 解码抽帧）...')
   const { report: p4, reportPath: p4Path } = await runP4Verification({
     finalVideoPath,
@@ -545,7 +520,6 @@ async function main() {
     fail(`P4 自动验收未通过，请查看报告: ${p4Path}`)
   }
 
-  // 步骤 11：生成可再生 B 站封面 docs/demo-video/cover.png（含 4:3 安全区 DOM 校验与裁切预览）
   if (!synthTest) {
     log('渲染 B 站 16:9 封面 docs/demo-video/cover.png 与 4:3 裁切预览...')
     const { report: cov } = await generateBilibiliCover({

@@ -37,7 +37,6 @@ public class ClinicCancellationService {
         if (reason == null || reason.isBlank()) {
             throw new BizException("请填写停诊原因");
         }
-        // 原因: 退号路径的加锁顺序是预约、排班。锁住排班后重读以覆盖并发提交的新号。
         var prior = affected(id);
         DoctorSchedule s = slots.selectByIdForUpdate(id);
         if (s == null) {

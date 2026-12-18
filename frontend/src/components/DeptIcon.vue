@@ -26,7 +26,6 @@ const isImage = computed(() => /^(https?:)?\/|^\/|^data:image\//.test(props.name
 .dept-icon-img { object-fit: cover; border-radius: var(--radius-xs); display: block; }
 .dept-icon { display: inline-grid; place-items: center; }
 
-/* 系统高对比模式下强制颜色会抹掉填充色：退回描边单色，至少保住形状。 */
 @media (forced-colors: active) {
   .dept-icon :deep(svg *) {
     fill: none !important;

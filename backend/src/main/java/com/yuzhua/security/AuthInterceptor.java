@@ -21,16 +21,10 @@ import java.util.Set;
 import org.springframework.web.servlet.HandlerMapping;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 隔离用户端与后台两套登录体系。
- *
- * 受保护请求签名通过后仍需回查账号状态和令牌版本，使停用与改密作用于已经签发的令牌。
- */
 @Slf4j
 @RequiredArgsConstructor
 public class AuthInterceptor implements HandlerInterceptor {
 
-    // 按 MVC 解析后的路由模板放行。新增写入口默认对公开体验关闭。
     private static final Set<String> SHOWCASE_POSTS = Set.of(
             "/client/appointment", "/client/appointment/resolve", "/client/appointment/{id}/cancel",
             "/client/payments", "/client/review", "/client/consult/sessions", "/client/consult/{id}/close",
@@ -45,10 +39,6 @@ public class AuthInterceptor implements HandlerInterceptor {
     private final ObjectMapper objectMapper;
     private final Map<Method, Optional<PublicEndpoint>> publicCache = new ConcurrentHashMap<>();
 
-    /**
-     * 仅从请求头解析 JWT（拒绝 query 参数避免泄露至访问日志），先校验 @PublicEndpoint，
-     * 再按路径隔离两套登录体系、回查账号状态与令牌版本，并在后台强制执行 @RequireRole Fail-Closed。
-     */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         String method = request.getMethod();
@@ -65,10 +55,8 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        // 原因: getRequestURI() 含 contextPath（/api），剥离前缀后才能按 /admin/ /client/ 判定
         String path = request.getRequestURI().substring(request.getContextPath().length());
 
-        // 原因: REST 仅认请求头 token，避免 ?token= 落入访问日志与浏览器历史
         String token = jwtUtils.strip(request.getHeader(props.getJwt().getHeader()));
         if (token == null || token.isBlank()) {
             reject(response, 401, "请先登录");
@@ -199,7 +187,6 @@ public class AuthInterceptor implements HandlerInterceptor {
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
                                 @Nullable Exception ex) {
-        // 原因: 容器线程池会复用请求线程，preHandle 放行后无论正常返回或异常均须清理 ThreadLocal 身份
         UserContext.clear();
         ClinicContext.clear();
     }

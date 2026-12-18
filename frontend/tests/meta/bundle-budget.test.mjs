@@ -1,7 +1,3 @@
-/**
- * 首屏包体预算门禁与构建后处理脚本（bundle-budget.mjs / postbuild-assets.mjs）单测：
- * 使用临时目录构造可控 dist 夹具，验证通过基线与每条核心拦截条件不会静默放行。
- */
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -64,7 +60,6 @@ function withTempDir(fn) {
   }
 }
 
-/** 构造一份完整的最小合规 dist 目录，并跑真实 postbuild 生成 demo-preload.json 与 .gz。 */
 function createValidFixture(distDir, overrides = {}) {
   const assetsDir = join(distDir, 'assets')
   const viteDir = join(distDir, '.vite')
@@ -106,7 +101,6 @@ function createValidFixture(distDir, overrides = {}) {
     overrides.indexCssContent ?? `body{margin:0;background:#f7f7f7}\n${'.card{padding:16px}\n'.repeat(30)}`,
     'utf8'
   )
-  // 动态懒加载 chunk（含 echarts），用于验证不会被 demo-preload.json 收集也不会误报入口违规
   writeFileSync(
     join(distDir, lazyChartName),
     `export const initChart = () => window.__ECHARTS__DEFAULT__RENDERER__;\n${'// chart\n'.repeat(30)}`,
@@ -205,7 +199,6 @@ test('index.html gzip 超过 14 KB 时拦截失败', () => {
 
 test('首屏入口关键路径总 gzip 超过 85 KB 时拦截失败', () => {
   withTempDir((distDir) => {
-    // 不可压缩的随机数据（base64 编码后 gzip 仍约原字节 75%，超出 85 KB 上限）
     const blob = randomBytes(Math.ceil(ENTRY_GZIP_MAX * 1.15)).toString('base64')
     createValidFixture(distDir, {
       indexJsContent: `export const payload = "${blob}";`

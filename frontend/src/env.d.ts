@@ -1,6 +1,3 @@
-/// <reference types="vite/client" />
-/// <reference types="element-plus/global" />
-
 import type { Directive } from 'vue'
 import type { HomeVo } from './api/types.ts'
 

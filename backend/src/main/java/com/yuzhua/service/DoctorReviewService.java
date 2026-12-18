@@ -51,7 +51,6 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
     private final PetMapper petMapper;
     private final FileStorageService fileStorage;
 
-    /** 先锁本人已完成预约，再落库评价、标记已评并锁医生刷新均分。 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewVo submit(ReviewForm req) {
         Appointment a = validateSubmitEligibility(req);
@@ -84,7 +83,6 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
             throw new BizException("这个预约已经评价过了");
         }
         if (exists(Wrappers.<DoctorReview>lambdaQuery().eq(DoctorReview::getAppointmentId, a.getId()))) {
-            // 原因: 兜底 is_reviewed 被手工改写时仍受唯一键语义保护
             throw new BizException("这个预约已经评价过了");
         }
         return a;
@@ -108,11 +106,6 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
         return r;
     }
 
-    /**
-     * 医生或管理员回复评价：要求已登录，先对未裁剪原串校验非空白且 {@code reply.length() <= 500}，
-     * 通过后再将 {@code reply.trim()} 与 {@code replyTime} 落库；
-     * 医生身份仅可回复归属本人 {@code doctorId} 的评价（越权抛 403），管理员可代回复；直接覆写不校验展示状态。
-     */
     @Transactional
     public void reply(Long id, @Nullable String reply) {
         if (reply == null || reply.isBlank()) {
@@ -132,10 +125,6 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
                 .eq(DoctorReview::getId, id));
     }
 
-    /**
-     * 显示 / 隐藏评价。评分聚合只统计启用态（{@code EnableStatus.ENABLED}，库值 {@code status = 1}）的行，
-     * 按预约、评价、医生顺序加锁后重算评分。
-     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void changeStatus(Long id, @Nullable EnableStatus status) {
         if (status == null) {
@@ -193,7 +182,6 @@ public class DoctorReviewService extends ServiceImpl<DoctorReviewMapper, DoctorR
 
     private PageResult<ReviewVo> toVoPage(Page<DoctorReview> page, boolean anonymousMasked) {
         Map<Long, SysUser> users = usersOf(page.getRecords());
-        // 原因: 医生归属与预约上下文仅后台需要，公开展示以医生主页为上下文不冗余查询
         Map<Long, Doctor> doctors = anonymousMasked ? Map.of() : doctorsOf(page.getRecords());
         Map<Long, Appointment> appointments = anonymousMasked ? Map.of() : appointmentsOf(page.getRecords());
         Map<Long, PetDisplayVo> pets = petsOf(appointments.values());

@@ -68,15 +68,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * AppointmentService 的角色与归属越权隔离、接诊/完成/未到诊状态机、前置拒绝
- * 与非幂等唯一键透传的单元测试。
- *
- * <p>下单主路径、支付、取消、幂等重放与超时清扫的真实链路由 *IT（Testcontainers）覆盖，
- * 这里只保留 IT 未覆盖的复杂不变量；每个用例都断言业务结果（code/message、状态或写入参数），
- * 而不是只跑一遍代码。Mapper 是 Mockito mock，baseMapper 通过 ReflectionTestUtils 注入父类字段；
- * UserContext 是 ThreadLocal，用例结束必须清理。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AppointmentServiceTest {
@@ -125,7 +116,6 @@ class AppointmentServiceTest {
                 org.mockito.Mockito.mock(ClinicalGrantService.class), new CheckoutChannel(List.of(), "AUTO"));
         ReflectionTestUtils.setField(service, "baseMapper", appointmentMapper);
 
-        // TransactionTemplate 只要求事务管理器返回一个状态对象，提交/回滚在 mock 上是空操作
         when(txManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         when(props.getPayTimeoutMinutes()).thenReturn(30);
         when(doctorMapper.selectByIdForUpdate(any())).thenAnswer(inv -> doctorMapper.selectById((Long) inv.getArgument(0)));
@@ -148,7 +138,6 @@ class AppointmentServiceTest {
         UserContext.clear();
     }
 
-    // ---------------------------------------------------------------- 前置拒绝
 
     @Test
     void createRejectsUnknownDoctor() {
@@ -298,7 +287,6 @@ class AppointmentServiceTest {
         verify(appointmentMapper, never()).insert(any(Appointment.class));
     }
 
-    // ---------------------------------------------------------------- 非幂等唯一键透传
 
     @Test
     void createRethrowsDuplicateKeyWhenNoIdemRowCanBeFound() {
@@ -312,7 +300,6 @@ class AppointmentServiceTest {
 
         Throwable thrown = catchThrowable(() -> service.create(form(1L, 2L, 4L, "发热"), key));
 
-        // 撞的是单号唯一键，与幂等键无关，必须原样抛出而不是伪装成重放
         assertThat(thrown).isInstanceOf(DuplicateKeyException.class);
     }
 
@@ -329,7 +316,6 @@ class AppointmentServiceTest {
         verify(appointmentMapper, never()).selectByUserAndIdemKey(any(), any());
     }
 
-    // ---------------------------------------------------------------- 角色与归属越权隔离
 
     @Test
     void payRejectsMissingOrForeignOrder() {
@@ -349,7 +335,6 @@ class AppointmentServiceTest {
     void createReplayWithForeignOwnerIsTreatedAsNotFound() {
         UserContext.set(client(7L));
         String key = "foreign-owner-01";
-        // 回读查询本身带 user_id=7；这里模拟将来有人复用到别的入口后拿到他人的行，防御性断言必须挡住。
         when(appointmentMapper.selectByUserAndIdemKey(7L, key)).thenReturn(pendingAppointment(88L, 8L));
 
         BizException e = biz(() -> service.create(form(1L, 2L, 4L, "发热"), key));
@@ -513,7 +498,6 @@ class AppointmentServiceTest {
         assertThat(biz(() -> service.requireMine(3L)).getCode()).isEqualTo(404);
     }
 
-    // ---------------------------------------------------------------- 接诊 / 完成 / 未到诊状态机
 
     @Test
     void cancelByUserMarksOverduePaidOrderAsMissed() {
@@ -699,7 +683,6 @@ class AppointmentServiceTest {
         assertThat(service.markMissedOne(1L)).isFalse();
     }
 
-    // ---------------------------------------------------------------- fixtures
 
 
     @Test
@@ -877,7 +860,6 @@ class AppointmentServiceTest {
     }
 
     private static List<Object> values(Wrapper<?> wrapper) {
-        // eq 的参数是延迟写入 paramNameValuePairs 的 ISqlSegment，先求值 SQL 再读字典。
         ((AbstractWrapper<?, ?, ?>) wrapper).getSqlSegment();
         return new java.util.ArrayList<>(((AbstractWrapper<?, ?, ?>) wrapper).getParamNameValuePairs().values());
     }

@@ -25,7 +25,6 @@ infrastructure_enabled() {
     grep -Eq "^$key=true[[:space:]]*$" .env
 }
 
-# 旧版数据库 5 快照仍引用原来的 Compose 文件名。
 infrastructure_file() {
     local root=${1:-.} overlay
     overlay=$(manifest_paths "$root/.deploy-manifest.json" | grep -Ex 'compose[.](infrastructure|v5)[.]yaml') || return 1
@@ -301,7 +300,6 @@ rollback() {
     printf 'Restored healthy release %s\n' "$baseline" >&2
 }
 
-# Existing three-clinic sample site. No migration or volume replacement is allowed here.
 prepare_showcase() {
     local stage="$incoming/check" state=.release-snapshots previous
     [[ $current_db == 5 && -s $state/v5-live && ! -e $state/v5-migrating ]]
@@ -352,7 +350,6 @@ case "$phase" in
 activate)
     sample=false
     if [[ -s "$incoming/recipient.pem" ]]; then
-        # This one-time conversion preserves the stopped legacy stack for rollback.
         [[ ! -e $marker && -L .last-good && $(database_version) == 4 ]]
         ! compgen -G '.release-snapshots/v5-*' >/dev/null || exit 1
         sample=true

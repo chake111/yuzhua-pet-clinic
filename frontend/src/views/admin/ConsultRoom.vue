@@ -81,7 +81,6 @@ async function load(): Promise<void> {
   try {
     await revalidate()
   } catch {
-    // 原因: revalidate 已设置错误态，保留可重试入口
   } finally {
     loading.value = false
   }

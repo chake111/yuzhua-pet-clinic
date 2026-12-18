@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * 首屏包体、图片体积与静态预压缩门禁脚本（纯 Node，零外部依赖）。
- *
- * 校验项：
- *   1. dist/index.html gzip 体积 <= HTML_GZIP_MAX（默认 14 KB）；
- *   2. 首屏入口关键路径（<script type="module">、<link rel="stylesheet">、
- *      <link rel="modulepreload">）gzip 总字节 <= ENTRY_GZIP_MAX（默认 85 KB）；
- *   3. 关键路径 chunk 路径与内容均不得包含 echarts；
- *   4. dist/assets/ 下所有 .png/.jpg/.jpeg/.webp 单图 <= IMAGE_MAX（默认 50 KB）；
- *   5. dist/demo-preload.json 存在、非空、所列路径均真实存在于 dist/ 且不含 echarts；
- *   6. 所有符合预压缩条件（>= 256 B 且 gzip 严格更小）的关键文本资产与 demo-preload.json
- *      均具备同名 .gz 文件。
- *
- * 纯校验函数与 CLI 分离，方便单测直接构造临时 dist 目录验证每条不变量。
- */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -49,14 +34,6 @@ function normalizeAssetUrl(rawUrl) {
   return withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery.replace(/^\.?\//, '')}`
 }
 
-/**
- * 从构建产物 index.html 中提取首屏关键路径资产 URL：
- * <script type="module" src="...">、<link rel="stylesheet" href="...">、
- * <link rel="modulepreload" href="...">。
- *
- * @param {string} html
- * @returns {string[]}
- */
 export function parseEntryAssetsFromHtml(html) {
   const urls = []
   const seen = new Set()
@@ -145,12 +122,6 @@ function collectImages(assetsDir, distDir) {
   return images
 }
 
-/**
- * 校验构建目录是否满足全部首屏包体、图片与预压缩预算。
- *
- * @param {string} distDir
- * @param {{ htmlGzipMax?: number, entryGzipMax?: number, imageMax?: number, minGzipBytes?: number }} [options]
- */
 export function validateBundleBudget(distDir, options = {}) {
   const htmlGzipMax = options.htmlGzipMax ?? HTML_GZIP_MAX
   const entryGzipMax = options.entryGzipMax ?? ENTRY_GZIP_MAX
@@ -170,7 +141,6 @@ export function validateBundleBudget(distDir, options = {}) {
     demoPreloadAssets: []
   }
 
-  // 1. dist/index.html 体积与预压缩
   const htmlPath = join(distDir, 'index.html')
   if (!existsSync(htmlPath)) {
     violations.push({ rule: 'missing-html', message: `未找到构建产物：${htmlPath}` })
@@ -198,7 +168,6 @@ export function validateBundleBudget(distDir, options = {}) {
     checkedPaths: checkedGzipPaths
   })
 
-  // 2. 入口关键路径资产总 gzip、echarts 泄漏与预压缩
   const entryUrls = parseEntryAssetsFromHtml(htmlText)
   if (!entryUrls.length) {
     violations.push({
@@ -257,7 +226,6 @@ export function validateBundleBudget(distDir, options = {}) {
     })
   }
 
-  // 3. dist/assets/ 单图体积上限
   const images = collectImages(join(distDir, 'assets'), distDir)
   summary.images = images
   for (const img of images) {
@@ -270,7 +238,6 @@ export function validateBundleBudget(distDir, options = {}) {
     }
   }
 
-  // 4. dist/demo-preload.json 完整性与预压缩
   const preloadPath = join(distDir, 'demo-preload.json')
   if (!existsSync(preloadPath) || !statSync(preloadPath).isFile()) {
     violations.push({

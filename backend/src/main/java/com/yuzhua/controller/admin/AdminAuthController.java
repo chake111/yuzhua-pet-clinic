@@ -29,7 +29,6 @@ public class AdminAuthController {
 
     private final AdminUserService adminUserService;
 
-    /** 免鉴权后台登录写入口（{@code @PublicEndpoint(allowMutation = true)}）：校验凭证与启用状态，更新最后登录时间并签发后台 JWT。 */
     @Operation(operationId = "adminAuthLogin", summary = "后台登录")
     @PublicEndpoint(allowMutation = true)
     @PostMapping("/login")

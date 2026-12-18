@@ -15,7 +15,6 @@ function normalizeImageId(value) {
 export function analyzeImageSync({ services } = {}) {
   const report = services && typeof services === 'object' && !Array.isArray(services) ? services : {}
   const errors = []
-  // 原因: 服务名是固定的，报告里缺项或拼错必须判红，否则漏检的服务会被静默放过
   for (const name of [...new Set([...DEFAULT_SERVICES, ...Object.keys(report)])]) {
     const entry = report[name] && typeof report[name] === 'object' ? report[name] : {}
     const detail = ` expected=${entry.expected ?? ''} actual=${entry.actual ?? ''}`

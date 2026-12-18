@@ -124,7 +124,6 @@ const dayRemain = (g: DateSlotGroup<ScheduleVo>): number =>
 const hasBookable = computed(() => grouped.value.some((g) => g.list.some(bookable)))
 
 const nextHint = computed(() => {
-  // 原因: 停诊原因已在医生卡片下方展示，底栏仅显示结果文案避免重复提示
   if (doctor.value?.status !== 1) return '暂不可挂号'
   if (!grouped.value.length) return '该医生近 7 天暂无排班'
   if (!hasBookable.value) return '近期号源已约满，换个日期或医生'
@@ -139,7 +138,6 @@ function selectDate(date: string): void {
 }
 
 function selectSlot(slot: ScheduleVo): void {
-  // 原因: 切换日期的离场动画期间旧时段仍可能接收点击，须校验所属日期匹配
   if (slot.workDate === selectedDate.value && bookable(slot)) form.scheduleId = slot.id ?? null
 }
 
@@ -175,7 +173,6 @@ async function focusError(field: ErrorField): Promise<void> {
   section.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
-// 原因: 页面停留期间若跨过已选时段结束时间，立即清空选中防带入提交
 watch(nowTick, () => {
   if (!form.scheduleId || !picked.value) return
   if (isEnded(picked.value)) {
@@ -197,7 +194,6 @@ async function loadPets(keep = false): Promise<void> {
     myPets.value = (await pets()) || []
     form.petId = pickAfterLoad(myPets.value, form.petId, keep)
   } catch {
-    // 原因: 宠物档案加载失败不影响医生与号源展示，仅将该区块切换为局部重试
     myPets.value = []
     form.petId = null
     petsFailed.value = true
@@ -240,7 +236,6 @@ function validateBeforeSubmit(): ErrorField | undefined {
     errors.petId = '到院建议仅限原问诊宠物，请核对后再提交。'
   }
   errors.symptom = form.symptom.trim() ? '' : '请描述宠物的症状'
-  // 原因: 60 秒轮询时钟可能未触发更新，提交前必须取当前实时时刻兜底重校
   if (form.scheduleId && (!picked.value || !bookable(picked.value) || isEnded(picked.value, localNow()))) {
     form.scheduleId = null
     errors.scheduleId = '已选时段已不可预约，请重新选择'
@@ -455,7 +450,6 @@ async function load(): Promise<void> {
       <span class="dot" aria-hidden="true" />该医生目前停诊，暂时无法挂号
     </p>
 
-    <!-- 原因: 排班时段会被其他用户抢占且多数入口已带号进来，置于首位优先确认 -->
     <section ref="scheduleSection" class="pc-card blk" :class="{ invalid: errors.scheduleId }" tabindex="-1">
       <h2 class="bh-t">就诊时段 <el-button link :loading="slotsBusy" @click="reloadSlots()">刷新号源</el-button></h2>
       <el-button-group aria-label="排班日期范围">
@@ -545,7 +539,6 @@ async function load(): Promise<void> {
 </template>
 
 <style scoped>
-/* 标题与返回同一行：返回不额外占一行高度，首屏尽量早露出时段 */
 .page-head { display: flex; align-items: center; gap: 4px; margin: 8px 0 16px; }
 .page-head .pc-title { margin: 0; }
 .back {
@@ -557,12 +550,10 @@ async function load(): Promise<void> {
   .back:hover { background: var(--color-surface-strong); }
 }
 
-/* 医生是谁属于上下文，不做成又一张卡片，也不再加分隔线——下面的卡已经足够分开 */
 .who { display: flex; align-items: center; gap: 12px; padding: 0 2px 4px; }
 .who-id { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .who-id b { font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .who-id span { color: var(--color-muted); font-size: var(--font-label); line-height: 1.5; overflow-wrap: anywhere; }
-/* 停诊是终止态，用灰而不是错误红：用户没有做错事 */
 .notice {
   display: flex; align-items: flex-start; gap: 8px;
   margin: 14px 0 0; padding: 10px 12px; border-radius: var(--radius-sm);
@@ -578,18 +569,14 @@ async function load(): Promise<void> {
 .bh-t.extra { margin-top: 22px; }
 .required { margin-left: 8px; font-weight: 400; }
 
-/* 宠物卡的同名样式已随 PetPicker 走；时段名 .pd 仍要这条基础样式 */
 .pd { font-size: var(--font-label); color: var(--color-muted); white-space: normal; overflow-wrap: anywhere; }
 
 .days { margin-top: 4px; }
-/* 日期条外壳与选中态走公共 .pc-date-strip / .pc-date-option；
-   这里只留本页的滚动容器偏移与「整天无号」态。 */
 .date-strip { position: relative; overflow-x: auto; padding: 4px 3px 10px; margin: -4px -3px 4px; }
 .date-option {
   flex: 0 0 78px; min-height: 80px; justify-content: center;
   padding: 8px 6px;
 }
-/* 整天无号：弱化成虚线，和可约日期拉开，但保留点开查看的能力 */
 .date-option.empty:not(.on) { background: var(--color-surface-soft); border-style: dashed; }
 .date-option.empty:not(.on) .dt, .date-option.empty:not(.on) .date-state { color: var(--color-muted-soft); }
 .day-switch-enter-active, .day-switch-leave-active { transition: opacity .12s var(--ease), transform .12s var(--ease); }
@@ -598,7 +585,6 @@ async function load(): Promise<void> {
   display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
   scroll-snap-type: x mandatory;
 }
-/* 三个时段在手机宽度内铺满；更长的时段表才横向滚动 */
 .slot {
   flex: 1 1 0; min-width: 96px; min-height: 76px; scroll-snap-align: start;
   border: 1px solid var(--color-hairline); background: var(--color-canvas);
@@ -620,9 +606,6 @@ async function load(): Promise<void> {
 
 .block-fail p { margin: 0 0 12px; }
 
-/* sticky CTA 条坐在 tab bar 之上，不是屏幕底部。
-   位置、宽度上限与白底投影走公共 .pc-cta-bar；这里留高度与内部排布。
-   min-height 不用 height：内容换行时条要跟着长，ResizeObserver 再把实测值写回 --cta-bar-height。 */
 .cta-bar {
   min-height: 84px;
   display: flex; align-items: center; gap: 12px; padding: 12px 16px;
@@ -635,7 +618,6 @@ async function load(): Promise<void> {
 .cta-bar .go { flex: none; margin-left: 0; min-width: 128px; }
 @media (max-width: 359px) {
   .cta-bar .go { min-width: 112px; }
-  /* 320px 放不下三个时段，横滚会把第三块切成半截；改成两列换行更好读 */
   .row { flex-wrap: wrap; overflow-x: visible; }
   .slot { flex: 1 1 calc(50% - 4px); min-width: 0; }
 }

@@ -37,7 +37,6 @@ const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<ConsultFilterState>({ pageNum: 1, pageSize: 20, status: null, moderateStatus: null })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点击查询的表单草稿生效
 let applied: ConsultFilterState = { ...q }
 
 const open = ref(false)
@@ -91,7 +90,6 @@ async function openRoom(row: ConsultSessionVo): Promise<void> {
     if (sess.value?.id !== row.id) return
     msgTotal.value = page.total
     msgHasMore.value = page.records.length < page.total
-    // 原因: 后端按 id 倒序返回消息，需反转为时间正序展示
     msgs.value = prependConsultRecords([], normalizeMessages(page.records))
   } catch {
     if (sess.value?.id === row.id) msgFailed.value = true
@@ -315,13 +313,11 @@ onMounted(() => { void load() })
   display: inline-block; max-width: 92%; padding: 8px 10px; border-radius: 8px;
   background: var(--color-surface-soft); font-size: 13px; line-height: 1.5; word-break: break-word; white-space: pre-wrap;
 }
-/* 医生气泡是"另一个人说的话"，用一档冷面区分，不能借用主题遮罩（那是 42% 黑） */
 .msg.doctor .bubble { background: var(--color-surface-cool); }
 .msg.system .bubble { background: transparent; color: var(--color-muted); }
 .msg.system .meta { justify-content: center; }
 .msg.doctor { text-align: right; }
 .msg.doctor .meta { justify-content: flex-end; }
-/* 审计视图里被屏蔽的消息仍然可见，但用灰底 + 删除线标明已屏蔽 */
 .msg.hidden .bubble { background: var(--color-surface-strong); color: var(--color-muted); text-decoration: line-through; }
 .hidden-tag { font-size: 12px; color: var(--color-danger-text); }
 .pic-btn { display: block; padding: 0; border: 0; background: none; border-radius: 6px; cursor: zoom-in; }

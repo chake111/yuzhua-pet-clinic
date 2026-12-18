@@ -17,12 +17,6 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 令牌撤销规则：改密递增 token_version 后，旧令牌必须在 {@link AccountGuard} 这一处被拦下。
- *
- * <p>REST 拦截器、WebSocket 握手、入站帧、出站帧四条路径都调用同一个方法，
- * 所以这里覆盖到的语义就是四条路径共同的行为，不需要各自再测一遍。
- */
 class AccountGuardTest {
 
     @SuppressWarnings("unchecked")
@@ -90,19 +84,16 @@ class AccountGuardTest {
 
     @Test
     void rejectTokenAfterPasswordChangeBumpedVersion() {
-        // 改密把库中版本推到 2，令牌里仍是签发时的 1
         assertFalse(guard(dbUser(EnableStatus.ENABLED, 2), null).active(client(1)));
     }
 
     @Test
     void rejectTokenWithoutVersionClaim() {
-        // 升级前签发、没有 ver 声明的旧令牌：无法证明未被撤销，一律拒绝
         assertFalse(guard(dbUser(EnableStatus.ENABLED, 1), null).active(client(null)));
     }
 
     @Test
     void rejectWhenDatabaseVersionIsMissing() {
-        // 迁移未执行或列被清空时不能退化成"放行"
         assertFalse(guard(dbUser(EnableStatus.ENABLED, null), null).active(client(1)));
     }
 

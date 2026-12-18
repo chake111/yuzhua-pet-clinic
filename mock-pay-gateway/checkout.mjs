@@ -1,4 +1,3 @@
-// 页面只使用网关已核实的账本字段，预约信息由医院端登录后读取。
 const date = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
@@ -17,7 +16,6 @@ export function checkoutPage(row, state, nonce) {
   const [heading, timeLabel] = states[state]
   const time = date.format(new Date(row.paidAt || row.expiresAt))
   const [yuan, cents] = row.amount.split('.')
-  // 只用支付单号定位原单，回跳地址始终指向同站预约页。
   const back = '/me/orders#' + (success ? 'receipt-' : 'order-') + row.payNo
   const mark = success
     ? '<svg class="check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="m13 24 7 7 15-15"/></svg>'

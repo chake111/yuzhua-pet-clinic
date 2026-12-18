@@ -1,4 +1,3 @@
-# Local capacity experiment. CPU ceilings sum to two cores.
 services:
   db:
     cpus: 0.55

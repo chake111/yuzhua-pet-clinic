@@ -1,6 +1,5 @@
 const FORBIDDEN = /[\\/]node_modules[\\/](?:element-plus|@element-plus[\\/]icons-vue|echarts)[\\/]/
 
-/** @param {import('vite').Rollup.OutputBundle} bundle */
 export function assertNoForbiddenEntryModules(bundle) {
   const pending = Object.values(bundle).filter((output) => output.type === 'chunk' && output.isEntry)
   const visited = new Set()

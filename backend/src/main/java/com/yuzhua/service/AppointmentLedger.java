@@ -69,7 +69,6 @@ public class AppointmentLedger {
     }
 
     public boolean contactRecorded(Appointment a) {
-        // 只接受最近一次停诊之后的联系记录，同秒内按日志主键排序。
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT COALESCE((
                     SELECT action_name='CLINIC_CONTACT' FROM appointment_action_log
@@ -86,7 +85,6 @@ public class AppointmentLedger {
                 Boolean.class, ClinicContext.workspaceId(), a.getId()));
     }
 
-    // 有效预约仅跟踪入账流水。关单后的多笔迟到款优先显示仍需核实的退款。
     void refreshRefund(Long id) {
         jdbc.update("""
                 UPDATE appointment a SET refund_status=(

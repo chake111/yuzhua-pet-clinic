@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$1"
-# 与 deploy-release.sh 共用已有锁，切换期间返回 UNKNOWN。
 exec 9<.release-snapshots/.lock
 flock -sn 9
 test ! -e .release-snapshots/pending

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * 构建后静态资产处理脚本（纯 Node，零外部依赖）：
- *   1. 默认模式：读取 dist/.vite/manifest.json，从 index.html 入口递归提取静态
- *      file / css / imports（严格排除 dynamicImports），写入 dist/demo-preload.json；
- *      再为 dist/ 下所有可压缩文本文件（>= 256 B 且 gzip 体积严格更小）生成同名 .gz。
- *   2. --gzip-only <dir> 模式：跳过 manifest 解析，仅对指定目录预生成 .gz 文件
- *      （供 deploy/web/Dockerfile 预压缩 /demo/ 静态落地页使用）。
- */
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
@@ -17,13 +9,6 @@ export const DEFAULT_DIST_DIR = fileURLToPath(new URL('../dist', import.meta.url
 export const MIN_GZIP_BYTES = 256
 export const GZIP_EXTENSIONS = new Set(['.js', '.css', '.html', '.svg', '.json'])
 
-/**
- * 从 Vite manifest 收集 index.html 入口的最小静态资产 URL 列表。
- * 仅遍历入口自身的 file / css 与静态 imports，绝不跟随 dynamicImports。
- *
- * @param {Record<string, { file?: string, css?: string[], imports?: string[], isEntry?: boolean }>} manifest
- * @returns {string[]}
- */
 export function collectEntryAssets(manifest) {
   if (!manifest || typeof manifest !== 'object') {
     throw new Error('无效的 Vite manifest 内容')
@@ -63,8 +48,6 @@ export function collectEntryAssets(manifest) {
   }
 
   visit(entryKey)
-  // 静态图片/图标资产（如登录页吉祥物 tuantuan.webp、品牌 logo.svg）排在阻塞型 JS/CSS 之后预热，
-  // 确保用户在 /demo 停留几秒即跳转时优先命中入口 JS/CSS 缓存。
   for (const key of visited) {
     const node = manifest[key]
     if (Array.isArray(node?.assets)) {
@@ -74,12 +57,6 @@ export function collectEntryAssets(manifest) {
   return assets
 }
 
-/**
- * 根据 dist/.vite/manifest.json 生成 dist/demo-preload.json。
- *
- * @param {string} distDir
- * @returns {{ manifestPath: string, outputPath: string, assets: string[] }}
- */
 export function writeDemoPreloadManifest(distDir) {
   const manifestPath = join(distDir, '.vite', 'manifest.json')
   if (!existsSync(manifestPath)) {
@@ -96,13 +73,6 @@ export function writeDemoPreloadManifest(distDir) {
   return { manifestPath, outputPath, assets }
 }
 
-/**
- * 递归为目录内所有符合条件的文本资产预生成 level 9 的同名 .gz 文件。
- *
- * @param {string} targetDir
- * @param {{ minBytes?: number }} [options]
- * @returns {{ scanned: number, written: number, skipped: number }}
- */
 export function gzipDirectory(targetDir, options = {}) {
   const minBytes = options.minBytes ?? MIN_GZIP_BYTES
   if (!existsSync(targetDir) || !statSync(targetDir).isDirectory()) {

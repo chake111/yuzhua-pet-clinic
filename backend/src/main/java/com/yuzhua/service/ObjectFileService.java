@@ -59,7 +59,6 @@ public class ObjectFileService implements FileBinder {
         byte[] content = store.read(temporary(file.workspace(), file.id()), req.etag(), file.size());
         if (!SeaweedStore.sha256(content).equals(file.sha())) throw new BizException("图片校验和不匹配");
         FileStorageService.requireImageHeader(content, file.mime().substring("image/".length()));
-        // 原因: 将已核验的字节写到独立对象，浏览器重放 PUT 后也无法替换已确认的内容。
         String etag = store.write(protectedKey(file.workspace(), file.id()), file.mime(), content);
         db.update("""
                 UPDATE file_object SET source_etag=?,protected_etag=?,state='VERIFIED',verified_at=NOW(3)

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Sourced under the production lock. The old project and all its volumes stay intact.
 old_mysql() {
     docker exec -i "$1" sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -h127.0.0.1 -uroot -BN yuzhua'
 }

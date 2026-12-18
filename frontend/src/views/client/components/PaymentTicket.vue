@@ -30,7 +30,6 @@ const primary = ref<ButtonInstance>()
 let timer: ReturnType<typeof setInterval> | undefined
 
 const attempt = ref<Schema<'PaymentVo'> | null>(null)
-// 原因: 兼容未返回渠道字段的旧版预约响应。
 const channel = computed(() => current.value?.paymentChannel ?? 'MOCK')
 const openingCheckout = computed(() => current.value?.paymentEnabled && channel.value === 'MOCK')
 const paymentLabel = computed(() => {
@@ -132,7 +131,6 @@ async function startCheckout(orderId: number): Promise<void> {
       error.value = '收银台暂不可用，请稍后重试。'
       return
     }
-    // 原因: 浏览器返回时打开已创建的预约，避免再次提交挂号。
     if (router.currentRoute.value.name === 'book') await router.replace('/order/' + orderId)
     window.location.assign(url)
     return
@@ -156,7 +154,6 @@ async function pay(): Promise<void> {
     await payAppointment(orderId, { silent: true })
     success.value = true
   } catch (cause: unknown) {
-    // 原因: 支付请求响应丢失时后端可能已入账，提供重试前先回查订单真实支付状态
     try {
       current.value = await appointmentDetail(orderId, { silent: true })
       success.value = current.value?.payStatus === 1

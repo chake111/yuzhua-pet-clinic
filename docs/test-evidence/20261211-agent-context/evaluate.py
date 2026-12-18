@@ -25,7 +25,6 @@ def judge(key):
     subprocess.run(['git','add','-A','--','frontend/src','frontend/tests'],cwd=root,check=True)
     patch=subprocess.check_output(['git','diff','--cached','--no-ext-diff','--no-color','--no-renames','-U3'],cwd=root).decode('utf8')
     patch=re.sub(r'^index [0-9a-f]+\.\.[0-9a-f]+(?: \d+)?\n','',patch,flags=re.M)
-    # TypeScript's actual emitter runs in a read-only build container. The judge receives its JS output.
     build="const ts=require('/project/frontend/node_modules/typescript');const fs=require('fs');const file='/project/frontend/src/utils/clinicTime.ts';const o={target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,strict:true,skipLibCheck:true,outDir:'/tmp/out',types:[]};const prog=ts.createProgram([file],o);const errors=ts.getPreEmitDiagnostics(prog);if(errors.length){console.log(errors.map(x=>ts.flattenDiagnosticMessageText(x.messageText,' ')).join('\\n'));process.exit(1)}prog.emit();process.stdout.write(fs.readFileSync('/tmp/out/clinicTime.js','utf8'))"
     status,js=docker(root,['-e',build])
     bits=[min(a,b) for a,b in zip(probe(root,'UTC'),probe(root,'America/Los_Angeles'),strict=True)]

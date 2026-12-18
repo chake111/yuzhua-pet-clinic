@@ -1,37 +1,6 @@
--- =====================================================================
---  tools/screenshots.prepare.sql
---  截图演示状态准备（幂等，可重复执行）
---
---  前置：
---    1) 先导入 sql/01_schema.sql
---    2) 再导入 sql/02_data.sql
---    3) 最后执行本文件
---
---  用法：
---    mysql -h127.0.0.1 -P3307 -uroot yuzhua < tools/screenshots.prepare.sql
---
---  安全警告：
---    本文件含 `USE yuzhua`，只允许在 127.0.0.1:3307 的临时实例执行。
---    若在 3306 业务实例执行，会切到业务库并插入演示订单/排班，禁止。
---    执行前先确认端口是 3307；不确定就不要跑。
---
---  对应截图：
---    13-client-pay                 张三 · 布丁 · 陈明远 待支付到院单
---    31-doctor-workbench           刘恋今日已接诊门诊 + 已保存病历
---    41-admin-schedule-stopped-slot 林若初未来排班被 2 条预约引用后停诊
---    42-admin-schedule-adjust-frozen 同上，调整弹窗显示归属冻结
---
---  其余截图依赖 02_data.sql 的历史订单、问诊会话与档案数据。
---  本文件不包含账号、密码或密钥，只补充上述演示状态。
--- =====================================================================
-
 USE `yuzhua`;
 SET NAMES utf8mb4;
 
--- ---------------------------------------------------------------------
--- 1. 13-client-pay：张三（user 1） / 布丁（pet 1） / 陈明远（doctor 1）
---    取明天及以后最早的可用号源，保证订单日期始终在未来。
--- ---------------------------------------------------------------------
 SET @pay_sid = (
   SELECT s.id
   FROM `doctor_schedule` s
@@ -81,10 +50,6 @@ ON DUPLICATE KEY UPDATE
   `create_time` = NOW(),
   `deleted` = 0;
 
--- ---------------------------------------------------------------------
--- 2. 31-doctor-workbench：刘恋（doctor 11）今日上午已接诊 + 已保存病历
---    种子未给今天排班时补一条，保证医生端“今日预约”能看到该单。
--- ---------------------------------------------------------------------
 INSERT INTO `doctor_schedule`
 (`doctor_id`, `work_date`, `period`, `start_time`, `end_time`, `total_num`, `remain_num`, `status`)
 SELECT 11, CURDATE(), 1, '08:30:00', '12:00:00', 20, 20, 1
@@ -174,10 +139,6 @@ ON DUPLICATE KEY UPDATE
   `create_time` = NOW(),
   `deleted` = 0;
 
--- ---------------------------------------------------------------------
--- 3. 41/42：林若初（doctor 2）未来排班被 2 条预约引用后停诊
---    优先复用已有的 SHOT-STOP-41A 排班；若它已过期，再选未来 0 引用的排班。
--- ---------------------------------------------------------------------
 SET @stop_sid = (
   SELECT a.schedule_id
   FROM `appointment` a
@@ -198,7 +159,6 @@ SET @stop_sid = IFNULL(@stop_sid, (
   LIMIT 1
 ));
 
--- 林若初没有可用排班时，退回到任意未来且未被引用的排班，避免脚本空跑。
 SET @stop_sid = IFNULL(@stop_sid, (
   SELECT s.id
   FROM `doctor_schedule` s
@@ -298,10 +258,6 @@ SET s.status = 0,
     ))
 WHERE s.id = @stop_sid;
 
--- ---------------------------------------------------------------------
--- 4. 人工核对输出（幂等执行后应保持：1 个待支付单、1 个工作台单、
---    1 份病历、2 个停诊引用单、停诊排班引用数 2）
--- ---------------------------------------------------------------------
 SELECT '13 pending' AS state, `order_no`, `status`, `pay_status`, `appointment_date`
 FROM `appointment` WHERE `order_no` = 'SHOT-PENDING-13';
 SELECT '31 workbench' AS state, `order_no`, `status`, `pay_status`, `appointment_date`

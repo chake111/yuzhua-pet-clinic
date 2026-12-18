@@ -46,7 +46,6 @@ export async function readPR(read, pause = delay) {
       return await read()
     } catch (error) {
       const transient = /\b(?:EOF|ETIMEDOUT|ECONNRESET|EAI_AGAIN|connection reset|i\/o timeout|HTTP 50[234])\b/i
-      // execFile 超时时会终止 gh，此时 stderr 可能为空。
       const timedOut = error.killed && error.signal === 'SIGTERM' && error.code === null
       if (attempt >= 2 || !(timedOut || transient.test(error.stderr ?? ''))) throw error
       console.warn('GitHub 查询中断，正在重试 ' + (attempt + 1) + '/2')
@@ -162,7 +161,7 @@ async function deploy(opts) {
     try {
       result.migrations = sqlChanges(current.value.commit, opts.sha)
       result.status = result.migrations.direction === 'forward' && !result.migrations.changes.length ? 'VERIFIED' : 'MANUAL_REVIEW'
-    } catch { /* 缺少本地 Git 对象时保留 UNKNOWN */ }
+    } catch {   }
   }
   print(result)
   if (result.status !== 'VERIFIED') process.exitCode = 1

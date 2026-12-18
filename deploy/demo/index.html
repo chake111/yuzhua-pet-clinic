@@ -462,7 +462,6 @@
   </footer>
   <script>
     (function () {
-      // 截图路径只从脚本内固定映射取值，不经 DOM 文本拼 URL，避免 DOM 数据进入 img.src
       var shotSources = function (key) {
         switch (key) {
           case 'client-home':
@@ -563,7 +562,6 @@
                 if (/\.(?:js|css)$/i.test(url)) blocking.push(url);
                 else media.push(url);
               });
-              // 第一阶段独占带宽预热阻塞型入口 JS/CSS，完成后再预热登录页图片与第二屏截图
               return runQueue(blocking, 2).then(function () {
                 hydrateAllShots();
                 return runQueue(media, 1);

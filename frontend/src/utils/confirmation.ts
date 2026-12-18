@@ -1,4 +1,3 @@
-// 原因: 明确取消与关闭弹窗分开处理，只有明确放弃才能删除草稿。
 export const confirmation = {
   async ask(message: string, title: string, confirmButtonText = '确定', cancelButtonText = '取消') {
     const { ElMessageBox } = await import('./messageBox.ts')

@@ -39,7 +39,6 @@ const loader = createViewLoader(true)
 const phase = computed(() => resolveViewPhase({ loading: loader.loading.value, loadedOnce: loader.loadedOnce.value, failed: loader.failed.value, hasData: rows.value.length > 0 }))
 const q = reactive<NoticeFilterState>({ pageNum: 1, pageSize: 20, type: null, status: null, keyword: '' })
 const filters = useRouteQuerySync(q)
-// 原因: 翻页与操作刷新沿用已提交筛选快照，避免未点查询的草稿生效
 let applied: NoticeFilterState = { ...q }
 
 const open = ref(false)
@@ -150,7 +149,6 @@ async function toggleTop(row: NoticeVo): Promise<void> {
 
 async function changeTop(row: NoticeVo): Promise<void> {
   if (row.id == null) return
-  // 原因: 更新接口为全量覆盖而列表行不含正文，置顶前须拉取完整详情防清空正文
   const full = await noticeDetail(row.id)
   await updateNotice(row.id, {
     title: (full.title ?? '').trim(),

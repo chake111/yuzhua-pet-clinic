@@ -28,7 +28,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(consultHandler, "/ws/consult")
                 .addInterceptors(handshakeInterceptor)
-                // 原因: 仅放行同源与显式配置的跨域白名单，鉴权由建连后首帧 AUTH 完成
                 .setAllowedOrigins(props.getSecurity().getAllowedOrigins().toArray(String[]::new));
     }
 

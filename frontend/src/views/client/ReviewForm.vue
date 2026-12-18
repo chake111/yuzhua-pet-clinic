@@ -71,7 +71,6 @@ async function submit(): Promise<void> {
     ElMessage.success('评价已提交')
     void router.replace(`/order/${orderId}`)
   } catch {
-    // 原因: 请求层已提示失败原因，此处保留评价内容与评分供重试
   } finally {
     busy.value = false
   }

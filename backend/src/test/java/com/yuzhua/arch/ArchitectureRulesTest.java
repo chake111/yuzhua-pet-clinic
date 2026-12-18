@@ -326,7 +326,6 @@ class ArchitectureRulesTest {
                     if (!receiver.isAssignableTo(IService.class)) {
                         continue;
                     }
-                    // 原因: Service 自身（含内部类）调用父类模板方法属于正常用法，仅拦截跨类直调
                     if (!caller.isAnnotatedWith(RestController.class)
                             && !caller.getPackageName().startsWith("com.yuzhua.controller")
                             && isSameOrEnclosedBy(caller, receiver)) {

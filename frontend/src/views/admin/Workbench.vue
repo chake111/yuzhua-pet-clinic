@@ -57,7 +57,6 @@ const blank = (): WorkbenchFormState => ({
   treatment: '', advice: '', nextVisitDate: '', images: ''
 })
 const form = reactive<WorkbenchFormState>(blank())
-// 原因: 固定字段顺序并将清空后的 null 与空串归一，保证脏状态比对稳定
 const snapshot = (record: Partial<MedicalRecordVo> | WorkbenchFormState = form): string =>
   JSON.stringify(Object.fromEntries(FORM_KEYS.map((key) => [key, record[key] || ''])))
 const baseline = ref(snapshot())
@@ -73,7 +72,6 @@ const saveState = computed(() => {
 })
 
 const imgs = computed(() => (order.value?.images || '').split(',').filter(Boolean))
-// 原因: 后端白名单仅允许已接诊(1)与已完成(2)写病历，按钮显隐与该状态对齐
 const canRecord = computed(() => order.value?.status === 1 || order.value?.status === 2)
 const waiting = computed(() => order.value?.status === 0 && order.value?.payStatus === 1 && !order.value.handoverPending)
 const canAccept = computed(() => waiting.value && !!order.value?.checkedInAt)
@@ -112,7 +110,6 @@ async function doAccept(): Promise<void> {
     await draft.start()
     ElMessage.success('已开始接诊')
   } catch {
-    // 原因: 请求层已提示失败原因，保留当前表单内容以便重试
   } finally {
     action.value = ''
   }
@@ -127,7 +124,6 @@ async function persistRecord(): Promise<boolean> {
   const parsed = JSON.parse(submitted) as WorkbenchFormState
   const payload: MedicalRecordForm = { ...parsed, nextVisitDate: parsed.nextVisitDate || null }
   const record = await saveRecord(id.value, payload)
-  // 原因: 基线仅确认本次提交的内容，异步上传等请求期间的新增修改仍保留为脏状态
   baseline.value = snapshot(record)
   if (snapshot() === submitted) Object.assign(form, JSON.parse(baseline.value) as WorkbenchFormState)
   draft.saved(baseline.value)
@@ -143,7 +139,6 @@ async function save(): Promise<void> {
   try {
     if (await persistRecord()) ElMessage.success(dirty.value ? '病历已保存，还有新的修改待保存' : '病历已保存')
   } catch {
-    // 原因: 保存失败时不修改基线也不清空输入，保留未落库修改供重试
   } finally {
     action.value = ''
   }
@@ -163,13 +158,11 @@ async function doFinish(mode: 'save' | 'discard' | 'finish'): Promise<void> {
     }
     await finish(id.value)
     order.value.status = 2
-    // 原因: 仅在明确放弃且请求等待期间无新改动时才回退至已存基线
     if (mode === 'discard' && snapshot() === discarded) Object.assign(form, JSON.parse(baseline.value) as WorkbenchFormState)
     if (!dirty.value) draft.saved()
     finishOpen.value = false
     ElMessage.success(dirty.value ? '就诊已结束，当前修改仍未保存' : '本次就诊已完成')
   } catch {
-    // 原因: 保存或结束失败时保留输入与弹窗，允许继续编辑或重试
   } finally {
     action.value = ''
   }
@@ -497,7 +490,6 @@ onBeforeUnmount(() => {
 .rec-ops :deep(.el-button + .el-button), .finish-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .rec-ops .el-button { min-height: 40px; transition: background-color .18s var(--ease), transform .15s var(--ease); }
 .rec-ops .el-button:active:not(:disabled) { transform: scale(.98); }
-/* 同上：后台自己绑实心主按钮，只引用全局动作色令牌，不写死色阶。 */
 .record-sheet :deep(.el-button--primary) { --el-button-bg-color: var(--color-action); --el-button-border-color: var(--color-action); --el-button-hover-bg-color: var(--color-action-hover); --el-button-hover-border-color: var(--color-action-hover); --el-button-active-bg-color: var(--color-action-active); --el-button-active-border-color: var(--color-action-active); }
 .finish-actions { justify-content: flex-end; }
 .finish-tip { margin: 0; line-height: 1.8; }

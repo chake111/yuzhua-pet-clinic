@@ -47,7 +47,7 @@ async function verifyRole(browser, role) {
       if (decision === 'simulate') {
         policy.review = false
         let body
-        try { body = request.postDataJSON() } catch { /* 按意外写入拦截 */ }
+        try { body = request.postDataJSON() } catch {   }
         if (body?.rating === 4 && !body.content) {
           simulated++
           return route.fulfill({ json: { code: 200, data: null } })

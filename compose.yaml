@@ -25,7 +25,6 @@ services:
       - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./sql/02_data.sql:/docker-entrypoint-initdb.d/02_data.sql:ro
     healthcheck:
-      # 不只看 TCP 活着，还要确认初始化脚本真的建出了业务表
       test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u petapp -N -e "SELECT 1 FROM yuzhua.doctor LIMIT 1"']
       interval: 10s
       timeout: 5s
@@ -119,8 +118,6 @@ services:
 
 volumes:
   mysql_data:
-    # 存量 compose 部署升级时设为旧项目卷名 pet-clinic_mysql_data，先把旧数据挂回来再跑库迁移；
-    # 新装保持默认 yuzhua_mysql_data。Docker 不支持重命名卷，详见 docs/部署步骤.md。
     name: ${YUZHUA_MYSQL_VOLUME:-yuzhua_mysql_data}
   uploads_data:
     name: ${YUZHUA_UPLOADS_VOLUME:-yuzhua_uploads_data}

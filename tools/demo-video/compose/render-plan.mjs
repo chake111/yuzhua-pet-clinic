@@ -1,13 +1,3 @@
-/**
- * 将 brand.ts + storyboard.json + timeline.json 编译为确定性的合成计划（renderPlan）。
- *
- * 关键不变量：
- * 1. 所有品牌文案仅从 frontend/src/brand.ts 注入，绝不硬编码。
- * 2. 所有原始秒数均以原始 WebM 第 0 帧为原点，由 gaps[] 唯一事实源计算裁切段与时间映射。
- * 3. 分屏镜头（split）依据 syncPairs[].leftMinusRightSec 锁死左右两路的时间轴与空档裁切，
- *    确保左右画面的实时交互与已读回执误差 ≤ 1 帧。
- * 4. 全片总时长硬上限 ≤ 60.0s（默认预算 ≤ 58.0s），每条字幕 ≤ 14 字。
- */
 import { BRAND } from '../../../frontend/src/brand.ts'
 
 export const MAX_TOTAL_DURATION_SEC = 60.0
@@ -18,9 +8,6 @@ export const DEFAULT_FPS = 30
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const round3 = (v) => Math.round(v * 1000) / 1000
 
-/**
- * 将字符串中的 {{brand.*}} 占位符替换为 frontend/src/brand.ts 的正式文案。
- */
 export function interpolateBrand(value) {
   if (typeof value === 'string') {
     return value.replace(/\{\{\s*brand\.([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
@@ -37,16 +24,10 @@ export function interpolateBrand(value) {
   return value
 }
 
-/**
- * 统计字幕可见字符数（去掉首尾空白；中英文及标点均按视觉字数计，避免超 14 字）。
- */
 export function countSubtitleChars(text) {
   return [...String(text || '').trim()].length
 }
 
-/**
- * 校验 storyboard.json 基础结构、预算与品牌规矩一合规性。
- */
 export function validateStoryboard(rawStoryboard) {
   const errors = []
   const warnings = []
@@ -56,7 +37,6 @@ export function validateStoryboard(rawStoryboard) {
     return { ok: false, errors, warnings, totalBudgetSec: 0 }
   }
 
-  // 规矩一：检查原始 JSON 文本中是否硬编码了品牌名（允许使用 {{brand.name}}）
   const rawText = JSON.stringify(rawStoryboard)
   if (rawText.includes(BRAND.name)) {
     errors.push(`storyboard.json 含硬编码品牌名（应使用 {{brand.name}} 占位符从 frontend/src/brand.ts 注入）`)
@@ -115,22 +95,17 @@ export function validateStoryboard(rawStoryboard) {
   }
 }
 
-/**
- * 合并并规整一段区间内的待裁空档（保留 recommendedKeepSec，避免跳剪突兀）。
- * 输入与输出均为同一原始视频时间轴秒数。
- */
 export function computeKeptSegments(trimStart, trimEnd, rawGaps) {
   const start = Math.max(0, Number(trimStart) || 0)
   const end = Math.max(start + 0.05, Number(trimEnd) || start + 0.05)
 
-  // 计算真正需要切掉的内部区间
   const cuts = []
   for (const g of rawGaps || []) {
     const gs = clamp(Number(g.startSec), start, end)
     const ge = clamp(Number(g.endSec), start, end)
     const keep = Math.max(0, Number(g.recommendedKeepSec ?? 0.35))
     const gapLen = ge - gs
-    if (gapLen <= keep + 0.12) continue // 空档已经够短，保留自然停顿
+    if (gapLen <= keep + 0.12) continue
     const cutStart = gs + keep * 0.5
     const cutEnd = ge - keep * 0.5
     if (cutEnd - cutStart > 0.08) {
@@ -185,10 +160,6 @@ export function computeKeptSegments(trimStart, trimEnd, rawGaps) {
   }
 }
 
-/**
- * 将原始 WebM 时间戳映射到经 gaps 裁切后的 MP4 秒数。
- * 若时间戳落在被切掉的空档内，吸附到对应切点。
- */
 export function mapRawTimeToProcessed(rawSec, segments) {
   if (!segments?.length) return 0
   if (rawSec <= segments[0].rawStartSec) return 0
@@ -205,9 +176,6 @@ export function mapRawTimeToProcessed(rawSec, segments) {
   return segments[segments.length - 1].outEndSec
 }
 
-/**
- * 归一化镜头角色到常驻左侧进度轨的 3 个阶段：owner / doctor / admin（支持 split 双亮，ending 隐藏）。
- */
 function resolveRailStages(shotSpec, layout) {
   if (layout === 'ending') return []
   const explicit = shotSpec.activeStages || shotSpec.railStages || shotSpec.railStage || shotSpec.progressStage
@@ -243,11 +211,6 @@ function resolveLayout(shotSpec, timelineShot) {
   return 'phone'
 }
 
-/**
- * 从 syncPairs 中查找给定 shotId 的双路同步关系。
- * 统一口径（#9/#10）：leftMinusRightSec = leftAnchorSec - rightAnchorSec
- * 即 rightSec = leftSec - leftMinusRightSec。
- */
 function findSyncPair(timeline, shotId, leftClipId, rightClipId) {
   const pairs = timeline.syncPairs || []
   for (const p of pairs) {
@@ -268,9 +231,6 @@ function findSyncPair(timeline, shotId, leftClipId, rightClipId) {
   return null
 }
 
-/**
- * 构建完整 renderPlan。
- */
 export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
   const validation = validateStoryboard(rawStoryboard)
   if (!validation.ok) {
@@ -298,7 +258,6 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
     const budgetSec = Number(spec.durationSec ?? spec.budgetSec ?? spec.duration ?? 6)
     const clipRefs = tlShot?.clipRefs || []
 
-    // 针对 split 镜头与单路镜头分别构建 FFmpeg 裁切任务与事件映射
     const prepClips = []
     let primaryProcessedDur = 0
     let primaryRate = 1.0
@@ -315,7 +274,6 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
       const syncPair = findSyncPair(timeline, shotId, leftRef.clipId, rightRef.clipId)
       let leftMinusRightSec = syncPair?.leftMinusRightSec
       if (!Number.isFinite(leftMinusRightSec)) {
-        // 兜底：若 syncPairs 未显式声明，优先用双路录制起始墙钟差推算
         if (Number.isFinite(leftMeta.recordedStartEpochMs) && Number.isFinite(rightMeta.recordedStartEpochMs)) {
           leftMinusRightSec = round3((rightMeta.recordedStartEpochMs - leftMeta.recordedStartEpochMs) / 1000)
         } else {
@@ -323,7 +281,6 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
         }
       }
 
-      // 将两路的时间窗口交集映射到左路轴，保证两路等长、零漂移
       const lMin = Math.max(leftMeta.usableStartSec ?? 0, leftRef.trimStartSec ?? 0)
       const lMax = Math.min(leftMeta.durationSec, leftRef.trimEndSec ?? leftMeta.durationSec)
       const rAsLMin = Math.max(rightMeta.usableStartSec ?? 0, rightRef.trimStartSec ?? 0) + leftMinusRightSec
@@ -332,7 +289,6 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
       const commonLStart = round3(Math.max(lMin, rAsLMin))
       const commonLEnd = round3(Math.max(commonLStart + 0.5, Math.min(lMax, rAsLMax)))
 
-      // 收集两路属于该镜头的 gaps，全部折算到左路坐标轴
       const shotGapsOnLeft = []
       for (const g of allGaps) {
         if (g.shotId && g.shotId !== shotId) continue
@@ -417,11 +373,9 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
       })
     }
 
-    // 计算最终镜头时长与有效倍速（保证总时长贴合预算且绝不拖沓）
     let effectiveRate = primaryRate
     let sceneDurationSec = budgetSec
     if (layout === 'ending') {
-      // 片尾：前段展示实录 /demo 落地页 + 红章闪，后段保持 ≥2.6s 大字 CTA（满足 line_unread ≥2s）
       sceneDurationSec = Math.max(4.6, budgetSec)
       const landingSlot = round3(Math.min(2.4, sceneDurationSec * 0.44))
       if (primaryProcessedDur > 0 && primaryProcessedDur / effectiveRate > landingSlot) {
@@ -430,18 +384,15 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
     } else if (primaryProcessedDur > 0) {
       const naturalDur = primaryProcessedDur / effectiveRate
       if (naturalDur > budgetSec) {
-        // 轻微加速贴合镜头预算，最高不超过 2.2x 保持可读
         effectiveRate = round3(clamp(primaryProcessedDur / budgetSec, 1.0, 2.2))
         sceneDurationSec = round3(Math.max(budgetSec, primaryProcessedDur / effectiveRate))
       } else if (naturalDur < budgetSec - 0.8) {
-        // 避免末尾超过 0.8s 静止死等（防 dead_stretch）
         sceneDurationSec = round3(Math.max(2.6, naturalDur + 0.45))
       } else {
         sceneDurationSec = round3(budgetSec)
       }
     }
 
-    // 将属于该镜头的原始事件映射到场景本地时间（sceneSec）
     const mappedEvents = []
     for (const ev of allEvents) {
       if (ev.shotId && ev.shotId !== shotId) continue
@@ -519,7 +470,6 @@ export function buildRenderPlan({ storyboard: rawStoryboard, timeline }) {
           )
         : null
 
-    // 解析单句或多段字幕（如 S03 支持 subtitles: [{ atRatio, text }, ...]）
     let captionSegments = []
     if (Array.isArray(spec.subtitles) && spec.subtitles.length > 0) {
       const sorted = spec.subtitles

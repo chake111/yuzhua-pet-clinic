@@ -15,7 +15,6 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** 只缓存对外的科室目录。下单、授权和号源始终使用业务查询。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -1,9 +1,3 @@
-/**
- * FFmpeg 预处理模块：
- * - 将 Playwright 录制的 VP8 变帧率 WebM 转码为定帧率 30fps、GOP=30（每秒 1 关键帧）的 H.264 MP4；
- * - 按 renderPlan 中由 gaps[] 算出的 segments[] 无缝拼接，彻底消除长等待空档与 seek 卡顿；
- * - 全程 -an（剥离音频流，确保成片纯静音）。
- */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -40,9 +34,6 @@ export function probeVideo(filePath) {
   }
 }
 
-/**
- * 预处理单个镜头片段：按 segments[] 切段并拼接为 CFR 30fps H.264 MP4。
- */
 export function preprocessClip({ inputPath, outputPath, segments, fps = 30 }) {
   if (!existsSync(inputPath)) {
     throw new Error(`找不到原始录屏文件: ${inputPath}`)
@@ -92,9 +83,6 @@ export function preprocessClip({ inputPath, outputPath, segments, fps = 30 }) {
   return probeVideo(outputPath)
 }
 
-/**
- * 批量预处理 renderPlan 中的全部视频片段到 HyperFrames 工程目录。
- */
 export function preprocessAllClips({ renderPlan, dateOutputDir, hfProjectDir }) {
   const results = []
   for (const shot of renderPlan.shots) {

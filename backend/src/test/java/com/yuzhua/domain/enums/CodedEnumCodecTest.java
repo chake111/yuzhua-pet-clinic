@@ -37,9 +37,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 15 个 CodedEnum 领域枚举的 Jackson 3 编解码、Spring MVC 查询参数转换与非法码 400 映射测试。
- */
 class CodedEnumCodecTest {
 
     private static final List<Class<? extends CodedEnum<?>>> ALL_ENUMS = List.of(

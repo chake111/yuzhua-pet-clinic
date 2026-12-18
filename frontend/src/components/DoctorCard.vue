@@ -72,7 +72,6 @@ function open(): void {
 
 <style scoped>
 .doctor { cursor: pointer; display: flex; flex-direction: column; min-width: 0; transition: box-shadow .18s var(--ease); }
-/* hover 只在真有指针的设备上生效：触屏点一下会永久停在浮起态 */
 @media (hover: hover) and (pointer: fine) {
   .doctor:hover { box-shadow: var(--shadow-card); }
 }

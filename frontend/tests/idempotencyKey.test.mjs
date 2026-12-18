@@ -1,7 +1,3 @@
-// node tests/idempotencyKey.test.mjs
-//
-// 幂等键只用于服务端去重：有 crypto.randomUUID 时原样使用；
-// 老浏览器的兜底结果也必须落在后端要求的 [A-Za-z0-9._:-]{8,64} 内。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { newIdempotencyKey } from '../src/utils/idempotencyKey.ts'

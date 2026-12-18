@@ -24,7 +24,6 @@ function runNative(files, flags = [], env = process.env) {
   if (result.status !== 1) throw result.error ?? new Error(`node --test exited with ${result.signal ?? result.status}`)
   const { completed, testFailure, processError } = JSON.parse(result.stdout)
   if (processError) throw new Error(processError)
-  // 原因: 文件已有失败用例时，Node 可能省略随后异常退出的文件事件。
   const unfinished = files.find((file) => !completed.includes(resolve(file)))
   if (unfinished) throw new Error(`Missing node:test completion for ${unfinished}`)
   if (!testFailure) throw new Error('node --test exited without a failed or cancelled test')

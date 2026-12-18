@@ -57,7 +57,6 @@ const viewKey = computed(() => (Object.keys(route.params).length ? route.path : 
 
 async function poll() {
   try { await store.refreshUnread() } catch {
-    // 原因: 轮询失败保留上一次角标
   }
 }
 
@@ -89,7 +88,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-// 原因: localStorage 缓存可能滞后于资料修改，挂载后以服务端最新数据为准
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange)
   void store.refresh().catch(() => {})

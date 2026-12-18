@@ -57,14 +57,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * DoctorScheduleService 的时段边界、编辑契约护栏、引用冻结与号源下限、历史编辑不写 status、
- * 停诊医生维护与恢复限制、批量去重与天数钳位的单元测试。
- *
- * <p>两套替身并存：Mockito mock 断言写入参数与拒绝路径；内存替身（InMemoryService）
- * 断言 ±1 秒边界与状态写入次数。真实落库链路由 *IT 与 tools/schedule_status_check.mjs 覆盖，
- * 这里只保留复杂不变量，不做 VO 组装与空查询的逐字段断言。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class DoctorScheduleServiceTest {
@@ -80,7 +72,6 @@ class DoctorScheduleServiceTest {
 
     private DoctorScheduleService service;
 
-    // 内存替身共享状态（InMemoryService 是非静态内部类，捕获当前测试实例的字段）
     private DoctorSchedule current;
     private DoctorSchedule saved;
     private long refs;
@@ -115,7 +106,6 @@ class DoctorScheduleServiceTest {
         saveCalls = 0;
     }
 
-    // ---------------------------------------------------------------- 用户端选号
 
     @Test
     @SuppressWarnings("unchecked")
@@ -138,7 +128,6 @@ class DoctorScheduleServiceTest {
                 .contains(10L, EnableStatus.ENABLED, today, today.plusDays(29));
     }
 
-    // ---------------------------------------------------------------- 新建校验
 
     @Test
     void createValidatesDateAndTimeOrder() {
@@ -188,7 +177,6 @@ class DoctorScheduleServiceTest {
         verify(scheduleMapper, never()).insert(any(DoctorSchedule.class));
     }
 
-    // ---------------------------------------------------------------- 编辑：引用冻结 / 号源下限 / 归属
 
     @Test
     void updateRejectsMissingSchedule() {
@@ -341,7 +329,6 @@ class DoctorScheduleServiceTest {
         assertThat(badWindow.getMessage()).contains("下午排班时间须在");
     }
 
-    // ---------------------------------------------------------------- 批量排班
 
     @Test
     void batchCreateRejectsUnschedulableDoctorAndBadRange() {
@@ -470,7 +457,6 @@ class DoctorScheduleServiceTest {
         });
     }
 
-    // ---------------------------------------------------------------- 删除 / 停诊 / 恢复
 
     @Test
     void removeRejectsMissingOrReferencedSchedule() {
@@ -544,9 +530,7 @@ class DoctorScheduleServiceTest {
         assertThat(values(captor.getValue())).contains(EnableStatus.ENABLED, 1L);
     }
 
-    // ---------------------------------------------------------------- 内存替身：时段边界与状态写入
 
-    /** 三个时段的边界时间本身合法，越界 1 秒即拒绝；批量路径与单条一致 */
     @Test
     void acceptBoundaryTimesForEachPeriod() {
         InMemoryService s = new InMemoryService();
@@ -569,15 +553,6 @@ class DoctorScheduleServiceTest {
         }
     }
 
-    /**
-     * 编辑契约的形状：<strong>ScheduleEditForm 不能有 status 字段</strong>。
-     *
-     * <p>这是契约层的护栏，和 {@code preserveLegacyScheduleOnEdit} 的分工要说清：
-     * 那个用例断言的是"实现不发 status"（出参实体上为 null），而真正拦住越权写入的是
-     * <em>请求体结构上不存在这个字段</em>。如果将来有人把 status 加回 DTO、并写成
-     * "只在非 null 时写入"，出参断言依然全绿，但旧客户端又能改停诊位了。
-     * 所以这里直接查反射，字段一旦回来就红。
-     */
     @Test
     void editFormHasNoStatusField() {
         for (var field : ScheduleEditForm.class.getDeclaredFields()) {
@@ -586,24 +561,12 @@ class DoctorScheduleServiceTest {
                         + "停诊/恢复只能由 /stop 与 /resume 写入");
             }
         }
-        // 六个业务字段必须都在，防止为了"没有 status"把别的字段也删了；
-        // 用包含关系而非精确集合，允许后续无害新增字段，避免误报。
         Set<String> names = Arrays.stream(ScheduleEditForm.class.getDeclaredFields())
                 .map(java.lang.reflect.Field::getName).collect(Collectors.toSet());
         assertThat(names).as("ScheduleEditForm 的六个业务字段必须都在")
                 .containsAll(Set.of("doctorId", "workDate", "period", "startTime", "endTime", "totalNum"));
     }
 
-    /**
-     * 历史排班可以改号源，但在已有预约时不能改时间；调整时段同样受限。
-     *
-     * <p>同时锁住实现侧不变量：编辑路径<strong>不写 status</strong>。
-     *
-     * <p>注意这个断言依赖 MyBatis-Plus 默认的 {@code updateById} 跳过 null 列
-     * （{@code FieldStrategy.NOT_NULL}）；真正的落库保证由
-     * {@code tools/schedule_status_check.mjs} 端到端覆盖，这里只保证"实现没有主动设值"。
-     * 契约形状由 {@link #editFormHasNoStatusField} 锁住。
-     */
     @Test
     void preserveLegacyScheduleOnEdit() {
         InMemoryService s = new InMemoryService();
@@ -646,7 +609,6 @@ class DoctorScheduleServiceTest {
         reject(() -> s.batchCreate(duplicate), "每个时段只能配置一次");
     }
 
-    /** 医生停诊期间仍可维护号源，但不能新开排班或恢复出诊；状态切换只走行内两个专用入口 */
     @Test
     void maintainStoppedDoctorSchedule() {
         InMemoryService s = new InMemoryService();
@@ -666,14 +628,12 @@ class DoctorScheduleServiceTest {
         s.update(9L, maintenance);
         assertThat(saved.getTotalNum()).as("停诊医生调整号源失败").isEqualTo(25);
         assertThat(saved.getStatus()).as("停诊医生调整号源失败").isNull();
-        // 状态只能由专用入口翻：行内停诊写一次，编辑路径沿路不碰这一列
         s.stopClinic(9L);
         assertThat(statusWrites).as("行内停诊失败").isEqualTo(1);
         current.setStatus(EnableStatus.DISABLED);
         s.update(9L, maintenance);
         assertThat(saved.getStatus()).as("编辑路径不应写 status").isNull();
 
-        // 停诊中改容量可以，但恢复出诊只能走 resumeClinic，且要求医生仍在诊
         ScheduleForm restoreBase = new ScheduleForm(1L, current.getWorkDate(), SchedulePeriod.MORNING,
                 LocalTime.of(14, 0), LocalTime.of(16, 0), 20, EnableStatus.ENABLED);
         ScheduleEditForm restore = edit(restoreBase);
@@ -689,7 +649,6 @@ class DoctorScheduleServiceTest {
         assertThat(statusWrites).as("行内恢复失败").isEqualTo(2);
     }
 
-    // ---------------------------------------------------------------- 内存替身 harness
 
     @SuppressWarnings("unchecked")
     static <T> T mapper(Class<T> type, Function<String, Object> result) {
@@ -746,7 +705,6 @@ class DoctorScheduleServiceTest {
         }
     }
 
-    /** 断言被拒绝，且拒绝路径上没有发生任何写入 */
     void reject(Runnable action, String message) {
         saved = null;
         try {
@@ -762,7 +720,6 @@ class DoctorScheduleServiceTest {
         }
     }
 
-    // ---------------------------------------------------------------- fixtures
 
     private static Doctor doctor(long id, long departmentId, int status) {
         Doctor doctor = new Doctor();
@@ -803,7 +760,6 @@ class DoctorScheduleServiceTest {
         );
     }
 
-    /** 内存替身用的边界入参：日期固定为明天，号源 20 */
     static ScheduleForm form(int period, String start, String end) {
         return new ScheduleForm(
                 1L,
@@ -828,7 +784,6 @@ class DoctorScheduleServiceTest {
         );
     }
 
-    /** 编辑入参：字段与 ScheduleForm 相同，唯独没有 status——状态不在这条写入路径上 */
     static ScheduleEditForm edit(ScheduleForm f) {
         return new ScheduleEditForm(
                 f.doctorId(),
@@ -877,7 +832,6 @@ class DoctorScheduleServiceTest {
     }
 
     private static List<Object> values(Wrapper<?> wrapper) {
-        // eq 的参数是延迟写入 paramNameValuePairs 的 ISqlSegment，先求值 SQL 再读字典。
         ((AbstractWrapper<?, ?, ?>) wrapper).getSqlSegment();
         return new java.util.ArrayList<>(((AbstractWrapper<?, ?, ?>) wrapper).getParamNameValuePairs().values());
     }

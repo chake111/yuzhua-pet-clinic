@@ -55,8 +55,6 @@ defineProps<{
 .login-scene {
   --login-paper: #faf8f5;
   --login-accent: #be9972;
-  /* 两端登录页共用本组件，而 /admin/login 不挂 body.client-mode，
-     占位色不能只靠全局那一条，这里必须自己声明——但值走令牌，不写字面值 */
   --el-text-color-placeholder: var(--color-muted-soft);
   --el-border-color: var(--color-border-strong);
   min-height: 100vh;

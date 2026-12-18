@@ -27,7 +27,6 @@ export function groupSlotsByDate<T extends DateSlot>(slots: readonly T[]): DateS
   return [...map.entries()].map(([date, list]) => ({ date, list }))
 }
 
-// 原因: 提交前兜底校验需读取实时值，不可复用 60 秒轮询时钟缓存以免放行过期时段
 export function localNow(date: Date = new Date()): LocalNowClock {
   return clinicNow(date.getTime())
 }

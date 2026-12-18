@@ -296,7 +296,6 @@ function sourceHash(repoDir, lang) {
   return hash.digest('hex')
 }
 
-// 每次从当前源码生成报告。单独的 JaCoCo 数据文件避免合并上一次测试的命中记录。
 export function refreshCoverage(repoDir, lang, reportFile, execute = execFileSync) {
   const before = sourceHash(repoDir, lang)
   const windows = process.platform === 'win32'

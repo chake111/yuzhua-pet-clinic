@@ -6,7 +6,6 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.yuzhua.domain.enums.ConsultMsgType;
 import org.jspecify.annotations.Nullable;
 
-/** 问诊 WebSocket 客户端上行密封帧（按 type 字段判别 AUTH / SUBSCRIBE / CHAT / READ / PING）。 */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({

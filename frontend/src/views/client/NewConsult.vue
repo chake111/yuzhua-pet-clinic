@@ -77,7 +77,6 @@ async function submit(): Promise<void> {
     ElMessage.success('已发起，等待医生接诊')
     void router.replace(`/consult/${s.id}`)
   } catch {
-    // 原因: 请求层已提示失败原因，此处保留表单输入供重试
   } finally {
     busy.value = false
   }
@@ -200,8 +199,6 @@ onMounted(() => {
 
 .sub { margin: 16px 0 8px; font-size: var(--font-label); color: var(--color-muted); }
 
-/* sticky CTA 条坐在 tab bar 之上，不是屏幕底部。
-   位置、宽度上限与白底投影走公共 .pc-cta-bar；这里留高度与内部排布。 */
 .cta-bar {
   height: var(--cta-bar-height);
   display: flex; align-items: center; gap: 12px; padding: 12px 16px;

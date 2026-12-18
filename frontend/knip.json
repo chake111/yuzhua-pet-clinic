@@ -14,7 +14,6 @@
     "src/**/*.d.ts"
   ],
   "ignoreDependencies": [
-    "openapi-typescript",
     "@stryker-mutator/core",
     "@stryker-mutator/command-runner"
   ],

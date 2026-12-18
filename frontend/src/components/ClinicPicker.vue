@@ -4,7 +4,6 @@ import type { ButtonInstance, PopoverInstance } from 'element-plus'
 import { ArrowDown, Location } from '@element-plus/icons-vue'
 import { area, clinicId, clinics, listClinics, locate, mode } from '@/composables/nearby'
 
-// 原因: 展开面板时才下载区域、院区选择器。
 const ClinicControls = defineAsyncComponent(() => import('./ClinicControls.vue'))
 
 const panel = ref<PopoverInstance>()

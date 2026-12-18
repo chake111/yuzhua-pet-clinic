@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-/**
- * 跨栈契约一键同步脚本：导出后端 contracts/openapi.json 并派生前端 src/api/schema.d.ts。
- */
 import { spawnSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

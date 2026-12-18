@@ -140,7 +140,6 @@ function buildActiveRail(view: ReturnType<typeof deriveAppointmentViewState>): R
 const rail = computed<RailStep[]>(() => {
   const view = viewState.value
   if (!view) return []
-  // 原因: 终态仅保留已发生节点，防止将已超时/已取消订单渲染出不可达的后续步骤
   if (overdue.value) {
     return [
       { label: '已下单', state: 'done' },
@@ -244,7 +243,6 @@ const ops = computed<OrderOp[]>(() => {
   if (view.stage === 'accepted') {
     if (view.hasMedicalRecord) list.push({ label: '查看病历', kind: 'secondary', to: `/record/${o.recordId}` })
   } else if (view.stage === 'completed') {
-    // 原因: 病历卡片已提供查看病历入口，页尾动作区仅保留主操作评价/再次预约
     if (view.canReview) {
       list.push({ label: '评价本次就诊', kind: 'primary', to: `/review/${o.id}` })
     } else {
@@ -259,7 +257,6 @@ const ops = computed<OrderOp[]>(() => {
 async function load(): Promise<void> {
   const res = await loader.run(async () => {
     const detail = await appointmentDetail(id)
-    // 原因: 医生尚未写病历时接口返回空 data，降级为 null 渲染空病历状态
     const rec = (await appointmentRecord(id).catch(() => null)) || null
     return { detail, rec }
   })
@@ -280,7 +277,6 @@ async function pay(): Promise<void> {
     ElMessage.success('支付成功，预约已生效')
     await load()
   } catch {
-    // 原因: 请求层已提示失败原因，此处保留当前订单状态供重试
   } finally {
     action.value = ''
   }
@@ -304,7 +300,6 @@ async function cancel(): Promise<void> {
     ElMessage.success('预约已取消，号源已退回')
     await load()
   } catch {
-    // 原因: 请求层已提示失败原因，此处保留当前预约状态与操作入口
   } finally {
     action.value = ''
   }
@@ -533,7 +528,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 数字用等宽数字形，日期和金额不跳字；字族仍回落项目现有的中文栈 */
 .detail {
   --font-num: 'Bahnschrift', 'DIN Alternate', 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   padding-top: 20px;
@@ -568,7 +562,6 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-/* 行程轴：四段等分，圆点居中，连线只在节点之间 */
 .rail {
   display: grid; grid-template-columns: repeat(var(--steps, 4), 1fr);
   margin: 18px 0 0; padding: 0; list-style: none;
@@ -597,7 +590,6 @@ onBeforeUnmount(() => {
   border-color: var(--now-color, var(--color-warning));
   box-shadow: 0 0 0 4px var(--now-halo, var(--color-warning-soft));
 }
-/* 终态是这张单子的结论，比中间步骤更重，不能用更淡的灰 */
 .rail li.stop { font-weight: 700; color: var(--color-ink); }
 .rail li.stop::after { background: var(--color-ink); border-color: var(--color-ink); }
 .rail li.bad { font-weight: 600; color: var(--color-danger-text); }
@@ -606,7 +598,6 @@ onBeforeUnmount(() => {
 .rail.t-ongoing { --now-color: var(--color-ongoing); --now-halo: var(--color-ongoing-soft); }
 .rail.t-success { --now-color: var(--color-success); --now-halo: var(--color-success-soft); }
 
-/* 状态说明：底色只承担语义，文字都用同色系深色 */
 .receipt { margin-top: 16px; color: var(--color-success); font-weight: 600; }
 .notice {
   margin: 16px 0 0; padding: 12px 14px;
@@ -639,7 +630,6 @@ onBeforeUnmount(() => {
   color: var(--color-muted); letter-spacing: 0;
 }
 
-/* 终态/超时：结论占首屏主角位，日期退成一行说明 */
 .hero-verdict { display: block; }
 .verdict { display: flex; flex-direction: column; gap: 6px; }
 .verdict b {
@@ -721,7 +711,6 @@ onBeforeUnmount(() => {
 .ops .op-main { flex: 1 1 100%; }
 .ops .el-button:not(.op-main) { flex: 1 1 140px; }
 
-/* 位置、宽度上限与白底投影走公共 .pc-cta-bar；这里留高度与内部排布。 */
 .pay-bar {
   min-height: var(--cta-bar-height);
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px;
@@ -738,9 +727,7 @@ onBeforeUnmount(() => {
 .pay-actions .el-button + .el-button { margin-left: 0; }
 
 @media (min-width: 600px) {
-  /* 宽屏保持单列记录表：字段值仍然右对齐，标签与值横跨整行，不会被拆成半截分隔线 */
   .facts .row { grid-template-columns: 96px minmax(0, 1fr); }
-  /* 医生主页是这位医生的入口，宽屏上跟着姓名走，不推到整行最右端 */
   .doc .go { margin-left: 4px; }
 }
 @media (max-width: 359px) {

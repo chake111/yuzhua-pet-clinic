@@ -94,7 +94,6 @@ public class AdminConsultController {
         return Result.ok(consultService.historyForViewer(id, query));
     }
 
-    // 原因: 前端已读主走 WS READ 帧，保留受 @RequireRole(DOCTOR) 与会话归属校验保护的幂等 REST 入口供并发竞态回归脚本驱动
     @Operation(operationId = "adminConsultUnread", summary = "有未读的会话数（医生）")
     @GetMapping("/unread")
     @RequireRole(AdminRole.DOCTOR)

@@ -65,12 +65,10 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
             """)
     List<VisitSite> visitSites(@Param("ids") Collection<Long> ids);
 
-    /** 锁定单张预约行供状态更新前重判归属与当前状态，避免快照读并发退号。 */
     @Select("SELECT * FROM appointment WHERE id = #{id} AND deleted = 0 FOR UPDATE")
     @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
     @Nullable Appointment selectByIdForUpdate(@Param("id") Long id);
 
-    /** 按 {@code (userId, idemKey)} 查询未软删预约供幂等重放判定：自定义 {@code @Select} 不自动注入逻辑删除过滤，须显式加 {@code deleted = 0}，避免已软删历史单阻断同键重试。 */
     @Select("SELECT * FROM appointment WHERE user_id = #{userId} AND idem_key = #{idemKey} AND deleted = 0 LIMIT 1")
     @Nullable Appointment selectByUserAndIdemKey(@Param("userId") Long userId, @Param("idemKey") String idemKey);
 
@@ -86,7 +84,6 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
             + "AND checked_in_at IS NULL AND COALESCE(payment_state, '') <> 'VERIFYING' ORDER BY id")
     List<Long> selectStaleVisitIds();
 
-    // 原因: doctorId 参数为 null 时统计全院，非 null 仅统计该医生，显式指定 jdbcType=BIGINT 防驱动 setNull 报错
     @Select("""
             SELECT DATE_FORMAT(appointment_date, '%Y-%m-%d') AS day,
                    COUNT(*)                                  AS cnt,
@@ -147,7 +144,6 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
     record ScheduleRefCount(Long scheduleId, long refCount) {
     }
 
-    // 原因: 统一用 CURDATE() 与 IFNULL(SUM, 0) 一次聚合今日五格，避免 JVM/DB 时区偏差与 null 拆箱异常
     @Select("""
             SELECT COUNT(*)                                                                AS orders,
                    IFNULL(SUM(status = 0), 0)                                             AS pending,
